@@ -1,6 +1,16 @@
 # À faire
 L'ordre compte : prendre la première ligne non cochée. Les retours de Paul passent avant tout.
 
+## Beauté (Paul, 2027-01-01 : « je trouve le jeu pas beau ») : avant tout nouvel ajout
+Méthode : une image cible (docs/cible/village.png), une seule scène, défauts corrigés un par un, avant / après du même point de vue (`village,-1,0.5`), puis généraliser.
+Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, personnages modelés ici (Blender) ; libres de droits seulement pour photos de matières, végétation, ciels, sons, musiques. Pas de Meshy.
+- [ ] Arbres : tools/build_trees.py (chênes, sapins allégés depuis Poly Haven)
+- [ ] Maisons à colombages variées, chaume épais (tools/build_village.py)
+- [ ] Objets : puits, étal, tonneaux, paniers, seaux, caisses, charrette, forge, clôture, bois empilé
+- [ ] Sol : boue, ornières, flaques ; lumière du soir, brume
+- [ ] Habitants en tenue de village
+- [ ] Avant / après à Paul, puis même passe sur le champ de bataille, les personnages, la carte et l'interface
+
 ## Étape 1 : duel (fait, v0.4)
 - [x] Règles, IA, entraînement à la parade, sons, menu, export Windows
 

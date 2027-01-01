@@ -71,6 +71,88 @@ void fragment() {
 	return m
 
 
+## Vrais arbres et plantes (tools/build_trees.py, build_village.py) : `res://assets/nature/<name>.glb`.
+## Les matières portent le nom de leurs textures ; celles en « rameau_ » sont du feuillage découpé.
+static var _models: Dictionary = {}
+
+
+static func model(name: String) -> Mesh:
+	if _models.has(name):
+		return _models[name]
+	var scene: Node = (load("res://assets/nature/%s.glb" % name) as PackedScene).instantiate()
+	var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	for i in mesh.get_surface_count():
+		var material: String = mesh.surface_get_material(i).resource_name
+		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else skin(material))
+	scene.free()
+	_models[name] = mesh
+	return mesh
+
+
+## Matière d'un objet scanné : ses propres textures, dépliées sur lui.
+static func skin(name: String) -> StandardMaterial3D:
+	if _mats.has(name):
+		return _mats[name]
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = Mats.texture(name + "_couleur")
+	m.normal_enabled = true
+	m.normal_texture = Mats.texture(name + "_relief")
+	m.roughness_texture = Mats.texture(name + "_orm")
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.metallic = 1.0
+	m.metallic_texture = m.roughness_texture
+	m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	m.ao_enabled = true
+	m.ao_texture = m.roughness_texture
+	_mats[name] = m
+	return m
+
+
+## Feuillage en cartes : lumière à travers les feuilles, teinte propre à chaque arbre, balancement au vent.
+static func foliage(name: String) -> ShaderMaterial:
+	if _mats.has(name):
+		return _mats[name]
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled, depth_prepass_alpha, diffuse_burley, specular_schlick_ggx;
+uniform sampler2D leaf : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec3 tint : source_color = vec3(1.0);
+uniform float gain = 1.0;
+varying vec3 tone;
+""" + WIND + """
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * sway(w, 0.14 * UV2.x);
+	float id = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9, 78.2))) * 437.5);
+	tone = COLOR.rgb * mix(vec3(0.90, 1.0, 0.92), vec3(1.22, 1.02, 0.70), id * id);
+}
+void fragment() {
+	vec4 c = texture(leaf, UV);
+	ALBEDO = c.rgb * tone * tint * gain;
+	// Une carte vue par la tranche s'efface : pas de traits dans le feuillage.
+	float side = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));
+	ALPHA = clamp((c.a * smoothstep(0.05, 0.35, side) - 0.45) * 4.0 + 0.5, 0.0, 1.0);
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	NORMAL_MAP = texture(relief, UV).rgb;
+	NORMAL_MAP_DEPTH = 0.7;
+	ROUGHNESS = 0.62;
+	SPECULAR = 0.25;
+	BACKLIGHT = ALBEDO * vec3(1.1, 1.15, 0.5);
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("leaf", load("res://assets/textures/%s.png" % name))
+	m.set_shader_parameter("relief", Mats.texture(name + "_relief"))
+	if name.contains("chene"):
+		m.set_shader_parameter("tint", Color(0.86, 1.0, 0.80))
+	m.set_shader_parameter("gain", 1.5 if name.contains("chene") else 0.85)
+	_mats[name] = m
+	return m
+
+
 ## Accumulateur de triangles avec normales libres.
 class Builder:
 	var v := PackedVector3Array()
