@@ -1,0 +1,926 @@
+"""Construit assets/characters/*.glb. Usage : python tools/build_characters.py [nom ...]"""
+import sys
+from charkit import *
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "characters", "")
+M = "macrodetails/"
+U = np.array([0, 1.0, 0]); X = np.array([1.0, 0, 0]); Z = np.array([0, 0, 1.0])
+rig = Rig()
+
+BODIES = {
+    "human": (1.80, {M + "caucasian-male-young": 1, M + "universal-male-young-averagemuscle-averageweight": .35, M + "universal-male-young-maxmuscle-averageweight": .65,
+                     "torso/torso-vshape-incr": .3, "chin/chin-width-incr": .4, "chin/chin-prominent-incr": .3, "forehead/forehead-nubian-decr": .3,
+                     "nose/nose-hump-incr": .5, "nose/nose-scale-vert-incr": .2, "head/head-age-incr": .5}),
+    "orc": (1.93, {M + "caucasian-male-young": .4, M + "african-male-young": .6, M + "universal-male-young-maxmuscle-averageweight": .45,
+                   M + "universal-male-young-maxmuscle-maxweight": .55, "torso/torso-vshape-incr": .6, "torso/torso-scale-horiz-incr": .5, "neck/neck-scale-horiz-incr": .9,
+                   "neck/neck-scale-depth-incr": .7, "head/head-square": .8, "head/head-age-incr": .8, "chin/chin-prognathism-incr": 1, "chin/chin-width-incr": 1,
+                   "chin/chin-bones-incr": 1, "chin/chin-height-incr": .5, "nose/nose-compression-compress": 1, "nose/nose-width1-incr": .8, "nose/nose-width2-incr": 1,
+                   "nose/nose-width3-incr": 1, "nose/nose-nostrils-width-incr": .8, "forehead/forehead-trans-forward": .9, "forehead/forehead-scale-vert-decr": .5,
+                   "mouth/mouth-scale-horiz-incr": .9, "mouth/mouth-lowerlip-volume-incr": .8, "mouth/mouth-angles-down": .8, "ears/l-ear-shape-pointed": 1, "ears/r-ear-shape-pointed": 1,
+                   "ears/l-ear-scale-incr": .6, "ears/r-ear-scale-incr": .6}),
+}
+
+
+class Maker:
+    def __init__(self, kind):
+        height, targets = BODIES[kind]
+        targets = {k: v for k, v in targets.items() if os.path.exists(MH + "targets/" + k + ".target")}
+        self.kind, self.b = kind, Body(rig, targets, height)
+        self.k = height / 1.8
+        b = self.b
+        self.torso = b.region(lambda n: n.startswith(("hips", "spine", "neck", "shoulder")))
+        self.trunk = b.region(lambda n: n.startswith(("hips", "spine", "thigh")))
+        self.leg = {s: b.region(lambda n, s=s: n in (f"thigh.{s}", f"shin.{s}", f"foot.{s}", f"toe.{s}")) for s in "LR"}
+        self.arm = {s: b.region(lambda n, s=s: n in (f"upper_arm.{s}", f"forearm.{s}", f"hand.{s}")) for s in "LR"}
+        self.parts = []
+
+    def add(self, *parts, W=None, **bones):
+        for p in parts:
+            if bones:
+                p.rigid(rig, **bones)
+            elif p.W is None:
+                p.W = self.b.weights_at(p.V, W)
+            bad = [n for n, a in (("V", p.V), ("W", p.W), ("ao", p.ao), ("UV", np.array([c for f in p.UV for c in f]))) if not np.isfinite(a).all()]
+            if bad:
+                print("NaN", bad, p.mat, sys._getframe(1).f_code.co_name, sys._getframe(1).f_lineno)
+            self.parts.append(p)
+        return parts[0]
+
+    def flesh(self, test, mat="skin", grow=0.0):
+        """Peau visible (ou gant, si on la décolle)."""
+        b = self.b
+        keep = np.array([test(n[4:]) for n in b.dom])
+        F, UV = [], []
+        for f in b.faces["body"]:
+            ids = [c[0] for c in f]
+            if any(keep[i] for i in ids):
+                F.append(ids)
+                UV.append([tuple(b.vt[c[1]]) for c in f])
+        used = sorted({i for f in F for i in f})
+        back = {i: k for k, i in enumerate(used)}
+        p = Part(b.V[used], [[back[i] for i in f] for f in F], UV, mat, b.W[used], angle=180)
+        if grow:
+            p.V = p.V + p.vertex_normals() * grow
+        self.parts.append(p)
+        return p
+
+    def eyes(self, mat="eye"):
+        b = self.b
+        for s in "lr":
+            fs = b.faces[f"helper-{s}-eye"]
+            used = sorted({c[0] for f in fs for c in f})
+            back = {i: k for k, i in enumerate(used)}
+            p = Part(b.V[used], [[back[c[0]] for c in f] for f in fs], [[tuple(b.vt[c[1]]) for c in f] for f in fs], mat, angle=180)
+            c = p.V.mean(0)
+            # Iris sombre : assombrit l'avant du globe.
+            p.ao = np.where((p.V[:, 2] > c[2] + .0095 * self.k) & (np.hypot(*(p.V[:, :2] - c[:2]).T) < .0068 * self.k), .08, 1.0)
+            self.add(p, head=1)
+
+    def line(self, a, b, n, t0=0.0, t1=1.0):
+        a, b = self.b.p(a) if isinstance(a, str) else np.array(a), self.b.p(b) if isinstance(b, str) else np.array(b)
+        return [a + (b - a) * t for t in np.linspace(t0, t1, n)]
+
+    # --- pièces communes -------------------------------------------------
+    def sleeve(self, s, t0, t1, grow, mat, n=12, src=("upper_arm", "forearm"), **kw):
+        return loft(self.line(f"{src[0]}.{s}", f"{src[1]}.{s}", n, t0, t1), U, Z, self.arm[s][0], grow=grow, mat=mat, rmax=.2 * self.k, **kw)
+
+    def legging(self, s, a, c, t0, t1, grow, mat, n=12, **kw):
+        return loft(self.line(f"{a}.{s}", f"{c}.{s}", n, t0, t1), Z, X, self.leg[s][0], grow=grow, mat=mat, rmax=.24 * self.k, **kw)
+
+    def boots(self, s, mat="leather_dark", plates=None, tall=.45):
+        b, k = self.b, self.k
+        x = b.p(f"foot.{s}")[0]
+        foot = b.V[[i for i, d in enumerate(b.dom) if d in (f"DEF-foot.{s}", f"DEF-toe.{s}") and i < 13380]]
+        z0, z1 = foot[:, 2].min() - .008, foot[:, 2].max() + .012
+        xc = foot[:, 0].mean()
+        rings = []
+        for t in np.linspace(0, 1, 15):
+            z = z0 + (z1 - z0) * t
+            near = foot[np.abs(foot[:, 2] - z) < .03]
+            w = (np.ptp(near[:, 0]) / 2 + .010) * (min(1, math.sqrt(max(0, 1 - max(0, (t - .72) / .28) ** 2.2))) * .94 + .06) * min(1, .72 + t * 2)
+            h = min(near[:, 1].max() + .008, .13 * k) * (1 - max(0, (t - .8) / .2) ** 2 * .55)
+            xm = near[:, 0].mean() * .6 + xc * .4
+            rings.append([(xm + w * math.copysign(abs(math.cos(a)) ** .8, math.cos(a)), max(0.0, h * .46 + h * .54 * math.copysign(abs(math.sin(a)) ** .75, math.sin(a))), z) for a in np.arange(16) * math.pi / 8])
+        V, F, UV = np.array(rings).reshape(-1, 3), [], []
+        for i in range(14):
+            for j in range(16):
+                j2 = (j + 1) % 16
+                F.append([i * 16 + j, i * 16 + j2, (i + 1) * 16 + j2, (i + 1) * 16 + j])
+                UV.append([(j * .02, i * .02), (j * .02 + .02, i * .02), (j * .02 + .02, i * .02 + .02), (j * .02, i * .02 + .02)])
+        for i, r in ((0, range(16)), (14, range(15, -1, -1))):
+            F.append([i * 16 + j for j in r]); UV.append([(0, 0)] * 16)
+        p = Part(V, F, UV, plates or mat, angle=60)
+        if p.face_normals()[16 * 7 + 4] @ U < 0:
+            p.F = [f[::-1] for f in F]; p.UV = [u[::-1] for u in UV]
+        p.ao = .45 + .55 * np.clip(V[:, 1] / .1, 0, 1)
+        self.add(p, W=self.leg[s])
+        # Tige de la botte.
+        if not plates:
+            self.add(self.legging(s, "shin", "foot", tall, .99, lambda t, a: .026 - .010 * t, mat, n=8, soft=(1.5, 1)).solid(.004), W=self.leg[s])
+        else:
+            # Soleret : lames articulées, marquées par leurs arêtes.
+            for i in range(4, 14, 2):
+                arc = np.array([rings[i][j] for j in range(0, 9)])
+                self.add(cord(list(arc + [0, .0015, 0]), .0042, plates), W=self.leg[s])
+            self.add(self.legging(s, "shin", "foot", .80, 1.0, .010, "mail", n=5, soft=(1.5, 1)), W=self.leg[s])
+
+    def knee(self, s, mat="steel", trim="brass"):
+        p, k = self.b.p(f"shin.{s}"), self.k
+        cop = ball(p + [0, .0, .012], np.array([.071, .082, .078]) * k, mat, n=8, m=20, top=0, bottom=math.pi)
+        keep = [i for i, f in enumerate(cop.F) if cop.V[f].mean(0)[2] > p[2] + .022]
+        cop.F = [cop.F[i] for i in keep]; cop.UV = [cop.UV[i] for i in keep]
+        # Arête médiane.
+        cop.V[:, 2] += .012 * np.exp(-((cop.V[:, 0] - p[0]) / .014) ** 2) * (cop.V[:, 2] > p[2] + .03)
+        w = {f"shin__{s}": .55, f"thigh__{s}": .45}
+        self.add(cop.solid(.003), **w)
+        sgn = 1 if s == "L" else -1
+        disc = ball(p + [sgn * .074 * k, 0, .005], np.array([.012, .046, .046]) * k, mat, n=6, m=14)
+        self.add(disc, **w)
+        self.add(ball(p + [sgn * .087 * k, 0, .005], np.array([.008, .011, .011]) * k, trim, n=4, m=8), **w)
+
+    def elbow(self, s, mat="steel", trim="brass"):
+        p, k = self.b.p(f"forearm.{s}"), self.k
+        cop = ball(p + [0, .0, -.008], np.array([.066, .058, .062]) * k, mat, n=8, m=20)
+        keep = [i for i, f in enumerate(cop.F) if cop.V[f].mean(0)[2] < p[2] + .006]
+        cop.F = [cop.F[i] for i in keep]; cop.UV = [cop.UV[i] for i in keep]
+        w = {f"forearm__{s}": .5, f"upper_arm__{s}": .5}
+        self.add(cop.solid(.003), **w)
+        self.add(ball(p + [0, 0, -.071 * k], np.array([.011, .011, .009]) * k, trim, n=4, m=8), **w)
+
+    def pauldron(self, s, lames=4, mat="steel", trim="brass", r=.098, wide=1.0):
+        """Spallière : lames qui se recouvrent, de l'épaule au haut du bras."""
+        b, k, sg = self.b, self.k, 1 if s == "L" else -1
+        o = b.p(f"upper_arm.{s}") + [0, -.012, -.004]
+        for i in range(lames):
+            a, c = -.085 * wide + .05 * i, -.085 * wide + .05 * i + .066
+            R = (r - .0035 * i) * k
+            cen = [o + [sg * k * x, 0, 0] for x in np.linspace(a, c, 5)]
+            bulge = lambda t, th, i=i, R=R: R * (1 + (.03 * math.sin(t * math.pi))) * (1 - (.34 * (1 - t) ** 2 if i == 0 else 0)) * (1.0 + .05 * math.cos(th))
+            lam = loft(cen, U, Z, None, M=23, arc=(-1.75, 1.75), mat=mat, radius=bulge, grow=0)
+            q = min(1, i / 2)
+            w = {f"shoulder__{s}": 1 - .8 * q - .15, f"upper_arm__{s}": .8 * q + .15}
+            self.add(lam.solid(.003), **w)
+            # Filet de laiton et rivets sur le bord visible.
+            edge = Part(lam.V[-46:], [[j, j + 1, j + 24, j + 23] for j in range(22)], [[(0, 0)] * 4] * 22, trim)
+            line = [lam.V[4 * 23 + j] for j in range(23)]
+            if trim:
+                self.add(cord(line, .0032 * k, trim), **w)
+                for j in (3, 11, 19):
+                    self.add(ball(lam.V[3 * 23 + j], [.0055 * k] * 3, trim, n=4, m=6), **w)
+
+    def belt(self, y, grow, mat="leather", h=.045, buckle="brass", bones=None):
+        b = self.b
+        c = [(0, y + h * (t - .5), b.p("hips")[2] - .005) for t in (0, .33, .67, 1)]
+        p = loft(c, Z, X, self.trunk[0], M=40, grow=lambda t, a: grow + .004 * math.sin(t * math.pi), mat=mat, soft=(3, 1))
+        w = bones or {"hips": .7, "spine__001": .3}
+        self.add(p.solid(.004), **w)
+        front = p.V[40]
+        self.add(box(front + [0, h * .2, .004], (.05, h * 1.25, .008), buckle), **w)
+        self.add(box(front + [0, h * .2, .008], (.03, h * .8, .008), "dark"), **w)
+        self.add(box(front + [.034, -.09, .006], (.03, .2, .006), mat, rot=[[1, .08, 0], [-.08, 1, 0], [0, 0, 1]]), **{"hips": .6, "thigh__L": .4})
+        side = p.V[40 + 10]
+        self.add(box(side + [.022, -.03, .01], (.05, .09, .1), mat, bevel=.25), **{"hips": 1})
+        self.add(box(side + [.049, -.005, .01], (.006, .05, .104), mat, bevel=.25), **{"hips": 1})
+
+    def skirt(self, y0, y1, grow, mat, folds=7, depth=.018, flare=.10, slits=True, trim=None, n=16, M_=72):
+        """Jupe plissée, fendue devant et derrière pour laisser passer les jambes."""
+        b = self.b
+        zc = b.p("hips")[2]
+        c = [(0, y0 + (y1 - y0) * t, zc) for t in np.linspace(0, 1, n)]
+        waist = loft([c[0], c[0] - U * .001], Z, X, self.trunk[0], M=M_, grow=0, soft=(3, 0))
+        r0 = np.linalg.norm(waist.V[:M_] - np.array(c[0]), axis=1)
+        hip = loft([(0, b.p("thigh.L")[1] - .02, zc), (0, b.p("thigh.L")[1] - .021, zc)], Z, X, self.trunk[0], M=M_, grow=0, soft=(4, 0))
+        r1 = np.linalg.norm(hip.V[:M_] - np.array([0, b.p("thigh.L")[1] - .02, zc]), axis=1)
+        drop = max(.05, y0 - b.p("thigh.L")[1])
+        rng = np.random.default_rng(4)
+        ph = rng.uniform(0, 6, 3)
+
+        def rad(t, a):
+            j = int(round(a / (2 * math.pi) * M_)) % M_
+            d = (y0 - y1) * t
+            base = max(r0[j], r0[j] + (r1[j] - r0[j]) * min(1, d / drop))
+            wave = math.sin(a * folds + ph[0]) * .6 + math.sin(a * (folds * 2 - 3) + ph[1]) * .3 + math.sin(a * 3 + ph[2] + t * 2) * .25
+            gap = math.exp(-((math.sin(a)) / .13) ** 2) * .35 if slits else 0
+            return base + grow + flare * t ** 1.2 + depth * wave * t - gap * .05 * t
+        p = loft(c, Z, X, None, M=M_, radius=rad, grow=0, mat=mat, angle=75)
+        if slits:
+            # Fente devant et derrière, sous l'entrejambe.
+            cut = [i for i, f in enumerate(p.F) if p.V[f].mean(0)[1] < b.p("thigh.L")[1] - .10 and abs(p.V[f].mean(0)[0]) < .012]
+            p.F = [f for i, f in enumerate(p.F) if i not in set(cut)]
+            p.UV = [f for i, f in enumerate(p.UV) if i not in set(cut)]
+        # Le tissu suit les cuisses, puis un peu les genoux.
+        y_h, W = b.p("thigh.L")[1], np.zeros((len(p.V), len(rig.names)))
+        for i, v in enumerate(p.V):
+            t = np.clip((y_h + .08 - v[1]) / .38, 0, 1) * .88
+            lr = np.clip(.5 + v[0] / .16, 0, 1)
+            W[i, rig.index["DEF-hips"]] = 1 - t
+            W[i, rig.index["DEF-thigh.L"]] = t * lr
+            W[i, rig.index["DEF-thigh.R"]] = t * (1 - lr)
+        p.W = W
+        depth_ = np.linalg.norm(p.V[:, [0, 2]] - np.array([0, zc]), axis=1).reshape(n, M_)
+        rel = depth_ - (np.roll(depth_, 2, 1) + np.roll(depth_, -2, 1)) / 2
+        p.ao = np.clip(.9 + rel.reshape(-1) * 22, .45, 1.0) * np.repeat(np.linspace(1, .78, n), M_)
+        self.parts.append(p)
+        if trim:
+            for q in p.edge_trim(.005, trim, pick=lambda v: v[:, 1].min() < y1 + .03):
+                self.parts.append(q)
+        return p
+
+    def write(self, name):
+        export_glb(OUT + name + ".glb", self.b, self.parts)
+
+
+def cord(points, r, mat, sides=6):
+    """Cordon le long d'une ligne ouverte."""
+    P = np.array(points)
+    tan = norm(np.gradient(P, axis=0))
+    ref = np.where(np.abs(tan[:, 1:2]) > .9, X, U)
+    a = norm(np.cross(tan, ref)); b = np.cross(tan, a)
+    V = np.concatenate([P[:, None] + r * (math.cos(t) * a[:, None] + math.sin(t) * b[:, None]) for t in np.arange(sides) * 2 * math.pi / sides], 1).reshape(-1, 3)
+    F, UV = [], []
+    for i in range(len(P) - 1):
+        for j in range(sides):
+            k = (j + 1) % sides
+            F.append([i * sides + j, i * sides + k, (i + 1) * sides + k, (i + 1) * sides + j]); UV.append([(j * r, i * .01), (j * r + r, i * .01), (j * r + r, i * .01 + .01), (j * r, i * .01 + .01)])
+    F += [list(range(sides))[::-1], [(len(P) - 1) * sides + j for j in range(sides)]]; UV += [[(0, 0)] * sides] * 2
+    return Part(V, F, UV, mat, angle=80)
+
+
+def great_helm(m, trim="brass"):
+    """Heaume fermé : cylindre à l'avant en étrave, vue fendue, croix de laiton, trous d'aération."""
+    b, k = m.b, m.k
+    hd = b.V[[i for i, d in enumerate(b.dom) if d == "DEF-head" and i < 13380]]
+    top, zc = hd[:, 1].max(), (hd[:, 2].min() + hd[:, 2].max()) / 2 - .008
+    chin = top - .235 * k
+    eye = (b.V[[c[0] for f in b.faces["helper-l-eye"] for c in f]]).mean(0)[1]
+    ys = [chin - .035, chin - .01, chin + .03, chin + .07, eye - .014, eye + .005, eye + .035, top - .035, top + .002, top + .014]
+    wide = [1.10, 1.06, 1.03, 1.02, 1.01, 1.0, .99, .95, .86, .60]
+
+    def rad(t, a):
+        i = int(round(t * 9))
+        rx, rz = .104 * k, .128 * k
+        r = 1 / math.sqrt((math.sin(a) / rx) ** 2 + (math.cos(a) / rz) ** 2)
+        ridge = .016 * k * math.exp(-(a if a < math.pi else a - 2 * math.pi) ** 2 / .05) if i < 9 else 0
+        return r * wide[i] + ridge * min(1, wide[i])
+    shell_ = loft([(0, y, zc) for y in ys], Z, X, None, M=40, radius=rad, grow=0, mat="steel", angle=30)
+    # Fentes de visée : deux, séparées par l'arête.
+    gone = {4 * 40 + j for j in list(range(1, 7)) + list(range(33, 39))}
+    shell_.F = [f for i, f in enumerate(shell_.F) if i not in gone]; shell_.UV = [f for i, f in enumerate(shell_.UV) if i not in gone]
+    cap = [9 * 40 + j for j in range(40)]
+    if (np.cross(shell_.V[cap[1]] - shell_.V[cap[0]], shell_.V[cap[10]] - shell_.V[cap[0]]))[1] < 0:
+        cap = cap[::-1]
+    shell_.F.append(cap); shell_.UV.append([(shell_.V[i][0], shell_.V[i][2]) for i in cap])
+    m.add(shell_.solid(.0045), head=1)
+    R = lambda y, a, g=0.0: np.array([0, y, zc]) + (np.interp(y, ys, [rad(i / 9, a) for i in range(10)]) + g) * np.array([math.sin(a), 0, math.cos(a)])
+    m.add(cord([R(y, 0, .002) for y in np.linspace(chin - .034, top - .01, 14)], .0062 * k, trim), head=1)
+    for e in (-.019, .010):
+        m.add(cord([R(eye + e, a, .002) for a in np.linspace(-1.25, 1.25, 26)], .0042 * k, trim), head=1)
+    for y, r in ((chin - .035, .0045), (top + .001, .004)):
+        ring = [R(y, a, .001) for a in np.linspace(0, 2 * math.pi, 41)]
+        m.add(cord(ring, r * k, "steel"), head=1)
+    for sgn in (1, -1):
+        for iy in range(4):
+            for ia in range(4):
+                if (ia + iy) % 2 == 0:
+                    m.add(ball(R(eye - .045 - .019 * iy, sgn * (.28 + .15 * ia), -.0005), [.0042 * k] * 3, "dark", n=4, m=6), head=1)
+        for y in (chin + .0, top - .03):
+            for a in (.7, 1.5, 2.3):
+                m.add(ball(R(y, sgn * a), [.005 * k] * 3, trim, n=4, m=6), head=1)
+    m.add(ball((0, (top + chin) / 2, zc), np.array([.088, .12, .108]) * k, "dark", n=8, m=12), head=1)
+
+
+def coif(m, mat="mail", low=-.085, grow=.016, high=.05):
+    """Camail : col de mailles du menton aux épaules."""
+    b, k = m.b, m.k
+    n = b.p("neck"); y0 = b.p("head")[1] + high * k; y1 = n[1] + low * k
+    src = b.region(lambda q: q.startswith(("neck", "head", "spine", "shoulder")))[0]
+    c = [(0, y, n[2] + .012 + .02 * max(0, (y - n[1]) / .1)) for y in np.linspace(y0, y1, 14)]
+    p = loft(c, Z, X, src, M=44, grow=lambda t, a: grow + .012 * t, mat=mat, soft=(2.5, 1.2), rmax=.34 * k, angle=80)
+    r = np.linalg.norm(p.V - np.repeat(np.array(c), 44, 0), axis=1)
+    lim = np.interp(np.repeat(np.linspace(0, 1, 14), 44), [0, .35, 1], [.10, .125, .235]) * k
+    p.V = np.repeat(np.array(c), 44, 0) + (p.V - np.repeat(np.array(c), 44, 0)) * np.minimum(1, lim / r)[:, None]
+    p.ao = np.repeat(np.linspace(.55, 1, 14), 44)
+    m.add(p.solid(.005))
+
+
+def hauberk(m, mat="mail", sleeve_to=.95, grow=.013):
+    """Chemise de mailles : tronc et manches d'une seule pièce, taillée dans la surface du corps."""
+    b, k = m.b, m.k
+    ok = lambda q: q.startswith(("hips", "spine", "neck", "shoulder", "upper_arm", "forearm", "thigh"))
+    polys = b.region(ok, ("helper-tights",))[1]
+    ex = b.p("upper_arm.L")[0] + (b.p("forearm.L")[0] - b.p("upper_arm.L")[0]) * sleeve_to
+    planes = [((ex, 0, 0), (-1, 0, 0)), ((-ex, 0, 0), (1, 0, 0)), ((0, b.p("thigh.L")[1] - .03, 0), (0, 1, 0)), ((0, b.p("neck")[1] + .02, 0), (0, -1, 0))]
+    p = shell(b, polys, mat, grow, planes, level=1, smooth=10)
+    p.W = None
+    m.add(p)
+    return p
+
+
+def panel(m, polys, mat, grow, half, y0, y1, neck, front=True, smooth=14, level=1):
+    """Pan de tissu ou plastron taillé devant ou derrière le tronc."""
+    b = m.b
+    zc = b.p("spine.003")[2]
+    s = 1 if front else -1
+    planes = [((half, 0, 0), (-1, 0, 0)), ((-half, 0, 0), (1, 0, 0)), ((0, y0, 0), (0, 1, 0)), ((0, y1, 0), (0, -1, 0)), ((0, 0, zc + s * .0), (0, 0, s))]
+    return shell(b, polys, mat, grow, planes, level=level, smooth=smooth)
+
+
+def applique(m, over, name, center, size, front=True, lift=.004, n=14):
+    """Emblème posé sur le tissu : une pièce carrée qui épouse la surface, texture `embleme_<name>` découpée."""
+    V = np.vstack([p.V for p in over])
+    off, F = 0, []
+    for p in over:
+        F += [[i + off for i in f] for f in p.F]
+        off += len(p.V)
+    bvh = BVHTree.FromPolygons([Vector(v) for v in V], F)
+    s = 1 if front else -1
+    pts = []
+    for i in range(n + 1):
+        for j in range(n + 1):
+            x, y = center[0] + s * size * (2 * i / n - 1), center[1] + size * (2 * j / n - 1)
+            h = bvh.ray_cast(Vector((x, y, s * .6)), Vector((0, 0, -s)), 1.0)
+            pts.append((x, y, (h[0][2] if h[0] is not None else 0) + s * lift))
+    faces = [[i * (n + 1) + j, (i + 1) * (n + 1) + j, (i + 1) * (n + 1) + j + 1, i * (n + 1) + j + 1] for i in range(n) for j in range(n)]
+    uv = [[(q // (n + 1) / n, 1 - q % (n + 1) / n) for q in f] for f in faces]
+    return Part(pts, faces, uv, "emblem_" + name, angle=80)
+
+
+def halves(part, mat2):
+    """Mi-parti : la moitié droite du vêtement change de teinte."""
+    right = [i for i, f in enumerate(part.F) if part.V[f].mean(0)[0] < 0]
+    o = Part(part.V, [part.F[i] for i in right], [part.UV[i] for i in right], mat2, part.W, part.ao, part.angle)
+    keep = sorted(set(range(len(part.F))) - set(right))
+    part.F, part.UV = [part.F[i] for i in keep], [part.UV[i] for i in keep]
+    return o
+
+
+def surcoat(m, mat="cloth", low=None, trim="brass", second=None, emblem=None, shoulders=-.03, grow=.027, flare=.10):
+    b = m.b
+    waist = b.p("spine.001")[1] - .01
+    polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
+    sx, ny = b.p("upper_arm.L")[0] + shoulders, b.p("neck")[1]
+    planes = [((0, waist - .03, 0), (0, 1, 0)), ((sx, 0, 0), (-1, 0, 0)), ((-sx, 0, 0), (1, 0, 0)), ((0, ny - .02, 0), (0, -1, 0))]
+    wr = lambda p, q: grow + .004 * math.sin(p[1] * 62 + p[0] * 21) * max(0, 1 - abs(p[1] - waist - .05) / .16)
+    top = shell(b, polys, mat, wr, planes, level=1, smooth=16)
+    top.ao = np.clip(.86 + .14 * np.sin(top.V[:, 1] * 62 + top.V[:, 0] * 21), .6, 1)
+    m.add(top)
+    if trim:
+        for q in top.edge_trim(.0045, trim, pick=lambda v: v[:, 1].max() > waist + .1):
+            m.add(q)
+    if emblem:
+        for front in (True, False):
+            m.add(applique(m, [top], emblem, (0, b.p("spine.003")[1] + .07 * m.k), .105 * m.k, front))
+    sk = m.skirt(waist, low if low is not None else b.p("shin.L")[1] - .02, grow + .001, mat, trim=trim, flare=flare)
+    if second:
+        m.parts += [halves(top, second), halves(sk, second)]
+    return waist
+
+
+def hands(m, mat="skin", grow=0.0):
+    m.flesh(lambda n: n.startswith(("hand", "f_", "thumb")), mat, grow)
+
+
+def face(m, mat="skin", beard=.6, brow=.4):
+    """Tête nue : sourcils et barbe assombris dans la couleur des sommets, yeux à part."""
+    b = m.b
+    p = m.flesh(lambda n: n in ("head", "neck"), mat)
+    e = np.array([b.V[[c[0] for f in b.faces[f"helper-{s}-eye"] for c in f]].mean(0) for s in "lr"])
+    chin = p.V[p.V[:, 2] > e[0][2] - .02][:, 1].min()
+    k = m.k
+    for i, v in enumerate(p.V):
+        d = min(abs(v[0] - e[0][0]), abs(v[0] - e[1][0]))
+        if d < .021 * k and .012 * k < v[1] - e[0][1] < .021 * k and v[2] > e[0][2]:
+            p.ao[i] = brow
+        elif d < .018 * k and abs(v[1] - e[0][1]) < .010 * k and v[2] > e[0][2] - .005:
+            p.ao[i] = .72
+        low = (e[0][1] - .052 * k) - v[1]
+        if low > 0 and v[2] > e[0][2] - .075 and v[1] > chin - .02 and not (abs(v[0]) < .024 * k and abs(v[1] - (e[0][1] - .066 * k)) < .008 * k):
+            p.ao[i] = min(p.ao[i], 1 - (1 - beard) * min(1, low / .012))
+    m.eyes()
+    return e[0]
+
+
+def head_axes(m):
+    b = m.b
+    hd = b.V[[i for i, d in enumerate(b.dom) if d == "DEF-head" and i < 13380]]
+    eye = b.V[[c[0] for f in b.faces["helper-l-eye"] for c in f]].mean(0)
+    up = hd[hd[:, 1] > eye[1] + .03]
+    return np.array([0, eye[1], (up[:, 2].min() + up[:, 2].max()) / 2]), np.ptp(up[:, 0]) / 2, np.ptp(up[:, 2]) / 2, hd[:, 1].max()
+
+
+def kettle_hat(m, mat="steel", trim=None):
+    c, rx, rz, top = head_axes(m)
+    rx, rz = rx + .012, rz + .014
+    k = m.k
+    prof = [(.030, 1.72), (.034, 1.70), (.050, 1.32), (.058, 1.12), (.085, 1.09), (.110, 1.0), (.130, .80), (.142, .50), (.147, .16)]
+    base = c[1] - .002
+    p = loft([(0, base + y * k, c[2]) for y, _ in prof], Z, X, None, M=32, grow=0, mat=mat, angle=45,
+             radius=lambda t, a: prof[int(round(t * 8))][1] / math.sqrt((math.sin(a) / (rx + .008)) ** 2 + (math.cos(a) / (rz + .008)) ** 2))
+    p.F.append([8 * 32 + j for j in range(32)]); p.UV.append([(0, 0)] * 32)
+    if p.face_normals()[-1][1] < 0:
+        p.F[-1] = p.F[-1][::-1]
+    m.add(p.solid(.0035), head=1)
+    for q in [cord([p.V[32 * 4 + j % 32] for j in range(33)], .003, trim or mat)]:
+        m.add(q, head=1)
+    for j in range(0, 32, 4):
+        m.add(ball(p.V[32 * 3 + j] + [0, .012, 0], [.0045] * 3, trim or mat, n=4, m=6), head=1)
+
+
+def legion_helm(m, crest=True, high=1.0):
+    """Casque des légions orques : calotte nervurée, couvre-nuque, joues, cimier aux couleurs."""
+    c, rx, rz, top = head_axes(m)
+    k = m.k
+    prof = [(.018, 1.13), (.03, 1.16), (.036, 1.10), (.07, 1.07), (.10, .98), (.125, .80), (.14, .52), (.147, .15)]
+    R = lambda i, a: prof[i][1] / math.sqrt((math.sin(a) / (rx + .008)) ** 2 + (math.cos(a) / (rz + .010)) ** 2)
+    p = loft([(0, c[1] + y * k, c[2]) for y, _ in prof], Z, X, None, M=32, grow=0, mat="iron", angle=45, radius=lambda t, a: R(int(round(t * 7)), a))
+    p.F.append([7 * 32 + j for j in range(32)]); p.UV.append([(0, 0)] * 32)
+    if p.face_normals()[-1][1] < 0:
+        p.F[-1] = p.F[-1][::-1]
+    m.add(p.solid(.004), head=1)
+    # Visière, couvre-nuque en éventail, bandeau.
+    neck = loft([(0, c[1] + (.02 - .05 * t) * k, c[2]) for t in np.linspace(0, 1, 6)], Z, X, None, M=19, arc=(math.pi - 1.25, math.pi + 1.25), mat="iron",
+                radius=lambda t, a: R(1, a) + .055 * k * t ** 1.4, grow=0)
+    m.add(neck.solid(.004), head=1)
+    m.add(cord([(0, c[1] + .034 * k, c[2]) + R(1, a) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 41)], .006, "brass"), head=1)
+    for s in (1, -1):
+        ch = loft([(0, c[1] + (.02 - .115 * t) * k, c[2]) for t in np.linspace(0, 1, 8)], Z, X, None, M=9, arc=(s * 1.75, s * .80), mat="iron",
+                  radius=lambda t, a: R(1, a) + .012 - .010 * t, grow=0)
+        mid = s * 1.3
+        for i in range(8):
+            t = i / 7
+            for j in range(9):
+                v = ch.V[i * 9 + j]
+                zc = ch.V[i * 9 + 4][2]
+                v[2] = zc + (v[2] - zc) * (1 - .55 * max(0, t - .45) / .55)
+        if ch.face_normals()[20][0] * s < 0:
+            ch.F = [f[::-1] for f in ch.F]; ch.UV = [f[::-1] for f in ch.UV]
+        m.add(ch.solid(.003), head=1)
+        m.add(ball(ch.V[2 * 9 + 2], [.006] * 3, "brass", n=4, m=6), head=1)
+    if crest:
+        pts = [np.array([0, c[1] + .03 * k, c[2]]) + np.array([0, math.sin(a) * (top - c[1] + .012 - .02 * k), math.cos(a) * (rz + .018)]) for a in np.linspace(.55, math.pi - .15, 16)]
+        m.add(cord(pts, .010, "brass"), head=1)
+        V, F, UV = [], [], []
+        o = np.array([0, c[1] + .03 * k, c[2]])
+        for i, q in enumerate(pts):
+            d = norm(q - o)
+            hgt = .075 * high * k * (1 - abs(i / 15 - .45) ** 2.5 * 1.2)
+            for j, (x, h) in enumerate([(-.014, 0), (-.019, .55), (-.008, 1), (.008, 1), (.019, .55), (.014, 0)]):
+                V.append(q + d * hgt * h + [x * k, 0, 0])
+        for i in range(15):
+            for j in range(5):
+                F.append([i * 6 + j, i * 6 + j + 1, i * 6 + j + 7, i * 6 + j + 6]); UV.append([(i * .02, j * .02), (i * .02, j * .02 + .02), (i * .02 + .02, j * .02 + .02), (i * .02 + .02, j * .02)])
+        for i in (0, 15):
+            F.append([i * 6 + j for j in range(6)]); UV.append([(0, 0)] * 6)
+        q = Part(V, F, UV, "cloth", angle=50)
+        q.ao = np.array([[.55, .85, 1, 1, .85, .55][j % 6] * (1 if (j // 6) % 2 else .82) for j in range(len(V))])
+        m.add(q, head=1)
+
+
+def hood(m, mat="cloth", point=True, grow=.012):
+    """Capuche (ou camail de mailles) ouverte sur le visage, et son collet sur les épaules."""
+    b, k = m.b, m.k
+    c, rx, rz, top = head_axes(m)
+    y0, y1 = c[1] - .135 * k, top + grow
+    n, M = 18, 37
+    V, F, UV = [], [], []
+    for i, t in enumerate(np.linspace(0, 1, n)):
+        y = y0 + (y1 - y0) * math.sin(t * math.pi / 2) ** 1.0
+        d = (y - (c[1] - .030 * k)) / (.088 * k)
+        gap = .74 * math.sqrt(max(0, 1 - d * d)) if abs(d) < 1 else 0
+        up = max(0, (y - c[1] - .02 * k) / (y1 - c[1] - .02 * k))
+        f = math.sqrt(max(.0004, 1 - up ** 2.4)) * (1 + .10 * max(0, -(y - c[1]) / (.13 * k)) * 0)
+        for j in range(M):
+            a = gap + (2 * math.pi - 2 * gap) * j / (M - 1)
+            ex, ez = rx + grow + .006, rz + grow + .012
+            r = f / math.sqrt((math.sin(a) / ex) ** 2 + (math.cos(a) / ez) ** 2)
+            low = max(0, (c[1] - .05 * k - y) / (.085 * k))
+            r *= 1 - .16 * low * (1 + math.cos(a)) / 2 + .004 * math.sin(a * 9)
+            V.append((r * math.sin(a), y, c[2] + .006 + r * math.cos(a) - .020 * k * low * (1 - math.cos(a)) / 2))
+            UV.append((a * .11, y))
+    for i in range(n - 1):
+        for j in range(M - 1):
+            F.append([i * M + j, i * M + j + 1, (i + 1) * M + j + 1, (i + 1) * M + j])
+    p = Part(V, F, [[UV[q] for q in f] for f in F], mat, angle=80)
+    if p.face_normals()[6 * (M - 1) + 5][0] < 0:
+        p.F = [f[::-1] for f in p.F]; p.UV = [u[::-1] for u in p.UV]
+    rim = [p.V[i * M] for i in range(n) if V[i * M][0] > .004] + [p.V[i * M + M - 1] for i in range(n - 1, -1, -1) if V[i * M + M - 1][0] < -.004]
+    m.add(p.solid(.005), head=1)
+    if len(rim) > 3:
+        m.add(cord(rim + [rim[0]], .0055, mat), head=1)
+    if point:
+        m.add(ball((0, top - .035 * k, c[2] - rz - .012), np.array([.050, .052, .060]) * k, mat, n=7, m=12), head=1)
+    coif(m, mat, low=-.10 if point else -.085, grow=.030, high=-.062)
+
+
+def tusks(m):
+    b, k = m.b, m.k
+    eye = b.V[[c[0] for f in b.faces["helper-l-eye"] for c in f]].mean(0)
+    for s in (1, -1):
+        x = s * .025 * k
+        near = b.bvh.ray_cast(Vector((x, eye[1] - .074 * k, .6)), Vector((0, 0, -1)), 1.0)
+        o = np.array(near[0]) if near[0] is not None else np.array([x, eye[1] - .074 * k, eye[2] + .03])
+        pts = [o + np.array([s * .004 * math.sin(t * 2), .040 * k * t, .004 + .012 * math.sin(t * 2.4)]) for t in np.linspace(0, 1, 8)]
+        q = cord(pts, 1.0, "bone", sides=8)
+        for i, t in enumerate(np.linspace(0, 1, 8)):
+            q.V[i * 8:(i + 1) * 8] = pts[i] + (q.V[i * 8:(i + 1) * 8] - pts[i]) * (.0085 * k * (1 - t) ** .6 + .0008)
+        m.add(q, head=1)
+
+
+def bands(m, mat="iron", y0=None, n=5, grow=.022):
+    """Cuirasse à bandes des légions : cerclages qui se recouvrent, rigides et lisibles de loin."""
+    b, k = m.b, m.k
+    y0 = y0 or b.p("spine.001")[1] - .005
+    y1 = b.p("spine.003")[1] + .135 * k
+    src = m.torso[0]
+    h = (y1 - y0) / n
+    for i in range(n):
+        lo = y0 + h * i
+        c = [(0, y, b.p("spine.002")[2] + .01) for y in np.linspace(lo - .012, lo + h + .006, 5)]
+        p = loft(c, Z, X, src, M=48, grow=lambda t, a: grow + .009 * (1 - t) + .003 * math.sin(t * math.pi), mat=mat, soft=(2.5, 1))
+        y = lo + h / 2
+        order = ["spine.001", "spine.002", "spine.003"]
+        w = {"spine__001": max(0, 1 - i / 1.5), "spine__002": max(0, 1 - abs(i - 1.5) / 1.5), "spine__003": min(1, max(0, (i - 1.5) / 1.5))}
+        m.add(p.solid(.004), **w)
+        m.add(cord([p.V[48 * 0 + j % 48] for j in range(49)], .0028, mat), **w)
+        for a in (-2, 2):
+            m.add(ball(p.V[48 * 2 + a % 48] + [0, 0, .002], [.006] * 3, "brass", n=4, m=6), **w)
+    return y1
+
+
+def strips(m, y, length, count=18, mat="leather", grow=.03, tip="brass"):
+    """Lambrequins de cuir cloutés autour des hanches."""
+    b = m.b
+    zc = b.p("hips")[2]
+    ring = loft([(0, y, zc), (0, y - .001, zc)], Z, X, m.trunk[0], M=count * 2, grow=grow, soft=(2, 0)).V[:count * 2]
+    low = loft([(0, b.p("thigh.L")[1] - .02, zc), (0, b.p("thigh.L")[1] - .021, zc)], Z, X, m.trunk[0], M=count * 2, grow=grow + .012, soft=(2, 0)).V[:count * 2]
+    for i in range(count):
+        a, a2 = ring[2 * i], low[2 * i]
+        out = norm((a - [0, y, zc]) * [1, 0, 1])
+        side = np.cross(U, out)
+        w = .028 * m.k
+        V, F, UV = [], [], []
+        L = length * (1.12 if min(i, count - i) < 3 else 1)
+        for j, t in enumerate(np.linspace(0, 1, 7)):
+            d = L * t
+            r = a + (a2 - a) * [1, 0, 1] * min(1, d / max(.05, y - a2[1])) + out * (.02 * t ** 1.5)
+            for s_ in (-1, 0, 1):
+                V.append([*(r + side * s_ * w * (1 if t < .95 else .55) + out * (.004 if s_ == 0 else 0))] + np.array([0, -d, 0]))
+        for j in range(6):
+            for q in range(2):
+                F.append([j * 3 + q, j * 3 + q + 1, j * 3 + q + 4, j * 3 + q + 3]); UV.append([(q * .03, j * .03), (q * .03 + .03, j * .03), (q * .03 + .03, j * .03 + .03), (q * .03, j * .03 + .03)])
+        p = Part(V, F, UV, mat, angle=60)
+        if p.face_normals()[0] @ out < 0:
+            p.F = [f[::-1] for f in p.F]
+        W = np.zeros((len(V), len(rig.names)))
+        for q, v in enumerate(p.V):
+            t = np.clip((b.p("thigh.L")[1] + .08 - v[1]) / .30, 0, 1) * .85
+            lr = np.clip(.5 + v[0] / .16, 0, 1)
+            W[q, rig.index["DEF-hips"]] = 1 - t; W[q, rig.index["DEF-thigh.L"]] = t * lr; W[q, rig.index["DEF-thigh.R"]] = t * (1 - lr)
+        p.W = W
+        p.ao = np.tile([.8, 1, .8], 7)
+        pin = [ball(p.V[j * 3 + 1] + out * .003, [.0065 * m.k] * 3, tip, n=4, m=6) for j in (1, 3, 5)]
+        for j, q in zip((1, 3, 5), pin):
+            q.W = np.tile(W[j * 3 + 1], (len(q.V), 1))
+        m.parts += [p.solid(.004)] + pin
+
+
+def quiver(m, mat="leather"):
+    b = m.b
+    o = b.p("spine.003") + [-.06, .06, -.19 * m.k]
+    rot = align(U, np.array([-.35, 1, -.05]))
+    V = [(0, y, 0) for y in np.linspace(-.24, .20, 6)]
+    q = loft(V, X, Z, None, M=14, radius=lambda t, a: .045 + .016 * t, grow=0, mat=mat).moved(rot, o)
+    w = dict(spine__003=1)
+    m.add(q.solid(.004), **w)
+    for t in (-.2, .19):
+        m.add(cord([rot @ np.array([math.cos(a) * (.062 if t > 0 else .05), t, math.sin(a) * (.062 if t > 0 else .05)]) + o for a in np.linspace(0, 2 * math.pi, 17)], .005, "brass"), **w)
+    for i in range(9):
+        a = i * 2.4
+        c = np.array([math.cos(a) * .012 * math.sqrt(i), .21, math.sin(a) * .012 * math.sqrt(i)])
+        m.add(box(rot @ (c + [0, .03, 0]) + o, (.006, .16, .006), "wood", rot=rot), **w)
+        m.add(box(rot @ (c + [0, .09, 0]) + o, (.022, .055, .002), "embroidery", rot=rot @ quat_to_mat([0, math.sin(a / 2), 0, math.cos(a / 2)])), **w)
+
+
+def cape(m, mat="cloth"):
+    """Cape : tombe des épaules, évasée, plis verticaux."""
+    b, k = m.b, m.k
+    y0, y1 = b.p("neck")[1] - .045 * k, b.p("foot.L")[1] + .20
+    n, M_ = 16, 31
+    V, F, UV, W = [], [], [], []
+    src = m.torso[0]
+    for i, t in enumerate(np.linspace(0, 1, n)):
+        y = y0 + (y1 - y0) * t
+        half = (.17 + .16 * min(1, t * 1.6)) * k
+        for j, s in enumerate(np.linspace(-1, 1, M_)):
+            x = s * half
+            h = src.ray_cast(Vector((np.clip(x, -.16 * k, .16 * k), max(y, b.p("hips")[1]), -.8)), Vector((0, 0, 1)), .9)
+            back = h[0][2] if h[0] is not None else -.05
+            z = min(back, -.10 * k) - .050 - .20 * t + .10 * abs(s) ** 3 * (1 - t * .6) + .022 * t * math.sin(s * 13 + 1) + .008 * math.sin(s * 29)
+            V.append((x, y + .02 * abs(s) ** 2 * (1 - t), z))
+            w = np.zeros(len(rig.names))
+            q = np.clip((t - .12) / .4, 0, 1)
+            w[rig.index["DEF-spine.003"]] = 1 - q
+            w[rig.index["DEF-hips"]] = q * .5 + 1e-3
+            lr = .5 + s / 2
+            w[rig.index["DEF-thigh.L"]] = q * .5 * lr; w[rig.index["DEF-thigh.R"]] = q * .5 * (1 - lr)
+            W.append(w / w.sum())
+    for i in range(n - 1):
+        for j in range(M_ - 1):
+            F.append([i * M_ + j, i * M_ + j + 1, (i + 1) * M_ + j + 1, (i + 1) * M_ + j])
+            UV.append([(j * .022, -i * .08), (j * .022 + .022, -i * .08), (j * .022 + .022, -i * .08 - .08), (j * .022, -i * .08 - .08)])
+    p = Part(V, F, UV, mat, np.array(W), angle=80)
+    if p.face_normals()[100][2] > 0:
+        p.F = [f[::-1] for f in F]; p.UV = [u[::-1] for u in UV]
+    wave = np.array([math.sin(s * 13 + 1) for s in np.linspace(-1, 1, M_)])
+    p.ao = np.clip(.82 - .22 * np.repeat(np.linspace(0, 1, n), M_) * np.tile(wave, n), .45, 1)
+    m.parts.append(p)
+    for q in p.edge_trim(.005, "brass"):
+        m.parts.append(q)
+    for s in (1, -1):
+        m.add(ball((s * .145 * k, y0 + .005, b.p("neck")[2] + .085 * k), np.array([.022, .022, .010]) * k, "brass", n=6, m=12), spine__003=1)
+
+
+def sleeves(m, mat, t1=.98, grow=.014, fore=None):
+    for s in "LR":
+        p = m.sleeve(s, -.10, 1.05 if t1 > .9 else t1, lambda t, a: grow + .004 * math.sin(t * 24 + a * 2), mat, n=14, soft=(2, 1))
+        m.add(p.solid(.004), W=m.arm[s])
+        if fore:
+            q = m.sleeve(s, -.05, .90, lambda t, a: grow - .002 + .003 * math.sin(t * 30 + a), fore, n=12, src=("forearm", "hand"), soft=(2, 1))
+            m.add(q.solid(.004), W=m.arm[s])
+
+
+def trousers(m, mat, grow=.016, t1=1.05):
+    for s in "LR":
+        p = m.legging(s, "thigh", "shin", .0, 1.05, lambda t, a: grow + .004 * math.sin(t * 20 + a * 2), mat, n=14, soft=(2, 1))
+        m.add(p, W=m.leg[s])
+        q = m.legging(s, "shin", "foot", -.05, .75, lambda t, a: grow - .002 + .004 * math.sin(t * 22 + a * 3), mat, n=12, soft=(2, 1))
+        m.add(q, W=m.leg[s])
+
+
+def bracers(m, mat, trim, t0=.18, t1=.9, grow=.010):
+    for s in "LR":
+        v = m.sleeve(s, t0, t1, lambda t, a: grow + .004 * (1 - t), mat, src=("forearm", "hand"), M=22, soft=(2.5, 1.5))
+        m.add(v.solid(.003), **{f"forearm__{s}": 1})
+        for q in v.edge_trim(.004, trim):
+            m.add(q, **{f"forearm__{s}": 1})
+
+
+def greaves(m, mat, trim):
+    for s in "LR":
+        g = m.legging(s, "shin", "foot", .10, .90, lambda t, a: .018 + .006 * math.exp(-(a if a < math.pi else a - 2 * math.pi) ** 2 / .03), mat, n=14, M=26, soft=(1.6, 1.2))
+        m.add(g.solid(.003), **{f"shin__{s}": 1})
+        for q in g.edge_trim(.0042, trim):
+            m.add(q, **{f"shin__{s}": 1})
+
+
+# --- les personnages ---------------------------------------------------------
+
+def knight():
+    m = Maker("human"); b, k = m.b, m.k
+    hauberk(m)
+    waist = surcoat(m, second="cloth2", emblem="couronne")
+    m.skirt(waist - .05, b.p("shin.L")[1] + .10, .014, "mail", depth=.008, flare=.07, folds=5)
+    m.belt(waist - .012, .034)
+    coif(m, grow=.034)
+    great_helm(m)
+    cape(m)
+    hands(m, "leather_dark", .0035)
+    greaves(m, "steel", "brass")
+    bracers(m, "steel", "brass", .16, .80, .011)
+    for s in "LR":
+        m.pauldron(s); m.elbow(s); m.knee(s); m.boots(s, plates="steel")
+        cuff = m.sleeve(s, .72, 1.06, lambda t, a: .010 + .026 * (1 - t) ** 1.5, "steel", src=("forearm", "hand"), M=22, soft=(2.5, 1.5), n=9)
+        m.add(cuff.solid(.003), **{f"hand__{s}": 1})
+        for q in cuff.edge_trim(.0038, "brass"):
+            m.add(q, **{f"hand__{s}": 1})
+        h, f = b.p(f"hand.{s}"), b.p(f"f_middle.01.{s}")
+        for i in range(3):
+            c = h + (f - h) * (.38 + .27 * i)
+            lam = loft([c + (f - h) * d for d in (-.17, 0, .17)], U, Z, None, M=9, arc=(-.85, .85), radius=lambda t, a: .037 * k - .003 * t, grow=0, mat="steel")
+            lam.V[:, 1] -= .015 * k
+            m.add(lam.solid(.0025), **{f"hand__{s}": 1})
+        m.add(m.legging(s, "thigh", "shin", .05, 1.1, .010, "mail", n=14, soft=(2, 1)), W=m.leg[s])
+        cu = m.legging(s, "thigh", "shin", .42, .93, .019, "steel", n=9, arc=(-1.7, 1.7), M=21, soft=(2, 1.5))
+        m.add(cu.solid(.003), **{f"thigh__{s}": 1})
+    m.write("chevalier")
+
+
+def man_at_arms():
+    m = Maker("human"); b = m.b
+    hauberk(m, sleeve_to=.98)
+    waist = surcoat(m, low=b.p("shin.L")[1] + .12, trim=None, second="cloth2", emblem="couronne", grow=.026, flare=.08)
+    m.skirt(waist - .05, b.p("shin.L")[1] + .06, .013, "mail", depth=.008, flare=.06, folds=5)
+    m.belt(waist - .012, .033)
+    face(m, beard=.5); hood(m, "mail", point=False); kettle_hat(m)
+    for s in "LR":
+        m.add(m.sleeve(s, -.05, .9, .012, "mail", src=("forearm", "hand"), n=12, soft=(2, 1)).solid(.004), W=m.arm[s])
+        m.boots(s, tall=.35)
+    hands(m, "leather", .003)
+    trousers(m, "padding")
+    m.write("homme_armes")
+
+
+def crossbowman():
+    m = Maker("human"); b = m.b
+    waist = b.p("spine.001")[1] - .01
+    polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
+    sx = b.p("upper_arm.L")[0] + .01
+    quilt = lambda p, q: .024 + .006 * abs(math.sin(math.atan2(p[0], p[2]) * 11)) ** .6
+    g = shell(b, polys, "padding", quilt, [((0, waist - .03, 0), (0, 1, 0)), ((sx, 0, 0), (-1, 0, 0)), ((-sx, 0, 0), (1, 0, 0)), ((0, b.p("neck")[1] + .01, 0), (0, -1, 0))], level=2, smooth=14)
+    m.add(g)
+    m.skirt(waist, b.p("shin.L")[1] + .16, .026, "padding", depth=.007, folds=12, flare=.05)
+    sleeves(m, "padding", fore="padding", grow=.016)
+    m.belt(waist - .012, .032)
+    face(m, beard=.75); hood(m, "cloth", point=False); kettle_hat(m, "iron")
+    hands(m, "skin"); trousers(m, "cloth"); quiver(m)
+    bracers(m, "leather", "leather_dark", .3, .9, .016)
+    for s in "LR":
+        m.boots(s, "leather", tall=.5)
+    m.write("arbaletrier")
+
+
+def bandit(name, captain=False, archer=False):
+    m = Maker("human"); b = m.b
+    waist = b.p("spine.001")[1] - .01
+    if captain:
+        hauberk(m)
+    surcoat(m, "leather" if not archer else "padding", low=b.p("shin.L")[1] + .10, trim=None, grow=.026, shoulders=-.005, flare=.08)
+    sleeves(m, "mail" if captain else "padding", fore="padding", grow=.015)
+    m.belt(waist - .012, .034, "leather_dark")
+    face(m, beard=.38)
+    bracers(m, "leather_dark", "iron", .25, .92, .016)
+    trousers(m, "padding" if not archer else "leather_dark"); hands(m, "leather_dark", .003)
+    if captain:
+        cape(m); hood(m, "mail", point=False)
+        legion_helm_human(m)
+        for i, a in enumerate(np.linspace(-1.0, 1.0, 11)):
+            y = b.p("neck")[1] - .10 - .07 * math.cos(a * 1.4)
+            h = m.torso[0].ray_cast(Vector((.11 * math.sin(a), y, .6)), Vector((0, 0, -1)), 1.0)
+            if h[0] is not None:
+                m.add(ball(np.array(h[0]) + [0, 0, .045], (.017, .017, .004), "brass", n=5, m=12), spine__003=1)
+        for s in "LR":
+            m.pauldron(s, lames=3, mat="iron", trim="brass")
+        greaves(m, "iron", "brass")
+    else:
+        hood(m)
+        if archer:
+            quiver(m)
+        else:
+            m.pauldron("L", lames=3, mat="leather", trim="iron")
+    for s in "LR":
+        m.boots(s, tall=.86 if captain else .4)
+    m.write(name)
+
+
+def legion_helm_human(m):
+    """Casque conique à nasal, cerclé d'une couronne de pièces volées."""
+    c, rx, rz, top = head_axes(m)
+    rx, rz = rx + .012, rz + .014
+    k = m.k
+    prof = [(.022, 1.12), (.05, 1.10), (.085, .98), (.115, .78), (.145, .50), (.172, .20), (.182, .05)]
+    R = lambda i, a: prof[i][1] / math.sqrt((math.sin(a) / (rx + .008)) ** 2 + (math.cos(a) / (rz + .010)) ** 2)
+    p = loft([(0, c[1] + y * k, c[2]) for y, _ in prof], Z, X, None, M=32, grow=0, mat="iron", angle=45, radius=lambda t, a: R(int(round(t * 6)), a))
+    m.add(p.solid(.004), head=1)
+    m.add(cord([(0, c[1] + .026 * k, c[2]) + R(0, a) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 41)], .007, "brass"), head=1)
+    m.add(box((0, c[1] - .008, c[2] + R(0, 0) + .002), (.020, .075, .007), "iron"), head=1)
+    for a in np.linspace(0, 2 * math.pi, 15)[:-1]:
+        m.add(ball((0, c[1] + .055 * k, c[2]) + R(1, a) * np.array([math.sin(a), 0, math.cos(a)]), (.015, .015, .015), "brass", n=5, m=8), head=1)
+
+
+def orc(name, captain=False, light=False):
+    m = Maker("orc"); b, k = m.b, m.k
+    waist = b.p("spine.001")[1] - .01
+    face(m, "orc_skin", beard=1.0, brow=.45); tusks(m)
+    m.flesh(lambda n: n.startswith(("upper_arm", "forearm", "hand", "f_", "thumb", "shoulder", "thigh", "shin")) or (light and n.startswith("spine")), "orc_skin")
+    m.skirt(waist, b.p("shin.L")[1] + .09, .022, "cloth", flare=.07, folds=9, trim="brass" if captain else None)
+    strips(m, waist + .01, .27 * k, grow=.036)
+    if light:
+        polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
+        sx = b.p("upper_arm.L")[0] - .07
+        v = shell(b, polys, "leather", .016, [((0, waist - .03, 0), (0, 1, 0)), ((sx, 0, 0), (-1, 0, 0)), ((-sx, 0, 0), (1, 0, 0)), ((0, b.p("neck")[1] - .05, 0), (0, -1, 0))], smooth=14)
+        m.add(v.solid(.006))
+        for q in v.edge_trim(.006, "leather_dark"):
+            m.add(q)
+        m.pauldron("L", lames=3, mat="iron", trim="brass")
+        quiver(m, "leather_dark")
+        c, rx, rz, top = head_axes(m)
+        m.add(cord([(0, c[1] + .045, c[2]) + 1.05 / math.sqrt((math.sin(a) / rx) ** 2 + (math.cos(a) / rz) ** 2) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 41)], .011, "cloth"), head=1)
+        hair = ball((0, top - .002, c[2] - .01), np.array([.016, .055, .115]) * k, "hair", n=8, m=12)
+        m.add(hair, head=1)
+    else:
+        y1 = bands(m)
+        polys = b.region(lambda q: q.startswith(("spine", "shoulder", "neck")), ("helper-tights",))[1]
+        sx = b.p("upper_arm.L")[0] - .035
+        up = shell(b, polys, "iron", .026, [((0, y1 - .03, 0), (0, 1, 0)), ((sx, 0, 0), (-1, 0, 0)), ((-sx, 0, 0), (1, 0, 0)), ((0, b.p("neck")[1] - .035, 0), (0, -1, 0))], smooth=16)
+        m.add(up.solid(.004))
+        for q in up.edge_trim(.006, "brass"):
+            m.add(q)
+        for s in "LR":
+            m.pauldron(s, lames=5, mat="iron", trim="brass", r=.112, wide=1.15)
+        legion_helm(m, high=1.25 if captain else .7)
+        greaves(m, "iron", "brass")
+        if captain:
+            cape(m)
+    m.belt(waist + .012, .040, "leather_dark", h=.06)
+    bracers(m, "iron" if not light else "leather_dark", "brass", .15, .88, .012)
+    for s in "LR":
+        m.boots(s, "leather", tall=.5 if light else .86)
+    m.write(name)
+
+
+# --- armes et boucliers ---------------------------------------------------------
+
+def blade(profile, thick, mat, n=2):
+    """Lame : suite de (hauteur, bord avant z1, bord arrière z0), section en losange."""
+    V, F, UV = [], [], []
+    for y, z0, z1 in profile:
+        zm = (z0 + z1) / 2
+        for x, z in ((0, z0), (thick, zm - (z1 - z0) * .12), (thick, zm + (z1 - z0) * .12), (0, z1), (-thick, zm + (z1 - z0) * .12), (-thick, zm - (z1 - z0) * .12)):
+            V.append((x * min(1, (z1 - z0) / .03), y, z))
+    for i in range(len(profile) - 1):
+        for j in range(6):
+            k = (j + 1) % 6
+            F.append([i * 6 + j, i * 6 + k, (i + 1) * 6 + k, (i + 1) * 6 + j])
+            a, c = profile[i][0], profile[i + 1][0]
+            UV.append([(j * .02, a), (j * .02 + .02, a), (j * .02 + .02, c), (j * .02, c)])
+    p = Part(V, F, UV, mat, angle=12)
+    if p.face_normals()[1][0] < 0:
+        p.F = [f[::-1] for f in F]; p.UV = [f[::-1] for f in UV]
+    return p
+
+
+def grip(y0, y1, r, mat="leather_dark"):
+    return loft([(0, y, 0) for y in np.linspace(y0, y1, 25)], X, Z, None, M=12, grow=0, mat=mat, angle=80,
+                radius=lambda t, a: r * (1 + .10 * math.sin(t * math.pi)) * (1 + .09 * abs(math.sin(t * 38 + a / 2))) * (1 + .18 * abs(math.cos(a + math.pi / 2))))
+
+
+def bow_arc(r=.55, half=1.0, pull=.0):
+    return [np.array([0, r * math.sin(a), -r * (1 - math.cos(a)) * 1.1 + .02]) for a in np.linspace(-half, half, 17)]
+
+
+def weapons():
+    W = {}
+    W["epee"] = [blade([(.10, -.026, .026), (.5, -.022, .022), (.86, -.017, .017), (.96, -.009, .009), (1.0, -.001, .001)], .0045, "blade"),
+                 box((0, .09, 0), (.022, .022, .20), "brass", bevel=.3), ball((0, .09, .105), (.014, .016, .012), "brass", 6, 10), ball((0, .09, -.105), (.014, .016, .012), "brass", 6, 10),
+                 grip(-.07, .08, .0125), ball((0, -.095, 0), (.014, .027, .027), "brass", 8, 14)]
+    W["fendoir"] = [blade([(.09, -.020, .022), (.35, -.022, .032), (.55, -.022, .050), (.72, -.012, .062), (.80, .010, .052), (.84, .038, .042)], .0055, "blade_dark"),
+                    box((0, .08, .0), (.028, .024, .12), "iron", bevel=.3), grip(-.08, .07, .015), ball((0, -.10, 0), (.02, .024, .024), "iron", 6, 10)]
+    shaft = lambda a, c, r=.014: loft([(0, y, 0) for y in np.linspace(a, c, 8)], X, Z, None, M=10, radius=lambda t, q: r, grow=0, mat="wood")
+    W["hache"] = [shaft(-.14, .62), blade([(.44, .0, .05), (.47, .0, .10), (.52, .0, .135), (.56, .0, .145), (.60, .0, .135), (.64, .03, .115)], .010, "blade_dark"),
+                  ball((0, .54, 0), (.019, .075, .021), "iron", 6, 10), ball((0, -.14, 0), (.018, .016, .018), "iron", 5, 8)]
+    W["javelot"] = [shaft(-.62, .78, .0115), blade([(.76, -.008, .008), (.82, -.022, .022), (.90, -.016, .016), (1.0, -.001, .001)], .006, "blade_dark"), ball((0, .76, 0), (.016, .03, .016), "iron", 6, 8)]
+    lath = [np.array([x, .34 - .10 * (abs(x) / .33) ** 1.7, .0]) for x in np.linspace(-.33, .33, 17)]
+    W["arbalete"] = [box((0, .05, 0), (.045, .78, .05), "wood", bevel=.25), box((0, -.28, -.03), (.04, .16, .08), "wood", bevel=.3), cord(lath, .011, "blade_dark"),
+                     cord([lath[0], np.array([0, .12, .032]), lath[-1]], .0022, "bone"), box((0, .12, .03), (.03, .03, .02), "brass"), box((0, .02, -.05), (.012, .16, .012), "iron"),
+                     cord([np.array([-.03, .44, 0]), np.array([-.035, .50, 0]), np.array([0, .53, 0]), np.array([.035, .50, 0]), np.array([.03, .44, 0])], .005, "iron")]
+    arc = bow_arc()
+    W["arc"] = [cord(arc, .0105, "wood"), grip(-.05, .05, .015, "leather"), cord([arc[0], arc[-1]], .0018, "bone")]
+
+    def board(outline, n, bend, mat, mat2=None):
+        """Bouclier cintré : outline(y) = demi-largeur. Face avant +Z."""
+        ys = np.linspace(outline[0][0], outline[-1][0], n)
+        hw = np.interp(ys, [o[0] for o in outline], [o[1] for o in outline])
+        M_ = 15
+        V, F, UV = [], [], []
+        for y, h in zip(ys, hw):
+            for s in np.linspace(-1, 1, M_):
+                V.append((s * h, y, -bend * (s * h) ** 2 - .12 * (y) ** 2 * bend * .2))
+        for i in range(n - 1):
+            for j in range(M_ - 1):
+                F.append([i * M_ + j, i * M_ + j + 1, (i + 1) * M_ + j + 1, (i + 1) * M_ + j])
+                UV.append([(V[q][0], V[q][1]) for q in F[-1]])
+        p = Part(V, F, UV, mat, angle=70)
+        out = [p]
+        trim = p.edge_trim(.010, "iron")
+        back = Part(p.V - [0, 0, .012], [f[::-1] for f in F], [u[::-1] for u in UV], "wood", angle=70)
+        return out + trim + [back], p
+
+    def finish(parts, face_, emblem, size, cy=0.0, boss=None, second=None):
+        parts = list(parts)
+        parts.append(applique(None, [face_], emblem, (0, cy), size))
+        if second:
+            parts.append(halves(face_, second))
+        if boss:
+            parts.append(ball((0, cy, .0), (boss, boss, boss * .8), "iron", 8, 16))
+        # Énarmes : poignée et sangle au dos.
+        parts.append(cord([np.array([-.09, .0, -.02]), np.array([-.05, .0, -.055]), np.array([.05, .0, -.055]), np.array([.09, .0, -.02])], .009, "leather"))
+        return parts
+    pts, f = board([(-.52, .02), (-.40, .13), (-.2, .22), (.05, .275), (.28, .285), (.36, .27), (.40, .22)], 24, .9, "cloth")
+    W["ecu"] = finish(pts, f, "couronne", .19, .12, None, "cloth2")
+    pts, f = board([(-.50, .29), (-.47, .31), (.47, .31), (.50, .29)], 20, 1.5, "cloth")
+    W["pavois"] = finish(pts, f, "anneau", .23, .0, .065)
+    pts, f = board([(-.33 + .66 * t, .33 * math.sqrt(max(.01, 1 - (2 * t - 1) ** 2))) for t in np.linspace(.01, .99, 23)], 23, .5, "wood")
+    W["rondache"] = finish(pts, f, "piece", .20, .0, .06)
+    for name, parts in W.items():
+        for p in parts:
+            p.W = np.zeros((len(p.V), 1)) + 1
+        export_static(OUT + "../weapons/" + name + ".glb", parts)
+
+
+ALL = {"chevalier": knight, "homme_armes": man_at_arms, "arbaletrier": crossbowman, "centurion": lambda: orc("centurion", captain=True), "legionnaire": lambda: orc("legionnaire"),
+       "lanceur": lambda: orc("lanceur", light=True), "percepteur": lambda: bandit("percepteur", captain=True), "brigand": lambda: bandit("brigand"),
+       "braconnier": lambda: bandit("braconnier", archer=True), "armes": weapons}
+if __name__ == "__main__":
+    os.makedirs(OUT + "../weapons", exist_ok=True)
+    for n in sys.argv[1:] or ALL:
+        ALL[n]()
