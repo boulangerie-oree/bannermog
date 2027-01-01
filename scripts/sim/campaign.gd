@@ -11,6 +11,9 @@ var troop_xp: Dictionary = {"melee": 0, "ranged": 0}                 ## expérie
 var gold: int = 0
 var food: float = 0.0
 var day: float = 1.0
+var morale: float = 60.0            ## 0 à 100 : solde, vivres et victoires
+var renown: int = 0                 ## grandit à chaque victoire, attire plus d'hommes
+var prisoners: int = 0
 var bands: Array[Dictionary] = []   ## {id, at: Vector2, to: Vector2, beaten}
 var meet: int = -1                  ## bande rencontrée : voyage suspendu
 var away_from: int = -1             ## bande qu'on vient de fuir : pas de nouvelle rencontre tant qu'on reste près
@@ -55,7 +58,7 @@ func soldiers() -> int:
 
 ## Le commandement des joueurs fixe la taille de la troupe.
 func max_soldiers() -> int:
-	var total: int = int(rules["base_soldiers"])
+	var total: int = int(rules["base_soldiers"]) + renown / int(rules["renown_per_place"])
 	for player: String in party:
 		total += int(hero(player)["cmd"]) * int(rules["per_command"])
 	return mini(total, int(rules["max_soldiers"]))
@@ -129,9 +132,11 @@ func _pay() -> void:
 	else:
 		food = 0.0
 		missing = "Les vivres manquent"
-	if missing != "" and soldiers() > 0:
+	# Sans rien de particulier, le moral revient doucement vers la normale.
+	morale = clampf(morale + (-12.0 if missing != "" else signf(60.0 - morale) * 2.0), 0.0, 100.0)
+	if (missing != "" or morale < 25.0) and soldiers() > 0:
 		var gone: int = _lose(maxi(1, soldiers() / 10))
-		news = "%s : %d hommes s'en vont." % [missing, gone]
+		news = "%s : %d hommes s'en vont." % [missing if missing != "" else "Le moral est au plus bas", gone]
 
 
 ## Retire des hommes, les moins gradés d'abord.
@@ -171,6 +176,28 @@ func buy_food() -> void:
 	if can_buy_food():
 		gold -= int(rules["food"]["price"])
 		food += int(rules["food"]["count"])
+
+
+func ransom() -> void:
+	if _at_village() and prisoners > 0:
+		gold += prisoners * int(rules["prisoners"]["ransom"])
+		news = "%d prisonniers rendus contre rançon." % prisoners
+		prisoners = 0
+
+
+func can_enlist() -> bool:
+	return _at_village() and prisoners > 0 and soldiers() < max_soldiers()
+
+
+## Les prisonniers enrôlés rejoignent comme recrues ; les anciens apprécient peu.
+func enlist() -> void:
+	if not can_enlist():
+		return
+	var n: int = mini(prisoners, max_soldiers() - soldiers())
+	prisoners -= n
+	troops["melee"][0] += n
+	morale = maxf(0.0, morale - 5.0)
+	news = "%d prisonniers jurent fidélité à la bannière." % n
 
 
 ## Grade le plus bas qui peut monter (0 ou 1), ou -1.
@@ -284,7 +311,7 @@ func setups() -> Array:
 			for i in int(troops[kind][tier]):
 				tiers.append(tier)
 	var sheets: Array = party.map(func(player: String) -> Dictionary: return hero(player).duplicate())
-	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets},
+	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets, "morale": (morale - 60.0) * 0.4},
 		{"army": foe, "count": int(r["count"]), "boon": ["fer", "braise", "vigie"][meet % 3]}]
 
 
@@ -302,10 +329,15 @@ func settle(victory: bool, left: Dictionary) -> void:
 		bands[meet]["beaten"] = true
 		gold += int(r["gold"])
 		food += int(r["count"]) / 2
+		morale = minf(100.0, morale + 10.0)
+		renown += int(r["count"])
+		prisoners += maxi(2, int(r["count"]) / int(rules["prisoners"]["one_in"]))
 		won = r.get("boss", false)
 		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts dans vos rangs." % [r["name"], r["gold"], dead]
 	else:
 		gold /= 2
+		morale = maxf(0.0, morale - 20.0)
+		prisoners = 0
 		# Défaite : la troupe se replie au village de départ avec les rescapés.
 		pos = _point(rules["start"]["at"])
 		goal = pos
@@ -320,7 +352,7 @@ func settle(victory: bool, left: Dictionary) -> void:
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "bands": bands, "meet": meet, "away": away_from, "news": news, "won": won, "heroes": heroes, "party": party}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "bands": bands, "meet": meet, "away": away_from, "news": news, "won": won, "heroes": heroes, "party": party}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -332,6 +364,9 @@ func from_dict(d: Dictionary) -> void:
 	gold = d["gold"]
 	food = d["food"]
 	day = d["day"]
+	morale = d.get("morale", 60.0)
+	renown = d.get("renown", 0)
+	prisoners = d.get("prisoners", 0)
 	bands.assign(d["bands"])
 	meet = d["meet"]
 	away_from = d["away"]

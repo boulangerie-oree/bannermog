@@ -25,6 +25,7 @@ func _run(a: PackedStringArray) -> void:
 			c.goal = c.pos
 			c.meet = -1
 			c.gold = 400
+			c.prisoners = 4
 			c.troop_xp = {"melee": 40, "ranged": 40}
 			c.hero(main.net.my_name)["xp"] = 25
 		main.open_campaign(c)

@@ -287,6 +287,12 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 		"up_melee", "up_ranged":
 			campaign.upgrade(kind.trim_prefix("up_"))
 			campaign.save()
+		"ransom":
+			campaign.ransom()
+			campaign.save()
+		"enlist":
+			campaign.enlist()
+			campaign.save()
 		"vig", "end", "cmd":
 			campaign.spend(player, kind)
 			campaign.save()

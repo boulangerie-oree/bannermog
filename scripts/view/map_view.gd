@@ -51,7 +51,12 @@ func _ready() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
-	_add_buttons(row, ["fight", "flee", "melee", "ranged", "food", "up_melee", "up_ranged"])
+	_add_buttons(row, ["fight", "flee", "melee", "ranged", "food", "ransom", "enlist"])
+	var ranks := HBoxContainer.new()
+	ranks.alignment = BoxContainer.ALIGNMENT_CENTER
+	ranks.add_theme_constant_override("separation", 12)
+	box.add_child(ranks)
+	_add_buttons(ranks, ["up_melee", "up_ranged"])
 	_sheet = _text(18, UiStyle.PALE)
 	box.add_child(_sheet)
 	var mine := HBoxContainer.new()
@@ -95,7 +100,7 @@ func _refresh() -> void:
 		for tier in 3:
 			if int(c.troops[kind][tier]) > 0:
 				grades.append("%d × %s" % [int(c.troops[kind][tier]), c.rules["tiers"][kind][tier]])
-	_info.text = "Jour %d   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d (%s)   ·   solde %d par jour" % [int(c.day), c.gold, int(c.food), c.soldiers(), c.max_soldiers(), ", ".join(grades), ceili(c.soldiers() * float(c.rules["wage_per_soldier"]))]
+	_info.text = "Jour %d  ·  %d pièces  ·  vivres %d  ·  solde %d par jour  ·  moral %d  ·  renommée %d\n%d hommes sur %d : %s%s" % [int(c.day), c.gold, int(c.food), ceili(c.soldiers() * float(c.rules["wage_per_soldier"])), int(c.morale), c.renown, c.soldiers(), c.max_soldiers(), ", ".join(grades), "  ·  %d prisonniers" % c.prisoners if c.prisoners > 0 else ""]
 	var here: Dictionary = c.place_here()
 	var where: String = ""
 	if c.meet < 0 and not here.is_empty():
@@ -112,6 +117,9 @@ func _refresh() -> void:
 		_show("up_" + kind, c.meet < 0 and tier >= 0 and int(c.troop_xp[kind]) > 0, c.can_upgrade(kind),
 			"" if tier < 0 else "Promouvoir en %s (%d p., exp. %d/%d)" % [c.rules["tiers"][kind][tier + 1], up["price"], c.troop_xp[kind], int(up["xp"]) * mini(int(up["count"]), int(c.troops[kind][tier]))])
 	_show("food", village, c.can_buy_food(), "+%d vivres (%d p.)" % [c.rules["food"]["count"], c.rules["food"]["price"]])
+
+	_show("ransom", village and c.prisoners > 0, true, "Rançonner (%d p.)" % (c.prisoners * int(c.rules["prisoners"]["ransom"])))
+	_show("enlist", village and c.prisoners > 0, c.can_enlist(), "Enrôler les prisonniers")
 
 	var h: Dictionary = c.hero(me)
 	var points: int = c.free_points(me)
@@ -139,7 +147,7 @@ func _show(id: String, visible_: bool, enabled: bool, text: String) -> void:
 ## Échelle et décalage pour que toute la carte tienne à l'écran.
 func _fit() -> Transform2D:
 	var map := Vector2(campaign.rules["map"][0], campaign.rules["map"][1])
-	var room: Vector2 = size - Vector2(40, 255)
+	var room: Vector2 = size - Vector2(40, 320)
 	var k: float = minf(room.x / map.x, room.y / map.y)
 	return Transform2D(0.0, Vector2(k, k), 0.0, Vector2(20, 20) + (room - map * k) * 0.5)
 

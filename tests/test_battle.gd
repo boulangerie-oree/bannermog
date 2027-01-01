@@ -131,13 +131,20 @@ func _rules() -> void:
 	k.reward([12], ["two"], true)
 	check(k.level_of("Joueur") == 2 and k.free_points("Joueur") == 1 and k.hero("Joueur")["two"] == 12, "expérience et adresse du joueur")
 	var before_gold: int = k.gold
+	var spirits: float = k.morale
+	check(spirits < 60.0, "la faim pèse sur le moral")
 	k.settle(true, {"melee": [12, 0, 0], "ranged": [5, 0, 0]})
 	check(k.soldiers() == 17 and k.gold == before_gold + 60 and k.bands[0]["beaten"] and k.meet < 0, "victoire : pertes et butin")
+	check(k.prisoners == 2 and k.renown == 10 and k.morale > spirits, "prisonniers, renommée et moral après la victoire")
+	var coins: int = k.gold
+	k.pos = Vector2(225, 672)
+	k.ransom()
+	check(k.gold == coins + 16 and k.prisoners == 0, "rançon au village")
 	k.upgrade("melee")
 	check(k.troops["melee"] == [7, 5, 0], "promotion payée avec l'expérience")
 	k.spend("Joueur", "cmd")
 	k.spend("Joueur", "vig")
-	check(k.max_soldiers() == 36 and k.free_points("Joueur") == 0, "le commandement agrandit la troupe")
+	check(k.max_soldiers() == 38 and k.free_points("Joueur") == 0, "le commandement agrandit la troupe")
 	k.pos = Vector2(225, 672)
 	k.buy_gear("Joueur", "weapon")
 	check(k.hero("Joueur")["weapon"] == 1, "meilleure arme achetée au village")

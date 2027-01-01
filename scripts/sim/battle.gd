@@ -24,7 +24,7 @@ static func load_rules() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json"))
 
 
-## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int, ranged?: int, loadouts?: Array, tiers?: Array, heroes?: Array}.
+## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int, ranged?: int, loadouts?: Array, tiers?: Array, heroes?: Array, morale?: float}.
 func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> void:
 	rng.seed = seed_value
 	balance = Duel.load_balance()
@@ -76,6 +76,10 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	var sheets: Array = setup.get("heroes", [])
 	for n in mini(sheets.size(), t.heroes.size()):
 		units[t.heroes[n]].develop(sheets[n])
+	var spirit: float = float(setup.get("morale", 0.0))
+	if spirit != 0.0:
+		for n in range(units.size() - count, units.size()):
+			units[n].morale += spirit
 	var tiers: Array = setup.get("tiers", [])
 	for n in mini(tiers.size(), count):
 		units[units.size() - count + n].promote(int(tiers[n]))
