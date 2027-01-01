@@ -10,8 +10,9 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.22 en cours : drap de laine (`tools/build_cloth.py`), cheveux en mèches, peau adoucie, tabliers et collets coupés net (`Part.clip`)
 - [x] Marche au pas en formation (`ArmyView._cadence`) ; bandes invisibles sous les arbres (`Campaign.seen`)
 - [x] Bataille au gué (lieu `gue`, choisi près de la rivière)
-- [ ] Assaut du fort (porte à enfoncer, cour) : touche la simulation, donc le réseau
-- [ ] Sapins plus fournis
+- [x] Assaut du fort (`scripts/sim/fort.gd` : plan, hauteurs, chemins ; `Battle.hits_gate`, `SoldierAi._ram` ; équilibre : `tests/sim_siege.gd` ; vues : `OEIL=x,y,z,x,y,z`)
+- [x] Épicéas refaits entièrement (`tools/build_firs.py`)
+- [ ] Fort : bélier porté à quatre, archers aux créneaux plutôt que derrière les merlons, chênes et buissons refaits comme les épicéas
 - [x] Village : chien, enfants, conversation vue de près ; carte : lumière selon l'heure (`Campaign.light_hour`)
 - [ ] Village : aboiement du chien, pains et choux plus fins
 - [ ] Mesure : triangles et appels de dessin par scène (environ 5,5 M et 2200 en bataille), baisse si Paul est sous 60 images/s (F3)
