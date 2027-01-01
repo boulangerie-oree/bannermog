@@ -5,15 +5,16 @@ L'ordre compte : prendre la première ligne non cochée. Les retours de Paul pas
 Méthode : une image cible (docs/cible/village.png), une seule scène, défauts corrigés un par un, avant / après du même point de vue (`village,-1,0.5`), puis généraliser.
 Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, personnages modelés ici (Blender) ; libres de droits seulement pour photos de matières, végétation, ciels, sons, musiques. Pas de Meshy.
 - [x] v0.19 : place du village (maisons, objets, sol, lumière, habitants), champ de bataille, trois modèles par troupe, carte en relief, interface allégée
-- [ ] Menu d'accueil : décor et lumière au niveau du village
-- [ ] Cour du duel : murs en pierres modelées, lierre, sol humide, lumière du soir
-- [ ] Armures et visages de près : bords usés, plis, sang et boue ; orcs en trois modèles
+- [x] v0.20 : menu sur la place, cour du duel en ruines, six villages (trois plans, `scripts/view/village_plans.gd`), poules et moutons (`tools/build_animals.py`), batailles en forêt, landes ou champs à quatre heures (`Battlefield.build(radius, site)`), usure, boue et sang (`Mats.WORN_CODE`), visages variés (`BODIES`), nuages et oiseaux sur la carte
+- [ ] Sons d'ambiance : pluie, basse-cour, forge, ruisseau, vent des landes (CC0)
+- [ ] Pluie : éclaboussures au sol, gouttes sur les flaques, armures luisantes
 - [ ] Poses de combat : gardes différentes d'un soldat à l'autre, marche au pas, chutes variées
-- [ ] Village : un plan et une lumière différents selon le village ; poules, chien, fumée du foyer, drapeaux
-- [ ] Bataille : heure et temps variables (matin brumeux, pluie, soir), lieu selon la carte (forêt, gué, champs, fort)
-- [ ] Carte : brigands cachés dans les bois, nuages et leurs ombres, oiseaux, fumées des villages
-- [ ] Interface du village et du menu : mêmes bandeaux légers que la carte
-- [ ] Mesure : triangles et appels de dessin par scène, baisse des ombres si Paul est sous 60 images/s (F3)
+- [ ] Bataille au gué et assaut du fort du Percepteur (vrai fort à l'échelle, porte, cour)
+- [ ] Arbres : silhouettes lointaines moins découpées, sapins plus fournis ; houppiers qui bougent au vent
+- [ ] Village : chien, enfants, drapeaux, intérieur éclairé le soir ; dialogue avec portrait
+- [ ] Carte : lumière selon l'heure, brigands cachés dans les bois
+- [ ] Fumées : plus douces, sans disque visible au-dessus des toits
+- [ ] Mesure : triangles et appels de dessin par scène (environ 5,5 M et 2200 en bataille), baisse si Paul est sous 60 images/s (F3)
 
 ## Étape 1 : duel (fait, v0.4)
 - [x] Règles, IA, entraînement à la parade, sons, menu, export Windows

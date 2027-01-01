@@ -119,6 +119,7 @@ func _exit_tree() -> void:
 
 func _build_ui() -> void:
 	_ui = Control.new()
+	_ui.theme = UiStyle.theme
 	_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.ui.add_child(_ui)
