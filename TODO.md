@@ -39,7 +39,8 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 - [x] v0.12 : la troupe devient vétérane, les recrues diluent
 - [x] v0.16 : villages à pied (recruteur, marchande, forgeron)
 - [x] v0.17 : quêtes des villages (bande à vaincre, vivres, prisonniers)
-- [ ] Carte plus riche (3D ou illustrée), plus de lieux et de rencontres
+- [x] v0.18 : sept lieux, carte illustrée, bandes qui se reforment
+- [ ] Rencontres sur la route (marchands, déserteurs)
 
 ## Plus tard
 - Autres régions ; Marée Blême et dragons

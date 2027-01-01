@@ -9,6 +9,7 @@ var campaign: Campaign
 var shared: bool = false
 var me: String = "Joueur"            ## nom du joueur de cet ordinateur
 var _sheet: Label
+var _soft: GradientTexture2D           ## tache douce pour le relief
 var _scenery: Array[Vector3] = []    ## x, y, sorte (0 sapin, 1 feuillu, 2 colline)
 var _info: Label
 var _news: Label
@@ -21,6 +22,12 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UiStyle.theme
 	_font = UiStyle.body
+	_soft = GradientTexture2D.new()
+	_soft.gradient = Gradient.new()
+	_soft.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	_soft.fill = GradientTexture2D.FILL_RADIAL
+	_soft.fill_from = Vector2(0.5, 0.5)
+	_soft.fill_to = Vector2(1.0, 0.5)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31
 	var size_: Vector2 = Vector2(campaign.rules["map"][0], campaign.rules["map"][1])
@@ -174,13 +181,27 @@ func _draw() -> void:
 	# Parchemin, rivière, chemins.
 	draw_rect(Rect2(Vector2.ZERO, map), Color("cdbd94"))
 	draw_rect(Rect2(Vector2.ZERO, map), Color("5a4a30"), false, 5.0)
+	# Relief et sous-bois : de grandes taches douces sous le dessin, puis une rose des vents.
+	var shade := RandomNumberGenerator.new()
+	shade.seed = 9
+	for i in 46:
+		var at := Vector2(shade.randf() * map.x, shade.randf() * map.y)
+		var r: float = shade.randf_range(40.0, 120.0)
+		var tone: Color = [Color(0.36, 0.44, 0.24, 0.07), Color(0.55, 0.40, 0.20, 0.07), Color(1.0, 0.95, 0.75, 0.10)][i % 3]
+		draw_texture_rect(_soft, Rect2(at.clamp(Vector2(r, r), map - Vector2(r, r)) - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(tone, tone.a * 2.6))
+	var rose := Vector2(map.x - 90.0, map.y - 90.0)
+	for i in 8:
+		var way := Vector2.from_angle(TAU * i / 8.0)
+		var tip: float = 56.0 if i % 2 == 0 else 30.0
+		draw_colored_polygon(PackedVector2Array([rose + way * tip, rose + way.orthogonal() * 8.0, rose - way.orthogonal() * 8.0]), Color("6a5432") if i % 2 == 0 else Color("8a744c"))
+	_label(rose + Vector2(0, -60), "N", 22, Color("2a2014"))
 	var water := PackedVector2Array()
 	for i in 81:
 		var x: float = map.x * i / 80.0
 		water.append(Vector2(x, _river(x)))
 	draw_polyline(water, Color("6d8a93"), 16.0, true)
 	var places: Array = c.rules["places"]
-	for pair: Array in [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 3]]:
+	for pair: Array in c.rules["roads"]:
 		var a := Vector2(places[pair[0]]["at"][0], places[pair[0]]["at"][1])
 		var b := Vector2(places[pair[1]]["at"][0], places[pair[1]]["at"][1])
 		draw_dashed_line(a, b, Color("8a744c"), 4.0, 14.0)

@@ -41,7 +41,7 @@ func _init(army_id: String = "valbrume", seed_value: int = 1) -> void:
 	food = s["food"]
 	for i in rules["bands"].size():
 		var at: Vector2 = _point(rules["bands"][i]["at"])
-		bands.append({"id": i, "at": at, "to": at, "beaten": false})
+		bands.append({"id": i, "at": at, "to": at, "beaten": false, "back": 0.0})
 	news = "Le Percepteur rançonne la vallée. Rassemble des hommes, puis prends son fort."
 
 
@@ -100,9 +100,10 @@ func step(dt: float) -> void:
 	if away_from >= 0 and pos.distance_to(bands[away_from]["at"]) > 70.0:
 		away_from = -1
 	for b in bands:
-		if b["beaten"]:
-			continue
 		var r: Dictionary = band_rules(b["id"])
+		if b["beaten"]:
+			_come_back(b, r)
+			continue
 		var home: Vector2 = _point(r["at"])
 		var roam: float = r["roam"]
 		if roam > 0.0:
@@ -117,6 +118,19 @@ func step(dt: float) -> void:
 			goal = pos
 			news = "%s : %d hommes vous barrent la route." % [r["name"], r["count"] + 1]
 			return
+
+
+## Une bande vaincue se reforme loin de la troupe, sauf la garde du fort
+## et celle qu'une quête en cours demande de vaincre.
+func _come_back(b: Dictionary, r: Dictionary) -> void:
+	if r.get("boss", false) or day < float(b.get("back", 0.0)) or pos.distance_to(_point(r["at"])) < 220.0:
+		return
+	if quest >= 0 and rules["quests"][quest]["kind"] == "band" and int(rules["quests"][quest]["target"]) == b["id"]:
+		return
+	b["beaten"] = false
+	b["at"] = _point(r["at"])
+	b["to"] = b["at"]
+	news = "%s : on les signale de nouveau." % r["name"]
 
 
 ## Chaque jour : la solde puis les vivres. Les impayés et les affamés s'en vont.
@@ -402,6 +416,7 @@ func settle(victory: bool, left: Dictionary) -> void:
 	var dead: int = before - soldiers()
 	if victory:
 		bands[meet]["beaten"] = true
+		bands[meet]["back"] = day + float(rules["band_back_days"])
 		gold += int(r["gold"])
 		food += int(r["count"]) / 2
 		morale = minf(100.0, morale + 10.0)

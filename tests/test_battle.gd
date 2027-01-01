@@ -142,6 +142,17 @@ func _rules() -> void:
 	check(k.gold == coins + 16 and k.prisoners == 0, "rançon au village")
 	k.upgrade("melee")
 	check(k.troops["melee"] == [7, 5, 0], "promotion payée avec l'expérience")
+	var beaten: Dictionary = k.bands[0]
+	k.day = float(beaten["back"]) + 1.0
+	k.pos = Vector2(1400, 200)
+	k.quest = 0
+	k._come_back(beaten, k.band_rules(0))
+	check(beaten["beaten"], "la bande visée par une quête ne revient pas")
+	k.quest = -1
+	k._come_back(beaten, k.band_rules(0))
+	check(not beaten["beaten"], "une bande vaincue revient après quelques jours")
+	beaten["beaten"] = true
+	k.pos = Vector2(225, 672)
 	k.meet = -1
 	check(k.quest_here() == 0 and k.can_take_quest(), "une quête au village")
 	k.take_quest()
