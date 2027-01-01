@@ -15,8 +15,8 @@ func feed(text: String, color: Color) -> void:
 		_feed.pop_front()
 
 
-func _text(at: Vector2, text: String, px: int, color: Color, align: float = 0.0) -> void:
-	var font: Font = ThemeDB.fallback_font
+func _text(at: Vector2, text: String, px: int, color: Color, align: float = 0.0, engraved: bool = false) -> void:
+	var font: Font = UiStyle.title if engraved else ThemeDB.fallback_font
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var p: Vector2 = at - Vector2(w * align, 0)
 	draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(5, px / 4), Color(0, 0, 0, 0.8))
@@ -37,7 +37,7 @@ func _draw() -> void:
 	var w: float = size.x
 	var h: float = size.y
 	if _hurt > 0.0:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.7, 0.05, 0.05, _hurt * 0.6), false, 60.0)
+		UiStyle.wound(self, _hurt * 1.2)
 	_armies(b, w)
 	_markers(b, mine)
 	if mine.alive():
@@ -61,7 +61,7 @@ func _draw() -> void:
 	if not result.is_empty():
 		_result(w, h)
 	elif message_time > 0.0:
-		_text(Vector2(w * 0.5, h * 0.3), message, 42, Color("ffe9b0"), 0.5)
+		_text(Vector2(w * 0.5, h * 0.25), message, 36, UiStyle.PALE, 0.5, true)
 
 
 func _armies(b: Battle, w: float) -> void:
@@ -71,12 +71,12 @@ func _armies(b: Battle, w: float) -> void:
 		var width: float = 330.0
 		var x: float = w * 0.5 + (14.0 if i else -14.0 - width)
 		var alive: int = b.active_count(i)
-		draw_rect(Rect2(x - 3, 27, width + 6, 34), Color(0, 0, 0, 0.55))
+		UiStyle.frame(self, Rect2(x - 5, 26, width + 10, 37))
 		var fill: float = width * alive / float(t.start_count)
 		draw_rect(Rect2(x + (width - fill if i == 0 else 0.0), 30, fill, 18), t.color.lightened(0.15))
 		var morale: float = width * b.average_morale(i) / 100.0
 		draw_rect(Rect2(x + (width - morale if i == 0 else 0.0), 51, morale, 7), Color("e0b94a"))
-		_text(Vector2(w * 0.5 + side * (width + 14), 22), t.name, 17, INK, 1.0 if i else 0.0)
+		_text(Vector2(w * 0.5 + side * (width + 14), 19), t.name, 17, UiStyle.PALE, 1.0 if i else 0.0, true)
 		_text(Vector2(w * 0.5 + side * 24, 46), str(alive), 18, Color.WHITE, 0.0 if i else 1.0)
 		var state: String = ["porté", "planté  %d %%" % ceili(t.banner_health), "à terre"][t.banner]
 		_text(Vector2(w * 0.5 + side * (width + 14), 82), "Étendard %s" % state, 15, [INK, Color("9fe8ff"), Color("ff7a66")][t.banner], 1.0 if i else 0.0)
@@ -89,6 +89,7 @@ func _orders(t: Team, h: float) -> void:
 		lines.append(g[0])
 	var x: float = 40.0
 	var y: float = h - 250.0
+	UiStyle.frame(self, Rect2(x - 12, y - 24, 400, 122), 0.5)
 	_text(Vector2(x, y), "[5] %s" % lines[game.group_choice], 20, Color("ffe9b0"))
 	var order: int = t.orders[BattleGame.GROUPS[game.group_choice][1][0]]
 	var names: Array[String] = ["[1] Suivre", "[2] Tenir", "[3] Charger"]
@@ -143,8 +144,8 @@ func _threats(b: Battle, mine: Unit) -> void:
 
 
 func _result(w: float, h: float) -> void:
-	draw_rect(Rect2(w * 0.5 - 330, h * 0.24, 660, 270), Color(0.06, 0.08, 0.14, 0.88))
-	_text(Vector2(w * 0.5, h * 0.24 + 76), "VICTOIRE" if result["won"] else "DÉFAITE", 62, Color("ffe9b0") if result["won"] else Color("ff7a66"), 0.5)
+	draw_style_box(UiStyle.panel(), Rect2(w * 0.5 - 330, h * 0.24, 660, 270))
+	_text(Vector2(w * 0.5, h * 0.24 + 76), "VICTOIRE" if result["won"] else "DÉFAITE", 58, UiStyle.PALE if result["won"] else Color("ff7a66"), 0.5, true)
 	_text(Vector2(w * 0.5, h * 0.24 + 130), "Ennemis abattus de ta main : %d" % result["kills"], 22, INK, 0.5)
 	_text(Vector2(w * 0.5, h * 0.24 + 164), "Pertes : %d sur %d   ·   Durée : %d min %02d s" % [result["lost"], result["total"], int(result["time"]) / 60, int(result["time"]) % 60], 22, INK, 0.5)
 	_text(Vector2(w * 0.5, h * 0.24 + 222), "R : nouvelle bataille   ·   Échap puis M : menu", 20, Color("9fb4d8"), 0.5)

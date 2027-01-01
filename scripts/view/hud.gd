@@ -36,7 +36,7 @@ func _draw() -> void:
 	var w: float = size.x
 	var h: float = size.y
 	if _hurt > 0.0:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.7, 0.05, 0.05, _hurt * 0.6), false, 60.0)
+		UiStyle.wound(self, _hurt * 1.2)
 	var mine: Fighter = duel.fighters[me]
 	var foe: Fighter = duel.fighters[1 - me]
 	_bars(Vector2(40, h - 86), 420.0, mine, font)
@@ -64,26 +64,31 @@ func _draw() -> void:
 		draw_string_outline(font, Vector2((w - tw) * 0.5, 110), training_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 8, Color(0, 0, 0, 0.8))
 		draw_string(font, Vector2((w - tw) * 0.5, 110), training_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("9fe8ff"))
 	if message_time > 0.0:
-		var ts: Vector2 = font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 44)
-		var pos := Vector2((w - ts.x) * 0.5, h * 0.3)
-		draw_string_outline(font, pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, 10, Color(0, 0, 0, 0.8))
-		draw_string(font, pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color("ffe9b0"))
+		var ts: Vector2 = UiStyle.title.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
+		var pos := Vector2((w - ts.x) * 0.5, h * 0.24)
+		draw_string_outline(UiStyle.title, pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 8, Color(0, 0, 0, 0.8))
+		draw_string(UiStyle.title, pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, UiStyle.PALE)
 	var help: String = "ZQSD bouger · Maj courir · Espace esquiver · Clic gauche frapper · Clic droit parer · Souris : direction · Tab caméra libre · Échap pause"
 	var hs: Vector2 = font.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
 	draw_string(font, Vector2(w - hs.x - 24, h - 14), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.7))
 
 
+## Chevron fin, cerné de sombre : lisible sans masquer le combat.
 func _arrow(center: Vector2, d: int, distance: float, color: Color, s: float) -> void:
 	var out: Vector2 = ARROWS[d]
 	var side: Vector2 = out.orthogonal()
-	var tip: Vector2 = center + out * (distance + s)
-	var base: Vector2 = center + out * (distance - s * 0.4)
-	draw_colored_polygon(PackedVector2Array([tip, base + side * s, base - side * s]), color)
+	var tip: Vector2 = center + out * (distance + s * 0.7)
+	var base: Vector2 = center + out * (distance - s * 0.3)
+	var line := PackedVector2Array([base + side * s, tip, base - side * s])
+	draw_polyline(line, Color(0, 0, 0, color.a * 0.55), s * 0.55 + 2.0, true)
+	draw_polyline(line, color, s * 0.38, true)
 
 
 func _bars(at: Vector2, width: float, f: Fighter, font: Font) -> void:
 	draw_string_outline(font, at + Vector2(0, -8), f.stats["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0, 0, 0, 0.8))
 	draw_string(font, at + Vector2(0, -8), f.stats["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("f0ead8"))
-	draw_rect(Rect2(at - Vector2(3, 3), Vector2(width + 6, 36)), Color(0, 0, 0, 0.55))
-	draw_rect(Rect2(at, Vector2(width * f.health / float(f.stats["health"]), 20)), Color("c8453c"))
-	draw_rect(Rect2(at + Vector2(0, 23), Vector2(width * f.stamina / float(f.stats["stamina"]), 7)), Color("e0b94a"))
+	UiStyle.frame(self, Rect2(at - Vector2(5, 5), Vector2(width + 10, 35)))
+	var health: float = width * f.health / float(f.stats["health"])
+	draw_rect(Rect2(at, Vector2(health, 16)), Color("8f2620"))
+	draw_rect(Rect2(at, Vector2(health, 6)), Color("b23a30"))
+	draw_rect(Rect2(at + Vector2(0, 20), Vector2(width * f.stamina / float(f.stats["stamina"]), 5)), Color(UiStyle.GOLD, 0.95))

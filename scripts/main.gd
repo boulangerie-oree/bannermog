@@ -37,6 +37,7 @@ var army_size: int = 20
 var boon: String = "fer"
 var army_color: String = ""
 var quality: Quality
+var showcase: Showcase
 
 
 func _ready() -> void:
@@ -57,6 +58,7 @@ func _ready() -> void:
 	add_child(sfx)
 	player = PlayerInput.new()
 	add_child(player)
+	UiStyle.setup(get_window())
 	ui = CanvasLayer.new()
 	add_child(ui)
 	hud = Hud.new()
@@ -67,7 +69,7 @@ func _ready() -> void:
 	ui.add_child(hud)
 	pause_label = Label.new()
 	pause_label.text = "PAUSE\n\nÉchap : reprendre\nR : recommencer\nM : menu\nF11 : plein écran\nF3 : images par seconde"
-	pause_label.add_theme_font_size_override("font_size", 34)
+	pause_label.add_theme_font_size_override("font_size", 30)
 	pause_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	pause_label.add_theme_constant_override("outline_size", 10)
 	pause_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -85,6 +87,10 @@ func _ready() -> void:
 	_load_settings()
 	quality.refresh()
 	_build_menu()
+	showcase = Showcase.new()
+	world.add_child(showcase)
+	showcase.build()
+	_frame_menu()
 	wind = sfx.ambience()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--battle-view"):
@@ -92,24 +98,27 @@ func _ready() -> void:
 
 
 func _build_menu() -> void:
-	menu = CenterContainer.new()
+	menu = MarginContainer.new()
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu.theme = UiStyle.theme
+	for side: String in ["margin_left", "margin_top", "margin_bottom"]:
+		menu.add_theme_constant_override(side, 28)
 	ui.add_child(menu)
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.1, 0.17, 0.9)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(30)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	menu.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 8)
+	box.custom_minimum_size.x = 520
 	panel.add_child(box)
-	box.add_child(_label("BANNERMOG", 56, Color("ffe9b0")))
-	box.add_child(_label("Batailles sous la lune brisée", 20, Color("9fb4d8")))
+	var name_ := _label("BANNERMOG", 60, UiStyle.PALE)
+	name_.add_theme_font_override("font", UiStyle.title)
+	box.add_child(name_)
+	box.add_child(_label("Batailles sous la lune brisée", 22, UiStyle.GOLD))
 	var tabs := TabContainer.new()
 	tabs.tab_alignment = TabBar.ALIGNMENT_CENTER
-	tabs.add_theme_font_size_override("font_size", 20)
+	tabs.add_theme_font_size_override("font_size", 22)
 	box.add_child(tabs)
 	tabs.add_child(_battle_tab())
 	tabs.add_child(_duel_tab())
@@ -136,7 +145,7 @@ func _build_menu() -> void:
 func _tab(title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.name = title
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 5)
 	return box
 
 
@@ -188,6 +197,8 @@ func _duel_tab() -> VBoxContainer:
 
 ## Lance une bataille. La difficulté change le nombre d'ennemis.
 func start_battle(demo: bool = false, seed_value: int = 0) -> void:
+	showcase.visible = false
+	camera.fov = 68.0
 	_close_battle()
 	_playing = false
 	hud.duel = null
@@ -290,6 +301,8 @@ func _save_settings() -> void:
 
 
 func start_duel() -> void:
+	showcase.visible = false
+	camera.fov = 68.0
 	_close_battle()
 	for v in views:
 		v.queue_free()
@@ -321,10 +334,24 @@ func start_duel() -> void:
 	_set_paused(false)
 
 
+## Caméra de l'écran d'accueil : la troupe à droite du panneau.
+func _frame_menu() -> void:
+	showcase.visible = true
+	camera.fov = 45.0
+	camera.position = Vector3(-1.55, 1.45, 5.4)
+	camera.look_at(Vector3(-1.55, 1.3, 0))
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+
+
 func show_menu() -> void:
 	_playing = false
 	_close_battle()
 	menu.visible = true
+	for v in views:
+		v.queue_free()
+	views.clear()
+	_frame_menu()
 	hud.duel = null
 	get_tree().paused = false
 	pause_label.visible = false
@@ -490,9 +517,10 @@ func _burst(at: Vector3, color: Color, amount: int) -> void:
 func _damage_number(at: Vector3, value: int, on_me: bool) -> void:
 	var l := Label3D.new()
 	l.text = str(value)
-	l.font_size = 52
-	l.outline_size = 18
-	l.pixel_size = 0.005
+	l.font = UiStyle.title
+	l.font_size = 40
+	l.outline_size = 12
+	l.pixel_size = 0.0045
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.modulate = Color("ff6a55") if on_me else Color("ffe9b0")
