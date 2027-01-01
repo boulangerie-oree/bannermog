@@ -8,6 +8,14 @@
 	"upgrade": {"count": 5, "xp": 4, "price": 40},
 	"gear": {"weapon": [0, 90, 220], "armor": [0, 110, 260]},
 	"base_soldiers": 30, "per_command": 6, "renown_per_place": 4,
+	"quests": [
+		{"village": "Orée", "kind": "band", "target": 0, "text": "Les Maraudeurs volent notre grain. Débarrassez-nous d'eux.", "gold": 60, "renown": 6},
+		{"village": "Orée", "kind": "food", "amount": 20, "text": "L'hiver sera long. Laissez-nous vingt parts de vos vivres.", "gold": 45, "renown": 8},
+		{"village": "Pont-aux-Saules", "kind": "band", "target": 1, "text": "Plus personne n'ose passer le pont : les Coupe-jarrets guettent.", "gold": 90, "renown": 8},
+		{"village": "Haute-Borne", "kind": "band", "target": 3, "text": "Les orcs du Fer-Serment patrouillent jusque dans nos champs.", "gold": 150, "renown": 14},
+		{"village": "Clairval", "kind": "band", "target": 2, "text": "Les Écorcheurs ont brûlé deux fermes. Faites-les payer.", "gold": 130, "renown": 12},
+		{"village": "Clairval", "kind": "prisoners", "amount": 3, "text": "Livrez-nous trois prisonniers : il faut relever les murs.", "gold": 50, "renown": 6}
+	],
 	"prisoners": {"one_in": 5, "ransom": 8},
 	"wage_per_soldier": 0.6,
 	"max_soldiers": 90,

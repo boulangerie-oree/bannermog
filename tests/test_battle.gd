@@ -142,6 +142,15 @@ func _rules() -> void:
 	check(k.gold == coins + 16 and k.prisoners == 0, "rançon au village")
 	k.upgrade("melee")
 	check(k.troops["melee"] == [7, 5, 0], "promotion payée avec l'expérience")
+	k.meet = -1
+	check(k.quest_here() == 0 and k.can_take_quest(), "une quête au village")
+	k.take_quest()
+	check(k.quest == 0 and k.quest_line() != "" and k.can_finish_quest(), "Maraudeurs déjà vaincus : quête à rendre")
+	var wealth: int = k.gold
+	var fame: int = k.renown
+	k.finish_quest()
+	check(k.gold == wealth + 60 and k.renown == fame + 6 and k.quest < 0 and k.quest_here() == 1, "récompense puis quête suivante")
+	k.renown = fame
 	k.spend("Joueur", "cmd")
 	k.spend("Joueur", "vig")
 	check(k.max_soldiers() == 38 and k.free_points("Joueur") == 0, "le commandement agrandit la troupe")

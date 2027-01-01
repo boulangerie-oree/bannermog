@@ -14,6 +14,8 @@ var day: float = 1.0
 var morale: float = 60.0            ## 0 à 100 : solde, vivres et victoires
 var renown: int = 0                 ## grandit à chaque victoire, attire plus d'hommes
 var prisoners: int = 0
+var quest: int = -1                 ## quête en cours (indice dans les règles), -1 sinon
+var quests_done: Array = []
 var bands: Array[Dictionary] = []   ## {id, at: Vector2, to: Vector2, beaten}
 var meet: int = -1                  ## bande rencontrée : voyage suspendu
 var away_from: int = -1             ## bande qu'on vient de fuir : pas de nouvelle rencontre tant qu'on reste près
@@ -200,6 +202,79 @@ func enlist() -> void:
 	news = "%d prisonniers jurent fidélité à la bannière." % n
 
 
+# --- Quêtes -------------------------------------------------------------------
+
+## Quête que propose le village où l'on se trouve, ou -1.
+func quest_here() -> int:
+	if not _at_village():
+		return -1
+	var all: Array = rules["quests"]
+	for i in all.size():
+		if all[i]["village"] == place_here()["name"] and not i in quests_done:
+			return i
+	return -1
+
+
+func can_take_quest() -> bool:
+	return quest < 0 and quest_here() >= 0
+
+
+func take_quest() -> void:
+	if can_take_quest():
+		quest = quest_here()
+		news = "Parole donnée à %s." % rules["quests"][quest]["village"]
+
+
+## La quête en cours peut être rendue ici et maintenant.
+func can_finish_quest() -> bool:
+	if quest < 0 or not _at_village():
+		return false
+	var q: Dictionary = rules["quests"][quest]
+	if q["village"] != place_here()["name"]:
+		return false
+	match q["kind"]:
+		"band":
+			return bands[int(q["target"])]["beaten"]
+		"food":
+			return food >= float(q["amount"])
+		"prisoners":
+			return prisoners >= int(q["amount"])
+	return false
+
+
+func finish_quest() -> void:
+	if not can_finish_quest():
+		return
+	var q: Dictionary = rules["quests"][quest]
+	if q["kind"] == "food":
+		food -= float(q["amount"])
+	elif q["kind"] == "prisoners":
+		prisoners -= int(q["amount"])
+	gold += int(q["gold"])
+	renown += int(q["renown"])
+	morale = minf(100.0, morale + 5.0)
+	quests_done.append(quest)
+	quest = -1
+	news = "%s vous remercie : %d pièces, renommée +%d." % [q["village"], q["gold"], q["renown"]]
+
+
+## Rappel de la quête en cours, pour la carte.
+func quest_line() -> String:
+	if quest < 0:
+		return ""
+	var q: Dictionary = rules["quests"][quest]
+	var goal_text: String = ""
+	match q["kind"]:
+		"band":
+			var who: String = rules["bands"][int(q["target"])]["name"]
+			goal_text = "%s vaincus, revenir à %s" % [who, q["village"]] if bands[int(q["target"])]["beaten"] else "vaincre : %s" % who
+		"food":
+			goal_text = "apporter %d vivres à %s" % [q["amount"], q["village"]]
+		"prisoners":
+			goal_text = "amener %d prisonniers à %s" % [q["amount"], q["village"]]
+	return "Quête : " + goal_text
+
+
 ## Grade le plus bas qui peut monter (0 ou 1), ou -1.
 func promotable(kind: String) -> int:
 	for tier in 2:
@@ -352,7 +427,7 @@ func settle(victory: bool, left: Dictionary) -> void:
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "bands": bands, "meet": meet, "away": away_from, "news": news, "won": won, "heroes": heroes, "party": party}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "won": won, "heroes": heroes, "party": party}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -367,6 +442,8 @@ func from_dict(d: Dictionary) -> void:
 	morale = d.get("morale", 60.0)
 	renown = d.get("renown", 0)
 	prisoners = d.get("prisoners", 0)
+	quest = d.get("quest", -1)
+	quests_done = d.get("quests_done", []).duplicate()
 	bands.assign(d["bands"])
 	meet = d["meet"]
 	away_from = d["away"]

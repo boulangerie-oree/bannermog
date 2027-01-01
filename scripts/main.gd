@@ -331,6 +331,12 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 		"enlist":
 			campaign.enlist()
 			campaign.save()
+		"take_quest":
+			campaign.take_quest()
+			campaign.save()
+		"finish_quest":
+			campaign.finish_quest()
+			campaign.save()
 		"vig", "end", "cmd":
 			campaign.spend(player, kind)
 			campaign.save()

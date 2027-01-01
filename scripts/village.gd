@@ -11,6 +11,7 @@ const TALK: float = 2.4
 const PEOPLE: Array = [
 	{"name": "Le recruteur", "at": Vector2(-6.5, 5.0), "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "enlist", "up_melee", "up_ranged"]},
 	{"name": "La marchande", "at": Vector2(6.5, 5.0), "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
+	{"name": "L'ancienne", "at": Vector2(-7.5, -2.0), "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
 	{"name": "Le forgeron", "at": Vector2(0.0, 11.0), "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
 ]
 
@@ -42,7 +43,7 @@ func start(c: Campaign, who: String) -> void:
 	_props()
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
-	var crowd := Battle.new([{"army": c.army, "count": 2, "ranged": 1}, {"army": "bandits", "count": 2}], 7)
+	var crowd := Battle.new([{"army": c.army, "count": 3, "ranged": 1}, {"army": "bandits", "count": 2}], 7)
 	me = crowd.units[crowd.teams[0].heroes[0]]
 	me.pos = Vector2(0, -9)
 	me.yaw = 0.0
@@ -52,7 +53,7 @@ func start(c: Campaign, who: String) -> void:
 		if u.group != "hero":
 			cast.append(u)
 	for i in PEOPLE.size():
-		var u: Unit = cast[[1, 3, 0][i] % cast.size()]
+		var u: Unit = cast[[1, 3, 0, 2][i] % cast.size()]
 		u.pos = PEOPLE[i]["at"]
 		u.yaw = atan2(-u.pos.x, -4.0 - u.pos.y)
 		_folk.append(u)
@@ -164,7 +165,7 @@ func _build_ui() -> void:
 	_panel.add_child(box)
 	_line = _text(20, UiStyle.PALE)
 	box.add_child(_line)
-	for id: String in ["melee", "ranged", "enlist", "up_melee", "up_ranged", "food", "ransom", "weapon", "armor"]:
+	for id: String in ["melee", "ranged", "enlist", "up_melee", "up_ranged", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor"]:
 		var b := Button.new()
 		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(func() -> void: host._steer(id))
@@ -197,7 +198,19 @@ func _refresh() -> void:
 	_panel.visible = talking >= 0
 	if talking < 0:
 		return
-	_line.text = "%s : « %s »\n%s" % [PEOPLE[talking]["name"], PEOPLE[talking]["line"], c.news]
+	var said: String = PEOPLE[talking]["line"]
+	var last: String = c.news
+	if "take_quest" in PEOPLE[talking]["ids"]:
+		var q: int = c.quest if c.quest >= 0 else c.quest_here()
+		if q >= 0 and c.rules["quests"][q]["village"] == c.place_here().get("name", ""):
+			said = c.rules["quests"][q]["text"]
+		elif c.quest >= 0:
+			said = "Vous avez déjà donné votre parole ailleurs. Tenez-la d'abord."
+		elif c.quest_here() < 0:
+			said = "Vous avez fait assez pour nous. Bonne route."
+		if c.quest >= 0:
+			last = c.quest_line()
+	_line.text = "%s : « %s »\n%s" % [PEOPLE[talking]["name"], said, last]
 	var ids: Array = PEOPLE[talking]["ids"]
 	for id: String in _buttons:
 		var state: Array = offer(c, player_name, id)
@@ -231,6 +244,15 @@ static func offer(c: Campaign, who: String, id: String) -> Array:
 			if price < 0:
 				return ["", false]
 			return ["%s (%d pièces)" % ["Meilleure arme" if id == "weapon" else "Meilleure armure", price], c.can_buy_gear(who, id)]
+		"take_quest":
+			var q: int = c.quest_here()
+			if c.quest >= 0 or q < 0:
+				return ["", false]
+			return ["Accepter (%d pièces, renommée +%d)" % [c.rules["quests"][q]["gold"], c.rules["quests"][q]["renown"]], c.can_take_quest()]
+		"finish_quest":
+			if c.quest < 0 or c.rules["quests"][c.quest]["village"] != c.place_here().get("name", ""):
+				return ["", false]
+			return ["Réclamer la récompense", c.can_finish_quest()]
 	return ["", false]
 
 

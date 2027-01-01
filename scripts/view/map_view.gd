@@ -105,7 +105,7 @@ func _refresh() -> void:
 	var where: String = ""
 	if c.meet < 0 and not here.is_empty():
 		where = "  (%s)" % here["name"]
-	_news.text = c.news + where
+	_news.text = c.news + where + ("\n" + c.quest_line() if c.quest >= 0 else "")
 	var village: bool = c.meet < 0 and here.get("kind", "") == "village"
 	_show("visit", village, true, "ENTRER DANS LE VILLAGE")
 	_show("fight", c.meet >= 0, true, "LIVRER BATAILLE")
