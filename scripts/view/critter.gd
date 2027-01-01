@@ -7,6 +7,8 @@ var home: Vector2
 var roam: float = 2.2
 var scene: VillageScene
 var scare: Vector2 = Vector2(INF, INF)   ## joueur à fuir
+var voice: AudioStreamPlayer3D
+var _call: float = randf_range(1.0, 12.0)
 var _body: MeshInstance3D
 var _rng := RandomNumberGenerator.new()
 var _goal: Vector2
@@ -37,10 +39,15 @@ static func make(model: String, at: Vector2, seed_value: int, in_scene: VillageS
 
 func _process(delta: float) -> void:
 	_t += delta
+	_call -= delta
+	if _call < 0.0 and voice != null:
+		voice.play()
+		_call = randf_range(5.0, 18.0) if hen else randf_range(14.0, 45.0)
 	var at := Vector2(position.x, position.z)
 	var speed: float = 0.45 if hen else 0.35
 	var fear: Vector2 = at - scare
 	if fear.length() < (1.6 if hen else 1.1):
+		_call = minf(_call, 0.3)
 		_goal = at + fear.normalized() * 1.5
 		_wait = 0.0
 		speed = 2.2 if hen else 1.0

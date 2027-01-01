@@ -38,7 +38,7 @@ func build(radius: float, site: Dictionary = {}) -> void:
 			hour = a.trim_prefix("--site=").split(",")[1]
 	heath = 1.0 if place == "landes" else 0.0
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 21 + PLACES.find(place) * 7
+	rng.seed = 21 + maxi(0, PLACES.find(place)) * 7
 	Arena.add_sky(self, rng, 75.0, 0.0030, Arena.HOURS[hour])
 	build_meadow(radius, rng)
 	_wide_grass(rng)
@@ -50,7 +50,9 @@ func build(radius: float, site: Dictionary = {}) -> void:
 			_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
 		"landes":
 			_ruins(radius, rng)
-	Nature.grass_material().set_shader_parameter("dry_add", {"champs": 0.0, "foret": -0.25, "landes": 0.08}[place])
+		"fort":
+			_fort()
+	Nature.grass_material().set_shader_parameter("dry_add", {"champs": 0.0, "foret": -0.25, "fort": 0.05, "landes": 0.08}[place])
 	if hour == "pluie":
 		add_child(Rain.new())
 
@@ -72,6 +74,7 @@ func _ruins(radius: float, rng: RandomNumberGenerator) -> void:
 ## Terrain, herbe et arbres autour d'un espace de jeu plat de rayon donné.
 func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) -> void:
 	_wet = 1.0 if hour == "pluie" else 0.0
+	RenderingServer.global_shader_parameter_set("rain", _wet)
 	_radius = radius
 	_bare = bare
 	_relief.seed = 12
@@ -113,6 +116,9 @@ static func path_x(z: float) -> float:
 func height(x: float, z: float) -> float:
 	var d: float = maxf(0.0, Vector2(x, z).length() - _radius - 4.0)
 	# Bosses minuscules sur le pré (purement visuelles), collines autour.
+	if place == "fort" and lay == null:
+		# Le fort est bâti sur un replat.
+		d *= 1.0 - smoothstep(66.0, 54.0, absf(x - FORT.x)) * smoothstep(38.0, 52.0, z)
 	return smoothstep(0.0, 45.0, d) * (_relief.get_noise_2d(x, z) * 16.0 + 5.0 + d * 0.03)
 
 
@@ -168,6 +174,21 @@ uniform sampler2D lay : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D mud_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D mud_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D mud_h : filter_linear_mipmap_anisotropic, repeat_enable;
+// Ronds dans l'eau : une goutte par carreau de 22 cm, à un moment différent.
+vec2 rings(vec2 p) {
+	vec2 sum = vec2(0.0);
+	for (int k = 0; k < 2; k++) {
+		vec2 g = p / 0.22 + float(k) * 7.3;
+		vec2 id = floor(g);
+		float h = fract(sin(dot(id, vec2(127.1, 311.7)) + float(k)) * 43758.5);
+		float t = fract(TIME * 1.1 + h);
+		vec2 c = fract(g) - 0.5 - (vec2(fract(h * 17.0), fract(h * 31.0)) - 0.5) * 0.3;
+		float d = length(c);
+		float w = (d - t * 0.42) * 34.0;
+		sum += c / max(d, 0.02) * sin(w) * exp(-w * w * 0.12) * (1.0 - t) * step(d, 0.48);
+	}
+	return sum;
+}
 varying vec3 w;
 void vertex() {
 	w = VERTEX;
@@ -222,7 +243,7 @@ void fragment() {
 		ALBEDO *= mix(1.0, 0.62, wetness) * mix(1.0, 0.45, pool);
 		ROUGHNESS = mix(mix(ROUGHNESS, 0.55, wetness * 0.7), 0.05, pool);
 		SPECULAR = 0.5;
-		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), pool * 0.95);
+		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5 + rings(p) * 0.10, 1.0), pool * 0.95);
 	}
 	vec2 q = p * vec2(mirror, 1.0) / 48.0 + 0.5;
 	if (village && max(abs(p.x), abs(p.y)) < 23.9) {
@@ -240,7 +261,7 @@ void fragment() {
 		vec2 slope = (L.rg - 0.5) * vec2(2.0 * mirror, 2.0);
 		vec3 t = texture(mud_n, p / 1.9).rgb * 2.0 - 1.0;
 		vec3 nw = normalize(vec3(slope.x + t.x * 0.8, 1.0, slope.y - t.y * 0.8));
-		vec2 rip = vec2(sin(p.x * 21.0 + TIME * 1.7 + p.y * 9.0), sin(p.y * 24.0 - TIME * 1.4 + p.x * 7.0)) * 0.004;
+		vec2 rip = vec2(sin(p.x * 21.0 + TIME * 1.7 + p.y * 9.0), sin(p.y * 24.0 - TIME * 1.4 + p.x * 7.0)) * 0.004 + rings(p) * 0.16 * wetness;
 		nw = normalize(mix(nw, vec3(rip.x, 1.0, rip.y), pool));
 		vec3 nv = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 		ALBEDO = mix(ALBEDO, mix(earth, vec3(0.030, 0.022, 0.014), pool), m);
@@ -407,6 +428,10 @@ func _scatter(mesh: Mesh, count: int, place: Callable, low: float, high: float, 
 	mm.instance_count = count
 	for i in count:
 		var at: Vector2 = place.call()
+		for k in 40:
+			if not _taken(at):
+				break
+			at = place.call()
 		var s: float = rng.randf_range(low, high)
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(at.x, height(at.x, at.y) - 0.02, at.y)))
 	var node := MultiMeshInstance3D.new()
@@ -427,6 +452,36 @@ func _fence(radius: float, rng: RandomNumberGenerator) -> void:
 		MeshKit.cyl(self, 0.055, 0.075, 1.25, wood, at + Vector3(0, 0.5, 0), Vector3(rng.randf_range(-0.1, 0.1), rng.randf(), rng.randf_range(-0.1, 0.1)), 7)
 		for y: float in [0.45, 0.9]:
 			MeshKit.cyl(self, 0.032, 0.045, 4.0, wood, at + Vector3(0, y + rng.randf_range(-0.05, 0.05), 0), Vector3(0, -a, 0) + Vector3(PI / 2.0 + rng.randf_range(-0.03, 0.03), 0, 0), 6)
+
+
+const FORT := Vector2(4.9, 66.0)     ## milieu de la porte
+
+
+## Rien ne pousse dans le fort ni devant sa porte.
+func _taken(at: Vector2) -> bool:
+	return place == "fort" and lay == null and absf(at.x - FORT.x) < 54.0 and at.y > 50.0 and at.y < 122.0
+
+
+## Le fort du Percepteur, derrière l'ennemi : remparts, étendards aux murs, feux de part et d'autre de la porte.
+func _fort() -> void:
+	var node: MeshInstance3D = _put("rempart", FORT, PI)
+	node.position.y = 0.0
+	for x: float in [-15.0, 15.0, -35.0, 35.0]:
+		var flag: MeshInstance3D = BannerView.cloth(Color("5f5a3c"), "piece", Vector2(2.2, 4.6))
+		flag.position = Vector3(FORT.x + x, 7.6, FORT.y - 0.75)
+		flag.rotation.y = PI
+		add_child(flag)
+	for s: float in [-1.0, 1.0]:
+		var at := Vector2(FORT.x + s * 4.2, FORT.y - 6.5)
+		_put("brasero", at, 0.0)
+		var l := OmniLight3D.new()
+		l.position = Vector3(at.x, 1.8, at.y)
+		l.light_color = Color("ff9a48")
+		l.light_energy = 4.0
+		l.omni_range = 11.0
+		add_child(l)
+	for p: Array in [["foin", -12.0, 0.4], ["charrette_vide", 11.0, 2.4], ["tonneau", 8.2, 0.0], ["tonneau", 9.0, 1.0], ["caisse", 8.6, 0.6], ["bois", -9.0, 1.5]]:
+		_put(p[0], Vector2(FORT.x + p[1], FORT.y - 3.6), p[2])
 
 
 ## Hameau au bord du champ : les maisons du village, leurs clos et leurs arbres.

@@ -98,6 +98,7 @@ uniform float tile;
 uniform int kind;      // 0 métal, 1 tissu, 2 cuir, 3 peau
 uniform float age = 1.0;
 uniform vec3 beard = vec3(0.04, 0.02, 0.01);
+global uniform float rain;
 instance uniform float gore = 0.0;
 
 void fragment() {
@@ -153,6 +154,9 @@ void fragment() {
 		r = mix(r, 0.32, splash * 0.8);
 		me *= 1.0 - splash;
 	}
+	// Sous la pluie : tissu assombri, métal et cuir ruisselants.
+	col *= 1.0 - rain * (kind == 1 ? 0.38 : (kind == 0 ? 0.08 : 0.20));
+	r = mix(r, r * (kind == 1 ? 0.75 : 0.45), rain);
 	ALBEDO = col * mix(1.0, ao, kind == 1 ? 0.4 : 0.65);
 	METALLIC = me;
 	ROUGHNESS = r;

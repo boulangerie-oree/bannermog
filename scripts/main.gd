@@ -28,7 +28,6 @@ var training: bool = false
 var _parries: int = 0
 var _tries: int = 0
 var fps_label: Label
-var wind: AudioStreamPlayer
 var arena: Arena
 var battle_game: BattleGame
 var army: String = "valbrume"
@@ -112,7 +111,7 @@ func _ready() -> void:
 	quality.refresh()
 	_build_menu()
 	_frame_menu()
-	wind = sfx.ambience()
+	sfx.ambience()
 	sfx.set_music_level(_music_level)
 	sfx.music("menu")
 	for a in OS.get_cmdline_user_args():
@@ -272,6 +271,7 @@ func _end_visit() -> void:
 	world.remove_child(village)
 	village.queue_free()
 	village = null
+	sfx.weather("jour")
 
 
 func _guest() -> bool:
@@ -529,6 +529,7 @@ func _close_battle() -> void:
 	world.remove_child(battle_game)
 	battle_game.queue_free()
 	battle_game = null
+	sfx.weather("jour")
 	player.free_look = false
 	quality.watching = false
 

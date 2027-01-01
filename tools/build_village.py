@@ -617,6 +617,134 @@ def fort(m):
             m.thatch(5, 4, 3, 1.0, 1.2, moss=.5)
 
 
+def _creneaux(m, a, b, y, tone=.9):
+    """Parapet crénelé de `a` à `b` (x, z), à la hauteur y : merlons percés d'une fente."""
+    a, b = np.array(a, float), np.array(b, float)
+    L = np.linalg.norm(b - a)
+    d = (b - a) / L
+    X, Z = V3(d[0], 0, d[1]), V3(-d[1], 0, d[0])
+    n = max(1, round(L / 2.1))
+    m.beam(V3(a[0], y + .32, a[1]), V3(b[0], y + .32, b[1]), .64, .42, "moellon", tone=tone * .9, bend=0, segs=1)
+    for i in range(n):
+        q = a + d * L * (i + .5) / n
+        m.block((q[0], y + 1.25, q[1]), X, V3(0, 1, 0), Z, 1.25, 1.25, .42, "moellon", tone * m.rng.uniform(.85, 1.05))
+        m.block((q[0], y + 1.92, q[1]), X, V3(0, 1, 0), Z, 1.36, .14, .54, "dalles", tone * .85)
+
+
+def _tour(m, x, z, r, h, roof=False, tone=.88, slits=3):
+    """Tour ronde : pied taluté, cordon, encorbellement sur corbeaux, créneaux ou toit conique de bardeaux."""
+    m.lathe("moellon", [(r * 1.28, -1.5), (r * 1.20, .2), (r * 1.06, 2.6), (r, 3.4), (r, h - 1.2)], (x, 0, z), 36, tone, fn=lambda t, y: (.05 * np.sin(t * 7 + y * 1.3), .55 + .40 * np.clip((y + .5) / 3.5, 0, 1) + .07 * np.sin(t * 5 + y * .9) - .16 * np.clip(np.sin(t * 9 + 1.3) - .5, 0, 1)))
+    m.lathe("dalles", [(r, 3.35), (r + .12, 3.45), (r + .12, 3.65), (r, 3.75)], (x, 0, z), 36, .75)
+    n = int(r * 6)
+    for i in range(n):
+        a = 2 * np.pi * i / n
+        d = V3(np.cos(a), 0, np.sin(a)); s = V3(-d[2], 0, d[0])
+        for k in range(3):
+            m.block(V3(x, h - 1.35 + .32 * k, z) + d * (r + .10 + .16 * k), s, V3(0, 1, 0), d, .30, .34, .40 + .2 * k, "moellon", tone * .8)
+    R = r + .62
+    m.lathe("moellon", [(r - .1, h - .55), (R, h - .42), (R, h + .55), (R - .45, h + .55), (R - .45, h), (.01, h)], (x, 0, z), 36, tone)
+    k = int(R * 3)
+    for i in range(k):
+        a = 2 * np.pi * i / k
+        d = V3(np.cos(a), 0, np.sin(a)); s = V3(-d[2], 0, d[0])
+        m.block(V3(x, h + 1.05, z) + d * (R - .22), s, V3(0, 1, 0), d, 2 * np.pi * R / k * .6, 1.05, .42, "moellon", tone * m.rng.uniform(.85, 1.05))
+    for i in range(slits):
+        a = np.pi / 2 + (i - (slits - 1) / 2) * .8
+        d = V3(np.cos(a), 0, np.sin(a)); s = V3(-d[2], 0, d[0])
+        y = 5.2 + 2.2 * (i % 2)
+        m.block(V3(x, y, z) + d * (r - .05), s, V3(0, 1, 0), d, .16, 1.5, .25, "noir", 1)
+        for q in (-1, 1):
+            m.block(V3(x, y, z) + d * r + s * q * .24, s, V3(0, 1, 0), d, .30, 1.75, .18, "dalles", .85)
+    if roof:
+        for q in range(12):
+            a = 2 * np.pi * q / 12
+            m.beam(V3(x + (R - .3) * np.cos(a), h + .5, z + (R - .3) * np.sin(a)), V3(x + (R - .3) * np.cos(a), h + 2.6, z + (R - .3) * np.sin(a)), .2, tone=.5)
+        rows = 16
+        for i in range(rows):
+            f0, f1 = i / rows, (i + 1.5) / rows
+            rr = (R + .7)
+            m.lathe("bois" if False else "planche", [(rr * (1 - f0) + .05, h + 2.3 + f0 * r * 2.1), (rr * (1 - min(f1, 1)) + .02, h + 2.36 + min(f1, 1) * r * 2.1)], (x, 0, z), 28, .42 + .06 * (i % 3),
+                    fn=lambda t, y, i=i: (0, .75 + .35 * (np.sin(np.floor(t * 9 + i * .5) * 12.9) * .5 + .5)))
+
+
+def rempart(m):
+    """Front du fort du Percepteur, grandeur nature, tourné vers +z : courtines, sept tours, châtelet à herse, hourds, donjon."""
+    H = 8.5
+    for s in (-1, 1):
+        for a, b in [(7.5, 24), (24, 46)]:
+            x0, x1 = (a, b) if s > 0 else (-b, -a)
+            # Courtine talutée, rayée par la pluie.
+            us, hs = np.linspace(x0, x1, int((b - a) / .5) + 1), np.array([-1.5, 0, .8, 1.8, 3, 4.2, 5.4, 6.6, 7.6, H])
+            X, Y = np.meshgrid(us, hs, indexing="ij")
+            Z = .9 * np.clip(1 - Y / 3.2, 0, 1.4) + .05 * np.sin(X * 1.7 + Y) * np.sin(Y * 1.3)
+            tone = .50 + .40 * np.clip((Y + .5) / 4, 0, 1) + .06 * np.sin(X * .9 + Y * .5) - .20 * np.clip(np.sin(X * 2.3) * np.sin(X * .7 + 1) - .35, 0, 1) * np.clip(Y / H, 0, 1)
+            m.grid("moellon", np.stack([X, Y, Z], 2), np.stack([X, -Y], 2), tone, flip=False)
+            m.wall("dalles", (x0, H, 0), (x1 - x0, 0, 0), (0, 0, -2.2), bulge=0, frame=0, dirt=0, step=3)
+            m.wall("moellon", (x1, -1, -2.2), (x0 - x1, 0, 0), (0, H + 1, 0), frame=0, dirt=0, step=4, tone=.6)
+            _creneaux(m, (x0, .0), (x1, .0), H)
+        _tour(m, s * 24, -.6, 3.3, 12.0)
+        _tour(m, s * 46, -.6, 3.6, 12.5, roof=True)
+        # Côtés qui fuient vers l'arrière.
+        m.wall("moellon", (s * 47, -1.5, 0) if s > 0 else (s * 47, -1.5, -45), (0, 0, -45) if s > 0 else (0, 0, 45), (0, H + 1.5, 0), bulge=.08, frame=0, dirt=.3, step=1.5, tone=.85)
+        _creneaux(m, (s * 46.8, -1), (s * 46.8, -45), H)
+        _tour(m, s * 46, -46, 3.6, 12.5)
+        _tour(m, s * 5.6, .8, 3.0, 13.5, roof=True)
+    # Châtelet : passage, herse, vantaux ouverts au fond, hourd de bois au-dessus.
+    m.wall("moellon", (-2.7, 5.2, 1.6), (5.4, 0, 0), (0, 6.3, 0), bulge=.04, frame=0, dirt=0, step=.8, tone=.85)
+    for i in range(13):
+        a = np.pi * i / 12
+        d = V3(np.cos(a), np.sin(a), 0)
+        m.block(V3(0, 3.1, 1.7) + d * 2.45, V3(-d[1], d[0], 0), d, V3(0, 0, 1), .66, .55, .42, "dalles", .95)
+    for i in range(-2, 3):
+        m.beam(V3(i * .85, 2.6 + np.sqrt(max(0, 2.2 ** 2 - (i * .85) ** 2)) * .25, 1.1), V3(i * .85, 5.6, 1.1), .11, .11, "fer", tone=.5, bend=0, segs=1)
+    for y in (3.3, 4.0, 4.7):
+        m.beam(V3(-2.2, y, 1.12), V3(2.2, y, 1.12), .11, .09, "fer", tone=.5, bend=0, segs=1)
+    for s in (-1, 1):
+        m.wall("moellon", (s * 2.3, -.2, 1.5) if s < 0 else (s * 2.3, -.2, -6), (0, 0, -7.5) if s < 0 else (0, 0, 7.5), (0, 5.4, 0), frame=0, dirt=.3, step=1.5, tone=.5)
+        m.planks((s * 2.2, 0, -5.4), (-s * 2.1, 0, .0), (0, 4.9, 0), 6, thick=.14, tone=.42)
+    m.wall("noir", (-2.6, -.1, -5.9), (5.2, 0, 0), (0, 5.6, 0), bulge=0, frame=0, dirt=0)
+    m.planks((-3.0, 9.0, 3.1), (6.0, 0, 0), (0, 2.6, 0), 22, thick=.07, tone=.55)
+    m.planks((-3.0, 9.0, 1.4), (6.0, 0, 0), (0, 0, 1.7), 22, thick=.07, tone=.4)
+    for x in np.linspace(-2.8, 2.8, 5):
+        m.beam(V3(x, 7.7, 1.6), V3(x, 9.0, 3.0), .2, tone=.45)
+        m.beam(V3(x, 8.95, 3.12), V3(x, 11.7, 3.12), .18, tone=.5)
+    with m.at((0, 11.6, 1.6)):
+        m.shingles(6.8, 2.0, .75, 0, tone=.6, sides=(1,))
+    m.wall("noir", (-2.0, 10.3, 3.16), (1.0, 0, 0), (0, .45, 0), bulge=0, frame=0, dirt=0)
+    m.wall("noir", (1.0, 10.3, 3.16), (1.0, 0, 0), (0, .45, 0), bulge=0, frame=0, dirt=0)
+    # Donjon carré à contreforts, et sa tourelle.
+    cx, cz, w, h = 9.0, -27.0, 7.5, 25.0
+    for q in range(4):
+        with m.at((cx, 0, cz), yaw=q * np.pi / 2):
+            us, hs = np.linspace(-w, w, 24), np.linspace(-1, h, 26)
+            X, Y = np.meshgrid(us, hs, indexing="ij")
+            m.grid("moellon", np.stack([X, Y, w + .06 * np.sin(X * 1.3 + Y * .7)], 2), np.stack([X, -Y], 2), .78 + .07 * np.sin(X * .8 + Y * .4) - .2 * np.clip(np.sin(X * 2.1) - .6, 0, 1))
+            for x in (-w, -2.5, 2.5, w):
+                m.block((x, h / 2 - .5, w + .25), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 1.5, h, .9, "moellon", .8)
+            for x in (-5, 0, 5):
+                for y in (9, 15, 20.5):
+                    m.wall("noir", (x - .35, y, w + .14), (.7, 0, 0), (0, 1.9, 0), bulge=0, frame=0, dirt=0)
+                    m.block((x, y + 2.05, w + .1), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 1.3, .35, .3, "dalles", .9)
+                    for s in (-1, 1):
+                        m.block((x + s * .5, y + .95, w + .1), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), .28, 1.9, .3, "dalles", .8)
+            _creneaux(m, (-w - .3, w + .3), (w + .3, w + .3), h)
+    m.wall("dalles", (cx - w, h, cz + w), (2 * w, 0, 0), (0, 0, -2 * w), bulge=0, frame=0, dirt=0, step=3)
+    _tour(m, cx - w, cz + w, 2.3, 30.0, roof=True, slits=1)
+    # Logis couvert de bardeaux derrière la courtine.
+    with m.at((-22, 0, -22)):
+        m.wall("torchis", (-9, 0, 4), (18, 0, 0), (0, 9, 0), step=1.2, tone=.8)
+        m.shingles(20, 6.5, .95, 9, w=.5, rows=14, tone=.6)
+    for x, z, y in [(cx, cz, h), (-24, -.6, 12), (24, -.6, 12)]:
+        m.log((x, y, z), (x, y + 7.5, z), .09, tone=.5)
+    # Vieille pierre : grisée, coulures sombres sous les créneaux, mousse au pied.
+    for i, (p, n, uv, c) in enumerate(m.parts["moellon"]):
+        u = p[:, 0] + p[:, 2] * .8
+        run = np.clip(np.sin(u * 1.9) * np.sin(u * .67 + 2) + .4 * np.sin(u * 5.1) - .25, 0, 1) * np.clip((p[:, 1] - 1) / 7, 0, 1)
+        patch = np.sin(u * .31 + p[:, 1] * .23) * np.cos(p[:, 1] * .41 - u * .17)
+        green = np.clip(1 - p[:, 1] / 2.6, 0, 1) * np.clip(.6 + .6 * np.sin(u * .9), 0, 1)
+        m.parts["moellon"][i] = (p, n, uv, c * (.66 * (1 - .38 * run) * (1 + .13 * patch))[:, None] * (1 - green[:, None] * np.array([.35, .18, .55])))
+
+
 def pont(m):
     """Pont de pierre en dos d'âne, deux arches. Long de 12 m suivant x."""
     xs = np.linspace(-7, 7, 57)
@@ -725,7 +853,7 @@ def brasero(m):
         m.blob("braise" if i % 4 else "noir", (np.cos(a) * q * .25, 1.03 + .09 * (1 - q), np.sin(a) * q * .25), m.rng.uniform(.035, .06), 1.0, (1, 1, 1), .8, .3, 6)
 
 
-NAMES = [brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+NAMES = [brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
          "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
 if __name__ == "__main__":

@@ -42,4 +42,54 @@ void fragment() {
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(rng.randf() * 22.0, rng.randf() * 12.0, rng.randf() * 22.0)))
 	multimesh = mm
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_splashes(rng)
 	custom_aabb = AABB(Vector3(-500, -50, -500), Vector3(1000, 200, 1000))
+
+
+## Au sol : petites couronnes d'eau qui s'ouvrent et disparaissent, autour de la caméra.
+func _splashes(rng: RandomNumberGenerator) -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.11, 0.11)
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, blend_mix;
+varying float age;
+varying float fade;
+void vertex() {
+	vec3 seed = MODEL_MATRIX[3].xyz;
+	float beat = TIME * 2.6 + seed.y * 91.0;
+	age = fract(beat);
+	// Nouvel endroit à chaque goutte.
+	vec2 hop = fract(sin(floor(beat) * vec2(12.9, 78.2) + seed.xz) * 4375.5) * 16.0;
+	vec3 eye = INV_VIEW_MATRIX[3].xyz;
+	vec2 at = mod(seed.xz + hop - eye.xz, 16.0) - 8.0;
+	vec3 w = vec3(eye.x + at.x, 0.0, eye.z + at.y);
+	vec3 right = INV_VIEW_MATRIX[0].xyz;
+	w += right * VERTEX.x * (0.4 + age) + vec3(0.0, (VERTEX.y + 0.055) * (0.5 + 0.8 * sin(age * 3.14)), 0.0);
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
+	fade = smoothstep(8.0, 4.0, length(at));
+}
+void fragment() {
+	// Gerbe : des gouttelettes qui s'écartent en éventail.
+	vec2 p = vec2(UV.x - 0.5, 1.0 - UV.y);
+	float a = atan(p.x, p.y + 0.02);
+	float r = length(p);
+	float drops = smoothstep(0.35, 0.9, sin(a * 11.0) * 0.5 + 0.5) * smoothstep(0.14, 0.02, abs(r - 0.2 - age * 0.55));
+	ALBEDO = vec3(0.75, 0.80, 0.86);
+	ALPHA = clamp(drops, 0.0, 1.0) * (1.0 - age) * 0.55 * fade;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	quad.material = m
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = 900
+	for i in 900:
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(rng.randf() * 16.0, rng.randf(), rng.randf() * 16.0)))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-500, -50, -500), Vector3(1000, 200, 1000))
+	add_child(node)

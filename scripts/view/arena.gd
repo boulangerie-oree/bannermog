@@ -53,6 +53,7 @@ const STORM: Dictionary = {
 
 ## Ciel photographié, soleil du soir et lune brisée, communs à tous les décors.
 static func add_sky(parent: Node3D, _rng: RandomNumberGenerator, shadow_distance: float, fog: float, mood: Dictionary = STORM) -> void:
+	RenderingServer.global_shader_parameter_set("rain", 0.0)
 	var env := Environment.new()
 	var shader := Shader.new()
 	shader.code = """

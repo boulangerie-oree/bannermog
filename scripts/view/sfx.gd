@@ -3,7 +3,6 @@ extends Node
 ## Sons CC0 d'OpenGameArt (voir CREDITS.md). Chaque nom a plusieurs variantes `assets/sounds/<nom>_<n>.ogg`.
 
 const NAMES: Array[String] = ["clang", "parry", "shield", "wood", "thud", "whoosh", "step", "cry", "orc", "horn", "bow", "cheer", "birds"]
-const RATE: int = 22050
 
 var _sounds: Dictionary = {}     ## nom -> variantes
 var _players: Array[AudioStreamPlayer] = []
@@ -33,45 +32,65 @@ func _ready() -> void:
 		_players.append(p)
 
 
-func _make(length: float, wave: Callable, rng: RandomNumberGenerator, smooth: float) -> AudioStreamWAV:
-	var count: int = int(length * RATE)
-	var bytes := PackedByteArray()
-	bytes.resize(count * 2)
-	var noise: float = 0.0
-	for i in count:
-		noise = lerpf(noise, rng.randf_range(-1.0, 1.0), smooth)
-		var v: float = clampf(wave.call(float(i) / RATE, noise), -1.0, 1.0)
-		bytes.encode_s16(i * 2, int(v * 30000.0))
-	var s := AudioStreamWAV.new()
-	s.format = AudioStreamWAV.FORMAT_16_BITS
-	s.mix_rate = RATE
-	s.data = bytes
-	return s
+var _wind: AudioStreamPlayer
+var _birds: AudioStreamPlayer
+var _rain: AudioStreamPlayer
+var _fade: Tween
 
 
-## Vent du soir (synthétisé) et oiseaux, en boucle.
-func ambience() -> AudioStreamPlayer:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var length: float = 16.0
-	var stream: AudioStreamWAV = _make(length, func(t: float, n: float) -> float:
-		var fade: float = minf(1.0, minf(t, length - t) * 2.0)
-		return n * (0.5 + 0.3 * sin(TAU * t / 8.0)) * fade, rng, 0.04)
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = int(length * RATE)
+## Accorde le fond sonore au temps qu'il fait : "pluie", "matin", "jour", "soir", "or" ; `bare` : landes ventées.
+func weather(hour: String, bare: bool = false) -> void:
+	var wet: bool = hour == "pluie"
+	if _fade != null:
+		_fade.kill()
+	_fade = create_tween().set_parallel()
+	for pair: Array in [[_wind, -7.0 if bare else (-10.0 if wet else -14.0)], [_birds, -60.0 if wet else (-16.0 if hour == "matin" else -21.0)], [_rain, -9.0 if wet else -60.0]]:
+		if pair[1] > -60.0 and not pair[0].playing:
+			pair[0].play()
+		_fade.tween_property(pair[0], "volume_db", pair[1], 1.5)
+
+
+func _loop(sound: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
-	p.stream = stream
-	p.volume_db = -12.0
+	var s: AudioStreamOggVorbis = load("res://assets/sounds/%s_1.ogg" % sound).duplicate()
+	s.loop = true
+	p.stream = s
+	p.volume_db = db
 	add_child(p)
-	p.play()
-	var birds := AudioStreamPlayer.new()
-	var song: AudioStreamOggVorbis = (_sounds["birds"][0] as AudioStreamOggVorbis).duplicate()
-	song.loop = true
-	birds.stream = song
-	birds.volume_db = -20.0
-	add_child(birds)
-	birds.play()
 	return p
+
+
+## Son placé dans le décor, qu'on entend en s'approchant. En boucle, ou à déclencher (`play`) s'il y a des variantes.
+static func spot(parent: Node3D, sound: String, at: Vector3, db: float, reach: float, loop: bool) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	if loop:
+		var s: AudioStreamOggVorbis = load("res://assets/sounds/%s_1.ogg" % sound).duplicate()
+		s.loop = true
+		p.stream = s
+		p.autoplay = true
+	else:
+		var any := AudioStreamRandomizer.new()
+		var i: int = 1
+		while ResourceLoader.exists("res://assets/sounds/%s_%d.ogg" % [sound, i]):
+			any.add_stream(-1, load("res://assets/sounds/%s_%d.ogg" % [sound, i]))
+			i += 1
+		any.random_pitch = 1.15
+		p.stream = any
+	p.volume_db = db
+	p.unit_size = 4.0
+	p.max_distance = reach
+	p.position = at
+	parent.add_child(p)
+	return p
+
+
+## Vent et oiseaux, en boucle ; la pluie attend son tour.
+func ambience() -> void:
+	_wind = _loop("gusts", -14.0)
+	_birds = _loop("birds", -21.0)
+	_rain = _loop("rain", -60.0)
+	_wind.play()
+	_birds.play()
 
 
 func play(sound: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:

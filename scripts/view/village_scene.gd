@@ -7,6 +7,8 @@ var ground: Battlefield
 var blocks: Array = []         ## cercles [centre, rayon] et boîtes [centre, demi-taille, angle]
 var _fire: OmniLight3D
 var _t: float = 0.0
+var _anvil: AudioStreamPlayer3D
+var _strike: float = 4.0       ## secondes avant la prochaine série du forgeron
 
 
 var plan: Dictionary
@@ -149,7 +151,23 @@ func _mist() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_strike -= delta
+	if _anvil != null and _strike < 0.0:
+		_anvil.play()
+		_strike = 3.2 if randf() < 0.7 else randf_range(7.0, 14.0)
 	_fire.light_energy = 1.5 + sin(_t * 11.0) * 0.25 + sin(_t * 27.0 + 1.0) * 0.25
+
+
+## Ce qu'on entend en se promenant : forge, ruisseau, bêtes. Le menu, lui, reste muet.
+func listen() -> void:
+	var f: Vector2 = plan["forge"][0]
+	Sfx.spot(self, "fire", Vector3(f.x, 1.0, f.y), -8.0, 14.0, true)
+	_anvil = Sfx.spot(self, "anvil", Vector3(f.x, 1.0, f.y), -7.0, 30.0, false)
+	if plan.has("bridge"):
+		for x: float in [-9.0, 0.0, 9.0]:
+			Sfx.spot(self, "stream", Vector3(x, 0.0, 6.0), -12.0, 16.0, true).seek((x + 9.0) * 0.4)
+	for b in beasts:
+		b.voice = Sfx.spot(b, "hen" if b.hen else "sheep", Vector3(0, 0.3, 0), -12.0 if b.hen else -8.0, 18.0, false)
 
 
 ## Repousse un marcheur hors des obstacles.

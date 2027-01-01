@@ -51,6 +51,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	var field := Battlefield.new()
 	add_child(field)
 	field.build(battle.rules["battle"]["radius"], setups[0].get("site", Battlefield.any_site(battle_seed)))
+	host.sfx.weather(field.hour, field.place == "landes")
 	var leaders: Array = []
 	for t in battle.teams:
 		for i in t.heroes:

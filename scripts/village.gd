@@ -54,6 +54,8 @@ func start(c: Campaign, who: String) -> void:
 	scene = VillageScene.new()
 	add_child(scene)
 	scene.build(rng, village)
+	scene.listen()
+	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
 	var crowd := Battle.new([{"army": c.army, "count": 3, "ranged": 1}, {"army": "bandits", "count": 2}], 7)
