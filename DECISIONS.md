@@ -10,3 +10,11 @@
 - Clavier lu par touches physiques : ZQSD en AZERTY sans réglage.
 - Ralenti et recul réglables dans `data/balance.json` (`big_hit`, `knockback`).
 - Code et compilation côté Claude ; Paul reçoit un .exe, rien à installer.
+
+## Réseau (v0.9)
+- Un joueur héberge : sa machine calcule tout, les invités envoient leurs intentions (`Command`) 60 fois par seconde et reçoivent l'état 20 fois par seconde. Personne ne peut tricher ni se désynchroniser.
+- Tout le monde construit la même bataille (mêmes réglages, même graine), puis l'invité n'affiche que ce que dit l'hôte, avec 0,1 s de retard. Son propre personnage bouge tout de suite, puis est recalé en douceur.
+- Liaison directe ENet, port UDP 24565, sans serveur ni service payant. Le code de 7 caractères est l'adresse de l'hôte. Le jeu demande à la box d'ouvrir le port (UPnP) ; sinon port à ouvrir à la main ou réseau privé (Tailscale).
+- Les amis sont des capitaines de la même armée : chacun peut crier un ordre, « suivez-moi » fait suivre celui qui l'a crié, et un ami peut reprendre l'étendard planté.
+- Pas de pause, de ralenti ni d'arrêt sur image à plusieurs.
+- Moral : la mort du chef (-15) et la chute de l'étendard (-20) ne font plus fuir toute l'armée d'un coup. Avant (-22 et -30), mourir en portant l'étendard perdait la bataille à l'instant.

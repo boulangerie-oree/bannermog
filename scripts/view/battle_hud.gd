@@ -97,8 +97,10 @@ func _orders(t: Team, h: float) -> void:
 		_text(Vector2(x + i * 128, y + 30), names[i], 18, Color("ffcc55") if order == i else Color(1, 1, 1, 0.65))
 	_text(Vector2(x, y + 58), "[4] %s" % game.battle.rules["formations"][t.formation]["name"], 18, INK)
 	var action: String = {Team.Banner.CARRIED: "[G] Planter l'étendard", Team.Banner.PLANTED: "[G] Reprendre l'étendard (de près)", Team.Banner.FALLEN: "Étendard perdu"}[t.banner]
+	if t.banner == Team.Banner.CARRIED and t.bearer != game.me.index:
+		action = "Étendard porté par %s" % game.names.get(t.bearer, "un autre chef")
 	_text(Vector2(x, y + 86), action, 18, Color("9fe8ff") if t.banner != Team.Banner.FALLEN else Color("ff7a66"))
-	if t.planting > 0.0:
+	if t.planting > 0.0 and t.bearer == game.me.index:
 		var k: float = 1.0 - t.planting / float(game.battle.rules["banner"]["plant_time"])
 		draw_rect(Rect2(size.x * 0.5 - 120, h * 0.68, 240, 12), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(size.x * 0.5 - 118, h * 0.68 + 2, 236 * k, 8), Color("9fe8ff"))
@@ -106,8 +108,18 @@ func _orders(t: Team, h: float) -> void:
 
 
 func _markers(b: Battle, mine: Unit) -> void:
+	for i: int in game.names:
+		var friend: Unit = b.units[i]
+		if friend == mine or not friend.alive():
+			continue
+		var at: Vector2 = _project(Vector3(friend.pos.x, 2.5, friend.pos.y))
+		if at != Vector2.INF:
+			var share: float = friend.health / float(friend.stats["health"])
+			_text(at, game.names[i], 17, UiStyle.PALE, 0.5)
+			draw_rect(Rect2(at.x - 30, at.y + 5, 60, 5), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(at.x - 30, at.y + 5, 60 * share, 5), Color("b23a30"))
 	for u in b.units:
-		if u.team != 0 or u == mine or not u.active() or u.pos.distance_to(mine.pos) > 30.0:
+		if u.team != 0 or u == mine or not u.active() or game.names.has(u.index) or u.pos.distance_to(mine.pos) > 30.0:
 			continue
 		var p: Vector2 = _project(Vector3(u.pos.x, 2.25, u.pos.y))
 		if p != Vector2.INF:
@@ -148,4 +160,4 @@ func _result(w: float, h: float) -> void:
 	_text(Vector2(w * 0.5, h * 0.24 + 76), "VICTOIRE" if result["won"] else "DÉFAITE", 58, UiStyle.PALE if result["won"] else Color("ff7a66"), 0.5, true)
 	_text(Vector2(w * 0.5, h * 0.24 + 130), "Ennemis abattus de ta main : %d" % result["kills"], 22, INK, 0.5)
 	_text(Vector2(w * 0.5, h * 0.24 + 164), "Pertes : %d sur %d   ·   Durée : %d min %02d s" % [result["lost"], result["total"], int(result["time"]) / 60, int(result["time"]) % 60], 22, INK, 0.5)
-	_text(Vector2(w * 0.5, h * 0.24 + 222), "R : nouvelle bataille   ·   Échap puis M : menu", 20, Color("9fb4d8"), 0.5)
+	_text(Vector2(w * 0.5, h * 0.24 + 222), "R : nouvelle bataille   ·   Échap puis M : menu" if game.puppet == null else "L'hôte peut relancer une bataille   ·   Échap puis M : quitter", 20, Color("9fb4d8"), 0.5)

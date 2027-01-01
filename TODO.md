@@ -7,7 +7,7 @@ L'ordre compte : prendre la première ligne non cochée. Les retours de Paul pas
 ## Étape 2 : bataille de 20 contre 20 et étendard (règles faites)
 - [x] Trois armées, ordres, formations, moral, étendard et éclats de mog, IA de soldat et de chef
 - [x] v0.6 : rendu réaliste (personnages, animations, pré, cour de duel, ciel, lune brisée), qualité automatique
-- [ ] Vérifier la v0.7 sous Windows : démarrage, clavier-souris, 60 images/s (jamais testée sur un vrai PC)
+- [ ] Vérifier la v0.9 sous Windows : démarrage, clavier-souris, 60 images/s (jamais testée sur un vrai PC)
 - [x] v0.7 : vrais sons CC0
 - [x] v0.8 : musique (menu, bataille)
 - [x] v0.7 : interface à la hauteur du rendu : police, barres, indicateur de direction discret, écran d'accueil avec l'armée en scène
@@ -23,7 +23,10 @@ L'ordre compte : prendre la première ligne non cochée. Les retours de Paul pas
 - [ ] Objectif 150 combattants à 60 images/s : attendre la mesure F3 de Paul. Mesuré ici (74 contre 74) : 7,6 M de triangles, dont 4,2 M d'ombres ; le processeur tient (3 à 4 ms). Des maillages lointains décimés n'apportaient que 5 % (les niveaux de détail de Godot font déjà le travail) : essayer plutôt les ombres.
 
 ## Étape 3 : coopération à 2 ou 3 en réseau
-- [ ] Hôte et invités, règles exécutées par l'hôte, affichage interpolé ; connexion par code ou adresse
+- [x] v0.9 : hôte et invités (3 joueurs au plus), règles chez l'hôte, affichage interpolé et prédiction, code d'invitation, salon, revanche
+- [ ] Essai réel entre deux maisons (UPnP, pare-feu Windows) : jamais fait, demande à Paul et un ami
+- [ ] Relever un ami à terre ; choisir son personnage et ses couleurs à plusieurs
+- [ ] Duel entre amis
 
 ## Plus tard, seulement si ce noyau plaît à Paul
 - Carte de Valbrume, village, recrutement, progression ; autres régions ; Marée Blême et dragons

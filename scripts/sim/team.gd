@@ -11,6 +11,9 @@ var name: String
 var color: Color
 var boon: String = "fer"
 var leader: int = -1
+var heroes: Array[int] = []       ## le chef puis les capitaines joués par les amis
+var bearer: int = -1              ## qui porte l'étendard
+var guides: Dictionary = {"melee": -1, "ranged": -1}  ## qui chaque groupe suit
 var start_count: int = 0
 var orders: Dictionary = {"melee": Order.FOLLOW, "ranged": Order.FOLLOW}
 var formation: String = "line"

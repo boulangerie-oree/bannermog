@@ -38,8 +38,13 @@ var boon: String = "fer"
 var army_color: String = ""
 var quality: Quality
 var showcase: Showcase
+var net: Net
+var net_demo: bool = false      ## tests : l'ordinateur joue à la place des joueurs
 var _duel_marks: Impacts
 var _music_level: float = 0.6
+
+
+const PAUSE_TEXT: String = "PAUSE\n\nÉchap : reprendre\nR : recommencer\nM : menu\nF11 : plein écran\nF3 : images par seconde"
 
 
 func _ready() -> void:
@@ -70,7 +75,6 @@ func _ready() -> void:
 	hud.camera = camera
 	ui.add_child(hud)
 	pause_label = Label.new()
-	pause_label.text = "PAUSE\n\nÉchap : reprendre\nR : recommencer\nM : menu\nF11 : plein écran\nF3 : images par seconde"
 	pause_label.add_theme_font_size_override("font_size", 30)
 	pause_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	pause_label.add_theme_constant_override("outline_size", 10)
@@ -86,6 +90,14 @@ func _ready() -> void:
 	ui.add_child(fps_label)
 	quality = Quality.new()
 	add_child(quality)
+	net = Net.new()
+	net.name = "Net"
+	add_child(net)
+	net.started.connect(_open_battle_net)
+	net.stopped.connect(show_menu)
+	net.lost.connect(func(_reason: String) -> void:
+		if battle_game != null and battle_game.net != null:
+			show_menu())
 	_load_settings()
 	quality.refresh()
 	_build_menu()
@@ -99,6 +111,10 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--battle-view"):
 			add_child(load("res://tests/view_battle.gd").new())
+		elif a.begins_with("--net-test"):
+			add_child(load("res://tests/net_player.gd").new())
+		elif a.begins_with("--net-life"):
+			add_child(load("res://tests/net_life.gd").new())
 
 
 func _build_menu() -> void:
@@ -126,6 +142,9 @@ func _build_menu() -> void:
 	box.add_child(tabs)
 	tabs.add_child(_battle_tab())
 	tabs.add_child(_duel_tab())
+	var lobby := Lobby.new()
+	lobby.build(self)
+	tabs.add_child(lobby)
 	box.add_child(_slider("Sensibilité de la souris", 0.3, 2.5, player.sensitivity_scale, func(v: float) -> void:
 		player.sensitivity_scale = v
 		_save_settings()))
@@ -204,8 +223,32 @@ func _duel_tab() -> VBoxContainer:
 	return box
 
 
-## Lance une bataille. La difficulté change le nombre d'ennemis.
+## Lance une bataille, seul ou avec les joueurs du salon. La difficulté change le nombre d'ennemis.
 func start_battle(demo: bool = false, seed_value: int = 0) -> void:
+	var foe: String = enemy
+	if foe == "rival":
+		foe = "fer_serment" if army == "valbrume" else "valbrume"
+	var mine: Dictionary = {"army": army, "count": army_size, "boon": boon, "human": not demo}
+	if army_color != "":
+		mine["color"] = army_color
+	var theirs: int = roundi(army_size * {"facile": 0.75, "normal": 1.0, "difficile": 1.3}[level])
+	var friends: int = net.guests().size() if net.hosting else 0
+	if friends > 0:
+		# Chaque ami vaut quelques hommes de plus en face.
+		mine["captains"] = friends
+		theirs += friends * 3
+	var setups: Array = [mine, {"army": foe, "count": theirs, "boon": ["fer", "braise", "vigie"].pick_random()}]
+	if friends > 0:
+		net.launch(setups, seed_value if seed_value != 0 else randi())
+	else:
+		_open_battle(setups, demo, seed_value)
+
+
+func _open_battle_net(setups: Array, seed_value: int, mine: int, names: Dictionary) -> void:
+	_open_battle(setups, net_demo, seed_value, mine, net, names)
+
+
+func _open_battle(setups: Array, demo: bool, seed_value: int, mine: int = -1, session: Net = null, names: Dictionary = {}) -> void:
 	sfx.music("battle")
 	showcase.visible = false
 	camera.fov = 68.0
@@ -217,17 +260,10 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 	views.clear()
 	if arena.get_parent() != null:
 		world.remove_child(arena)
-	var foe: String = enemy
-	if foe == "rival":
-		foe = "fer_serment" if army == "valbrume" else "valbrume"
-	var mine: Dictionary = {"army": army, "count": army_size, "boon": boon, "human": not demo}
-	if army_color != "":
-		mine["color"] = army_color
-	var theirs: int = roundi(army_size * {"facile": 0.75, "normal": 1.0, "difficile": 1.3}[level])
 	battle_game = BattleGame.new()
 	battle_game.host = self
 	world.add_child(battle_game)
-	battle_game.start([mine, {"army": foe, "count": theirs, "boon": ["fer", "braise", "vigie"].pick_random()}], demo, seed_value)
+	battle_game.start(setups, demo, seed_value, mine, session, names)
 	menu.visible = false
 	quality.refresh()
 	quality.watching = true
@@ -302,6 +338,7 @@ func _load_settings() -> void:
 		return
 	player.sensitivity_scale = config.get_value("jeu", "sensibilite", 1.0)
 	_set_volume(config.get_value("jeu", "volume", 1.0))
+	net.my_name = Net.clean_name(str(config.get_value("jeu", "nom", "Joueur")))
 	_music_level = config.get_value("jeu", "musique", 0.6)
 	quality.choice = config.get_value("jeu", "qualite", -1)
 	quality.level = 2 if quality.choice < 0 else quality.choice
@@ -310,6 +347,7 @@ func _load_settings() -> void:
 func _save_settings() -> void:
 	var config := ConfigFile.new()
 	config.set_value("jeu", "sensibilite", player.sensitivity_scale)
+	config.set_value("jeu", "nom", net.my_name)
 	config.set_value("jeu", "musique", _music_level)
 	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
 	config.set_value("jeu", "qualite", quality.choice)
@@ -388,7 +426,12 @@ func _notification(what: int) -> void:
 func _set_paused(paused: bool) -> void:
 	# Une touche pressée pendant la pause ne doit pas déclencher d'esquive à la reprise.
 	player.clear()
-	get_tree().paused = paused
+	# À plusieurs, la bataille ne s'arrête pas pour un seul joueur.
+	var shared: bool = battle_game != null and battle_game.net != null
+	get_tree().paused = paused and not shared
+	if shared:
+		battle_game.away = paused
+	pause_label.text = "LA BATAILLE CONTINUE\n\nÉchap : reprendre\nM : quitter la bataille\nF11 : plein écran" if shared else PAUSE_TEXT
 	pause_label.visible = paused
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
 
@@ -404,14 +447,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		KEY_ESCAPE:
 			if _playing or battle_game != null:
-				_set_paused(not get_tree().paused)
+				_set_paused(not pause_label.visible)
 		KEY_R:
 			if _playing:
 				start_duel()
-			elif battle_game != null:
-				start_battle()
+			elif battle_game != null and battle_game.puppet == null:
+				# À plusieurs, seul l'hôte relance, et seulement une fois la bataille finie.
+				if battle_game.net == null or battle_game.ended:
+					start_battle()
 		_:
-			if (_playing or battle_game != null) and get_tree().paused and event.keycode == KEY_M:
+			if (_playing or battle_game != null) and pause_label.visible and event.keycode == KEY_M:
+				if battle_game != null and battle_game.net != null:
+					if net.hosting:
+						net.back_to_lobby()
+					else:
+						net.close()
+						net.changed.emit()
 				show_menu()
 
 

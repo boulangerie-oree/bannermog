@@ -56,7 +56,7 @@ func _rules() -> void:
 	check(b.in_aura(b.units[0]) and b.units[0].damage_bonus > 1.0, "l'aura renforce les troupes proches")
 	var before: float = b.units[5].morale
 	b._drop_banner(b.teams[0])
-	check(b.units[5].morale < before - 20.0, "sa chute fait tomber le moral")
+	check(b.units[5].morale < before - 15.0, "sa chute fait tomber le moral")
 	b.units[6].morale = 5.0
 	for i in 12:
 		b.step({0: idle}, DT)
@@ -65,11 +65,30 @@ func _rules() -> void:
 	var chief: Unit = c.units[0]
 	var shooter: int = c.units.size() - 1
 	chief.set_state(Fighter.State.BLOCK)
-	c._arrow_hit({"vel": Vector3(0, 0, -30), "damage": 30.0, "from": shooter}, chief)
+	c._arrow_hit({"id": 0, "vel": Vector3(0, 0, -30), "damage": 30.0, "from": shooter}, chief)
 	check(chief.health == 120.0, "un bouclier levé arrête la flèche")
 	chief.set_state(Fighter.State.IDLE)
-	c._arrow_hit({"vel": Vector3(0, 0, 30), "damage": 30.0, "from": shooter}, chief)
+	c._arrow_hit({"id": 0, "vel": Vector3(0, 0, 30), "damage": 30.0, "from": shooter}, chief)
 	check(chief.health < 120.0, "une flèche dans le dos blesse")
+	# À plusieurs : des capitaines aux côtés du chef.
+	var m := Battle.new([{"army": "valbrume", "count": 20, "captains": 2, "human": true}, {"army": "fer_serment", "count": 20}], 3)
+	m.teams[1].commander = null
+	check(m.teams[0].heroes == [0, 1, 2] and m.units[2].group == "hero" and m.teams[0].start_count == 23, "deux capitaines déployés")
+	m.give_order(0, ["ranged"], Team.Order.FOLLOW, 2)
+	check(m.guide_of(m.teams[0], "ranged") == m.units[2] and m.guide_of(m.teams[0], "melee") == m.units[0], "un groupe suit celui qui l'appelle")
+	check(not m.use_banner(0, 1), "seul le porteur plante l'étendard")
+	m.teams[0].banner = Team.Banner.PLANTED
+	m.teams[0].banner_pos = m.units[1].pos
+	check(m.use_banner(0, 1) and m.teams[0].bearer == 1, "un ami peut reprendre l'étendard")
+	m.units[0].set_state(Fighter.State.DEAD)
+	m._on_death(m.units[0], m.units[30])
+	for i in 30:
+		m.step({1: idle, 2: idle}, DT)
+	check(m.guide_of(m.teams[0], "melee") == m.units[1], "le chef mort, la troupe suit un capitaine")
+	check(m.active_count(0) == 22, "la mort du chef ne fait pas fuir toute l'armée")
+	for ip: String in ["192.168.1.24", "0.0.0.1", "255.255.255.255", "82.64.10.7"]:
+		check(Wire.address_of(Wire.code_of(ip).to_lower()) == ip and Wire.code_of(ip).length() == 7, "code d'invitation " + ip)
+	check(Wire.address_of("bonjour") == "" and Wire.address_of("ZZZZZZZ") == "", "mauvais code refusé")
 	# Reproductible : utile pour rejouer un bug et pour le réseau.
 	var x := make(10)
 	var y := make(10)

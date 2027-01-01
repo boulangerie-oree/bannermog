@@ -31,7 +31,7 @@
   },
   "morale": {
     "start": 70, "rout_below": 18, "rally_above": 45, "near": 8, "ally_death": -7, "team_death": -1.0, "enemy_death": 5,
-    "leader_death": -22, "banner_fall": -30, "recover": 0.5
+    "leader_death": -15, "banner_fall": -20, "recover": 0.5
   },
   "banner": {
     "radius": 12, "health": 100, "plant_time": 1.0, "pickup_range": 3.0, "drain_range": 3.2, "drain": 7.0,

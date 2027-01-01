@@ -16,13 +16,15 @@ var tick: int = 0
 var rng := RandomNumberGenerator.new()
 var pressure: PackedInt32Array = []   ## nombre d'ennemis en train de frapper chaque unité
 var _grid: Dictionary = {}
+var _arrow_id: int = 0
+var puppet: bool = false              ## copie chez un invité : l'état vient de l'hôte
 
 
 static func load_rules() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json"))
 
 
-## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool}.
+## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int}.
 func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> void:
 	rng.seed = seed_value
 	balance = Duel.load_balance()
@@ -53,12 +55,19 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	var forward := Vector2(sin(facing), cos(facing))
 	var start: Vector2 = -forward * float(rules["battle"]["start_distance"])
 	t.leader = units.size()
-	_spawn(army["captain"], i, start + forward * 2.0, facing)
+	var captains: int = setup.get("captains", 0)
+	for n in 1 + captains:
+		t.heroes.append(units.size())
+		# Les capitaines se rangent de part et d'autre du chef.
+		var aside: float = 0.0 if n == 0 else (2.2 if n % 2 == 1 else -2.2)
+		_spawn(army["captain"], i, start + forward * 2.0 + Vector2(-forward.y, forward.x) * aside, facing)
+	t.bearer = t.leader
+	t.guides = {"melee": t.leader, "ranged": t.leader}
 	var count: int = setup["count"]
 	var ranged: int = roundi(count * float(rules["battle"]["ranged_share"]))
 	for n in count:
 		_spawn(army["ranged"] if n < ranged else army["melee"], i, start, facing)
-	t.start_count = count + 1
+	t.start_count = count + 1 + captains
 	for g: String in ["melee", "ranged"]:
 		t.anchors[g] = start
 		t.facings[g] = facing
@@ -83,15 +92,28 @@ func _spawn(unit_id: String, team: int, at: Vector2, facing: float) -> void:
 
 # --- Ordres -----------------------------------------------------------------
 
-func give_order(team: int, groups: Array, order: Team.Order) -> void:
+## `by` : qui donne l'ordre (le chef par défaut). « Suivez-moi » fait suivre celui qui l'a crié.
+func give_order(team: int, groups: Array, order: Team.Order, by: int = -1) -> void:
 	var t: Team = teams[team]
-	var chief: Unit = units[t.leader]
+	var chief: Unit = units[by if by >= 0 else t.leader]
 	for g: String in groups:
 		t.orders[g] = order
+		t.guides[g] = chief.index
 		if order == Team.Order.HOLD:
 			t.anchors[g] = chief.pos
 			t.facings[g] = chief.yaw
-	_emit("order", t.leader)
+	_emit("order", chief.index)
+
+
+## Celui que suit un groupe ; s'il est mort, un autre chef encore debout.
+func guide_of(t: Team, g: String) -> Unit:
+	var u: Unit = units[t.guides[g]]
+	if u.present():
+		return u
+	for i in t.heroes:
+		if units[i].present():
+			return units[i]
+	return u
 
 
 ## Place attribuée à une unité dans sa formation.
@@ -102,7 +124,7 @@ func slot_of(u: Unit) -> Vector2:
 	var facing: float = t.facings[u.group]
 	var back: float = 1.8 if u.group == "melee" else 6.5
 	if t.orders[u.group] == Team.Order.FOLLOW:
-		anchor = units[t.leader].pos
+		anchor = guide_of(t, u.group).pos
 	var columns: int = f["columns"]
 	var spacing: float = f["spacing"]
 	var row: int = floori(float(u.slot) / columns)
@@ -126,17 +148,18 @@ func _rank() -> void:
 # --- Étendard ---------------------------------------------------------------
 
 ## Planter si porté, reprendre si planté et proche. Renvoie faux si impossible.
-func use_banner(team: int) -> bool:
+func use_banner(team: int, by: int = -1) -> bool:
 	var t: Team = teams[team]
-	var chief: Unit = units[t.leader]
+	var chief: Unit = units[by if by >= 0 else t.leader]
 	if not chief.active():
 		return false
-	if t.banner == Team.Banner.CARRIED and t.planting <= 0.0:
+	if t.banner == Team.Banner.CARRIED and t.planting <= 0.0 and t.bearer == chief.index:
 		t.planting = rules["banner"]["plant_time"]
 		return true
 	if t.banner == Team.Banner.PLANTED and chief.pos.distance_to(t.banner_pos) <= float(rules["banner"]["pickup_range"]):
 		t.banner = Team.Banner.CARRIED
-		_emit("banner_up", t.leader)
+		t.bearer = chief.index
+		_emit("banner_up", chief.index)
 		return true
 	return false
 
@@ -148,7 +171,7 @@ func in_aura(u: Unit) -> bool:
 
 func _step_banner(t: Team, dt: float) -> void:
 	var b: Dictionary = rules["banner"]
-	var chief: Unit = units[t.leader]
+	var chief: Unit = units[t.bearer]
 	if t.banner == Team.Banner.CARRIED:
 		t.banner_pos = chief.pos
 		if not chief.present():
@@ -156,13 +179,13 @@ func _step_banner(t: Team, dt: float) -> void:
 		elif t.planting > 0.0:
 			if chief.state in [Fighter.State.STAGGER, Fighter.State.DODGE]:
 				t.planting = 0.0
-				_emit("banner_cancel", t.leader)
+				_emit("banner_cancel", t.bearer)
 				return
 			t.planting -= dt
 			if t.planting <= 0.0:
 				t.banner = Team.Banner.PLANTED
 				t.banner_pos = chief.pos + chief.forward() * 0.9
-				_emit("banner_planted", t.leader)
+				_emit("banner_planted", t.bearer)
 	elif t.banner == Team.Banner.PLANTED:
 		# L'étendard cède quand les ennemis sont plus nombreux que les défenseurs autour de lui.
 		var surplus: int = 0
@@ -228,7 +251,7 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 		for g: String in t.orders:
 			if t.orders[g] == Team.Order.FOLLOW:
 				# La formation pivote doucement derrière son chef.
-				t.facings[g] = rotate_toward(t.facings[g], units[t.leader].yaw, 1.2 * dt)
+				t.facings[g] = rotate_toward(t.facings[g], guide_of(t, g).yaw, 1.2 * dt)
 		if t.commander != null:
 			t.commander.step(self, t, dt)
 	for u in units:
@@ -403,8 +426,9 @@ func _shoot(u: Unit) -> void:
 	flat = flat.rotated(rng.randfn(0.0, r["spread"])) / flight
 	var from := Vector3(u.pos.x, 1.5, u.pos.y)
 	var rise: float = -0.35 / flight + 0.5 * GRAVITY * flight + rng.randfn(0.0, float(r["spread"]) * speed * 0.5)
-	arrows.append({"pos": from, "vel": Vector3(flat.x, rise, flat.y), "team": u.team, "from": u.index, "damage": float(r["damage"]) * u.damage_bonus, "kind": u.stats["look"]["weapon"], "stuck": -1.0})
-	_emit("shot", u.index)
+	_arrow_id += 1
+	arrows.append({"id": _arrow_id, "pos": from, "vel": Vector3(flat.x, rise, flat.y), "team": u.team, "from": u.index, "damage": float(r["damage"]) * u.damage_bonus, "kind": u.stats["look"]["weapon"], "stuck": -1.0})
+	_emit("shot", u.index, -1, 0.0, _arrow_id)
 
 
 func _step_arrows(dt: float) -> void:
@@ -414,6 +438,9 @@ func _step_arrows(dt: float) -> void:
 			a["stuck"] += dt
 			if a["stuck"] > 12.0:
 				arrows.remove_at(i)
+			continue
+		if puppet:
+			_fly(a, dt)
 			continue
 		# Deux sous-étapes : une flèche rapide ne traverse pas sa cible.
 		for s in 2:
@@ -428,6 +455,15 @@ func _step_arrows(dt: float) -> void:
 				a["pos"] = Vector3(a["pos"].x, 0.05, a["pos"].z)
 				a["stuck"] = 0.0
 				break
+
+
+## Chez un invité : le trait vole, c'est l'hôte qui dit s'il touche.
+func _fly(a: Dictionary, dt: float) -> void:
+	a["vel"] += Vector3(0, -GRAVITY * dt, 0)
+	a["pos"] += a["vel"] * dt
+	if a["pos"].y <= 0.0:
+		a["pos"] = Vector3(a["pos"].x, 0.05, a["pos"].z)
+		a["stuck"] = 0.0
 
 
 func _arrow_target(p: Vector3, team: int) -> Unit:
@@ -456,10 +492,10 @@ func _arrow_hit(a: Dictionary, u: Unit) -> void:
 		elif teams[u.team].formation == "wall":
 			chance = rules["battle"]["wall_arrow_chance"]
 		if rng.randf() < chance:
-			_emit("arrow_block", a["from"], u.index)
+			_emit("arrow_block", a["from"], u.index, 0.0, a["id"])
 			return
 	var damage: float = Combat.wound(u, a["damage"])
-	_emit("arrow_hit" if u.alive() else "kill", a["from"], u.index, damage)
+	_emit("arrow_hit" if u.alive() else "kill", a["from"], u.index, damage, a["id"])
 	if not u.alive():
 		_on_death(u, units[a["from"]])
 
@@ -480,5 +516,5 @@ func _on_death(victim: Unit, killer: Unit) -> void:
 		_emit("leader_dead", victim.index)
 
 
-func _emit(kind: String, from: int, to: int = -1, damage: float = 0.0) -> void:
-	events.append({"kind": kind, "attacker": from, "target": to, "damage": damage})
+func _emit(kind: String, from: int, to: int = -1, damage: float = 0.0, arrow: int = 0) -> void:
+	events.append({"kind": kind, "attacker": from, "target": to, "damage": damage, "arrow": arrow})

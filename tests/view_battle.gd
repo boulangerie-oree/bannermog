@@ -15,6 +15,15 @@ func _ready() -> void:
 func _run(a: PackedStringArray) -> void:
 	await get_tree().process_frame
 	if a[0] == "menu":
+		# Deuxième valeur : onglet. Le troisième ouvre aussi un salon.
+		var tabs: TabContainer = main.menu.find_children("*", "TabContainer", true, false)[0]
+		tabs.current_tab = int(a[1])
+		if int(a[1]) == 2 and int(a[2]) == 1:
+			main.net.my_name = "Hôte"
+			main.net.host()
+			main.net.names[7] = "Ami"
+			main.net.web_code = "2K81G0Q"
+			main.net.changed.emit()
 		await _save(a[3])
 		return
 	if a[0] == "duel":
@@ -30,11 +39,15 @@ func _run(a: PackedStringArray) -> void:
 			main._process(1.0 / 60.0)
 		await _save(a[3])
 		return
-	if a.size() > 4:
+	if a.size() > 4 and a[4] != "amis":
 		main.army_size = int(a[4])
 	main.army = a[0]
 	main.enemy = a[1]
-	main.start_battle(true, 5)
+	if a.size() == 5 and a[4] == "amis":
+		# Affichage d'une partie à trois, sans réseau.
+		main._open_battle([{"army": a[0], "count": 20, "captains": 2}, {"army": a[1], "count": 26}], true, 5, 1, null, {0: "Hôte", 1: "Moi", 2: "Ami"})
+	else:
+		main.start_battle(true, 5)
 	var g: BattleGame = main.battle_game
 	var us: int = 0
 	var n: int = 0

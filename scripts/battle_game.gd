@@ -13,6 +13,10 @@ var hud: BattleHud
 var group_choice: int = 0
 var ended: bool = false
 var demo: bool = false
+var net: Net                  ## nul en solo
+var puppet: Puppet            ## chez un invité : copie pilotée par l'hôte
+var names: Dictionary = {}    ## index d'unité -> nom du joueur
+var away: bool = false        ## menu ouvert pendant une partie à plusieurs : le personnage attend
 var _army: ArmyView
 var _impacts: Impacts
 var _trample: Trample
@@ -28,20 +32,32 @@ var _end_timer: float = 0.0
 var _heard: int = 0
 
 
-func start(setups: Array, demo_mode: bool = false, seed_value: int = 0) -> void:
+## `mine` : unité du joueur de cet ordinateur. `session` : réseau, nul en solo.
+func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: int = -1, session: Net = null, players: Dictionary = {}) -> void:
 	demo = demo_mode
+	net = session
+	names = players
 	battle = Battle.new(setups, seed_value if seed_value != 0 else randi())
-	me = battle.units[battle.teams[0].leader]
+	me = battle.units[mine if mine >= 0 else battle.teams[0].leader]
+	if net != null:
+		if net.hosting:
+			net.wished.connect(_on_wish)
+		else:
+			puppet = Puppet.new(battle, me)
+			puppet.me_peer = multiplayer.get_unique_id()
+			net.puppet = puppet
+			net.finished.connect(_finish)
 	var field := Battlefield.new()
 	add_child(field)
 	field.build(battle.rules["battle"]["radius"])
 	var leaders: Array = []
 	for t in battle.teams:
-		leaders.append(t.leader)
-		var v := FighterView.new()
-		add_child(v)
-		v.setup(battle.units[t.leader], t.color)
-		_heroes[t.leader] = v
+		for i in t.heroes:
+			leaders.append(i)
+			var v := FighterView.new()
+			add_child(v)
+			v.setup(battle.units[i], t.color)
+			_heroes[i] = v
 		var b := BannerView.new()
 		add_child(b)
 		b.setup(t)
@@ -67,6 +83,8 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0) -> void:
 	host.player.lock_on = false
 	host.sfx.play("horn", 1.0, -4.0)
 	_move_camera(1.0)
+	if puppet != null:
+		net.say_loaded()
 
 
 func _exit_tree() -> void:
@@ -102,23 +120,58 @@ func _arrow_pool(kind: String) -> MultiMesh:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo) or not me.alive() or ended:
 		return
-	var t: Team = battle.teams[0]
 	match event.physical_keycode:
 		KEY_1, KEY_2, KEY_3:
 			var order: int = event.physical_keycode - KEY_1
-			battle.give_order(0, GROUPS[group_choice][1], order as Team.Order)
+			_ask("order", group_choice, order)
 			hud.say("%s : %s" % [GROUPS[group_choice][0], ORDER_TEXT[order]] if group_choice > 0 else ORDER_TEXT[order], 1.1)
 			host.sfx.play("horn", [1.15, 0.85, 1.35][order], -8.0)
 		KEY_4:
-			var keys: Array = battle.rules["formations"].keys()
-			t.formation = keys[(keys.find(t.formation) + 1) % keys.size()]
-			hud.say("Formation : %s" % battle.rules["formations"][t.formation]["name"], 1.1)
+			_ask("formation")
 			host.sfx.play("horn", 1.0, -12.0)
 		KEY_5:
 			group_choice = (group_choice + 1) % GROUPS.size()
 		KEY_G:
-			if not battle.use_banner(0) and t.banner == Team.Banner.PLANTED:
-				hud.say("Approche-toi de l'étendard pour le reprendre", 1.2)
+			_ask("banner")
+
+
+## Ordre du joueur : appliqué ici, ou demandé à l'hôte.
+func _ask(kind: String, a: int = 0, b: int = 0) -> void:
+	if puppet != null:
+		net.wish(kind, a, b)
+		if kind == "banner":
+			_banner_hint(me)
+	else:
+		_on_wish(me.index, kind, a, b)
+
+
+func _banner_hint(u: Unit) -> void:
+	var t: Team = battle.teams[0]
+	if t.banner == Team.Banner.PLANTED and u.pos.distance_to(t.banner_pos) > float(battle.rules["banner"]["pickup_range"]):
+		hud.say("Approche-toi de l'étendard pour le reprendre", 1.2)
+	elif t.banner == Team.Banner.CARRIED and t.bearer != u.index:
+		hud.say("C'est %s qui porte l'étendard" % names.get(t.bearer, "un autre"), 1.2)
+
+
+## Un chef (joueur local ou invité) demande quelque chose. Seul l'hôte passe ici.
+func _on_wish(unit: int, kind: String, a: int, b: int) -> void:
+	var u: Unit = battle.units[unit]
+	if not u.alive() or ended:
+		return
+	var t: Team = battle.teams[0]
+	match kind:
+		"order":
+			if a in range(GROUPS.size()) and b in range(3):
+				battle.give_order(0, GROUPS[a][1], b as Team.Order, unit)
+				if u != me:
+					hud.feed("%s : %s" % [names.get(unit, "Capitaine"), ORDER_TEXT[b]], Color("ffe9b0"))
+		"formation":
+			var keys: Array = battle.rules["formations"].keys()
+			t.formation = keys[(keys.find(t.formation) + 1) % keys.size()]
+			hud.say("Formation : %s" % battle.rules["formations"][t.formation]["name"], 1.1)
+		"banner":
+			if not battle.use_banner(0, unit) and u == me:
+				_banner_hint(u)
 
 
 ## Ennemi le plus proche du centre de l'écran, à portée de regard.
@@ -141,22 +194,28 @@ func _pick_foe() -> Unit:
 
 
 func _physics_process(delta: float) -> void:
-	if _freeze > 0.0:
+	if net == null and _freeze > 0.0:
 		return
-	var cmds: Dictionary = {}
-	if not demo and me.alive():
-		if host.player.lock_on:
-			if foe == null or not foe.present() or foe.pos.distance_to(me.pos) > 16.0:
-				foe = _pick_foe()
-		else:
-			foe = null
-		host.player.free_look = foe == null
-		var cmd: Command = host.player.command(me, foe, delta)
-		if battle.teams[0].planting > 0.0:
-			cmd.move *= 0.15
-			cmd.attack_held = false
-		cmds[me.index] = cmd
-	battle.step(cmds, delta)
+	if net != null and net.hosting and not net.everyone_ready(delta):
+		hud.say("En attente des autres joueurs…", 0.3)
+		return
+	var mine: Command = _my_command(delta) if me.alive() else null
+	if puppet != null:
+		var seq: int = puppet.step(mine, delta)
+		if mine != null and seq > 0:
+			net.send_input(seq, mine)
+	else:
+		var cmds: Dictionary = net.take() if net != null else {}
+		if mine != null:
+			cmds[me.index] = mine
+		for i: int in cmds:
+			if battle.teams[0].planting > 0.0 and battle.teams[0].bearer == i:
+				cmds[i].move *= 0.15
+				cmds[i].attack_held = false
+		battle.step(cmds, delta)
+		_replace_chief()
+		if net != null:
+			net.broadcast(battle)
 	if me.state == Fighter.State.RELEASE and _previous != Fighter.State.RELEASE:
 		host.sfx.play("whoosh", 1.0)
 	_previous = me.state
@@ -167,8 +226,35 @@ func _physics_process(delta: float) -> void:
 	_heard = 0
 	for e in battle.events:
 		_on_event(e)
-	if not ended and battle.winner() >= 0:
+	if puppet == null and not ended and battle.winner() >= 0:
 		_finish(battle.winner())
+
+
+## Commande du joueur de cet ordinateur (nulle : l'ordinateur joue à sa place).
+func _my_command(delta: float) -> Command:
+	if demo:
+		return me.brain.think(me, battle, delta) if puppet != null else null
+	if away:
+		var idle := Command.new()
+		idle.face = me.yaw
+		return idle
+	if host.player.lock_on:
+		if foe == null or not foe.present() or foe.pos.distance_to(me.pos) > 16.0:
+			foe = _pick_foe()
+	else:
+		foe = null
+	host.player.free_look = foe == null
+	return host.player.command(me, foe, delta)
+
+
+## Quand plus aucun joueur n'est debout, l'ordinateur mène la troupe.
+func _replace_chief() -> void:
+	if demo or battle.teams[0].commander != null:
+		return
+	for i in battle.teams[0].heroes:
+		if battle.units[i].alive():
+			return
+	battle.teams[0].commander = CommanderAi.new()
 
 
 ## Les hommes debout d'un camp brandissent leurs armes.
@@ -180,7 +266,11 @@ func _cheer(team: int, seconds: float) -> void:
 
 
 func _finish(w: int) -> void:
+	if ended:
+		return
 	ended = true
+	if net != null and net.hosting:
+		net.announce_end(w)
 	_cheer(w, 30.0)
 	_slow = 1.2
 	host.sfx.play("horn", 0.7 if w else 1.1)
@@ -284,8 +374,14 @@ func _on_event(e: Dictionary) -> void:
 		"rally":
 			hud.feed("%s : de retour au combat" % from.stats["name"], Color("b9e6a0") if from.team == 0 else Color("ff9a80"))
 		"leader_dead":
-			if from != me:
+			if from.team == 1:
 				hud.say("Leur chef est tombé !", 1.8)
+			elif from != me:
+				hud.say("%s est à terre !" % names.get(from.index, "Notre chef"), 1.8)
+		"order":
+			if puppet != null and from != me and from.team == 0:
+				host.sfx.play("horn", 1.0, -10.0)
+				hud.feed("%s donne un ordre" % names.get(from.index, "Un chef"), Color("ffe9b0"))
 
 
 func _stick(view: FighterView, from: Unit, to: Unit, on_shield: bool) -> void:
@@ -295,22 +391,25 @@ func _stick(view: FighterView, from: Unit, to: Unit, on_shield: bool) -> void:
 
 ## Le joueur est à terre : ses hommes continuent seuls.
 func _fallen() -> void:
-	hud.say("Tu es à terre. Tes hommes continuent !", 3.0)
+	var others: bool = false
+	for i in battle.teams[0].heroes:
+		others = others or battle.units[i].alive()
+	hud.say("Tu es à terre. Tes amis continuent !" if others else "Tu es à terre. Tes hommes continuent !", 3.0)
 	_slow = 1.0
-	battle.teams[0].commander = CommanderAi.new()
 
 
 func _process(delta: float) -> void:
 	var real: float = delta / maxf(Engine.time_scale, 0.05)
 	_freeze -= real
 	_slow -= real
-	Engine.time_scale = 0.35 if _slow > 0.0 else 1.0
-	var visual: float = 0.0 if _freeze > 0.0 else delta
+	# À plusieurs, le temps est le même pour tous : ni ralenti ni arrêt sur image.
+	Engine.time_scale = 0.35 if _slow > 0.0 and net == null else 1.0
+	var visual: float = 0.0 if _freeze > 0.0 and net == null else delta
 	for v: FighterView in _heroes.values():
 		v.update_view(visual)
 	_army.update_army(visual, host.camera.position)
 	for i in 2:
-		_banners[i].update_banner(visual, battle.units[battle.teams[i].leader])
+		_banners[i].update_banner(visual, battle.units[battle.teams[i].bearer])
 	_trample.update(visual, battle.units)
 	_draw_arrows()
 	_step_timer -= visual * me.velocity.length()
@@ -341,6 +440,7 @@ func _move_camera(delta: float) -> void:
 		# Spectateur : on suit un des nôtres.
 		for u in battle.units:
 			if u.team == 0 and u.active():
+				# Les chefs sont les premiers de la liste : on suit d'abord un ami.
 				at = u.pos
 				break
 	if demo:
