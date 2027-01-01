@@ -10,6 +10,7 @@ var head: Node3D
 var weapon: Node3D
 var shield: Node3D
 var legs: Array[Node3D] = []
+var knees: Array[Node3D] = []
 var arms: Array[Node3D] = []   ## [droite, gauche] : haut du bras, avant-bras
 var fore: Array[Node3D] = []
 var _grip := Vector3(-0.3, 1.0, 0.3)
@@ -47,9 +48,14 @@ func setup(f: Fighter) -> void:
 		hip.position = Vector3(0.16 * side * bulk, 0.92, 0)
 		body.add_child(hip)
 		MeshKit.cyl(hip, 0.12 * bulk, 0.09 * bulk, 0.46, leather, Vector3(0, -0.23, 0))
-		MeshKit.cyl(hip, 0.11 * bulk, 0.09 * bulk, 0.42, plate, Vector3(0, -0.66, 0))
-		MeshKit.box(hip, Vector3(0.17 * bulk, 0.12, 0.3), plate, Vector3(0, -0.86, 0.06))
+		var knee := Node3D.new()
+		knee.position = Vector3(0, -0.46, 0)
+		hip.add_child(knee)
+		MeshKit.ball(knee, 0.095 * bulk, plate, Vector3.ZERO)
+		MeshKit.cyl(knee, 0.11 * bulk, 0.09 * bulk, 0.42, plate, Vector3(0, -0.2, 0))
+		MeshKit.box(knee, Vector3(0.17 * bulk, 0.12, 0.3), plate, Vector3(0, -0.4, 0.06))
 		legs.append(hip)
+		knees.append(knee)
 
 	torso = Node3D.new()
 	torso.position = Vector3(0, 0.95, 0)
@@ -253,7 +259,18 @@ func update_view(dt: float) -> void:
 	var back: float = -1.0 if local_vel.y < -0.3 else 1.0
 	legs[0].rotation.x = swing * back - 0.06
 	legs[1].rotation.x = -swing * back + 0.06
-	body.position.y = absf(cos(_walk)) * 0.04 * minf(speed / 3.0, 1.0) - (0.18 if f.state == Fighter.State.DODGE else 0.0)
+	# Genoux : pliés pendant la foulée, fléchis en garde et à l'esquive.
+	var stride: float = minf(speed / 3.0, 1.0)
+	var crouch: float = 0.16
+	if f.state == Fighter.State.DODGE:
+		crouch = 0.9
+	elif f.state == Fighter.State.BLOCK:
+		crouch = 0.34
+	knees[0].rotation.x = lerpf(knees[0].rotation.x, crouch + maxf(0.0, cos(_walk) * back) * 0.9 * stride, blend)
+	knees[1].rotation.x = lerpf(knees[1].rotation.x, crouch + maxf(0.0, -cos(_walk) * back) * 0.9 * stride, blend)
+	for i in 2:
+		legs[i].rotation.x -= crouch * 0.5
+	body.position.y = absf(cos(_walk)) * 0.04 * stride - crouch * crouch * 0.22
 	torso.rotation = torso.rotation.lerp(Vector3(lean.x, twist, 0), blend if not swinging else 1.0)
 
 	if f.state == Fighter.State.DEAD:

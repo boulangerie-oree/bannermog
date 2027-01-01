@@ -25,6 +25,7 @@
   "guard_break_stagger": 1.1,
   "hit_stagger": 0.34,
   "knockback": 3.0,
+  "big_hit": 22,
   "costs": {"attack": 11, "feint": 8, "dodge": 22, "sprint_per_s": 12},
   "dodge": {"time": 0.34, "invulnerable": 0.22, "recovery": 0.16},
   "ai": {

@@ -225,7 +225,15 @@ func show_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
+func _notification(what: int) -> void:
+	# Pause automatique si on change de fenêtre.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _playing and not _ended:
+		_set_paused(true)
+
+
 func _set_paused(paused: bool) -> void:
+	# Une touche pressée pendant la pause ne doit pas déclencher d'esquive à la reprise.
+	player.clear()
 	get_tree().paused = paused
 	pause_label.visible = paused
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
@@ -299,6 +307,10 @@ func _on_event(e: Dictionary) -> void:
 			_freeze = 0.07
 			_shake = 0.22 if on_me else 0.12
 			_damage_number(at, int(e["damage"]), on_me)
+			# Bref ralenti sur les gros coups (chargés, avec élan, à la tête ou dans le dos).
+			if int(e["damage"]) >= int(balance["big_hit"]):
+				_slow = maxf(_slow, 0.28)
+				_shake += 0.08
 			if on_me:
 				hud.hurt()
 		"block":

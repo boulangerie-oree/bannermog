@@ -9,5 +9,7 @@ Le brief complet de Paul (2027-01-01) fait foi : RPG sandbox de chef de guerre, 
 - Feinte : clic droit pendant l'armé. Esquive : Espace (courte invulnérabilité).
 - Endurance : frapper, parer, esquiver et courir la consomment. À zéro en parade = garde brisée.
 - Chevalier : plus rapide, plus de portée. Orc : plus résistant, bouclier qui amortit les parades voisines.
+- Recul à chaque coup net ; bref ralenti sur les gros coups (22 dégâts ou plus).
+- Entraînement à la parade : personne ne meurt, parades comptées.
 - Rythme visé : 4 à 6 coups nets pour gagner, 1 à 2 minutes.
 Tous les chiffres sont dans `data/balance.json`.

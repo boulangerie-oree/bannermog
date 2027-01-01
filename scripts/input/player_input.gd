@@ -32,6 +32,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			lock_on = not lock_on
 
 
+func clear() -> void:
+	_dodge = false
+	_gesture = Vector2.ZERO
+
+
 func command(me: Fighter, foe: Fighter, dt: float) -> Command:
 	var cmd := Command.new()
 	var to_foe: Vector2 = foe.pos - me.pos
