@@ -413,7 +413,7 @@ static func rock(rng: RandomNumberGenerator) -> ArrayMesh:
 
 
 ## Touffe d'herbe : brins courbés en vraie géométrie.
-static func tuft(rng: RandomNumberGenerator, blades: int, spread: float) -> ArrayMesh:
+static func tuft(rng: RandomNumberGenerator, blades: int, spread: float, thick: float = 1.0) -> ArrayMesh:
 	var b := Builder.new()
 	for i in blades:
 		var a: float = rng.randf() * TAU
@@ -422,7 +422,7 @@ static func tuft(rng: RandomNumberGenerator, blades: int, spread: float) -> Arra
 		var side := Vector3(cos(face), 0, sin(face))
 		var lean: Vector3 = side.cross(Vector3.UP) * rng.randf_range(0.15, 0.6)
 		var h: float = rng.randf_range(0.5, 1.0)
-		var w: float = rng.randf_range(0.011, 0.020)
+		var w: float = rng.randf_range(0.011, 0.020) * thick
 		var dry: float = rng.randf()
 		var ids: Array[int] = []
 		for t: float in [0.0, 0.45, 0.8]:
@@ -435,6 +435,37 @@ static func tuft(rng: RandomNumberGenerator, blades: int, spread: float) -> Arra
 		b.idx.append_array(PackedInt32Array([ids[4], ids[5], tip]))
 	var mesh := ArrayMesh.new()
 	b.commit(mesh, grass_material())
+	return mesh
+
+
+## Petite plante fleurie : tiges fines, corolles de quelques pétales.
+static func flower(rng: RandomNumberGenerator, color: Color) -> ArrayMesh:
+	var b := Builder.new()
+	for i in 3:
+		var root := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12))
+		var top: Vector3 = root + Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(0.26, 0.42), rng.randf_range(-0.08, 0.08))
+		var green := Color(0.10, 0.16, 0.05)
+		var q: Array[int] = []
+		for p: Vector3 in [root, top]:
+			for s: float in [-0.005, 0.005]:
+				q.append(b.vert(p + Vector3(s, 0, s), Vector3.UP, green, Vector2.ZERO))
+		b.quad(q[0], q[1], q[3], q[2])
+		for k in 6:
+			var a: float = TAU * k / 6.0
+			var d := Vector3(cos(a), 0.35, sin(a)) * 0.032
+			var e := Vector3(-sin(a), 0, cos(a)) * 0.014
+			var c0: int = b.vert(top, Vector3.UP, color.darkened(0.45), Vector2.ZERO)
+			var c1: int = b.vert(top + d + e, Vector3.UP, color, Vector2.ZERO)
+			var c2: int = b.vert(top + d - e, Vector3.UP, color, Vector2.ZERO)
+			b.idx.append_array(PackedInt32Array([c0, c1, c2]))
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.8
+	m.backlight_enabled = true
+	m.backlight = Color(0.3, 0.3, 0.2)
+	var mesh := ArrayMesh.new()
+	b.commit(mesh, m)
 	return mesh
 
 

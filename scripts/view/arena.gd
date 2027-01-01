@@ -14,6 +14,11 @@ const GOLDEN: Dictionary = {
 	"from": Vector3(-0.26, 0.36, 0.90), "sky": "soir_dore", "azimuth": 2.538, "gain": Vector3(0.80, 0.60, 0.44), "clip": 2.6,
 	"color": Color("ff9f4e"), "energy": 3.2, "ambient": 1.2, "exposure": 0.86, "fog": Color("b98a62"), "mist": 0.006, "moon": false,
 }
+## Ambiance des batailles : même soir que le duel, plus chaud, lointains bleutés par l'air.
+const FIELD: Dictionary = {
+	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.3, 2.05, 1.8), "clip": 10.0,
+	"color": Color("ffc98a"), "energy": 2.7, "ambient": 0.95, "exposure": 0.90, "fog": Color("9fa3a6"), "mist": 0.0, "haze": 0.45, "moon": true,
+}
 const STORM: Dictionary = {
 	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.5, 2.35, 2.2), "clip": 14.0,
 	"color": Color("ffdcae"), "energy": 2.4, "ambient": 1.0, "exposure": 0.95, "fog": Color("8f99a6"), "mist": 0.0, "moon": true,
@@ -64,6 +69,7 @@ void sky() {
 	env.fog_sun_scatter = 0.25
 	env.fog_density = fog
 	env.fog_sky_affect = 0.15
+	env.fog_aerial_perspective = mood.get("haze", 0.0)
 	if mood["mist"] > 0.0:
 		# Brume basse, traversée par les rayons ; reflets des flaques (coupés en qualité moindre : quality.gd).
 		env.fog_aerial_perspective = 0.35

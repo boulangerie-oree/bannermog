@@ -17,8 +17,10 @@ var _relief := FastNoiseLite.new()
 func build(radius: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
-	Arena.add_sky(self, rng, 75.0, 0.0022)
+	Arena.add_sky(self, rng, 75.0, 0.0030, Arena.FIELD)
 	build_meadow(radius, rng)
+	_wide_grass(rng)
+	_flowers(rng)
 	_fence(radius, rng)
 	_farm(Vector3(radius * 0.72, 0, radius * 0.95))
 	_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
@@ -40,11 +42,12 @@ func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) 
 			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.25, 0.25) and absf(at.x - path_x(at.y)) > 5.0 and (lay == null or absf(at.x + 0.28 * at.y) > 9.0 or at.y < 0.0):
 				return at
 		return Vector2.from_angle(rng.randf() * TAU) * (radius + 80.0)
-	for tree: Array in [["chene_a_loin", 75], ["chene_b_loin", 50], ["sapin_a_loin", 65], ["sapin_b_loin", 45]]:
+	for tree: Array in [["chene_a_loin", 190], ["sapin_a_loin", 70], ["sapin_b_loin", 60]]:
 		_scatter(Nature.model(tree[0]), tree[1], edge, 0.8, 1.3, rng, true)
 	for i in 2:
-		_scatter(Nature.model(["buisson_a", "buisson_b"][i]), 60, edge, 0.8, 1.7, rng, false)
-		_scatter(Nature.rock(rng), 26, field, 0.2, 0.75, rng, false)
+		_scatter(Nature.model(["buisson_a", "buisson_b"][i]), 110, edge, 0.9, 2.2, rng, false)
+		_scatter(Nature.model("rocher"), 14, field, 0.15, 0.5, rng, false)
+		_scatter(Nature.model("rocher"), 22, edge, 0.5, 1.6, rng, false)
 
 
 static func path_x(z: float) -> float:
@@ -122,6 +125,21 @@ void fragment() {
 	float lum = dot(g, vec3(0.33));
 	vec3 green = mix(g, lum * vec3(0.62, 0.86, 0.26), 0.70) * 0.50;
 	vec3 col = mix(green, mix(d, lum * vec3(0.95, 0.78, 0.40), 0.5) * 0.45, smoothstep(0.42, 0.75, big * 0.6 + mid * 0.4));
+	// Au loin : prairies, chaumes et labours se partagent les collines, et la teinte rejoint celle des brins.
+	float far = smoothstep(22.0, 70.0, length(w - CAMERA_POSITION_WORLD));
+	vec2 cell = vec2(p.x * 0.83 + p.y * 0.56, p.y * 0.83 - p.x * 0.56) / vec2(46.0, 31.0) + (mid - 0.5) * 0.10;
+	float id = fract(sin(dot(floor(cell), vec2(127.1, 311.7))) * 43758.5);
+	float rows = 0.5 + 0.5 * sin(cell.y * 31.0 * 2.6);
+	vec2 rim = abs(fract(cell) - 0.5);
+	float hedge = smoothstep(0.462, 0.485, max(rim.x, rim.y));
+	vec3 land = mix(vec3(0.085, 0.105, 0.030), vec3(0.150, 0.150, 0.050), big);
+	if (id > 0.80) land = mix(vec3(0.27, 0.205, 0.085), vec3(0.20, 0.15, 0.06), rows);
+	else if (id > 0.66) land = mix(vec3(0.115, 0.078, 0.046), vec3(0.075, 0.052, 0.032), rows);
+	else if (id > 0.45) land = mix(land, vec3(0.055, 0.095, 0.022), 0.6);
+	land *= 0.72 + 0.56 * small;
+	land = mix(land, vec3(0.032, 0.046, 0.014), hedge);
+	float away = smoothstep(62.0, 85.0, length(p)) * (village ? 0.0 : 1.0);
+	col = mix(col, mix(mix(vec3(0.085, 0.110, 0.030), vec3(0.19, 0.17, 0.065), smoothstep(0.35, 0.75, big * 0.6 + mid * 0.4)) * (0.72 + 0.56 * small), land, away), far);
 	// Chemin de terre : deux ornières et une bande d'herbe au milieu.
 	float off = abs(p.x - sin(p.y * 0.04) * 9.0);
 	float ruts = smoothstep(0.95, 0.35, abs(off - 1.05)) + smoothstep(2.6, 1.2, off) * 0.35;
@@ -131,8 +149,9 @@ void fragment() {
 	dirt = clamp(dirt + smoothstep(0.62, 0.78, mid * 0.55 + small * 0.45) * 0.7 * smoothstep(60.0, 20.0, length(p)), 0.0, 1.0);
 	dirt = smoothstep(0.35, 0.75, dirt + (small - 0.5) * 0.5);
 	vec3 mud = texture(dirt_c, p / 2.6).rgb;
-	ALBEDO = mix(col, mud * vec3(1.0, 1.02, 1.0), dirt);
-	NORMAL_MAP = mix(texture(grass_n, p / 2.3).rgb, texture(dirt_n, p / 2.6).rgb, dirt);
+	mud = mix(texture(mud_c, p / 2.2).rgb, texture(mud_c, p.yx / 5.1 + 0.3).rgb, 0.4) * vec3(0.95, 0.86, 0.74);
+	ALBEDO = mix(col, mud, dirt);
+	NORMAL_MAP = mix(texture(grass_n, p / 2.3).rgb, texture(mud_n, p / 2.2).rgb, dirt);
 	NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = mix(0.95, texture(dirt_r, p / 2.6).g, dirt);
 	SPECULAR = 0.3;
@@ -180,6 +199,8 @@ void fragment() {
 	m.set_shader_parameter("dirt_n", Mats.texture("terre_relief"))
 	m.set_shader_parameter("dirt_r", Mats.texture("terre_orm"))
 	m.set_shader_parameter("bare", _bare)
+	m.set_shader_parameter("mud_c", Mats.texture("boue_couleur"))
+	m.set_shader_parameter("mud_n", Mats.texture("boue_relief"))
 	var node := MeshInstance3D.new()
 	node.mesh = st.commit()
 	node.material_override = m
@@ -188,8 +209,6 @@ void fragment() {
 		return
 	m.set_shader_parameter("village", true)
 	m.set_shader_parameter("lay", lay)
-	m.set_shader_parameter("mud_c", Mats.texture("boue_couleur"))
-	m.set_shader_parameter("mud_n", Mats.texture("boue_relief"))
 	m.set_shader_parameter("mud_h", Mats.texture("boue_hauteur"))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(LAY, LAY)
@@ -247,6 +266,61 @@ func _grass(rng: RandomNumberGenerator) -> void:
 			add_child(node)
 
 
+## Au-delà de l'herbe fine : touffes larges et clairsemées, pour que le pré ne s'arrête pas net.
+func _wide_grass(rng: RandomNumberGenerator) -> void:
+	var mesh: ArrayMesh = Nature.tuft(rng, 14, 0.75, 3.2)
+	var size: float = 20.0
+	var span: int = ceili((_radius + 60.0) / size)
+	for cx in range(-span, span):
+		for cz in range(-span, span):
+			if (Vector2(cx + 0.5, cz + 0.5) * size).length() > _radius + 60.0:
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = int(size * size * 1.1)
+			for i in mm.instance_count:
+				var x: float = (cx + rng.randf()) * size
+				var z: float = (cz + rng.randf()) * size
+				var s: float = rng.randf_range(0.18, 0.38)
+				if absf(absf(x - path_x(z)) - 1.05) < 0.9:
+					s = 0.02
+				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, s, 1.0)), Vector3(x, height(x, z) - 0.02, z)))
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = mm
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_to_group("grass_wide")
+			node.visibility_range_begin = GRASS_FAR - 8.0
+			node.visibility_range_begin_margin = 7.0
+			node.visibility_range_end = 105.0
+			node.visibility_range_end_margin = 25.0
+			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			add_child(node)
+
+
+## Fleurs des champs et hautes herbes sèches, par taches.
+func _flowers(rng: RandomNumberGenerator) -> void:
+	for kind in 3:
+		var mesh: ArrayMesh = Nature.flower(rng, [Color(0.95, 0.93, 0.85), Color(0.75, 0.10, 0.05), Color(0.90, 0.68, 0.10)][kind])
+		var spots: Array[Vector3] = []
+		while spots.size() < 420:
+			var mid: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (_radius + 15.0) * sqrt(rng.randf())
+			for i in rng.randi_range(8, 30):
+				var at: Vector2 = mid + Vector2(rng.randfn(), rng.randfn()) * 1.8
+				if absf(at.x - path_x(at.y)) > 2.2:
+					spots.append(Vector3(at.x, height(at.x, at.y), at.y))
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = spots.size()
+		for i in spots.size():
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.2)), spots[i]))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+
+
 func _scatter(mesh: Mesh, count: int, place: Callable, low: float, high: float, rng: RandomNumberGenerator, shadow: bool) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -276,21 +350,29 @@ func _fence(radius: float, rng: RandomNumberGenerator) -> void:
 			MeshKit.cyl(self, 0.032, 0.045, 4.0, wood, at + Vector3(0, y + rng.randf_range(-0.05, 0.05), 0), Vector3(0, -a, 0) + Vector3(PI / 2.0 + rng.randf_range(-0.03, 0.03), 0, 0), 6)
 
 
+## Hameau au bord du champ : les maisons du village, leurs clos et leurs arbres.
 func _farm(at: Vector3) -> void:
-	var farm := Node3D.new()
-	farm.position = Vector3(at.x, height(at.x, at.z) - 0.2, at.z)
-	farm.rotation.y = -2.5
-	add_child(farm)
-	var wall := Nature.photo("rempart", 2.6, Color(1.0, 0.95, 0.86), true)
-	var beam := Nature.photo("bois", 1.5, Color(0.42, 0.34, 0.27), true)
-	var roof := Nature.photo("chaume", 1.6, Color(1.5, 1.3, 1.0))
-	for h: Array in [[Vector3(0, 0, 0), Vector3(9, 2.9, 5.6)], [Vector3(10.5, 0, 2.5), Vector3(6, 2.5, 4.6)]]:
-		_house(farm, h[0], h[1], wall, beam, roof)
-	MeshKit.box(farm, Vector3(0.9, 1.8, 0.9), wall, Vector3(-2.6, 5.6, 0))
-	_smoke(farm, Vector3(-2.6, 6.8, 0))
-	# Meules de foin.
-	for i in 5:
-		MeshKit.cyl(farm, 0.25, 1.15, 1.9, Nature.photo("chaume", 0.8, Color(2.3, 1.8, 0.95)), Vector3(-7.5 + i * 2.9, 0.95, 7.0 + (i % 2) * 1.5), Vector3.ZERO, 14)
+	for h: Array in [["maison_b", 0.0, 0.0, -2.6], ["grange", 15.0, 6.0, -1.9], ["maison_c", -12.5, 7.0, -3.4], ["maison_a", 3.0, 15.0, -2.9],
+			["foin", -6.5, -6.0, 0.0], ["foin", -3.2, -7.5, 1.0], ["foin", 8.0, -5.5, 2.0], ["charrette", 5.5, -4.8, 0.7], ["bois", -8.5, 1.0, 1.2],
+			["cloture", -9.0, -4.0, 0.2], ["cloture", -11.6, -3.6, 0.1], ["cloture", 11.0, -3.5, -0.2], ["cloture", 13.6, -3.1, -0.1],
+			["chene_a", 9.0, 9.0, 0.4], ["chene_b", -6.0, 11.0, 2.0], ["chene_a", 22.0, 10.0, 3.0], ["buisson_a", -9.5, -1.5, 0.0], ["buisson_b", 10.5, -1.0, 0.0]]:
+		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
+	_smoke(self, Vector3(at.x, height(at.x, at.z) + 6.0, at.z) + Basis(Vector3.UP, -2.6) * Vector3(1.6, 0, 0.2))
+
+
+func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = Nature.model(model)
+	# Posé sur le point le plus bas de son emprise : rien ne flotte dans une pente.
+	var low: float = height(at.x, at.y)
+	var reach: float = 2.5 if model.begins_with("maison") or model == "grange" or model == "moulin" else 0.0
+	for k in 4:
+		var p: Vector2 = at + Vector2.from_angle(k * PI / 2.0) * reach
+		low = minf(low, height(p.x, p.y))
+	node.position = Vector3(at.x, low - 0.04, at.y)
+	node.rotation.y = turn
+	add_child(node)
+	return node
 
 
 ## Fumée de la cheminée, poussée par le vent.
@@ -331,47 +413,12 @@ func _smoke(parent: Node3D, at: Vector3) -> void:
 	parent.add_child(p)
 
 
-func _house(parent: Node3D, base: Vector3, size: Vector3, wall: Material, beam: Material, roof: Material) -> void:
-	MeshKit.box(parent, size, wall, base + Vector3(0, size.y * 0.5, 0))
-	var rise: float = size.z * 0.62
-	# Pignons et toit de chaume à deux pans épais.
-	var gable := PrismMesh.new()
-	gable.size = Vector3(size.z, rise, 0.3)
-	for x: float in [-0.5, 0.5]:
-		MeshKit.add(parent, gable, wall, base + Vector3(x * (size.x - 0.3), size.y + rise * 0.5, 0), Vector3(0, PI / 2.0, 0))
-	var slope: float = atan2(rise, size.z * 0.5)
-	var length: float = sqrt(rise * rise + size.z * size.z * 0.25) + 0.9
-	for side: float in [-1.0, 1.0]:
-		MeshKit.box(parent, Vector3(size.x + 1.3, 0.34, length), roof, base + Vector3(0, size.y + rise * 0.5 - 0.15, side * (size.z * 0.25 + 0.2)), Vector3(side * slope, 0, 0))
-		for x: float in [-0.48, 0.0, 0.48]:
-			MeshKit.box(parent, Vector3(0.24, size.y, 0.16), beam, base + Vector3(x * size.x, size.y * 0.5, side * (size.z * 0.5 + 0.03)))
-		MeshKit.box(parent, Vector3(size.x, 0.24, 0.18), beam, base + Vector3(0, size.y - 0.15, side * (size.z * 0.5 + 0.04)))
-	MeshKit.box(parent, Vector3(1.1, 2.0, 0.14), beam, base + Vector3(1.0, 1.0, size.z * 0.5 + 0.05))
-	MeshKit.box(parent, Vector3(0.9, 0.8, 0.1), beam, base + Vector3(-2.0, 1.6, size.z * 0.5 + 0.05))
-
-
 func _mill(at: Vector3) -> void:
-	var mill := Node3D.new()
-	mill.position = Vector3(at.x, height(at.x, at.z) - 0.3, at.z)
-	mill.rotation.y = 2.5
-	add_child(mill)
-	var wood := Nature.photo("bois", 1.5, Color(0.5, 0.42, 0.34), true)
-	MeshKit.cyl(mill, 2.1, 3.0, 8.6, Nature.photo("rempart", 2.6, Color(1.05, 1.0, 0.92), true), Vector3(0, 4.3, 0), Vector3.ZERO, 24)
-	MeshKit.cyl(mill, 0.1, 2.6, 2.9, Nature.photo("chaume", 1.2, Color(1.3, 1.15, 0.9)), Vector3(0, 10.0, 0), Vector3.ZERO, 20)
-	MeshKit.box(mill, Vector3(1.2, 2.2, 0.3), wood, Vector3(0, 1.1, 2.85))
-	MeshKit.cyl(mill, 0.16, 0.16, 1.6, wood, Vector3(0, 8.6, 2.4), Vector3(PI / 2.0, 0, 0), 10)
-	_sails = Node3D.new()
-	_sails.position = Vector3(0, 8.6, 3.1)
-	mill.add_child(_sails)
-	var canvas := Nature.photo("toile", 0.8, Color(1.7, 1.6, 1.45))
-	for i in 4:
-		var arm := Node3D.new()
-		arm.rotation.z = PI / 2.0 * i
-		_sails.add_child(arm)
-		MeshKit.box(arm, Vector3(0.16, 6.4, 0.14), wood, Vector3(0, 3.2, 0))
-		MeshKit.box(arm, Vector3(1.25, 4.7, 0.03), canvas, Vector3(0.68, 3.9, 0.03), Vector3(0, 0.12, 0))
-		for k in 7:
-			MeshKit.box(arm, Vector3(1.3, 0.05, 0.06), wood, Vector3(0.66, 1.6 + k * 0.77, 0), Vector3(0, 0.12, 0))
+	var tower: MeshInstance3D = _put("moulin", Vector2(at.x, at.z), PI - 0.5)
+	_sails = MeshInstance3D.new()
+	(_sails as MeshInstance3D).mesh = Nature.model("moulin_ailes")
+	_sails.position = Vector3(0, 8.65, 2.85)
+	tower.add_child(_sails)
 
 
 func _process(delta: float) -> void:

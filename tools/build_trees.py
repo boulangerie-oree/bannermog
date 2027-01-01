@@ -273,10 +273,11 @@ def build(name):
     far_ = []
     for n, p, q, t, c, w in surf:
         if n.startswith("rameau"):
-            cards = p.reshape(-1, step, 3)[::2]
-            pick = lambda a: a.reshape(-1, step, a.shape[1])[::2, :6].reshape(-1, a.shape[1])
+            skip = 1 if conifer else 2
+            cards = p.reshape(-1, step, 3)[::skip]
+            pick = lambda a: a.reshape(-1, step, a.shape[1])[::skip, :6].reshape(-1, a.shape[1])
             mid_ = cards[:, :6].mean(1, keepdims=True)
-            p = (mid_ + (cards[:, :6] - mid_) * 1.5).reshape(-1, 3)
+            p = (mid_ + (cards[:, :6] - mid_) * (1.3 if conifer else 1.5)).reshape(-1, 3)
             q, t, c, w = pick(q), pick(t), pick(c), pick(w)
         else:
             uniq, inv = np.unique(np.round(p, 4), axis=0, return_inverse=True)

@@ -37,6 +37,11 @@ func refresh() -> void:
 		node.visibility_range_end = q["grass_far"]
 		var mm: MultiMesh = (node as MultiMeshInstance3D).multimesh
 		mm.visible_instance_count = int(mm.instance_count * float(q["grass"]))
+	for node: GeometryInstance3D in get_tree().get_nodes_in_group("grass_wide"):
+		node.visible = level > 0
+		node.visibility_range_begin = q["grass_far"] - 8.0
+		var mm: MultiMesh = (node as MultiMeshInstance3D).multimesh
+		mm.visible_instance_count = int(mm.instance_count * float(q["grass"]))
 	for sun: DirectionalLight3D in get_tree().get_nodes_in_group("sun"):
 		sun.directional_shadow_max_distance = float(sun.get_meta("distance")) * float(q["shadow"])
 	for world: WorldEnvironment in get_tree().get_nodes_in_group("sky"):

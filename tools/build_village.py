@@ -511,7 +511,56 @@ def cible(m):
     m.blob("toile", (0, 1.68, 0), .14, 1.15, (1.05, .9, .6), 1.15)
 
 
-NAMES = [maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+def moulin(m):
+    """Tour de moellons qui s'affine, toit conique de bardeaux, porte et lucarnes. Les ailes sont à part."""
+    rows = 30
+    f = np.linspace(0, 1, 16)
+    m.lathe("moellon", [(2.62 - .98 * k - .10 * np.sin(k * np.pi), k * 8.1) for k in f], sides=28, tone=.85,
+            fn=lambda t, h: (.03 * np.sin(t * 7 + h * 2), .70 + .30 * np.clip(h / 1.4, 0, 1) + .08 * np.sin(t * 3 + h)))
+    with m.at((0, 0, 2.30)):
+        door(m, 0, .05, 1.05, 2.0, .5)
+    for y, a in [(4.2, .0), (5.9, 2.2), (4.9, -2.1)]:
+        r = 2.55 - .95 * y / 8.1
+        with m.at((np.sin(a) * (r + .02), y, np.cos(a) * (r + .02)), yaw=a):
+            window(m, 0, 0, .5, .6, .5)
+    top = rows * .27
+    m.lathe("chene", [(1.75, top - .05), (1.95, top + .05), (1.9, top + .18)], sides=24, tone=.5)
+    for k in range(9):
+        r0, r1 = 1.98 * (1 - k / 9), 1.98 * (1 - (k + 1.35) / 9)
+        y0, y1 = top + .12 + k * .25, top + .12 + (k + 1.35) * .25
+        n = max(7, int(2 * np.pi * r0 / .24))
+        for i in range(n):
+            a = 2 * np.pi * (i + m.rng.uniform(-.1, .1) + .5 * (k % 2)) / n
+            d = V3(np.cos(a), 0, np.sin(a))
+            m.beam(d * (r0 + .02) + V3(0, y0, 0), d * max(.01, r1) + V3(0, y1, 0), 2 * np.pi * r0 / n * .96, .03, "planche", up=d, tone=m.rng.uniform(.5, .85), segs=1, bend=0)
+    m.blob("fer", (0, top + 2.5, 0), .12, 1.4, (1, 1, 1), .7)
+    m.log((0, top + .55, 1.2), (0, top + .55, 2.75), .16, tone=.5, bend=0)
+
+
+def moulin_ailes(m):
+    """Quatre ailes de toile, dans le plan xy, autour de l'origine."""
+    with m.at((0, 0, 0), pitch=np.pi / 2):
+        m.lathe("fer", [(.001, -.2), (.2, -.2), (.24, 0), (.2, .2), (.001, .2)], sides=12, tone=.5)
+    for q in range(4):
+        with m.at((0, 0, 0), roll=q * np.pi / 2):
+            m.beam((0, 0, 0), (0, 5.2, 0), .15, .15, tone=.55, up=(0, 0, 1), taper=.6)
+            for i in range(13):
+                y = 1.0 + i * .34
+                m.beam((-.28, y, .02), (1.15, y, .10), .05, .035, tone=.6, segs=1, bend=0)
+            for x in (-.28, .45, 1.15):
+                m.beam((x, .95, .02 + .05 * (x + .28)), (x, 5.15, .02 + .05 * (x + .28)), .05, .035, tone=.6, segs=2, bend=0)
+            u, v = np.meshgrid(np.linspace(0, 1, 7), np.linspace(0, 1, 13), indexing="ij")
+            P = np.stack([.03 + u * 1.1, 1.0 + v * 4.1, .05 + .06 * u - .07 * np.sin(u * np.pi) * (.6 + .4 * np.sin(v * 12) ** 2)], 2)
+            m.grid("toile", P, P[..., :2], (1.15 - .15 * np.sin(v * 12) ** 2)[..., None] * np.array([1.0, .93, .78]), N=np.broadcast_to(V3(0, 0, 1), P.shape))
+
+
+def rocher(m):
+    """Rocher moussu, à demi enterré."""
+    for p, r in [((0, .15, 0), .8), ((.75, .02, .2), .45), ((-.5, -.02, .5), .38)]:
+        m.blob("moellon", p, r, .72, (.95, .95, .92), .9, .30, 14)
+
+
+NAMES = [moulin, moulin_ailes, rocher, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
          "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
 if __name__ == "__main__":
