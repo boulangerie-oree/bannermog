@@ -44,8 +44,16 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 		if distance > 3.2 and foe.pos.distance_to(slot) > leash:
 			return _to_slot(me, battle, team)
 	if distance > 4.5:
-		return _advance(me, foe.pos, distance > 9.0 and me.stamina > 45.0)
+		var run: Command = _advance(me, foe.pos, distance > 9.0 and me.stamina > 45.0)
+		if distance < 7.0 and battle.ally_ahead(me, foe.pos):
+			run.move = (run.move + run.move.orthogonal() * (0.8 if me.index % 2 == 0 else -0.8)).normalized()
+		return run
 	var cmd: Command = fencing.command(me, foe, dt)
+	# Second rang : on ne pousse pas dans le dos d'un camarade, on cherche une ouverture sur le côté.
+	if distance > 2.0 and battle.ally_ahead(me, foe.pos):
+		var side: float = 1.0 if me.index % 2 == 0 else -1.0
+		cmd.move = (foe.pos - me.pos).normalized().orthogonal() * side * 0.6
+		cmd.sprint = false
 	if order != Team.Order.CHARGE and me.pos.distance_to(slot) > 2.5:
 		cmd.move = (slot - me.pos).normalized() * 0.7
 	# Un chef n'affronte jamais plus de deux coups à la fois.

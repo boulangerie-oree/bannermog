@@ -305,6 +305,22 @@ func nearest_enemy(of_team: int, at: Vector2, limit: float = INF, spread: bool =
 	return best
 
 
+## Un camarade se tient juste devant, sur le chemin de `goal`.
+func ally_ahead(me: Unit, goal: Vector2) -> bool:
+	var way: Vector2 = (goal - me.pos).normalized()
+	var c: Vector2i = _cell(me.pos)
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for o: Unit in _grid.get(c + Vector2i(x, y), []):
+				if o == me or o.team != me.team or not o.present():
+					continue
+				var to: Vector2 = o.pos - me.pos
+				var along: float = to.dot(way)
+				if along > 0.2 and along < 1.6 and absf(to.cross(way)) < 0.7:
+					return true
+	return false
+
+
 func _count_pressure() -> void:
 	pressure.fill(0)
 	for u in units:
@@ -336,8 +352,12 @@ func _separate() -> void:
 					var b: Unit = other[j]
 					var delta: Vector2 = b.pos - a.pos
 					var d: float = delta.length()
-					if d < 0.85:
-						var push: Vector2 = (delta / d if d > 0.001 else Vector2.RIGHT) * (0.85 - d) * 0.5
+					# On garde ses distances : plus avec l'ennemi (place pour frapper), moins dans un mur de boucliers.
+					var room: float = 1.35
+					if a.team == b.team:
+						room = 0.85 if teams[a.team].formation == "wall" else 1.15
+					if d < room:
+						var push: Vector2 = (delta / d if d > 0.001 else Vector2.RIGHT) * (room - d) * 0.35
 						a.pos -= push
 						b.pos += push
 	var radius: float = rules["battle"]["radius"]
