@@ -262,6 +262,11 @@ func rest() -> void:
 		shield.visible = false
 
 
+## Milieu du visage, pour la caméra des conversations.
+func head_at() -> Vector3:
+	return _skeleton.global_transform * (_skeleton.get_bone_global_pose(_b["head"]).origin + Vector3(0, 0.09, 0))
+
+
 ## Posé là où la simulation le place ; au gué, il enfonce jusqu'aux mollets.
 func settle() -> void:
 	var at: Vector2 = fighter.pos

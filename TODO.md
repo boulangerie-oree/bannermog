@@ -12,8 +12,8 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] Bataille au gué (lieu `gue`, choisi près de la rivière)
 - [ ] Assaut du fort (porte à enfoncer, cour) : touche la simulation, donc le réseau
 - [ ] Sapins plus fournis
-- [ ] Village : chien, enfants, drapeaux, intérieur éclairé le soir ; dialogue avec portrait
-- [ ] Carte : lumière selon l'heure, brigands cachés dans les bois
+- [x] Village : chien, enfants, conversation vue de près ; carte : lumière selon l'heure (`Campaign.light_hour`)
+- [ ] Carte : brigands cachés dans les bois ; village : aboiement du chien, pains et choux plus fins
 - [ ] Mesure : triangles et appels de dessin par scène (environ 5,5 M et 2200 en bataille), baisse si Paul est sous 60 images/s (F3)
 
 ## Étape 1 : duel (fait, v0.4)

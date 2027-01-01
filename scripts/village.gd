@@ -21,6 +21,8 @@ const LIFE: Array = [
 	{"model": "paysan", "tint": "8a6a34"},
 	{"model": "vieux", "tint": "5d5348", "still": true},
 	{"model": "voyageur", "tint": "3f5260"},
+	{"model": "garcon", "tint": "7a5a2c", "run": true},
+	{"model": "fillette", "tint": "7a4038", "run": true},
 ]
 const STROLL: float = 1.05
 
@@ -40,6 +42,7 @@ var _panel: PanelContainer
 var _line: Label
 var _buttons: Dictionary = {}
 var _ui: Control
+var _fov: float = 70.0
 
 
 func start(c: Campaign, who: String) -> void:
@@ -80,14 +83,16 @@ func start(c: Campaign, who: String) -> void:
 		var spare := Battle.new([{"army": "bandits", "count": 2}, {"army": "bandits", "count": 2}], 11 + i)
 		var u: Unit = spare.units[0]
 		_dress(u, LIFE[i]["model"])
-		u.pos = scene.plan["life"][i][0]
+		# Les enfants partent de l'autre bout du chemin.
+		u.pos = _route(i)[0 if i < 4 else 2]
 		if LIFE[i].has("still"):
 			var way: Vector2 = scene.plan["life"][i][1] - u.pos
 			u.yaw = atan2(way.x, way.y)
-		_passers.append({"unit": u, "next": 0, "wait": 1.5 * i})
+		_passers.append({"unit": u, "next": 0 if i < 4 else 3, "wait": 1.5 * i if i < 4 else 0.45 * (i - 3)})
 		_folk_all.append(u)
 		_add_view(u, Color(LIFE[i]["tint"]))
 	_build_ui()
+	_fov = host.camera.fov
 	host.player.cam_yaw = 0.0
 	host.player.cam_pitch = -0.22
 	host.player.lock_on = false
@@ -112,6 +117,8 @@ func _add_view(u: Unit, tint := Color("2c437c")) -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(host) and is_instance_valid(host.camera):
+		host.camera.fov = _fov
 	if _ui != null:
 		_ui.queue_free()
 		_ui = null
@@ -286,12 +293,18 @@ func _process(delta: float) -> void:
 	_refresh()
 
 
+## Chemin d'un passant ; les enfants se poursuivent le long de celui du paysan.
+func _route(i: int) -> Array:
+	return scene.plan["life"][i if i < 4 else 1]
+
+
 ## Les passants vont d'un point à l'autre, s'arrêtent un moment, et laissent passer le joueur.
 func _stroll(delta: float) -> void:
 	for i in _passers.size():
 		var p: Dictionary = _passers[i]
 		var u: Unit = p["unit"]
-		var route: Array = scene.plan["life"][i]
+		var route: Array = _route(i)
+		var kid: bool = LIFE[i].has("run")
 		u.velocity = Vector2.ZERO
 		if LIFE[i].has("still") or me.pos.distance_to(u.pos) < 1.3:
 			continue
@@ -301,11 +314,28 @@ func _stroll(delta: float) -> void:
 		var way: Vector2 = route[p["next"]] - u.pos
 		if way.length() < 0.15:
 			p["next"] = (int(p["next"]) + 1) % route.size()
-			p["wait"] = 4.0 if int(p["next"]) % 2 == 1 else 0.0
+			p["wait"] = (4.0 if int(p["next"]) % 2 == 1 else 0.0) if not kid else (2.5 if int(p["next"]) == 1 else 0.0)
 			continue
-		u.velocity = way.normalized() * STROLL
+		u.velocity = way.normalized() * (2.7 if kid else STROLL)
 		u.pos += u.velocity * delta
 		u.yaw = lerp_angle(u.yaw, atan2(way.x, way.y), minf(1.0, 5.0 * delta))
+
+
+## En conversation : on voit la personne de près, à hauteur d'yeux, et elle se tourne vers nous.
+func _face(delta: float) -> void:
+	var u: Unit = _folk[talking]
+	var way: Vector2 = (me.pos - u.pos).normalized()
+	u.yaw = lerp_angle(u.yaw, atan2(way.x, way.y), minf(1.0, 6.0 * delta))
+	var head: Vector3 = _views[talking + 1].head_at()
+	var side := Vector3(way.y, 0, -way.x)
+	var wanted: Vector3 = head + Vector3(way.x, 0, way.y) * 1.55 + side * 0.42 + Vector3(0, 0.02, 0)
+	var camera: Camera3D = host.camera
+	camera.position = camera.position.lerp(wanted, 1.0 - exp(-7.0 * delta))
+	# Le visage au-dessus du panneau.
+	camera.look_at(head + Vector3(0, -0.20, 0))
+	camera.fov = lerpf(camera.fov, 42.0, 1.0 - exp(-7.0 * delta))
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
 
 
 func walk(move: Vector2, sprint: bool, delta: float) -> void:
@@ -321,6 +351,11 @@ func walk(move: Vector2, sprint: bool, delta: float) -> void:
 
 
 func _camera(delta: float) -> void:
+	_views[0].visible = talking < 0
+	if talking >= 0:
+		_face(delta)
+		return
+	host.camera.fov = move_toward(host.camera.fov, _fov, 90.0 * delta)
 	var yaw: float = host.player.cam_yaw
 	var pitch: float = host.player.cam_pitch
 	var forward := Vector3(sin(yaw), 0, cos(yaw))

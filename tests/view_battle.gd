@@ -30,6 +30,8 @@ func _run(a: PackedStringArray) -> void:
 			c.prisoners = 4
 			c.troop_xp = {"melee": 40, "ranged": 40}
 			c.hero(main.net.my_name)["xp"] = 25
+		if OS.get_environment("HEURE") != "":
+			c.day = 6.0 * (float(OS.get_environment("HEURE")) + 0.7)
 		main.open_campaign(c)
 		main.set_physics_process(false)
 		await _save(a[3])
@@ -41,7 +43,18 @@ func _run(a: PackedStringArray) -> void:
 		c.prisoners = 3
 		main.open_campaign(c)
 		main.visit_village()
-		main.village.talk(int(a[1]))
+		if int(a[1]) >= 0:
+			var who: Unit = main.village._folk[int(a[1])]
+			main.village.me.pos = who.pos + Vector2.from_angle(PI / 2.0 - who.yaw) * 1.7
+		if int(a[1]) == -2:
+			# Les enfants et le chien, de près.
+			var kid: Vector2 = main.village._passers[4]["unit"].pos
+			main.village._passers[5]["unit"].pos = kid + Vector2(1.0, 0.3)
+			main.village.me.pos = kid + Vector2(0.4, -2.2)
+			for b: Critter in main.village.scene.beasts:
+				if b.dog:
+					b.position = Vector3(kid.x - 1.1, 0, kid.y - 0.4)
+		main.village.talk(maxi(-1, int(a[1])))
 		for i in int(float(a[2]) * 60.0):
 			await get_tree().process_frame
 		await _save(a[3])

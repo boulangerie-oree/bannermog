@@ -175,10 +175,40 @@ def sheep(name, grazing):
     write(name, [mesh(s, .025, (-.32, .20, -.62), (.32, 1.06, .78), curl, paint), mesh(legs, .018, (-.24, -.01, -.42), (.24, 1.02, .82))])
 
 
+def dog():
+    """Chien de berger : corps d'un bloc, pattes à part pour pouvoir trotter (chien.glb, chien_patte.glb)."""
+    fawn, dark, pale = (.50, .40, .29), (.20, .17, .15), (.74, .68, .58)
+    s = [(ell((0, .46, .13), (.095, .125, .17)), fawn, .01), (ell((0, .475, -.10), (.078, .095, .20)), fawn, .06), (ell((0, .46, -.25), (.080, .105, .11)), fawn, .05),
+         (ell((0, .40, .17), (.070, .085, .11)), pale, .05), (cap((0, .52, .22), (0, .66, .33), .082, .058), fawn, .05), (ell((0, .69, .355), (.060, .060, .075)), fawn, .025)]
+    for q in (-1, 1):
+        s.append((ell((q * .075, .40, .14), (.040, .095, .060)), fawn, .03))
+        s.append((ell((q * .070, .40, -.27), (.045, .105, .070), rot(-.25)), fawn, .03))
+    for i in range(5):        # queue en panache
+        t = i / 4
+        s.append((ell((0, .50 + .10 * np.sin(t * 2.0), -.35 - .22 * t), (.022 + .016 * np.sin(t * 3), .030 + .022 * np.sin(t * 3), .060)), fawn if i < 3 else pale, .03))
+    a = np.array((0, .675, .40))
+    h = [(cap(a, a + V(0, -.022, .105), .036, .023), fawn, .01), (ell(a + V(0, -.012, .128), (.015, .012, .012)), (.03, .025, .025), .003)]
+    for q in (-1, 1):
+        h.append((ell((q * .047, .752, .325), (.021, .040, .011), rot(-.15, q * .5, -q * .25)), dark, .010))
+        h.append((ell((q * .060, .775, .340), (.016, .016, .009), rot(.9, q * .5)), dark, .008))      # pointe cassée
+        h.append((ell((q * .032, .708, .417), (.0085, .0085, .007)), (.025, .015, .008), .002))
+    fur = lambda p: .0025 * noise(p * np.array([1, 1, .45]), 75, .6) + .0018 * noise(p * np.array([1, 1, .4]), 160, 2.)
+    def paint(X, N, C, who):
+        # Manteau sombre sur le dos, poitrail clair.
+        back = .85 * np.clip((X[:, 1] - .50 + .03 * noise(X, 22, 1.)) * 9, 0, 1) * np.clip((.30 - X[:, 2]) * 9, 0, 1)
+        C = C * (1 - back[:, None]) + np.array(dark) * back[:, None]
+        return C * (1 + .22 * noise(X * np.array([1, 1, .4]), 140, .4))[:, None]
+    write("chien", [mesh(s, .0165, (-.17, .22, -.66), (.17, .80, .47), fur, paint), mesh(h, .0085, (-.10, .60, .28), (.10, .82, .56), None, None)])
+    # Patte : épaule à l'origine.
+    leg = [(cap((0, 0, 0), (0, -.14, -.012), .040, .026), fawn, .01), (cap((0, -.14, -.012), (0, -.335, .0), .023, .017), fawn, .012), (ell((0, -.352, .014), (.023, .019, .034)), pale, .01)]
+    write("chien_patte", [mesh(leg, .0095, (-.06, -.38, -.07), (.06, .06, .08), None, None)])
+
+
 V = lambda *a: np.array(a, float)
 if __name__ == "__main__":
     hen("poule", (.48, .27, .14), (.58, .36, .17), (.17, .11, .08))
     hen("poule_b", (.70, .67, .61), (.64, .59, .51), (.34, .31, .29), spots=.5)
     hen("coq", (.26, .12, .08), (.70, .42, .15), (.05, .10, .09), cock=True)
+    dog()
     sheep("mouton", False)
     sheep("mouton_b", True)

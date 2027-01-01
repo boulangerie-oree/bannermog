@@ -487,6 +487,7 @@ func update_scene(delta: float) -> void:
 		node.visible = not b["beaten"]
 		if node.visible:
 			_march(node, b["at"] + (Vector2(0, 48) if campaign.band_rules(id).get("boss", false) else Vector2.ZERO), delta)
+	_light()
 	follow(1.0 - exp(-4.0 * delta))
 
 
@@ -499,6 +500,41 @@ func follow(k: float) -> void:
 	var tilt: float = deg_to_rad(remap(clampf(zoom, 22.0, 110.0), 22.0, 110.0, 36.0, 60.0))
 	camera.position = Vector3(_focus.x, 1.0, _focus.y) + Vector3(0, sin(tilt), cos(tilt)) * zoom
 	camera.look_at(Vector3(_focus.x, 1.0, _focus.y))
+
+
+var _sun: DirectionalLight3D
+var _env: Environment
+
+## La journée sur la carte : aube rose, plein jour, couchant, crépuscule bleuté. [heure, soleil, force, ambiance, exposition]
+const DAY: Array = [
+	[0.00, Color("9fb0d6"), 1.1, 0.72, 0.90], [0.08, Color("ffb48c"), 1.7, 0.70, 0.90], [0.25, Color("ffe6c4"), 2.5, 0.80, 0.95],
+	[0.55, Color("fff0d8"), 2.6, 0.80, 0.95], [0.78, Color("ffc07c"), 2.6, 0.78, 0.95], [0.92, Color("ffa06c"), 1.9, 0.72, 0.92], [1.00, Color("9fb0d6"), 1.1, 0.72, 0.90],
+]
+
+
+## Le soleil tourne avec l'heure de la campagne ; les ombres s'allongent matin et soir.
+func _light() -> void:
+	if _sun == null:
+		for n in get_children():
+			if n.is_in_group("sun"):
+				_sun = n
+			elif n.is_in_group("sky"):
+				_env = (n as WorldEnvironment).environment
+	var t: float = campaign.light_hour()
+	var i: int = 0
+	while i < DAY.size() - 2 and t > float(DAY[i + 1][0]):
+		i += 1
+	var a: Array = DAY[i]
+	var b: Array = DAY[i + 1]
+	var k: float = smoothstep(float(a[0]), float(b[0]), t)
+	_sun.light_color = (a[1] as Color).lerp(b[1], k)
+	_sun.light_energy = lerpf(a[2], b[2], k)
+	_env.ambient_light_energy = lerpf(a[3], b[3], k)
+	_env.tonemap_exposure = lerpf(a[4], b[4], k)
+	# D'est en ouest, jamais plus bas que 20 degrés : la carte reste lisible.
+	var turn: float = lerpf(-1.25, 1.25, t)
+	var high: float = lerpf(0.38, 0.95, sin(t * PI))
+	_sun.basis = Basis.looking_at(-Vector3(-sin(turn), high, 0.55 * cos(turn) + 0.1).normalized(), Vector3.UP)
 
 
 ## Point de la carte sous un point de l'écran.

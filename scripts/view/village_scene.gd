@@ -90,6 +90,9 @@ func _plant(rng: RandomNumberGenerator) -> void:
 
 
 func _beasts(rng: RandomNumberGenerator) -> void:
+	var dog: Critter = Critter.make("chien", slide(plan["people"][0] + Vector2(1.6, -1.8), 0.4), rng.randi(), self)
+	beasts.append(dog)
+	add_child(dog)
 	var flock: int = 0
 	for spot: Array in plan["hens"].map(func(at: Vector2) -> Array: return [at, ["poule", "poule_b", "poule", "coq"]]) + plan["sheep"].map(func(at: Vector2) -> Array: return [at, ["mouton", "mouton_b", "mouton_b"]]):
 		for model: String in spot[1]:

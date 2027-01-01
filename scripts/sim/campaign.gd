@@ -420,12 +420,18 @@ func site() -> Dictionary:
 		place_ = "gue"
 	if meet >= 0 and band_rules(meet).get("boss", false):
 		place_ = "fort"
-	var hour_: String = ["matin", "jour", "jour", "soir"][int(fposmod(day, 1.0) * 4.0)]
+	var hour_: String = ["matin", "jour", "jour", "soir"][mini(3, int(light_hour() * 4.0))]
 	if hash(int(day)) % 4 == 0:
 		hour_ = "pluie"
 	if place_ == "fort":
 		hour_ = "soir"    # le dernier combat se joue au couchant
 	return {"place": place_, "hour": hour_}
+
+
+## Heure du ciel, de 0 (aube) à 1. Un jour de solde passe en cinq secondes : la lumière, elle, met six jours à faire le tour,
+## sinon la carte clignoterait. La même heure sert au champ de bataille.
+func light_hour() -> float:
+	return fposmod(day / 6.0 + 0.3, 1.0)
 
 
 ## Tracé de la rivière sur la carte.

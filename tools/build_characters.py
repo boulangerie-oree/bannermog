@@ -35,6 +35,8 @@ def _kin(base, grow=1.0, **more):
 
 
 BODIES |= {
+    "boy": (1.24, {M + "caucasian-male-child": 1, M + "universal-male-child-averagemuscle-averageweight": 1}),
+    "girl": (1.17, {M + "caucasian-female-child": 1, M + "universal-female-child-averagemuscle-averageweight": 1}),
     # Le sec : long visage, nez busqué, joues creuses.
     "human_b": _kin("human", 1.01, t={"head/head-age-incr": .8, "head/head-rectangular": .7, "head/head-fat-decr": .8, "nose/nose-hump-incr": .9, "nose/nose-scale-vert-incr": .5, "nose/nose-point-down": .5,
                                 "cheek/lr-cheek-inner-decr": .9, "cheek/lr-cheek-bones-incr": .7, "eyes/lr-eye-bag-incr": .7, "eyes/lr-eye-eyefold-down": .5, "mouth/mouth-scale-horiz-incr": .3, "chin/chin-height-incr": .4}),
@@ -1103,6 +1105,7 @@ ALL = {"chevalier": knight, "homme_armes": man_at_arms, "arbaletrier": crossbowm
        "marchande": lambda: woman("marchande"), "villageoise": lambda: woman("villageoise", scarf=None, apron_=None, shawl_=True), "ancienne": lambda: woman("ancienne", "woman_old", grey=True, scarf="cloth2", shawl_=True, apron_=None),
        "forgeron": lambda: peasant("forgeron", "man_strong", "cloth", apron_="leather_dark", beard=.35, rolled=True), "paysan": lambda: peasant("paysan", hat="bonnet"),
        "vieux": lambda: peasant("vieux", "man_old", grey=True, bald=True, beard=.8, hem=-.12), "voyageur": lambda: peasant("voyageur", hat="capuche", beard=.4),
+       "garcon": lambda: peasant("garcon", "boy", beard=0, hem=-.04), "fillette": lambda: woman("fillette", "girl", apron_="linen", scarf=None, bun=False),
        # Variantes tête différente : un soldat sur deux (voir FighterView.setup).
        "homme_armes_b": lambda: man_at_arms("homme_armes_b", hat=False), "arbaletrier_b": lambda: crossbowman("arbaletrier_b", hat=False),
        "legionnaire_b": lambda: orc("legionnaire_b", bare=True), "brigand_b": lambda: bandit("brigand_b", bare=True, style=1),
