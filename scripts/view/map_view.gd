@@ -3,10 +3,12 @@ extends Control
 ## La carte de Valbrume : dessin, clics et panneau d'actions. Chaque joueur peut diriger.
 
 signal go_to(at: Vector2)            ## point de la carte
-signal action(id: String)            ## fight, flee, melee, ranged, leave
+signal action(id: String)            ## fight, flee, recrues, vivres, grades, points, matériel, leave
 
 var campaign: Campaign
 var shared: bool = false
+var me: String = "Joueur"            ## nom du joueur de cet ordinateur
+var _sheet: Label
 var _scenery: Array[Vector3] = []    ## x, y, sorte (0 sapin, 1 feuillu, 2 colline)
 var _info: Label
 var _news: Label
@@ -49,12 +51,24 @@ func _ready() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
-	for id: String in ["fight", "flee", "melee", "ranged", "leave"]:
+	_add_buttons(row, ["fight", "flee", "melee", "ranged", "food", "up_melee", "up_ranged"])
+	_sheet = _text(18, UiStyle.PALE)
+	box.add_child(_sheet)
+	var mine := HBoxContainer.new()
+	mine.alignment = BoxContainer.ALIGNMENT_CENTER
+	mine.add_theme_constant_override("separation", 12)
+	box.add_child(mine)
+	_add_buttons(mine, ["vig", "end", "cmd", "weapon", "armor", "leave"])
+	_refresh()
+
+
+func _add_buttons(row: HBoxContainer, ids: Array) -> void:
+	for id: String in ids:
 		var b := Button.new()
+		b.add_theme_font_size_override("font_size", 17)
 		b.pressed.connect(func() -> void: action.emit(id))
 		row.add_child(b)
 		_buttons[id] = b
-	_refresh()
 
 
 func _text(px: int, color: Color) -> Label:
@@ -76,32 +90,56 @@ func _process(delta: float) -> void:
 
 func _refresh() -> void:
 	var c: Campaign = campaign
-	_info.text = "Jour %d   ·   %d pièces   ·   %d hommes (%d au contact, %d tireurs)   ·   solde %d par jour" % [int(c.day), c.gold, c.soldiers(), c.melee, c.ranged, ceili(c.soldiers() * float(c.rules["wage_per_soldier"]))]
+	var grades: PackedStringArray = []
+	for kind: String in ["melee", "ranged"]:
+		for tier in 3:
+			if int(c.troops[kind][tier]) > 0:
+				grades.append("%d × %s" % [int(c.troops[kind][tier]), c.rules["tiers"][kind][tier]])
+	_info.text = "Jour %d   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d (%s)   ·   solde %d par jour" % [int(c.day), c.gold, int(c.food), c.soldiers(), c.max_soldiers(), ", ".join(grades), ceili(c.soldiers() * float(c.rules["wage_per_soldier"]))]
 	var here: Dictionary = c.place_here()
 	var where: String = ""
 	if c.meet < 0 and not here.is_empty():
 		where = "  (%s)" % here["name"]
-	var who: PackedStringArray = []
-	for player: String in c.party:
-		who.append("%s niv. %d (%d/%d)" % [player, c.level_of(player), int(c.heroes.get(player, 0)) % Campaign.XP_PER_LEVEL, Campaign.XP_PER_LEVEL] if c.level_of(player) < Campaign.MAX_LEVEL else "%s niv. %d" % [player, Campaign.MAX_LEVEL])
-	_news.text = "%s\n%s   ·   Troupe %s" % [c.news + where, "   ·   ".join(who), ["recrue", "éprouvée", "aguerrie", "vétérane", "d'élite"][int(c.veterancy)]]
-	_buttons["fight"].visible = c.meet >= 0
-	_buttons["fight"].text = "LIVRER BATAILLE"
-	_buttons["flee"].visible = c.meet >= 0
-	_buttons["flee"].text = "Rompre (25 pièces)"
+	_news.text = c.news + where
+	var village: bool = c.meet < 0 and here.get("kind", "") == "village"
+	_show("fight", c.meet >= 0, true, "LIVRER BATAILLE")
+	_show("flee", c.meet >= 0, true, "Rompre (25 pièces)")
 	for kind: String in ["melee", "ranged"]:
 		var r: Dictionary = c.rules["recruit"][kind]
-		var b: Button = _buttons[kind]
-		b.visible = c.meet < 0 and here.get("kind", "") == "village"
-		b.disabled = not c.can_recruit(kind)
-		b.text = "Recruter %d %s (%d pièces)" % [r["count"], "hommes" if kind == "melee" else "tireurs", r["price"]]
-	_buttons["leave"].text = "Quitter la carte"
+		_show(kind, village, c.can_recruit(kind), "+%d %s (%d p.)" % [r["count"], "fantassins" if kind == "melee" else "tireurs", r["price"]])
+		var tier: int = c.promotable(kind)
+		var up: Dictionary = c.rules["upgrade"]
+		_show("up_" + kind, c.meet < 0 and tier >= 0 and int(c.troop_xp[kind]) > 0, c.can_upgrade(kind),
+			"" if tier < 0 else "Promouvoir en %s (%d p., exp. %d/%d)" % [c.rules["tiers"][kind][tier + 1], up["price"], c.troop_xp[kind], int(up["xp"]) * mini(int(up["count"]), int(c.troops[kind][tier]))])
+	_show("food", village, c.can_buy_food(), "+%d vivres (%d p.)" % [c.rules["food"]["count"], c.rules["food"]["price"]])
+
+	var h: Dictionary = c.hero(me)
+	var points: int = c.free_points(me)
+	var others: PackedStringArray = []
+	for player: String in c.party:
+		if player != me:
+			others.append("%s niv. %d" % [player, c.level_of(player)])
+	_sheet.text = "%s, niveau %d (%d/%d)   ·   une main %d, deux mains %d   ·   arme %d, armure %d%s%s" % [me, c.level_of(me), int(h["xp"]) % Campaign.XP_PER_LEVEL, Campaign.XP_PER_LEVEL, h["one"], h["two"], int(h["weapon"]) + 1, int(h["armor"]) + 1,
+		"   ·   %d point(s) à placer" % points if points > 0 else "", "   ·   " + ", ".join(others) if not others.is_empty() else ""]
+	for a: Array in [["vig", "Vigueur"], ["end", "Endurance"], ["cmd", "Commandement"]]:
+		_show(a[0], true, points > 0 and int(h[a[0]]) < Campaign.ATTRIBUTE_MAX, "%s %d%s" % [a[1], h[a[0]], " +" if points > 0 else ""])
+	for a: Array in [["weapon", "Meilleure arme"], ["armor", "Meilleure armure"]]:
+		var price: int = c.gear_price(me, a[0])
+		_show(a[0], village and price >= 0, c.can_buy_gear(me, a[0]), "%s (%d p.)" % [a[1], price])
+	_show("leave", true, true, "Quitter la carte")
+
+
+func _show(id: String, visible_: bool, enabled: bool, text: String) -> void:
+	var b: Button = _buttons[id]
+	b.visible = visible_
+	b.disabled = not enabled
+	b.text = text
 
 
 ## Échelle et décalage pour que toute la carte tienne à l'écran.
 func _fit() -> Transform2D:
 	var map := Vector2(campaign.rules["map"][0], campaign.rules["map"][1])
-	var room: Vector2 = size - Vector2(40, 215)
+	var room: Vector2 = size - Vector2(40, 255)
 	var k: float = minf(room.x / map.x, room.y / map.y)
 	return Transform2D(0.0, Vector2(k, k), 0.0, Vector2(20, 20) + (room - map * k) * 0.5)
 

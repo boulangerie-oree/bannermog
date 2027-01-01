@@ -24,7 +24,7 @@ static func load_rules() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json"))
 
 
-## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int, ranged?: int, skill?: float, hero_levels?: Array, loadouts?: Array}.
+## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int, ranged?: int, loadouts?: Array, tiers?: Array, heroes?: Array}.
 func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> void:
 	rng.seed = seed_value
 	balance = Duel.load_balance()
@@ -72,15 +72,13 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	for n in t.heroes.size():
 		if n < loadouts.size() and rules["loadouts"].has(loadouts[n]):
 			units[t.heroes[n]].equip(rules["loadouts"][loadouts[n]])
-	# Expérience gagnée en campagne.
-	var levels: Array = setup.get("hero_levels", [])
-	for n in t.heroes.size():
-		if n < levels.size():
-			units[t.heroes[n]].train(float(levels[n]), 0.08)
-	var skill: float = setup.get("skill", 0.0)
-	if skill > 0.0:
-		for n in range(units.size() - count, units.size()):
-			units[n].train(skill)
+	# Ce qui a été gagné en campagne : fiches des joueurs, grades des soldats.
+	var sheets: Array = setup.get("heroes", [])
+	for n in mini(sheets.size(), t.heroes.size()):
+		units[t.heroes[n]].develop(sheets[n])
+	var tiers: Array = setup.get("tiers", [])
+	for n in mini(tiers.size(), count):
+		units[units.size() - count + n].promote(int(tiers[n]))
 	for g: String in ["melee", "ranged"]:
 		t.anchors[g] = start
 		t.facings[g] = facing

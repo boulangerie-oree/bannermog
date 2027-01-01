@@ -9,7 +9,7 @@ signal lost(reason: String)
 signal finished(winner: int)
 signal map_state(data: Dictionary)    ## chez un invité : la carte de l'hôte
 signal map_closed
-signal map_wished(kind: String, a: int, b: int)   ## chez l'hôte : un ami dirige
+signal map_wished(player: String, kind: String, a: int, b: int)   ## chez l'hôte : un ami dirige
 
 const PORT: int = 24565
 const MAX_PLAYERS: int = 3
@@ -184,7 +184,13 @@ func _hello(their_version: String, their_name: String, their_color: String, thei
 	if names.size() >= MAX_PLAYERS:
 		_refuse(id, "La partie est complète (3 joueurs).")
 		return
-	names[id] = clean_name(their_name)
+	# Deux joueurs ne portent pas le même nom : chacun a sa fiche de personnage.
+	var wanted: String = clean_name(their_name)
+	var n: int = 2
+	while wanted in names.values():
+		wanted = "%s %d" % [clean_name(their_name).left(14), n]
+		n += 1
+	names[id] = wanted
 	colors[id] = their_color if their_color.length() == 6 and their_color.is_valid_hex_number() else ""
 	weapons[id] = their_weapon.left(12)
 	_roster.rpc(names)
@@ -388,7 +394,7 @@ func _map_off() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _map_wish(kind: String, a: int, b: int) -> void:
 	if hosting and names.has(multiplayer.get_remote_sender_id()):
-		map_wished.emit(kind, a, b)
+		map_wished.emit(names[multiplayer.get_remote_sender_id()], kind, a, b)
 
 
 # --- Invité --------------------------------------------------------------------

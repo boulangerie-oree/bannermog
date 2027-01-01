@@ -234,6 +234,7 @@ func _show_map() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	map_view = MapView.new()
 	map_view.campaign = campaign
+	map_view.me = net.names.get(multiplayer.get_unique_id(), net.my_name) if net.active else net.my_name
 	map_view.shared = net.active
 	map_view.go_to.connect(func(at: Vector2) -> void: _steer("goto", roundi(at.x), roundi(at.y)))
 	map_view.action.connect(_on_map_button)
@@ -256,7 +257,7 @@ func _steer(kind: String, a: int = 0, b: int = 0) -> void:
 	if _guest():
 		net.wish_map(kind, a, b)
 	else:
-		_on_map_wish(kind, a, b)
+		_on_map_wish(net.my_name, kind, a, b)
 
 
 func _on_map_button(id: String) -> void:
@@ -271,7 +272,7 @@ func _on_map_button(id: String) -> void:
 		_steer(id)
 
 
-func _on_map_wish(kind: String, a: int, b: int) -> void:
+func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 	if campaign == null or battle_game != null:
 		return
 	match kind:
@@ -279,6 +280,18 @@ func _on_map_wish(kind: String, a: int, b: int) -> void:
 			campaign.travel(Vector2(a, b))
 		"melee", "ranged":
 			campaign.recruit(kind)
+			campaign.save()
+		"food":
+			campaign.buy_food()
+			campaign.save()
+		"up_melee", "up_ranged":
+			campaign.upgrade(kind.trim_prefix("up_"))
+			campaign.save()
+		"vig", "end", "cmd":
+			campaign.spend(player, kind)
+			campaign.save()
+		"weapon", "armor":
+			campaign.buy_gear(player, kind)
 			campaign.save()
 		"flee":
 			campaign.flee()
@@ -316,15 +329,17 @@ func end_campaign_battle() -> void:
 	if campaign == null or battle_game == null or _guest():
 		return
 	var b: Battle = battle_game.battle
-	var left: Dictionary = {"melee": 0, "ranged": 0, "hero": 0}
+	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0]}
 	for u in b.units:
-		if u.team == 0 and u.alive():
-			left[u.group] += 1
+		if u.team == 0 and u.alive() and u.group != "hero":
+			left[u.group][u.tier] += 1
 	var kills: Array = []
+	var skills: Array = []
 	for i in b.teams[0].heroes:
 		kills.append(b.units[i].kills)
-	campaign.reward(kills, b.winner() == 0)
-	campaign.settle(b.winner() == 0, left["melee"], left["ranged"])
+		skills.append("one" if b.units[i].melee_stats["shield"] else "two")
+	campaign.reward(kills, skills, b.winner() == 0)
+	campaign.settle(b.winner() == 0, left)
 	campaign.save()
 	if net.hosting:
 		net.back_to_lobby()

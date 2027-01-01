@@ -14,6 +14,7 @@ var shooting: bool = false     ## le geste en cours est un tir
 var kills: int = 0
 var skill_damage: float = 1.0  ## expérience (campagne)
 var skill_armor: float = 0.0
+var tier: int = 0              ## grade d'un soldat de campagne
 var revives: int = 2          ## fois où un ami peut encore le relever
 var brain: SoldierAi
 var cmd := Command.new()
@@ -40,17 +41,28 @@ func present() -> bool:
 	return state != State.DEAD and not fled
 
 
-## Expérience : `level` de 0 à 5. `tough` : points de vie en plus par niveau (héros).
-func train(level: float, tough: float = 0.0) -> void:
-	skill_damage = 1.0 + 0.05 * level
-	skill_armor = 0.02 * level
+## Grade d'un soldat (0 à 2) : plus solide et plus dangereux à chaque grade.
+func promote(grade: int) -> void:
+	tier = grade
+	skill_damage = 1.0 + 0.10 * grade
+	skill_armor = 0.04 * grade
 	damage_bonus = skill_damage
 	armor_bonus = skill_armor
-	if tough > 0.0:
-		melee_stats = melee_stats.duplicate()
-		melee_stats["health"] = float(melee_stats["health"]) * (1.0 + tough * level)
-		stats = melee_stats
-		health = melee_stats["health"]
+
+
+## Fiche d'un personnage de campagne : vigueur, endurance, matériel et adresse à son arme.
+func develop(sheet: Dictionary) -> void:
+	var skill: int = int(sheet.get("one" if melee_stats["shield"] else "two", 0))
+	skill_damage = 1.0 + 0.06 * int(sheet.get("vig", 0)) + 0.10 * int(sheet.get("weapon", 0)) + 0.004 * skill
+	skill_armor = 0.05 * int(sheet.get("armor", 0))
+	damage_bonus = skill_damage
+	armor_bonus = skill_armor
+	melee_stats = melee_stats.duplicate()
+	for key: String in ["health", "stamina"]:
+		melee_stats[key] = float(melee_stats[key]) * (1.0 + 0.10 * int(sheet.get("end", 0)))
+	stats = melee_stats
+	health = melee_stats["health"]
+	stamina = melee_stats["stamina"]
 
 
 ## Arme choisie par un joueur : multiplie dégâts, allonge et durées, change ce qu'on voit.

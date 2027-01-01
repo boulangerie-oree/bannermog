@@ -34,7 +34,8 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 - [x] v0.11 : carte, villages, recrutement, solde, bandes errantes, fort, sauvegarde, carte partagée
 - [x] v0.12 : expérience par joueur (niveaux : vie et dégâts)
 - [x] v0.13 : choix d'arme par joueur (épée longue, épée et bouclier, hache)
-- [ ] Équipement à acheter en ville
+- [x] v0.14 : à la Bannerlord : points de personnage, adresse à l'arme, grades des soldats, vivres, arme et armure au village
+- [ ] Prisonniers, renommée, moral de troupe sur la carte
 - [x] v0.12 : la troupe devient vétérane, les recrues diluent
 - [ ] Marcher dans les villages à la troisième personne, quêtes
 - [ ] Carte plus riche (3D ou illustrée), plus de lieux et de rencontres

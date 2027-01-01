@@ -19,6 +19,14 @@ func _run(a: PackedStringArray) -> void:
 		c.travel(Vector2(600, 520))
 		for i in int(float(a[2]) * 60.0):
 			c.step(1.0 / 60.0)
+		if int(a[1]) == 1:
+			# Au village, avec de quoi tout montrer.
+			c.pos = Vector2(225, 672)
+			c.goal = c.pos
+			c.meet = -1
+			c.gold = 400
+			c.troop_xp = {"melee": 40, "ranged": 40}
+			c.hero(main.net.my_name)["xp"] = 25
 		main.open_campaign(c)
 		main.set_physics_process(false)
 		await _save(a[3])

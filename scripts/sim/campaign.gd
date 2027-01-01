@@ -6,20 +6,19 @@ var rules: Dictionary
 var army: String = "valbrume"
 var pos: Vector2
 var goal: Vector2
-var melee: int = 0
-var ranged: int = 0
+var troops: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0]}   ## effectifs par grade
+var troop_xp: Dictionary = {"melee": 0, "ranged": 0}                 ## expérience à dépenser en promotions
 var gold: int = 0
+var food: float = 0.0
 var day: float = 1.0
 var bands: Array[Dictionary] = []   ## {id, at: Vector2, to: Vector2, beaten}
 var meet: int = -1                  ## bande rencontrée : voyage suspendu
 var away_from: int = -1             ## bande qu'on vient de fuir : pas de nouvelle rencontre tant qu'on reste près
 var news: String = ""
 var won: bool = false
-var veterancy: float = 0.0          ## expérience moyenne de la troupe, 0 à 4
-var heroes: Dictionary = {}         ## nom du joueur -> points d'expérience
+var heroes: Dictionary = {}         ## nom du joueur -> fiche du personnage
 var party: Array = ["Joueur"]       ## joueurs présents, dans l'ordre des capitaines
 var rng := RandomNumberGenerator.new()
-
 
 static func load_rules() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
@@ -32,9 +31,9 @@ func _init(army_id: String = "valbrume", seed_value: int = 1) -> void:
 	var s: Dictionary = rules["start"]
 	pos = _point(s["at"])
 	goal = pos
-	melee = s["melee"]
-	ranged = s["ranged"]
+	troops = {"melee": [int(s["melee"]), 0, 0], "ranged": [int(s["ranged"]), 0, 0]}
 	gold = s["gold"]
+	food = s["food"]
 	for i in rules["bands"].size():
 		var at: Vector2 = _point(rules["bands"][i]["at"])
 		bands.append({"id": i, "at": at, "to": at, "beaten": false})
@@ -45,8 +44,21 @@ func _point(a: Array) -> Vector2:
 	return Vector2(a[0], a[1])
 
 
+func count_of(kind: String) -> int:
+	var t: Array = troops[kind]
+	return int(t[0]) + int(t[1]) + int(t[2])
+
+
 func soldiers() -> int:
-	return melee + ranged
+	return count_of("melee") + count_of("ranged")
+
+
+## Le commandement des joueurs fixe la taille de la troupe.
+func max_soldiers() -> int:
+	var total: int = int(rules["base_soldiers"])
+	for player: String in party:
+		total += int(hero(player)["cmd"]) * int(rules["per_command"])
+	return mini(total, int(rules["max_soldiers"]))
 
 
 func band_rules(i: int) -> Dictionary:
@@ -102,22 +114,44 @@ func step(dt: float) -> void:
 			return
 
 
+## Chaque jour : la solde puis les vivres. Les impayés et les affamés s'en vont.
 func _pay() -> void:
 	var due: int = ceili(soldiers() * float(rules["wage_per_soldier"]))
+	var missing: String = ""
 	if gold >= due:
 		gold -= due
-		return
-	gold = 0
-	var gone: int = maxi(1, soldiers() / 10)
-	var from_melee: int = mini(gone, melee)
-	melee -= from_melee
-	ranged = maxi(0, ranged - (gone - from_melee))
-	news = "La solde manque : %d hommes s'en vont." % gone
+	else:
+		gold = 0
+		missing = "La solde manque"
+	var eaten: float = soldiers() * float(rules["food"]["per_man_day"])
+	if food >= eaten:
+		food -= eaten
+	else:
+		food = 0.0
+		missing = "Les vivres manquent"
+	if missing != "" and soldiers() > 0:
+		var gone: int = _lose(maxi(1, soldiers() / 10))
+		news = "%s : %d hommes s'en vont." % [missing, gone]
+
+
+## Retire des hommes, les moins gradés d'abord.
+func _lose(count: int) -> int:
+	var gone: int = 0
+	for tier in 3:
+		for kind: String in ["melee", "ranged"]:
+			var n: int = mini(count - gone, int(troops[kind][tier]))
+			troops[kind][tier] -= n
+			gone += n
+	return gone
+
+
+func _at_village() -> bool:
+	return meet < 0 and place_here().get("kind", "") == "village"
 
 
 func can_recruit(kind: String) -> bool:
 	var r: Dictionary = rules["recruit"][kind]
-	return meet < 0 and place_here().get("kind", "") == "village" and gold >= int(r["price"]) and soldiers() + int(r["count"]) <= int(rules["max_soldiers"])
+	return _at_village() and gold >= int(r["price"]) and soldiers() + int(r["count"]) <= max_soldiers()
 
 
 func recruit(kind: String) -> void:
@@ -125,13 +159,105 @@ func recruit(kind: String) -> void:
 		return
 	var r: Dictionary = rules["recruit"][kind]
 	gold -= int(r["price"])
-	# Les nouveaux diluent l'expérience.
-	veterancy *= float(soldiers()) / float(soldiers() + int(r["count"]))
-	if kind == "melee":
-		melee += int(r["count"])
-	else:
-		ranged += int(r["count"])
+	troops[kind][0] += int(r["count"])
 	news = "%s : %d recrues rejoignent la bannière." % [place_here()["name"], r["count"]]
+
+
+func can_buy_food() -> bool:
+	return _at_village() and gold >= int(rules["food"]["price"])
+
+
+func buy_food() -> void:
+	if can_buy_food():
+		gold -= int(rules["food"]["price"])
+		food += int(rules["food"]["count"])
+
+
+## Grade le plus bas qui peut monter (0 ou 1), ou -1.
+func promotable(kind: String) -> int:
+	for tier in 2:
+		if int(troops[kind][tier]) > 0:
+			return tier
+	return -1
+
+
+func can_upgrade(kind: String) -> bool:
+	var tier: int = promotable(kind)
+	var u: Dictionary = rules["upgrade"]
+	return meet < 0 and tier >= 0 and gold >= int(u["price"]) and int(troop_xp[kind]) >= int(u["xp"]) * mini(int(u["count"]), int(troops[kind][tier]))
+
+
+func upgrade(kind: String) -> void:
+	if not can_upgrade(kind):
+		return
+	var tier: int = promotable(kind)
+	var n: int = mini(int(rules["upgrade"]["count"]), int(troops[kind][tier]))
+	gold -= int(rules["upgrade"]["price"])
+	troop_xp[kind] -= int(rules["upgrade"]["xp"]) * n
+	troops[kind][tier] -= n
+	troops[kind][tier + 1] += n
+	news = "%d hommes passent %s." % [n, rules["tiers"][kind][tier + 1]]
+
+
+# --- Personnages -------------------------------------------------------------
+
+const XP_PER_LEVEL: int = 10
+const ATTRIBUTE_MAX: int = 5
+
+
+## Fiche d'un joueur : expérience, points placés, matériel et adresse aux armes.
+func hero(player: String) -> Dictionary:
+	if not heroes.has(player):
+		heroes[player] = {"xp": 0, "vig": 0, "end": 0, "cmd": 0, "weapon": 0, "armor": 0, "one": 0, "two": 0}
+	return heroes[player]
+
+
+func level_of(player: String) -> int:
+	return 1 + int(hero(player)["xp"]) / XP_PER_LEVEL
+
+
+func free_points(player: String) -> int:
+	var h: Dictionary = hero(player)
+	return level_of(player) - 1 - int(h["vig"]) - int(h["end"]) - int(h["cmd"])
+
+
+func spend(player: String, attribute: String) -> void:
+	var h: Dictionary = hero(player)
+	if free_points(player) > 0 and int(h[attribute]) < ATTRIBUTE_MAX:
+		h[attribute] += 1
+
+
+## Prix du matériel suivant, ou -1 s'il n'y a rien de mieux.
+func gear_price(player: String, slot: String) -> int:
+	var next: int = int(hero(player)[slot]) + 1
+	var prices: Array = rules["gear"][slot]
+	return int(prices[next]) if next < prices.size() else -1
+
+
+func can_buy_gear(player: String, slot: String) -> bool:
+	var price: int = gear_price(player, slot)
+	return _at_village() and price >= 0 and gold >= price
+
+
+func buy_gear(player: String, slot: String) -> void:
+	if not can_buy_gear(player, slot):
+		return
+	gold -= gear_price(player, slot)
+	hero(player)[slot] += 1
+	news = "%s s'équipe : %s de qualité %d." % [player, "arme" if slot == "weapon" else "armure", int(hero(player)[slot]) + 1]
+
+
+## Après une bataille : chaque joueur gagne ses ennemis abattus (et de l'adresse avec son arme),
+## les soldats gagnent de quoi monter en grade.
+func reward(kills: Array, skills: Array, victory: bool) -> void:
+	for n in party.size():
+		var h: Dictionary = hero(party[n])
+		var k: int = int(kills[n]) if n < kills.size() else 0
+		h["xp"] += k + (4 if victory else 1)
+		var skill: String = skills[n] if n < skills.size() else "two"
+		h[skill] = mini(50, int(h[skill]) + k)
+	for kind: String in troop_xp:
+		troop_xp[kind] += count_of(kind) * (2 if victory else 1)
 
 
 ## Rompre le combat coûte de l'or ; impossible face à la garde du fort une fois au pied des murs.
@@ -145,45 +271,37 @@ func flee() -> void:
 	news = "Vous rompez le combat en abandonnant %d pièces." % lost
 
 
-const XP_PER_LEVEL: int = 10
-const MAX_LEVEL: int = 5
-
-
-func level_of(player: String) -> int:
-	return mini(MAX_LEVEL, int(heroes.get(player, 0)) / XP_PER_LEVEL)
-
-
-## Après une bataille : chaque joueur gagne ses ennemis abattus, plus un bonus de victoire.
-func reward(kills: Array, victory: bool) -> void:
-	for n in party.size():
-		var gained: int = (int(kills[n]) if n < kills.size() else 0) + (4 if victory else 1)
-		heroes[party[n]] = int(heroes.get(party[n], 0)) + gained
-	if victory:
-		veterancy = minf(4.0, veterancy + 1.0)
-
-
 ## Réglages des deux camps pour la bataille en cours.
 func setups() -> Array:
 	var r: Dictionary = band_rules(meet)
 	var foe: String = r["army"]
 	if foe == army:
 		foe = "bandits"
-	return [{"army": army, "count": soldiers(), "ranged": ranged, "boon": "fer", "human": true, "skill": veterancy, "hero_levels": party.map(level_of)},
+	# Les grades, dans l'ordre où la bataille déploie : tireurs puis mêlée.
+	var tiers: Array = []
+	for kind: String in ["ranged", "melee"]:
+		for tier in 3:
+			for i in int(troops[kind][tier]):
+				tiers.append(tier)
+	var sheets: Array = party.map(func(player: String) -> Dictionary: return hero(player).duplicate())
+	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets},
 		{"army": foe, "count": int(r["count"]), "boon": ["fer", "braise", "vigie"][meet % 3]}]
 
 
-## `alive_melee`, `alive_ranged` : soldats encore debout ou en fuite après la bataille.
-func settle(victory: bool, alive_melee: int, alive_ranged: int) -> void:
+## `left` : soldats encore debout ou en fuite, par troupe et par grade.
+func settle(victory: bool, left: Dictionary) -> void:
 	if meet < 0:
 		return
 	var r: Dictionary = band_rules(meet)
 	var before: int = soldiers()
-	melee = mini(melee, alive_melee)
-	ranged = mini(ranged, alive_ranged)
+	for kind: String in troops:
+		for tier in 3:
+			troops[kind][tier] = mini(int(troops[kind][tier]), int(left[kind][tier]))
 	var dead: int = before - soldiers()
 	if victory:
 		bands[meet]["beaten"] = true
 		gold += int(r["gold"])
+		food += int(r["count"]) / 2
 		won = r.get("boss", false)
 		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts dans vos rangs." % [r["name"], r["gold"], dead]
 	else:
@@ -192,8 +310,8 @@ func settle(victory: bool, alive_melee: int, alive_ranged: int) -> void:
 		pos = _point(rules["start"]["at"])
 		goal = pos
 		if soldiers() < 8:
-			melee = 8
-			ranged = 0
+			troops["melee"][0] += 8 - soldiers()
+		food = maxf(food, 10.0)
 		news = "Défaite. Vous vous repliez à Orée avec %d hommes." % soldiers()
 	meet = -1
 	away_from = -1
@@ -202,25 +320,25 @@ func settle(victory: bool, alive_melee: int, alive_ranged: int) -> void:
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"army": army, "pos": pos, "goal": goal, "melee": melee, "ranged": ranged, "gold": gold, "day": day, "bands": bands, "meet": meet, "away": away_from, "news": news, "won": won, "veterancy": veterancy, "heroes": heroes, "party": party}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "bands": bands, "meet": meet, "away": away_from, "news": news, "won": won, "heroes": heroes, "party": party}
 
 
 func from_dict(d: Dictionary) -> void:
 	army = d["army"]
 	pos = d["pos"]
 	goal = d["goal"]
-	melee = d["melee"]
-	ranged = d["ranged"]
+	troops = d["troops"].duplicate(true)
+	troop_xp = d["troop_xp"].duplicate()
 	gold = d["gold"]
+	food = d["food"]
 	day = d["day"]
 	bands.assign(d["bands"])
 	meet = d["meet"]
 	away_from = d["away"]
 	news = d["news"]
 	won = d["won"]
-	veterancy = d.get("veterancy", 0.0)
-	heroes = d.get("heroes", {})
-	party = d.get("party", ["Joueur"])
+	heroes = d["heroes"].duplicate(true)
+	party = d["party"]
 
 
 const SAVE: String = "user://campagne.sav"
@@ -233,7 +351,7 @@ func save(path: String = SAVE) -> void:
 
 
 static func has_save(path: String = SAVE) -> bool:
-	return FileAccess.file_exists(path)
+	return FileAccess.file_exists(path) and restore(path) != null
 
 
 static func restore(path: String = SAVE) -> Campaign:
@@ -241,7 +359,7 @@ static func restore(path: String = SAVE) -> Campaign:
 	if f == null:
 		return null
 	var d: Variant = f.get_var()
-	if not d is Dictionary or not (d as Dictionary).has("bands"):
+	if not d is Dictionary or (d as Dictionary).get("v", 0) != 2:
 		return null
 	var c := Campaign.new(d["army"])
 	c.from_dict(d)

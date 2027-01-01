@@ -107,7 +107,7 @@ func _rules() -> void:
 	var k := Campaign.new("valbrume", 5)
 	check(k.soldiers() == 20 and k.place_here().get("name", "") == "Orée", "départ à Orée avec vingt hommes")
 	k.recruit("melee")
-	check(k.soldiers() == 25 and k.gold == 60, "recrutement au village")
+	check(k.soldiers() == 25 and k.gold == 80, "recrutement au village")
 	k.travel(Vector2(520, 720))
 	for i in 1200:
 		k.step(1.0 / 60.0)
@@ -115,40 +115,47 @@ func _rules() -> void:
 			break
 	check(k.meet == 0 and k.day > 1.3, "la marche prend du temps et mène à une rencontre")
 	var purse: int = k.gold
+	var meals: float = k.food
 	k._pay()
-	check(k.gold == purse - ceili(25 * 0.6), "la solde est payée chaque jour")
-	var setups: Array = k.setups()
-	var fight := Battle.new(setups, 2)
+	check(k.gold == purse - ceili(25 * 0.6) and k.food < meals, "solde et vivres chaque jour")
+	k.food = 0.0
+	k.gold = 500
+	k._pay()
+	check(k.soldiers() == 23, "sans vivres, des hommes s'en vont")
+	var fight := Battle.new(k.setups(), 2)
 	var shooters: int = 0
 	for u in fight.units:
 		if u.team == 0 and u.group == "ranged":
 			shooters += 1
-	check(shooters == k.ranged and fight.units.size() == k.soldiers() + 1 + 10 + 1, "la bataille reprend la troupe telle quelle")
+	check(shooters == k.count_of("ranged") and fight.units.size() == k.soldiers() + 1 + 10 + 1, "la bataille reprend la troupe telle quelle")
+	k.reward([12], ["two"], true)
+	check(k.level_of("Joueur") == 2 and k.free_points("Joueur") == 1 and k.hero("Joueur")["two"] == 12, "expérience et adresse du joueur")
 	var before_gold: int = k.gold
-	k.settle(true, 15, 6)
-	check(k.soldiers() == 21 and k.gold == before_gold + 60 and k.bands[0]["beaten"] and k.meet < 0, "victoire : pertes et butin")
-	k.save("user://essai.sav")
-	var back: Campaign = Campaign.restore("user://essai.sav")
-	check(back != null and back.soldiers() == 21 and back.bands[0]["beaten"] and back.pos == k.pos, "sauvegarde relue")
-	DirAccess.remove_absolute("user://essai.sav")
-	k.meet = 4
-	k.settle(true, 99, 99)
-	check(k.won and k.soldiers() == 21, "le fort pris, la campagne est gagnée")
-	var q := Campaign.new("valbrume", 5)
-	q.party = ["Paul", "Ami"]
-	for i in 3:
-		q.reward([9, 2], true)
-	check(q.level_of("Paul") == 3 and q.level_of("Ami") == 1 and q.veterancy == 3.0, "expérience des joueurs et de la troupe")
-	q.meet = 0
-	var trained := Battle.new(q.setups().duplicate(true), 2)
-	var plain := Battle.new([{"army": "valbrume", "count": 20}, {"army": "bandits", "count": 10}], 2)
-	check(trained.units[0].health > plain.units[0].health and trained.units[5].damage_bonus > 1.1, "l'expérience se sent au combat")
+	k.settle(true, {"melee": [12, 0, 0], "ranged": [5, 0, 0]})
+	check(k.soldiers() == 17 and k.gold == before_gold + 60 and k.bands[0]["beaten"] and k.meet < 0, "victoire : pertes et butin")
+	k.upgrade("melee")
+	check(k.troops["melee"] == [7, 5, 0], "promotion payée avec l'expérience")
+	k.spend("Joueur", "cmd")
+	k.spend("Joueur", "vig")
+	check(k.max_soldiers() == 36 and k.free_points("Joueur") == 0, "le commandement agrandit la troupe")
+	k.pos = Vector2(225, 672)
+	k.buy_gear("Joueur", "weapon")
+	check(k.hero("Joueur")["weapon"] == 1, "meilleure arme achetée au village")
+	k.meet = 1
+	var plain := Battle.new([{"army": "valbrume", "count": 17}, {"army": "bandits", "count": 14}], 2)
+	var trained := Battle.new(k.setups(), 2)
+	check(trained.units[0].damage_bonus > 1.1 and trained.units[trained.teams[0].heroes[0] + 6 + 7].damage_bonus > plain.units[0].damage_bonus, "arme et grades se sentent au combat")
 	for i in 12:
 		trained.step({}, DT)
-	check(trained.units[5].damage_bonus > 1.1, "l'aura ne l'efface pas")
-	q.meet = -1
-	q.recruit("melee")
-	check(q.veterancy < 3.0, "les recrues diluent l'expérience")
+	check(trained.units[0].damage_bonus > 1.1, "l'aura ne l'efface pas")
+	k.meet = -1
+	k.save("user://essai.sav")
+	var back: Campaign = Campaign.restore("user://essai.sav")
+	check(back != null and back.soldiers() == 17 and back.bands[0]["beaten"] and back.hero("Joueur")["weapon"] == 1, "sauvegarde relue")
+	DirAccess.remove_absolute("user://essai.sav")
+	k.meet = 4
+	k.settle(true, {"melee": [99, 99, 99], "ranged": [99, 99, 99]})
+	check(k.won and k.soldiers() == 17, "le fort pris, la campagne est gagnée")
 	var arms := Battle.new([{"army": "valbrume", "count": 2, "captains": 2, "loadouts": ["longue", "bouclier", "hache"]}, {"army": "bandits", "count": 2}], 2)
 	check(not arms.units[0].stats["shield"] and arms.units[1].stats["shield"] and arms.units[2].stats["look"]["item"] == "hache", "chacun son arme")
 	check(float(arms.units[2].stats["damage"]) > float(arms.units[0].stats["damage"]) and float(arms.units[1].stats["damage"]) < float(arms.units[0].stats["damage"]), "la hache frappe fort, le bouclier moins")
