@@ -19,8 +19,7 @@ func _text(at: Vector2, text: String, px: int, color: Color, align: float = 0.0,
 	var font: Font = UiStyle.title if engraved else ThemeDB.fallback_font
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var p: Vector2 = at - Vector2(w * align, 0)
-	draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(5, px / 4), Color(0, 0, 0, 0.8))
-	draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	UiStyle.write(self, font, p, text, px, color)
 
 
 func _project(at: Vector3) -> Vector2:

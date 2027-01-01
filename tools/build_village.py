@@ -560,7 +560,74 @@ def rocher(m):
         m.blob("moellon", p, r, .72, (.95, .95, .92), .9, .30, 14)
 
 
-NAMES = [moulin, moulin_ailes, rocher, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+def crenels(m, x0, x1, y, z, tone=.9):
+    n = max(1, int((x1 - x0) / 1.5))
+    for i in range(n):
+        x = x0 + (i + .5) * (x1 - x0) / n
+        m.block((x, y + .45, z), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), .8, .9, .45, "moellon", tone * m.rng.uniform(.85, 1.05))
+
+
+def fort(m):
+    """Petit château : enceinte carrée, quatre tours rondes, châtelet et donjon."""
+    R, H = 13.0, 6.5
+    for q in range(4):
+        with m.at((0, 0, 0), yaw=q * np.pi / 2):
+            if q == 0:
+                for s in (-1, 1):
+                    a, b = (2.0, R) if s > 0 else (-R, -2.0)
+                    m.wall("moellon", (a, -1, R), (b - a, 0, 0), (0, H + 1, 0), bulge=.06, frame=0, dirt=.3, step=1.2, tone=.9)
+                m.planks((-2, 0, R - .5), (4, 0, 0), (0, 4.4, 0), 9, thick=.15, tone=.5)
+                m.wall("moellon", (-2, 4.4, R), (4, 0, 0), (0, H - 4.4, 0), frame=0, dirt=0, step=1.2, tone=.9)
+            else:
+                m.wall("moellon", (-R, -1, R), (2 * R, 0, 0), (0, H + 1, 0), bulge=.06, frame=0, dirt=.3, step=1.5, tone=.9)
+            m.wall("moellon", (R, -1, R - 1.3), (-2 * R, 0, 0), (0, H + 1, 0), frame=0, dirt=0, step=3, tone=.7)
+            m.wall("dalles", (-R, H, R), (2 * R, 0, 0), (0, 0, -1.3), bulge=0, frame=0, dirt=0, step=3)
+            crenels(m, -R, R, H, R - .25)
+            m.lathe("moellon", [(2.9, -1), (2.6, .8), (2.5, 8.4), (2.9, 8.8), (2.9, 9.6), (2.45, 9.6), (2.45, 9.0), (.01, 9.0)], (R, 0, R), 22, .92)
+            for i in range(9):
+                a = 2 * np.pi * i / 9
+                d = V3(np.cos(a), 0, np.sin(a))
+                m.block(V3(R, 9.95, R) + d * 2.67, V3(-d[2], 0, d[0]), V3(0, 1, 0), d, .95, .8, .4, "moellon", m.rng.uniform(.8, 1))
+    for s in (-1, 1):
+        m.lathe("moellon", [(1.8, -1), (1.6, 8), (1.85, 8.3), (1.85, 9.2), (.01, 9.2)], (s * 3.3, 0, R + .4), 18, .88)
+        m.lathe("planche", [(2.2, 9.1), (.05, 12.4)], (s * 3.3, 0, R + .4), 18, .5)
+    for yaw, in [(0,), (np.pi / 2,), (np.pi,), (-np.pi / 2,)]:
+        with m.at((0, 0, -3.0), yaw):
+            m.wall("moellon", (-4, 0, 4), (8, 0, 0), (0, 14, 0), bulge=.06, frame=0, dirt=.2, step=1.2, tone=.95)
+            crenels(m, -4, 4, 14, 3.8, .95)
+            for x, y in [(-1.8, 5), (1.8, 5), (0, 9.5)]:
+                m.wall("noir", (x - .25, y, 4.08), (.5, 0, 0), (0, 1.4, 0), bulge=0, frame=0, dirt=0)
+    m.wall("dalles", (-4, 14, 1), (8, 0, 0), (0, 0, -8), bulge=0, frame=0, dirt=0, step=3)
+    m.log((0, 14, -3), (0, 20, -3), .1, tone=.5)
+    u, v = np.meshgrid(np.linspace(0, 1, 9), np.linspace(0, 1, 6), indexing="ij")
+    P = np.stack([.1 + u * 3.4, 19.8 - v * 1.8 - u * .3, -3 + .3 * np.sin(u * 6)], 2)
+    m.grid("toile", P, P[..., :2], np.array([.62, .16, .10]) * (1 + .3 * np.cos(u * 6))[..., None], N=np.broadcast_to(V3(0, 0, 1), P.shape))
+    with m.at((-8, 0, 4), yaw=.0):
+        for z in (0,):
+            m.planks((-2.5, 0, 2), (5, 0, 0), (0, 3, 0), 12, tone=.5)
+            m.thatch(5, 4, 3, 1.0, 1.2, moss=.5)
+
+
+def pont(m):
+    """Pont de pierre en dos d'âne, deux arches. Long de 12 m suivant x."""
+    xs = np.linspace(-7, 7, 29)
+    top = lambda x: 1.5 * (1 - (x / 7.5) ** 2) + .15
+    for s in (-1, 1):
+        lo = []
+        for x in xs:
+            a = min((abs(x - c) for c in (-2.6, 2.6)))
+            lo.append(top(x) - .45 if False else (-1.2 + (1.75 * np.sqrt(max(0, 1 - (a / 2.1) ** 2)) if a < 2.1 else 0)))
+        P = np.stack([[(x, l, s * 1.6), (x, top(x) + .55, s * 1.6)] for x, l in zip(xs, lo)])
+        m.grid("moellon", P, P[..., :2], np.full(P.shape[:2], .9), N=np.broadcast_to(V3(0, 0, s), P.shape))
+        P2 = np.stack([[(x, top(x) + .55, s * 1.6), (x, top(x) + .55, s * 1.3)] for x in xs])
+        m.grid("moellon", P2, P2[..., [0, 2]], np.full(P.shape[:2], 1.0), N=np.broadcast_to(V3(0, 1, 0), P.shape))
+        P3 = np.stack([[(x, top(x), s * 1.3), (x, top(x) + .55, s * 1.3)] for x in xs])
+        m.grid("moellon", P3, P3[..., :2], np.full(P.shape[:2], .8), N=np.broadcast_to(V3(0, 0, -s), P.shape))
+    P = np.stack([[(x, top(x), -1.35), (x, top(x), 1.35)] for x in xs])
+    m.grid("dalles", P, P[..., [0, 2]], np.full(P.shape[:2], .8), N=np.broadcast_to(V3(0, 1, 0), P.shape))
+
+
+NAMES = [fort, pont, moulin, moulin_ailes, rocher, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
          "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
 if __name__ == "__main__":

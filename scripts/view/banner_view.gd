@@ -111,7 +111,7 @@ func setup(t: Team) -> void:
 	_mog.add_child(_light)
 	# Cercle au sol : portée de l'aura.
 	var torus := TorusMesh.new()
-	torus.inner_radius = t.aura_radius - 0.07
+	torus.inner_radius = t.aura_radius - 0.03
 	torus.outer_radius = t.aura_radius
 	torus.rings = 64
 	torus.ring_segments = 3
@@ -120,7 +120,7 @@ func setup(t: Team) -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(glow, 0.28)
+	m.albedo_color = Color(glow, 0.16)
 	_ring.material_override = m
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.visible = false

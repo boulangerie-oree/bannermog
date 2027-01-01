@@ -19,6 +19,11 @@ const FIELD: Dictionary = {
 	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.3, 2.05, 1.8), "clip": 10.0,
 	"color": Color("ffc98a"), "energy": 2.7, "ambient": 0.95, "exposure": 0.90, "fog": Color("9fa3a6"), "mist": 0.0, "haze": 0.45, "moon": true,
 }
+## Carte de campagne : fin d'après-midi, soleil de côté pour modeler le relief.
+const VALLEY: Dictionary = {
+	"from": Vector3(-0.72, 0.55, 0.28), "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.2, 2.0, 1.8), "clip": 8.0,
+	"color": Color("ffd09a"), "energy": 2.5, "ambient": 0.8, "exposure": 0.95, "fog": Color("a8adb2"), "mist": 0.0, "haze": 0.3, "moon": false,
+}
 const STORM: Dictionary = {
 	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.5, 2.35, 2.2), "clip": 14.0,
 	"color": Color("ffdcae"), "energy": 2.4, "ambient": 1.0, "exposure": 0.95, "fog": Color("8f99a6"), "mist": 0.0, "moon": true,

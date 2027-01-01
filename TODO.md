@@ -4,12 +4,16 @@ L'ordre compte : prendre la première ligne non cochée. Les retours de Paul pas
 ## Beauté (Paul, 2027-01-01 : « je trouve le jeu pas beau ») : avant tout nouvel ajout
 Méthode : une image cible (docs/cible/village.png), une seule scène, défauts corrigés un par un, avant / après du même point de vue (`village,-1,0.5`), puis généraliser.
 Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, personnages modelés ici (Blender) ; libres de droits seulement pour photos de matières, végétation, ciels, sons, musiques. Pas de Meshy.
-- [ ] Arbres : tools/build_trees.py (chênes, sapins allégés depuis Poly Haven)
-- [ ] Maisons à colombages variées, chaume épais (tools/build_village.py)
-- [ ] Objets : puits, étal, tonneaux, paniers, seaux, caisses, charrette, forge, clôture, bois empilé
-- [ ] Sol : boue, ornières, flaques ; lumière du soir, brume
-- [ ] Habitants en tenue de village
-- [ ] Avant / après à Paul, puis même passe sur le champ de bataille, les personnages, la carte et l'interface
+- [x] v0.19 : place du village (maisons, objets, sol, lumière, habitants), champ de bataille, trois modèles par troupe, carte en relief, interface allégée
+- [ ] Menu d'accueil : décor et lumière au niveau du village
+- [ ] Cour du duel : murs en pierres modelées, lierre, sol humide, lumière du soir
+- [ ] Armures et visages de près : bords usés, plis, sang et boue ; orcs en trois modèles
+- [ ] Poses de combat : gardes différentes d'un soldat à l'autre, marche au pas, chutes variées
+- [ ] Village : un plan et une lumière différents selon le village ; poules, chien, fumée du foyer, drapeaux
+- [ ] Bataille : heure et temps variables (matin brumeux, pluie, soir), lieu selon la carte (forêt, gué, champs, fort)
+- [ ] Carte : brigands cachés dans les bois, nuages et leurs ombres, oiseaux, fumées des villages
+- [ ] Interface du village et du menu : mêmes bandeaux légers que la carte
+- [ ] Mesure : triangles et appels de dessin par scène, baisse des ombres si Paul est sous 60 images/s (F3)
 
 ## Étape 1 : duel (fait, v0.4)
 - [x] Règles, IA, entraînement à la parade, sons, menu, export Windows

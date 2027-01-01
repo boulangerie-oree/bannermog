@@ -289,6 +289,40 @@ def build(name):
     save(OUT + f"nature/{name}_loin.glb", far_)
 
 
+def mini(name, leaf, tall, wide, count, seed, conifer=False, trunk=.25):
+    """Arbre de la carte de campagne : quelques rameaux et un tronc, une soixantaine de triangles."""
+    rng = np.random.default_rng(seed)
+    V, N, T, C, W = [], [], [], [], []
+    for i in range(count):
+        f = (i + .5) / count
+        a = i * 2.4
+        if conifer:
+            y, r = tall * (trunk + (1 - trunk) * f), wide * (1 - f) * .55
+            size = wide * (.30 + .55 * (1 - f))
+        else:
+            y = tall * (trunk + .12 + (1 - trunk - .2) * (.5 - .5 * np.cos(f * np.pi)))
+            r = wide * .55 * np.sin(np.pi * np.clip(f * .85 + .1, 0, 1)) * rng.uniform(.6, 1)
+            size = wide * rng.uniform(.42, .56)
+        s = np.array([np.cos(a) * r, y, np.sin(a) * r])
+        up = unit(np.array([np.cos(a), -.2 if conifer else .5, np.sin(a)]))
+        side = unit(np.cross(up, [0, 1, .01]))
+        k = rng.integers(4)
+        for d in (side, np.cross(side, up)):
+            for x, y_ in [(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)]:
+                p = s + ((2 * x - 1) * d + (2 * y_ - 1) * up) * size
+                V.append(p); N.append(unit(p - [0, tall * .45, 0] + [0, .3 * tall, 0])); T.append(((k % 2 + x) * .5, (k // 2 + 1 - y_) * .5))
+                C.append([.55 + .45 * np.clip(p[1] / tall, 0, 1)] * 3); W.append((0, 0))
+    wood = ([], [], [], [], [])
+    for j in range(5):
+        for q, h in [(j, 0), (j + 1, 0), (j + 1, 1), (j, 0), (j + 1, 1), (j, 1)]:
+            a = q * 2 * np.pi / 5
+            d = np.array([np.cos(a), 0, np.sin(a)])
+            for arr, v in zip(wood, (d * tall * (.028 - .018 * h) + [0, tall * .75 * h, 0], d, (q / 5, h * 2), [.7] * 3, (0, 0))):
+                arr.append(v)
+    bark = "ecorce_" + leaf[7:]
+    save(OUT + f"nature/{name}.glb", [(leaf, *(np.array(a) for a in (V, N, T, C, W))), (bark, *(np.array(a) for a in wood))])
+
+
 def bush(name, leaf, size, seed, lobes=4):
     """Buisson : rameaux de chêne en dômes serrés."""
     rng = np.random.default_rng(seed)
@@ -351,5 +385,8 @@ if __name__ == "__main__":
         if n == "buissons":
             bush("buisson_a", "rameau_chene_a", 1.1, 2)
             bush("buisson_b", "rameau_chene_a", .8, 5, 3)
+            mini("mini_chene", "rameau_chene_a", 8, 3.6, 15, 1)
+            mini("mini_hetre", "rameau_chene_b", 9, 3.2, 14, 2)
+            mini("mini_sapin", "rameau_sapin_a", 11, 2.4, 13, 3, True, .15)
         else:
             build(n)

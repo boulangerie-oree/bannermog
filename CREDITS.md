@@ -7,10 +7,13 @@ Tout est sous licence CC0 (domaine public) : utilisation libre, sans obligation 
 | MakeHuman (corps de base et morphologies) | communauté MakeHuman | corps des humains et des orcs |
 | Universal Animation Library | Quaternius | squelette, marche, course, chutes |
 | Lin, toile, bois, herbe, terre, ciel « table_mountain_2_puresky » | Poly Haven | textures et éclairage |
+| Torchis, moellon, roseau, boue, chêne, planche, ciel « evening_road_01_puresky » | Poly Haven | village et carte |
+| island_tree_01, jacaranda_tree, fir_tree_01 (fortement transformés par `tools/build_trees.py`) | Poly Haven | arbres et buissons |
 | Acier, fer, laiton, cuir | ambientCG | armures et harnachement |
 
 Textures et modèles Poly Haven et ambientCG récupérés via le miroir github.com/zuujis-cc0.
 
+Maisons, moulin, fort, pont, puits, étal, forge, charrette, tonneaux et autres objets, sols et terrains : modelés pour BannerMog par `tools/build_village.py` et `tools/build_ground.py`.
 Armures, vêtements, armes, boucliers, emblèmes, mailles et peau : fabriqués pour BannerMog par les programmes du dossier `tools/`.
 Sons : OpenGameArt, licence CC0, via le miroir github.com/zuujis-cc0 (liste exacte des fichiers dans `tools/fetch_sounds.py`) : Vehicle (épées), StarNinjas (boucliers), Tim Rockk (orcs), mieki256 (cris), StumpyStrust (cor), isaiah658 (oiseaux), artisticdude (sifflements), qubodup (impacts), et les auteurs des paquets « 100 CC0 metal and wood SFX », « Sound effects pack » (Owlish Media), « Battle sound effects » et « Cheers ».
 

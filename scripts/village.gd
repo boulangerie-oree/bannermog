@@ -118,9 +118,13 @@ func _build_ui() -> void:
 	_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.ui.add_child(_ui)
-	_title = _text(24, UiStyle.PALE)
+	_title = _text(21, UiStyle.PALE)
 	_title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_title.offset_top = 14
+	# Un bandeau sombre : lisible même devant le soleil.
+	var band: StyleBoxFlat = UiStyle.box(Color(UiStyle.NIGHT, 0.62), Color(UiStyle.GOLD, 0.0), 0)
+	band.content_margin_top = 8
+	band.content_margin_bottom = 8
+	_title.add_theme_stylebox_override("normal", band)
 	_ui.add_child(_title)
 	_prompt = _text(22, Color.WHITE)
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -156,8 +160,8 @@ func _text(px: int, color: Color) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.35))
+	l.add_theme_constant_override("outline_size", 4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 

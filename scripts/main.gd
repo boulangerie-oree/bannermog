@@ -871,16 +871,19 @@ func _damage_number(at: Vector3, value: int, on_me: bool) -> void:
 	var l := Label3D.new()
 	l.text = str(value)
 	l.font = UiStyle.title
-	l.font_size = 40
-	l.outline_size = 12
-	l.pixel_size = 0.0045
+	l.font_size = 64
+	l.outline_size = 6
+	l.outline_modulate = Color(0, 0, 0, 0.35)
+	l.pixel_size = 0.0021
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.modulate = Color("ff6a55") if on_me else Color("ffe9b0")
 	world.add_child(l)
 	l.position = at + Vector3(0, 0.45, 0)
 	var tween: Tween = l.create_tween()
-	tween.tween_property(l, "position:y", l.position.y + 0.8, 0.7)
+	tween.tween_property(l, "position:y", l.position.y + 0.45, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.parallel().tween_property(l, "modulate:a", 0.0, 0.35).set_delay(0.45)
+	tween.parallel().tween_property(l, "outline_modulate:a", 0.0, 0.35).set_delay(0.45)
 	tween.tween_callback(l.queue_free)
 
 

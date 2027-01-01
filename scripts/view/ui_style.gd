@@ -91,3 +91,10 @@ static func wound(on: Control, strength: float) -> void:
 	for i in 24:
 		var k: float = float(i) * 5.0
 		on.draw_rect(Rect2(Vector2(k, k), on.size - Vector2(k, k) * 2.0), Color(0.55, 0.02, 0.02, strength * pow(1.0 - i / 24.0, 2.0)), false, 5.5)
+
+
+## Texte posé sur le décor : une ombre douce décalée, pas un cerne épais.
+static func write(on: CanvasItem, font: Font, at: Vector2, text: String, px: int, color: Color, weight: float = 1.0) -> void:
+	on.draw_string_outline(font, at + Vector2(0, 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, int(7 * weight), Color(0, 0, 0, 0.16 * weight * color.a))
+	on.draw_string_outline(font, at + Vector2(0, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3, Color(0, 0, 0, minf(0.9, 0.45 * weight) * color.a))
+	on.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)

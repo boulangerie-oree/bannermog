@@ -1,0 +1,434 @@
+class_name MapScene
+extends Node3D
+## La vallée en relief : terrain, rivière, forêts, villages, chemins, et les troupes qui marchent dessus.
+## Une unité de la carte vaut 0,1 m ici. Les modèles sont volontairement grossis, comme sur un plateau.
+
+const K: float = 0.1
+const EDGE: float = 46.0                ## terrain visible au-delà des bords
+const MAN: float = 1.25
+
+var camera: Camera3D
+var campaign: Campaign
+var zoom: float = 62.0
+var pan := Vector2.ZERO                 ## décalage de la caméra choisi à la souris
+var _w: float
+var _h: float
+var _noise := FastNoiseLite.new()
+var _roads: Array = []
+var _places: Array[Vector2] = []
+var _troop: Node3D
+var _bands: Dictionary = {}             ## numéro de bande -> pion
+var _focus := Vector2.INF
+
+
+func build(c: Campaign) -> void:
+	campaign = c
+	_w = float(c.rules["map"][0]) * K
+	_h = float(c.rules["map"][1]) * K
+	_noise.seed = 5
+	_noise.frequency = 0.017
+	_noise.fractal_octaves = 4
+	for p: Dictionary in c.rules["places"]:
+		_places.append(Vector2(p["at"][0], p["at"][1]) * K)
+	for r: Array in c.rules["roads"]:
+		_roads.append([_places[r[0]], _places[r[1]]])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	Arena.add_sky(self, rng, 130.0, 0.0022, Arena.VALLEY)
+	_terrain()
+	_water()
+	_forest(rng)
+	_settle(rng)
+	camera = Camera3D.new()
+	camera.fov = 38.0
+	camera.near = 1.0
+	camera.far = 500.0
+	add_child(camera)
+	_troop = _pawn("valbrume" if c.army == "valbrume" else c.army, true)
+	follow(1.0)
+
+
+static func river(x: float) -> float:
+	return (420.0 + sin(x / K * 0.006) * 130.0 + sin(x / K * 0.017) * 30.0) * K
+
+
+func height(x: float, z: float) -> float:
+	var out: float = maxf(maxf(-x, x - _w), maxf(-z, z - _h))
+	var p := Vector2(x, z)
+	var h: float = (_noise.get_noise_2d(x, z) + 0.18) * 6.5
+	h = maxf(h, 0.0) + _noise.get_noise_2d(x * 4.0, z * 4.0) * 0.5
+	# Plat autour des villages, doux le long des chemins.
+	var calm: float = 1.0
+	for v in _places:
+		calm = minf(calm, smoothstep(3.0, 10.0, p.distance_to(v)))
+	for r: Array in _roads:
+		calm = minf(calm, 0.25 + 0.75 * smoothstep(0.8, 6.0, p.distance_to(Geometry2D.get_closest_point_to_segment(p, r[0], r[1]))))
+	var bank: float = absf(z - river(x))
+	h = h * calm * (0.12 + 0.88 * smoothstep(3.0, 15.0, bank)) + 0.5
+	# Montagnes tout autour de la vallée.
+	h += smoothstep(-6.0, 34.0, out) * (11.0 + 15.0 * absf(_noise.get_noise_2d(x * 1.3 + 90.0, z * 1.3)))
+	# La rivière sort des montagnes par une gorge.
+	return lerpf(-0.9, h, smoothstep(0.7, 4.2, bank))
+
+
+func _terrain() -> void:
+	var step: float = 1.0
+	var nx: int = int((_w + EDGE * 2.0) / step) + 1
+	var nz: int = int((_h + EDGE * 2.0) / step) + 1
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var tall := PackedFloat32Array()
+	for iz in nz:
+		for ix in nx:
+			tall.append(height(ix * step - EDGE, iz * step - EDGE))
+	for iz in nz:
+		for ix in nx:
+			var q: int = iz * nx + ix
+			v.append(Vector3(ix * step - EDGE, tall[q], iz * step - EDGE))
+			var l: float = tall[q - 1] if ix > 0 else tall[q]
+			var r: float = tall[q + 1] if ix < nx - 1 else tall[q]
+			var u: float = tall[q - nx] if iz > 0 else tall[q]
+			var d: float = tall[q + nx] if iz < nz - 1 else tall[q]
+			n.append(Vector3(l - r, 2.0 * step, u - d).normalized())
+			if ix < nx - 1 and iz < nz - 1:
+				idx.append_array(PackedInt32Array([q, q + 1, q + nx + 1, q, q + nx + 1, q + nx]))
+	var out: Array = []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_NORMAL] = n
+	out[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+uniform sampler2D grass_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D blot : filter_linear_mipmap, repeat_enable;
+uniform vec4 roads[16];
+uniform int road_count;
+uniform vec2 places[12];
+uniform int place_count;
+varying vec3 w;
+varying vec3 up;
+void vertex() { w = VERTEX; up = NORMAL; }
+void fragment() {
+	vec2 p = w.xz;
+	float big = texture(blot, p * 0.009).r;
+	float mid = texture(blot, p * 0.045).r;
+	float small = texture(blot, p * 0.31).r;
+	float grain = dot(texture(grass_c, p / 3.1).rgb, vec3(0.33));
+	vec3 col = mix(vec3(0.070, 0.098, 0.028), vec3(0.165, 0.155, 0.055), smoothstep(0.35, 0.7, big * 0.5 + mid * 0.5));
+	col *= 0.55 + 1.5 * grain + 0.35 * (small - 0.5);
+	// Champs en lanières autour des villages.
+	float near = 1e3;
+	for (int i = 0; i < place_count; i++) near = min(near, distance(p, places[i]));
+	float farm = smoothstep(12.5, 10.5, near + (mid - 0.5) * 8.0);
+	vec2 cell = vec2(p.x * 0.80 + p.y * 0.60, p.y * 0.80 - p.x * 0.60) / vec2(3.6, 2.1) + (mid - 0.5) * 0.25;
+	float id = fract(sin(dot(floor(cell), vec2(127.1, 311.7))) * 43758.5);
+	float rows = 0.5 + 0.5 * sin(cell.y * 6.2832 * 7.0);
+	vec2 rim = abs(fract(cell) - 0.5);
+	vec3 crop = id > 0.62 ? mix(vec3(0.33, 0.24, 0.09), vec3(0.25, 0.18, 0.07), rows) : (id > 0.38 ? mix(vec3(0.13, 0.085, 0.05), vec3(0.085, 0.056, 0.034), rows) : mix(vec3(0.085, 0.13, 0.03), vec3(0.06, 0.10, 0.024), rows));
+	crop = mix(crop, vec3(0.045, 0.065, 0.02), smoothstep(0.43, 0.48, max(rim.x, rim.y)));
+	col = mix(col, crop * (0.8 + 0.4 * small), farm * step(0.16, id));
+	// Chemins de terre battue.
+	float road = 1e3;
+	for (int i = 0; i < road_count; i++) {
+		vec2 a = roads[i].xy, b = roads[i].zw - roads[i].xy;
+		float t = clamp(dot(p - a, b) / dot(b, b), 0.0, 1.0);
+		vec2 o = p - a - b * t;
+		road = min(road, abs(dot(o, normalize(vec2(-b.y, b.x))) + sin(t * length(b) * 0.55 + float(i)) * 0.55 * smoothstep(0.0, 0.1, t) * smoothstep(1.0, 0.9, t)) + max(0.0, length(o) - 1.4));
+	}
+	float beaten = max(smoothstep(0.42, 0.20, road + (small - 0.5) * 0.18), smoothstep(2.3, 1.2, near + (small - 0.5) * 1.6));
+	col = mix(col, vec3(0.26, 0.19, 0.115) * (0.75 + 0.5 * small), beaten);
+	// Roche sur les pentes et les sommets, neige tout en haut.
+	float slope = 1.0 - normalize(up).y;
+	float stone = smoothstep(0.16, 0.34, slope + (small - 0.5) * 0.12 + max(0.0, w.y - 12.0) * 0.012);
+	vec3 rock = texture(rock_c, vec2(p.x + p.y * 0.4, w.y * 1.3 + p.y * 0.5) / 5.0).rgb * vec3(0.85, 0.82, 0.80);
+	rock = mix(vec3(dot(rock, vec3(0.33))), rock, 0.25) * vec3(1.0, 0.97, 0.92);
+	col = mix(col, rock, stone);
+	col = mix(col, vec3(0.78, 0.80, 0.84), smoothstep(17.5, 20.0, w.y + (small - 0.5) * 5.0) * smoothstep(0.55, 0.30, slope));
+	// Rives : galets puis vase.
+	col = mix(col, vec3(0.30, 0.26, 0.19) * (0.7 + 0.6 * small), smoothstep(0.28, 0.02, w.y));
+	ALBEDO = col;
+	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), texture(rock_n, p / 5.0).rgb, 0.35 + 0.65 * stone);
+	TANGENT = normalize((VIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+	BINORMAL = normalize((VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.2;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	var soft := FastNoiseLite.new()
+	soft.frequency = 0.016
+	soft.fractal_octaves = 4
+	var blot := NoiseTexture2D.new()
+	blot.noise = soft
+	blot.seamless = true
+	blot.width = 256
+	blot.height = 256
+	m.set_shader_parameter("blot", blot)
+	m.set_shader_parameter("grass_c", Mats.texture("herbe_couleur"))
+	m.set_shader_parameter("rock_c", Mats.texture("roche_couleur"))
+	m.set_shader_parameter("rock_n", Mats.texture("roche_relief"))
+	var lines: Array[Vector4] = []
+	for r: Array in _roads:
+		lines.append(Vector4(r[0].x, r[0].y, r[1].x, r[1].y))
+	m.set_shader_parameter("road_count", lines.size())
+	while lines.size() < 16:
+		lines.append(Vector4.ZERO)
+	m.set_shader_parameter("roads", lines)
+	var spots: Array[Vector2] = _places.duplicate()
+	m.set_shader_parameter("place_count", spots.size())
+	while spots.size() < 12:
+		spots.append(Vector2.ZERO)
+	m.set_shader_parameter("places", spots)
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = m
+	add_child(node)
+
+
+func _water() -> void:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var count: int = 260
+	for i in count:
+		var x: float = lerpf(-EDGE, _w + EDGE, i / float(count - 1))
+		for s: float in [-3.4, 3.4]:
+			v.append(Vector3(x, 0.0, river(x) + s))
+			uv.append(Vector2(x, s))
+		if i > 0:
+			var q: int = i * 2
+			idx.append_array(PackedInt32Array([q - 2, q, q + 1, q - 2, q + 1, q - 1]))
+	var out: Array = []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D blot : filter_linear_mipmap, repeat_enable;
+varying vec3 w;
+void vertex() { w = VERTEX; NORMAL = vec3(0.0, 1.0, 0.0); }
+float wave(vec2 p) { return texture(blot, p * 0.11 + vec2(-TIME * 0.035, 0.0)).r + 0.6 * texture(blot, p * 0.27 + vec2(-TIME * 0.06, TIME * 0.01)).r; }
+void fragment() {
+	vec2 p = w.xz;
+	float e = 0.12;
+	vec3 n = normalize(vec3(wave(p) - wave(p + vec2(e, 0.0)), 0.75, wave(p) - wave(p + vec2(0.0, e))));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	float side = abs(UV.y) / 3.4;
+	float foam = smoothstep(0.60, 0.72, side + (wave(p * 2.0) - 0.8) * 0.35);
+	ALBEDO = mix(mix(vec3(0.018, 0.050, 0.055), vec3(0.05, 0.095, 0.075), side), vec3(0.35, 0.40, 0.38), foam * 0.25);
+	ROUGHNESS = 0.08;
+	SPECULAR = 0.6;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	var soft := FastNoiseLite.new()
+	soft.frequency = 0.03
+	var blot := NoiseTexture2D.new()
+	blot.noise = soft
+	blot.seamless = true
+	blot.width = 256
+	blot.height = 256
+	m.set_shader_parameter("blot", blot)
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+## Distance au chemin le plus proche.
+func _road_gap(p: Vector2) -> float:
+	var d: float = 1e3
+	for r: Array in _roads:
+		d = minf(d, p.distance_to(Geometry2D.get_closest_point_to_segment(p, r[0], r[1])))
+	return d
+
+
+func _forest(rng: RandomNumberGenerator) -> void:
+	var wood := FastNoiseLite.new()
+	wood.seed = 8
+	wood.frequency = 0.035
+	var spots: Array = [[], [], []]
+	for i in 26000:
+		var p := Vector2(rng.randf_range(-EDGE + 2.0, _w + EDGE - 2.0), rng.randf_range(-EDGE + 2.0, _h + EDGE - 2.0))
+		var dense: float = wood.get_noise_2d(p.x, p.y)
+		if dense < rng.randf_range(0.02, 0.24) and rng.randf() > 0.012:
+			continue
+		if absf(p.y - river(p.x)) < 3.6 or _road_gap(p) < 1.5:
+			continue
+		var close: bool = false
+		for v in _places:
+			close = close or p.distance_to(v) < (9.5 if dense < 0.3 else 8.0)
+		var h: float = height(p.x, p.y)
+		if close or h > 15.0:
+			continue
+		var kind: int = 2 if h + rng.randfn() * 1.6 > 5.2 else (1 if rng.randf() < 0.35 else 0)
+		spots[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.15, 0.27)), Vector3(p.x, h - 0.05, p.y)))
+	for kind in 3:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = Nature.model(["mini_chene", "mini_hetre", "mini_sapin"][kind])
+		mm.instance_count = spots[kind].size()
+		for i in spots[kind].size():
+			mm.set_instance_transform(i, spots[kind][i])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		add_child(node)
+
+
+func _put(model: String, at: Vector2, turn: float, size: float) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = Nature.model(model)
+	node.position = Vector3(at.x, height(at.x, at.y) - 0.03, at.y)
+	node.rotation.y = turn
+	node.scale = Vector3.ONE * size
+	add_child(node)
+	return node
+
+
+func _settle(rng: RandomNumberGenerator) -> void:
+	var i: int = 0
+	for p: Dictionary in campaign.rules["places"]:
+		var at: Vector2 = _places[i]
+		i += 1
+		if p["kind"] == "fort":
+			_put("fort", at + Vector2(0, -1.5), 0.25, 0.25)
+			continue
+		_put("puits", at, 0.3, 0.38)
+		var turn: float = rng.randf() * TAU
+		var houses: Array = ["maison_a", "maison_d", "maison_b", "maison_c", "grange", "maison_e", "maison_c"]
+		var count: int = 5 + i % 3
+		for k in count:
+			var a: float = turn + TAU * k / count + rng.randf_range(-0.2, 0.2)
+			var spot: Vector2 = at + Vector2(cos(a), sin(a)) * rng.randf_range(3.3, 4.6)
+			if _road_gap(spot) < 0.9:
+				spot += Vector2(-sin(a), cos(a)) * 1.5
+			_put(houses[(k + i) % houses.size()], spot, atan2(at.x - spot.x, at.y - spot.y) + rng.randf_range(-0.25, 0.25), 0.25)
+		for k in 4:
+			var a: float = rng.randf() * TAU
+			_put(["foin", "mini_chene", "foin", "mini_hetre"][k], at + Vector2(cos(a), sin(a)) * rng.randf_range(5.4, 6.8), a, 0.24)
+		if i % 2 == 0:
+			var hill: Vector2 = at + Vector2.from_angle(turn + 0.6) * 7.6
+			var mill: MeshInstance3D = _put("moulin", hill, PI * 0.9, 0.30)
+			var sails := MeshInstance3D.new()
+			sails.mesh = Nature.model("moulin_ailes")
+			sails.position = Vector3(0, 8.65, 2.85)
+			mill.add_child(sails)
+			var tween: Tween = sails.create_tween().set_loops()
+			tween.tween_property(sails, "rotation:z", TAU, 14.0).from(0.0)
+	# Un pont partout où un chemin passe l'eau.
+	for r: Array in _roads:
+		var was: float = r[0].y - river(r[0].x)
+		for k in range(1, 201):
+			var q: Vector2 = (r[0] as Vector2).lerp(r[1], k / 200.0)
+			var now: float = q.y - river(q.x)
+			if now * was < 0.0:
+				var way: Vector2 = (r[1] as Vector2) - r[0]
+				var bridge: MeshInstance3D = _put("pont", q, -way.angle(), 0.5)
+				bridge.position.y = 0.30
+				bridge.scale = Vector3(0.52, 0.42, 0.42)
+			was = now
+
+
+## Un pion : un chef en armes, sa bannière au dos, deux hommes derrière lui.
+func _pawn(army: String, mine: bool, boss: bool = false) -> Node3D:
+	var node := Node3D.new()
+	node.scale = Vector3.ONE * (MAN * (1.25 if boss else 1.0))
+	add_child(node)
+	var crowd := Battle.new([{"army": army, "count": 2}, {"army": army, "count": 2}], 5)
+	var folk: Array = []
+	var places: Array = [Vector2.ZERO, Vector2(-0.55, -0.75), Vector2(0.6, -0.9)]
+	var tint := Color("2c437c") if mine else crowd.teams[0].color
+	for i in mini(3, crowd.units.size()):
+		var u: Unit = crowd.units[i]
+		var v := FighterView.new()
+		node.add_child(v)
+		v.setup(u, tint, false)
+		v.rest()
+		u.pos = places[i]
+		u.yaw = 0.0
+		folk.append([u, v])
+	var pole := MeshKit.cyl(node, 0.03, 0.035, 2.9, Nature.photo("bois", 0.6, Color(0.6, 0.5, 0.4)), Vector3(-0.3, 1.45, -0.28), Vector3.ZERO, 8)
+	pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var flag := BannerView.cloth(tint, BannerView.EMBLEM.get(army, "piece"), Vector2(0.85, 1.25))
+	flag.position = Vector3(-0.3, 2.85, -0.22)
+	node.add_child(flag)
+	node.set_meta("folk", folk)
+	node.set_meta("last", Vector2.INF)
+	return node
+
+
+func _march(node: Node3D, at: Vector2, delta: float) -> void:
+	var p: Vector2 = at * K
+	var last: Vector2 = node.get_meta("last")
+	var way: Vector2 = p - last if last != Vector2.INF else Vector2.ZERO
+	node.set_meta("last", p)
+	node.position = Vector3(p.x, maxf(height(p.x, p.y), 0.35), p.y)
+	var on: bool = way.length() > 0.0005
+	# Reste en marche quelques images : la position de l'hôte n'arrive pas à chaque image.
+	var until: float = node.get_meta("until", 0.0) - delta
+	if on:
+		until = 0.25
+		node.rotation.y = lerp_angle(node.rotation.y, atan2(way.x, way.y), minf(1.0, 8.0 * delta))
+	node.set_meta("until", until)
+	for f: Array in node.get_meta("folk"):
+		var u: Unit = f[0]
+		u.velocity = Vector2(0, 1.5) if until > 0.0 else Vector2.ZERO
+		(f[1] as FighterView).update_view(delta)
+
+
+func update_scene(delta: float) -> void:
+	_march(_troop, campaign.pos, delta)
+	for b in campaign.bands:
+		var id: int = b["id"]
+		if not _bands.has(id):
+			var r: Dictionary = campaign.band_rules(id)
+			_bands[id] = _pawn(r["army"], false, r.get("boss", false))
+		var node: Node3D = _bands[id]
+		node.visible = not b["beaten"]
+		if node.visible:
+			_march(node, b["at"] + (Vector2(0, 48) if campaign.band_rules(id).get("boss", false) else Vector2.ZERO), delta)
+	follow(1.0 - exp(-4.0 * delta))
+
+
+func follow(k: float) -> void:
+	var want: Vector2 = campaign.pos * K + pan
+	var side: float = zoom * 0.42
+	want = Vector2(clampf(want.x, minf(side, _w * 0.5), maxf(_w - side, _w * 0.5)), clampf(want.y, minf(zoom * 0.2, _h * 0.5), maxf(_h - zoom * 0.10, _h * 0.5)))
+	_focus = want if _focus == Vector2.INF else _focus.lerp(want, k)
+	# Plus on est près, plus la vue est rasante.
+	var tilt: float = deg_to_rad(remap(clampf(zoom, 22.0, 110.0), 22.0, 110.0, 36.0, 60.0))
+	camera.position = Vector3(_focus.x, 1.0, _focus.y) + Vector3(0, sin(tilt), cos(tilt)) * zoom
+	camera.look_at(Vector3(_focus.x, 1.0, _focus.y))
+
+
+## Point de la carte sous un point de l'écran.
+func pick(screen: Vector2) -> Vector2:
+	var from: Vector3 = camera.project_ray_origin(screen)
+	var way: Vector3 = camera.project_ray_normal(screen)
+	var t: float = 0.0
+	for i in 400:
+		var p: Vector3 = from + way * t
+		if p.y < maxf(0.0, height(p.x, p.z)):
+			break
+		t += 0.6
+	var hit: Vector3 = from + way * t
+	return Vector2(hit.x, hit.z) / K
+
+
+## Où écrire sur l'écran pour un point de la carte, `up` mètres au-dessus du sol ; INF si derrière.
+func spot(at: Vector2, up: float) -> Vector2:
+	var p: Vector2 = at * K
+	var here := Vector3(p.x, maxf(height(p.x, p.y), 0.3) + up, p.y)
+	return Vector2.INF if camera.is_position_behind(here) else camera.unproject_position(here)

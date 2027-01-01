@@ -96,6 +96,7 @@ const MATTERS: Dictionary = {
 	"torchis": ["torchis", Color(0.90, 0.80, 0.72), 1.0, 1.6, 0.0],
 	"moellon": ["moellon", Color(0.95, 0.93, 0.90), 1.0, 1.3, 0.0],
 	"roseau": ["roseau", Color(0.95, 0.90, 0.80), 1.0, 1.8, 0.0],
+	"dalles": ["dalles", Color(0.85, 0.83, 0.80), 1.0, 1.0, 0.0],
 	"fer": ["fer", Color(0.9, 0.88, 0.88), 1.0, 0.8, 0.85],
 	"toile": ["toile", Color(1.0, 1.0, 1.0), 1.0, 1.0, 0.0],
 }
@@ -223,7 +224,7 @@ void fragment() {
 	m.set_shader_parameter("relief", Mats.texture(name + "_relief"))
 	if name.contains("chene"):
 		m.set_shader_parameter("tint", Color(0.86, 1.0, 0.80))
-	m.set_shader_parameter("gain", 1.5 if name.contains("chene") else 0.85)
+	m.set_shader_parameter("gain", {"rameau_chene_a": 1.5, "rameau_chene_b": 0.85}.get(name, 0.85))
 	_mats[name] = m
 	return m
 

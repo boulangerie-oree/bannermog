@@ -61,13 +61,11 @@ func _draw() -> void:
 
 	if training_text != "":
 		var tw: float = font.get_string_size(training_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-		draw_string_outline(font, Vector2((w - tw) * 0.5, 110), training_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 8, Color(0, 0, 0, 0.8))
-		draw_string(font, Vector2((w - tw) * 0.5, 110), training_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("9fe8ff"))
+		UiStyle.write(self, font, Vector2((w - tw) * 0.5, 110), training_text, 22, Color("9fe8ff"))
 	if message_time > 0.0:
 		var ts: Vector2 = UiStyle.title.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
 		var pos := Vector2((w - ts.x) * 0.5, h * 0.24)
-		draw_string_outline(UiStyle.title, pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 8, Color(0, 0, 0, 0.8))
-		draw_string(UiStyle.title, pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, UiStyle.PALE)
+		UiStyle.write(self, UiStyle.title, pos, message, 40, UiStyle.PALE)
 	var help: String = "ZQSD bouger · Maj courir · Espace esquiver · Clic gauche frapper · Clic droit parer · Souris : direction · Tab caméra libre · Échap pause"
 	var hs: Vector2 = font.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
 	draw_string(font, Vector2(w - hs.x - 24, h - 14), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.7))
@@ -85,8 +83,7 @@ func _arrow(center: Vector2, d: int, distance: float, color: Color, s: float) ->
 
 
 func _bars(at: Vector2, width: float, f: Fighter, font: Font) -> void:
-	draw_string_outline(font, at + Vector2(0, -8), f.stats["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0, 0, 0, 0.8))
-	draw_string(font, at + Vector2(0, -8), f.stats["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("f0ead8"))
+	UiStyle.write(self, font, at + Vector2(0, -8), f.stats["name"], 20, Color("f0ead8"))
 	UiStyle.frame(self, Rect2(at - Vector2(5, 5), Vector2(width + 10, 35)))
 	var health: float = width * f.health / float(f.stats["health"])
 	draw_rect(Rect2(at, Vector2(health, 16)), Color("8f2620"))
