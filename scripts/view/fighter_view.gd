@@ -134,6 +134,7 @@ func _prepare(player: AnimationPlayer) -> void:
 				_fists[fist][bone] = fist.rotation_track_interpolate(i, 0.0)
 	for bone: String in _fists[fist]:
 		_skeleton.set_bone_pose_rotation(_skeleton.find_bone(bone), _fists[fist][bone])
+	Falls.teach(player, _skeleton)
 	if player.get_animation("Sword_Idle").loop_mode == Animation.LOOP_LINEAR:
 		return
 	player.get_animation("Sword_Idle").loop_mode = Animation.LOOP_LINEAR
@@ -531,8 +532,13 @@ func _arm(side: String, chest: Transform3D, turn: Basis, goal: Vector3, thumb: V
 func _fall(dt: float) -> void:
 	if not _dead:
 		_dead = true
-		_play("Death01", 0.15)
-		_player.speed_scale = 1.35
+		# Chacun tombe à sa façon ; un fuyard ou un coureur bascule toujours vers l'avant.
+		var pick: int = (fighter.index * 5 + fighter.index / 7 + fighter.team * 3) % Falls.NAMES.size() if fighter is Unit else 0
+		var clip: String = Falls.NAMES[pick]
+		if fighter is Unit and fighter.routed:
+			clip = "knees" if pick % 2 == 0 else "knees_m"
+		_play(clip, 0.15)
+		_player.speed_scale = 1.35 if clip == "Death01" else 0.95 + 0.07 * (pick % 4)
 		_weapon_in_hand = _hand("L" if _weapon_kind == "bow" else "R").affine_inverse() * weapon.transform
 		if shield != null:
 			_shield_in_hand = _hand("L").affine_inverse() * shield.transform
