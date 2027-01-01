@@ -41,6 +41,9 @@ func refresh() -> void:
 		sun.directional_shadow_max_distance = float(sun.get_meta("distance")) * float(q["shadow"])
 	for world: WorldEnvironment in get_tree().get_nodes_in_group("sky"):
 		world.environment.ssao_enabled = q["ssao"]
+		if world.environment.has_meta("rich"):
+			world.environment.ssr_enabled = q["ssao"]
+			world.environment.volumetric_fog_enabled = level > 0
 
 
 func _process(delta: float) -> void:

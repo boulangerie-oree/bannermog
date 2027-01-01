@@ -9,13 +9,14 @@ const LIMIT: float = 17.0
 const TALK: float = 2.4
 ## Qui, où, ce qu'il dit, ce qu'on peut faire avec lui.
 const PEOPLE: Array = [
-	{"name": "Le recruteur", "at": Vector2(-6.5, 5.0), "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "enlist", "up_melee", "up_ranged"]},
-	{"name": "La marchande", "at": Vector2(6.5, 5.0), "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
-	{"name": "L'ancienne", "at": Vector2(-7.5, -2.0), "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
-	{"name": "Le forgeron", "at": Vector2(0.0, 11.0), "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
+	{"name": "Le recruteur", "at": Vector2(4.0, 10.2), "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "enlist", "up_melee", "up_ranged"]},
+	{"name": "La marchande", "at": Vector2(5.2, -0.6), "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
+	{"name": "L'ancienne", "at": Vector2(-3.3, 9.6), "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
+	{"name": "Le forgeron", "at": Vector2(-5.6, 0.9), "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
 ]
 
 var host: Node                ## main.gd : caméra, clavier, ordres de campagne
+var scene: VillageScene
 var me: Unit
 var campaign: Campaign
 var player_name: String
@@ -33,14 +34,11 @@ var _ui: Control
 func start(c: Campaign, who: String) -> void:
 	campaign = c
 	player_name = who
-	var ground := Battlefield.new()
-	add_child(ground)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(c.place_here().get("name", "Orée"))
-	Arena.add_sky(ground, rng, 60.0, 0.002)
-	ground.build_meadow(LIMIT + 3.0, rng, 10.0)
-	_houses(ground, rng)
-	_props()
+	scene = VillageScene.new()
+	add_child(scene)
+	scene.build(rng)
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
 	var crowd := Battle.new([{"army": c.army, "count": 3, "ranged": 1}, {"army": "bandits", "count": 2}], 7)
@@ -80,62 +78,6 @@ func _exit_tree() -> void:
 	if _ui != null:
 		_ui.queue_free()
 		_ui = null
-
-
-# --- Décor --------------------------------------------------------------------
-
-func _houses(ground: Battlefield, rng: RandomNumberGenerator) -> void:
-	var wall := Nature.photo("rempart", 2.6, Color(1.0, 0.95, 0.86), true)
-	var beam := Nature.photo("bois", 1.5, Color(0.42, 0.34, 0.27), true)
-	var roof := Nature.photo("chaume", 1.6, Color(1.5, 1.3, 1.0))
-	for i in 7:
-		var a: float = TAU * (i + 0.5) / 7.0 + rng.randf_range(-0.12, 0.12)
-		var at := Vector3(sin(a), 0, cos(a)) * (LIMIT - 0.5 + rng.randf_range(0.0, 2.0))
-		# Une ouverture au sud : le chemin d'arrivée.
-		if at.z < -LIMIT * 0.8:
-			continue
-		var house := Node3D.new()
-		house.position = at
-		house.rotation.y = atan2(-at.x, -at.z)
-		add_child(house)
-		var size := Vector3(rng.randf_range(5.0, 7.5), rng.randf_range(2.4, 3.0), rng.randf_range(4.0, 5.0))
-		ground._house(house, Vector3.ZERO, size, wall, beam, roof)
-		if i % 2 == 0:
-			MeshKit.box(house, Vector3(0.7, 1.5, 0.7), wall, Vector3(-1.6, size.y + 2.2, 0))
-			ground._smoke(house, Vector3(-1.6, size.y + 3.1, 0))
-
-
-func _props() -> void:
-	var wood := Nature.photo("bois", 1.2, Color(0.55, 0.45, 0.35), true)
-	var straw := Nature.photo("chaume", 0.8, Color(2.0, 1.6, 0.9))
-	var iron := MeshKit.mat(Color("3a3c40"), 0.8, 0.45)
-	# Le puits, au milieu de la place.
-	MeshKit.cyl(self, 1.0, 1.1, 0.8, Nature.photo("rempart", 1.4, Color.WHITE, true), Vector3(0, 0.4, 2.0), Vector3.ZERO, 18)
-	for x: float in [-0.9, 0.9]:
-		MeshKit.box(self, Vector3(0.14, 2.2, 0.14), wood, Vector3(x, 1.1, 2.0))
-	MeshKit.box(self, Vector3(2.3, 0.14, 0.9), straw, Vector3(0, 2.25, 2.0))
-	# Étal de la marchande : table, auvent, sacs et tonneaux.
-	var stall := Vector3(7.6, 0, 5.4)
-	MeshKit.box(self, Vector3(0.8, 0.9, 2.2), wood, stall + Vector3(0, 0.45, 0))
-	MeshKit.box(self, Vector3(1.8, 0.1, 2.8), straw, stall + Vector3(0, 2.4, 0), Vector3(0, 0, -0.18))
-	for z: float in [-1.3, 1.3]:
-		MeshKit.box(self, Vector3(0.1, 2.4, 0.1), wood, stall + Vector3(0.7, 1.2, z))
-		MeshKit.cyl(self, 0.34, 0.34, 0.85, wood, stall + Vector3(0.2, 0.42, z * 1.5), Vector3.ZERO, 14)
-	for z: float in [-0.7, 0.0, 0.7]:
-		MeshKit.ball(self, 0.2, straw, stall + Vector3(0, 1.05, z))
-	# Enclume et foyer du forgeron.
-	var forge := Vector3(1.6, 0, 11.6)
-	MeshKit.cyl(self, 0.22, 0.3, 0.6, wood, forge + Vector3(0, 0.3, 0), Vector3.ZERO, 10)
-	MeshKit.box(self, Vector3(0.7, 0.22, 0.3), iron, forge + Vector3(0, 0.71, 0))
-	MeshKit.cyl(self, 0.6, 0.7, 0.8, Nature.photo("rempart", 1.0, Color(0.7, 0.65, 0.6), true), forge + Vector3(1.4, 0.4, 0.2), Vector3.ZERO, 14)
-	MeshKit.cyl(self, 0.42, 0.42, 0.1, MeshKit.mat(Color("ff6a1e"), 0.0, 0.9, 2.5), forge + Vector3(1.4, 0.84, 0.2), Vector3.ZERO, 14)
-	# Bannière et cibles du recruteur.
-	var muster := Vector3(-8.0, 0, 5.4)
-	MeshKit.box(self, Vector3(0.12, 3.4, 0.12), wood, muster + Vector3(0, 1.7, 0))
-	MeshKit.box(self, Vector3(0.06, 1.2, 0.8), MeshKit.mat(Color("2c437c")), muster + Vector3(0, 2.7, 0.45))
-	for z: float in [-1.6, 1.8]:
-		MeshKit.box(self, Vector3(0.12, 1.4, 0.12), wood, muster + Vector3(0, 0.7, z))
-		MeshKit.cyl(self, 0.32, 0.32, 0.5, straw, muster + Vector3(0, 1.35, z), Vector3.ZERO, 12)
 
 
 # --- Interface ----------------------------------------------------------------
@@ -302,11 +244,11 @@ func _process(delta: float) -> void:
 func walk(move: Vector2, sprint: bool, delta: float) -> void:
 	me.velocity = move * (RUN if sprint else WALK)
 	me.pos = (me.pos + me.velocity * delta).limit_length(LIMIT - 3.5)
-	# On contourne le puits et les gens.
-	for block: Array in [[Vector2(0, 2), 1.5]] + _folk.map(func(u: Unit) -> Array: return [u.pos, 0.8]):
-		var away: Vector2 = me.pos - block[0]
-		if away.length() < block[1]:
-			me.pos = block[0] + away.normalized() * block[1]
+	for u in _folk:
+		var away: Vector2 = me.pos - u.pos
+		if away.length() < 0.8:
+			me.pos = u.pos + away.normalized() * 0.8
+	me.pos = scene.slide(me.pos)
 	if move.length() > 0.1:
 		me.yaw = lerp_angle(me.yaw, atan2(move.x, move.y), minf(1.0, 12.0 * delta))
 

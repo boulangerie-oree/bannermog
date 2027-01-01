@@ -18,6 +18,15 @@ def need(repo, *paths):
     subprocess.run(["git", "-C", T + repo, "checkout", "-q"], check=True)
 
 
+def crop_loop(path, top=.09, blend=.12):
+    a = np.array(Image.open(path).convert("RGB")).astype(float)
+    a = a[int(len(a) * top):]
+    k = int(len(a) * blend)
+    w = np.linspace(0, 1, k)[:, None, None]
+    a[:k] = a[:k] * w + a[-k:] * (1 - w)
+    Image.fromarray(a[:-k].astype(np.uint8)).resize((1024, 1024), Image.LANCZOS).save(path, quality=90)
+
+
 AMBIENT = {"acier": ("ambientcg-materials-metal-2", "Metal055A"), "fer": ("ambientcg-materials-metal-2", "Metal046B"),
            "laiton": ("ambientcg-materials-metal-2", "Metal048C"), "cuir": ("ambientcg-materials-leather", "Leather001")}
 HAVEN = {"lin": ("polyhaven-textures-textiles-and-leather-2", "rough_linen", 1), "toile": ("polyhaven-textures-textiles-and-leather-2", "hessian_230", 1),
@@ -25,7 +34,10 @@ HAVEN = {"lin": ("polyhaven-textures-textiles-and-leather-2", "rough_linen", 1),
          "pre": ("polyhaven-textures-ground-and-terrain-5", "sparse_grass", 2), "terre": ("polyhaven-textures-ground-and-terrain-5", "stony_dirt_path", 2),
          "ecorce": ("polyhaven-textures-wood", "bark_brown_02", 1), "chaume": ("polyhaven-textures-organic", "thatch_roof_angled", 1),
          "rempart": ("polyhaven-textures-stone", "castle_wall_varriation", 2), "roche": ("polyhaven-textures-stone", "cliff_side", 1),
-         "dalles": ("polyhaven-textures-stone", "cobblestone_floor_08", 2)}
+         "dalles": ("polyhaven-textures-stone", "cobblestone_floor_08", 2),
+         "torchis": ("polyhaven-textures-concrete-3", "plastered_wall", 2), "moellon": ("polyhaven-textures-stone-4", "stone_wall", 2),
+         "roseau": ("polyhaven-textures-organic", "reed_roof_04", 2), "boue": ("polyhaven-textures-ground-and-terrain", "brown_mud", 2),
+         "chene": ("polyhaven-textures-wood-2", "oak_veneer_01", 1), "planche": ("polyhaven-textures-wood-3", "weathered_planks", 1)}
 
 if __name__ == "__main__":
     for name, (repo, a) in AMBIENT.items():
@@ -39,3 +51,6 @@ if __name__ == "__main__":
         need(repo, f"/{a}/{k}k/*")
         for src, dst in [("diff", "couleur"), ("nor_gl", "relief"), ("arm", "orm")]:
             shutil.copy(f"{T}{repo}/{a}/{k}k/{a}_{src}_{k}k.jpg", OUT + f"{name}_{dst}.jpg")
+    # La photo du chaume a une bande de mousse en haut : on la coupe, puis on raccorde haut et bas.
+    for dst in ["couleur", "relief", "orm"]:
+        crop_loop(OUT + f"roseau_{dst}.jpg")

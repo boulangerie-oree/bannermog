@@ -9,6 +9,8 @@ var grass_density: float = 1.0
 var _sails: Node3D
 var _radius: float
 var _bare: float = 0.0        ## rayon sans herbe au centre (cour dallée)
+var lay: Texture2D             ## sol peint du village (tools/build_ground.py) : relief, hauteur, boue
+const LAY: float = 48.0        ## côté du carré qu'il couvre
 var _relief := FastNoiseLite.new()
 
 
@@ -35,15 +37,13 @@ func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) 
 	var edge: Callable = func() -> Vector2:
 		for k in 12:
 			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (radius + 7.0 + 75.0 * sqrt(rng.randf()))
-			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.25, 0.25) and absf(at.x - path_x(at.y)) > 5.0:
+			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.25, 0.25) and absf(at.x - path_x(at.y)) > 5.0 and (lay == null or absf(at.x + 1.0) > 6.0 + at.y * 0.12 or at.y < 0.0):
 				return at
 		return Vector2.from_angle(rng.randf() * TAU) * (radius + 80.0)
-	for i in 3:
-		_scatter(Nature.oak(rng, 6.5 + i * 1.3), 46, edge, 0.8, 1.35, rng, true)
+	for tree: Array in [["chene_a_loin", 75], ["chene_b_loin", 50], ["sapin_a_loin", 65], ["sapin_b_loin", 45]]:
+		_scatter(Nature.model(tree[0]), tree[1], edge, 0.8, 1.3, rng, true)
 	for i in 2:
-		_scatter(Nature.fir(rng, 9.0 + i * 2.5), 55, edge, 0.75, 1.3, rng, true)
-	for i in 2:
-		_scatter(Nature.bush(rng), 60, edge, 0.8, 1.7, rng, false)
+		_scatter(Nature.model(["buisson_a", "buisson_b"][i]), 60, edge, 0.8, 1.7, rng, false)
 		_scatter(Nature.rock(rng), 26, field, 0.2, 0.75, rng, false)
 
 
@@ -72,7 +72,8 @@ func _ground() -> void:
 			var z: float = (iz - half) * step
 			x *= 1.0 + absf(x) * 0.0015
 			z *= 1.0 + absf(z) * 0.0015
-			v.append(Vector3(x, height(x, z), z))
+			# Sous le sol fin du village, le terrain grossier s'efface.
+			v.append(Vector3(x, height(x, z) - (0.5 if lay != null and maxf(absf(x), absf(z)) < 20.0 else 0.0), z))
 			n.append(Vector3(height(x - 1.0, z) - height(x + 1.0, z), 2.0, height(x, z - 1.0) - height(x, z + 1.0)).normalized())
 			uv.append(Vector2(x, z))
 	for iz in side - 1:
@@ -99,8 +100,17 @@ uniform sampler2D dirt_n : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D dirt_r : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D blot : filter_linear_mipmap, repeat_enable;
 uniform float bare;
+uniform bool village;
+uniform float lift;
+uniform sampler2D lay : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D mud_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mud_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mud_h : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 w;
-void vertex() { w = VERTEX; }
+void vertex() {
+	w = VERTEX;
+	if (lift > 0.0) VERTEX.y += (textureLod(lay, w.xz / 48.0 + 0.5, 1.0).b - 0.6) * 0.30 * lift * smoothstep(24.0, 21.0, max(abs(w.x), abs(w.z)));
+}
 void fragment() {
 	vec2 p = w.xz;
 	float big = texture(blot, p * 0.011).r;
@@ -117,6 +127,7 @@ void fragment() {
 	float ruts = smoothstep(0.95, 0.35, abs(off - 1.05)) + smoothstep(2.6, 1.2, off) * 0.35;
 	float dirt = bare > 0.0 ? smoothstep(bare + 2.5, bare, length(p) + (small - 0.5) * 2.0) : ruts;
 	// Usure au centre du pré, là où les armées piétinent.
+	if (village) dirt = 0.0;
 	dirt = clamp(dirt + smoothstep(0.62, 0.78, mid * 0.55 + small * 0.45) * 0.7 * smoothstep(60.0, 20.0, length(p)), 0.0, 1.0);
 	dirt = smoothstep(0.35, 0.75, dirt + (small - 0.5) * 0.5);
 	vec3 mud = texture(dirt_c, p / 2.6).rgb;
@@ -125,6 +136,31 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = mix(0.95, texture(dirt_r, p / 2.6).g, dirt);
 	SPECULAR = 0.3;
+	vec2 q = p / 48.0 + 0.5;
+	if (village && max(abs(p.x), abs(p.y)) < 23.9) {
+		vec4 L = texture(lay, q);
+		float fine = texture(mud_h, p / 1.9).r;
+		float h = (L.b - 0.6) * 0.30 + (fine - 0.5) * 0.022;
+		float m = smoothstep(0.35, 0.65, L.a + (small - 0.5) * 0.35 + (fine - 0.5) * 0.3);
+		vec3 earth = mix(texture(mud_c, p / 1.9).rgb, texture(mud_c, p.yx / 4.7 + 0.3).rgb, 0.35);
+		// Sec et paillé sur les hauteurs, sombre et luisant près de l'eau.
+		float wet = smoothstep(0.012, -0.045, h);
+		vec3 straw = lum * vec3(1.25, 0.98, 0.58);
+		earth = mix(earth * vec3(1.15, 1.0, 0.84), straw, smoothstep(0.50, 0.72, mid * 0.6 + small * 0.4) * 0.55 * (1.0 - wet));
+		earth *= mix(1.0, 0.42, wet);
+		float pool = smoothstep(-0.052, -0.060, h) * m;
+		vec2 slope = (L.rg - 0.5) * 2.0;
+		vec3 t = texture(mud_n, p / 1.9).rgb * 2.0 - 1.0;
+		vec3 nw = normalize(vec3(slope.x + t.x * 0.8, 1.0, slope.y - t.y * 0.8));
+		vec2 rip = vec2(sin(p.x * 21.0 + TIME * 1.7 + p.y * 9.0), sin(p.y * 24.0 - TIME * 1.4 + p.x * 7.0)) * 0.004;
+		nw = normalize(mix(nw, vec3(rip.x, 1.0, rip.y), pool));
+		vec3 nv = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+		ALBEDO = mix(ALBEDO, mix(earth, vec3(0.030, 0.022, 0.014), pool), m);
+		ROUGHNESS = mix(ROUGHNESS, mix(mix(0.9, 0.38, wet), 0.03, pool), m);
+		SPECULAR = mix(0.3, mix(0.45, 0.65, pool), m);
+		NORMAL = normalize(mix(NORMAL, nv, m));
+		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), m);
+	}
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = shader
@@ -148,11 +184,31 @@ void fragment() {
 	node.mesh = st.commit()
 	node.material_override = m
 	add_child(node)
+	if lay == null:
+		return
+	m.set_shader_parameter("village", true)
+	m.set_shader_parameter("lay", lay)
+	m.set_shader_parameter("mud_c", Mats.texture("boue_couleur"))
+	m.set_shader_parameter("mud_n", Mats.texture("boue_relief"))
+	m.set_shader_parameter("mud_h", Mats.texture("boue_hauteur"))
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(LAY, LAY)
+	plane.subdivide_width = 260
+	plane.subdivide_depth = 260
+	var near := MeshInstance3D.new()
+	near.mesh = plane
+	var fine: ShaderMaterial = m.duplicate()
+	fine.set_shader_parameter("lift", 1.0)
+	near.material_override = fine
+	near.position.y = 0.01
+	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(near)
 
 
 ## Herbe en carrés : seuls ceux qui entourent la caméra sont dessinés.
 func _grass(rng: RandomNumberGenerator) -> void:
 	var near: ArrayMesh = Nature.tuft(rng, 16, 0.24)
+	var sol: Image = lay.get_image() if lay != null else null
 	var span: int = ceili((_radius + 26.0) / CHUNK)
 	for cx in range(-span, span):
 		for cz in range(-span, span):
@@ -164,10 +220,14 @@ func _grass(rng: RandomNumberGenerator) -> void:
 				var x: float = (cx + rng.randf()) * CHUNK
 				var z: float = (cz + rng.randf()) * CHUNK
 				var off: float = absf(x - path_x(z))
-				if (_bare > 0.0 and Vector2(x, z).length() < _bare + 1.2) or (_bare == 0.0 and absf(off - 1.05) < 0.55):
+				if sol != null and maxf(absf(x), absf(z)) < 23.5:
+					var mud: float = sol.get_pixel(int((x / LAY + 0.5) * sol.get_width()), int((z / LAY + 0.5) * sol.get_height())).a
+					if mud > rng.randf_range(0.30, 0.55):
+						continue
+				elif (_bare > 0.0 and Vector2(x, z).length() < _bare + 1.2) or (_bare == 0.0 and absf(off - 1.05) < 0.55):
 					continue
 				var s: float = rng.randf_range(0.16, 0.36) * (1.0 + 0.5 * _relief.get_noise_2d(x * 6.0, z * 6.0))
-				if off < 2.6 and _bare == 0.0:
+				if off < 2.6 and _bare == 0.0 and lay == null:
 					s *= 0.6
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, s, 1.0))
 				spots.append(Transform3D(basis, Vector3(x, height(x, z) - 0.01, z)))

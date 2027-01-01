@@ -1,0 +1,524 @@
+"""Maisons et objets du village, entièrement modelés ici. Usage : ~/bl/bin/python tools/build_village.py [nom…]"""
+import os, sys
+import numpy as np
+from villagekit import Model, V3, unit
+from build_trees import save
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "nature", "")
+LIME = (1.10, 1.03, .90)
+DARK = .42          # chêne noirci par les ans
+
+
+def frame_wall(m, L, h, y0=0.0, bays=4, openings={}, tint=LIME, brace=(0,), rail=True, tone=DARK, side=0):
+    """Pan de bois dans le plan z = 0, de x = -L/2 à L/2, tourné vers +z. openings : travée -> porte | fenetre | porte_double."""
+    w = .17
+    xs = np.linspace(-L / 2 + w / 2, L / 2 - w / 2, bays + 1)
+    xs[1:-1] += m.rng.uniform(-.08, .08, bays - 1)
+    m.wall("torchis", (-L / 2, y0, 0), (L, 0, 0), (0, h, 0), tint=tint, tone=1.0, dirt=.45 if y0 < 1.2 else .1, frame=0)
+    m.beam((-L / 2 - .05, y0 + .08, .03), (L / 2 + .05, y0 + .08, .03), .16, .17, tone=tone)
+    m.beam((-L / 2 - .05, y0 + h - .08, .03), (L / 2 + .05, y0 + h - .08, .03), .16, .18, tone=tone)
+    mid = y0 + h * .52
+    for i, x in enumerate(xs):
+        m.beam((x, y0 + .1, .035), (x + m.rng.uniform(-.02, .02), y0 + h - .1, .035), .15 if 0 < i < bays else .2, .15, tone=tone, up=(0, 0, 1))
+    for i in range(bays):
+        a, b = xs[i], xs[i + 1]
+        c, width = (a + b) / 2, b - a
+        kind = openings.get(i)
+        if kind == "fenetre":
+            window(m, c, mid + .16, min(.78, width - .3), .82, tone)
+            m.beam((a, mid - .32, .03), (b, mid - .32, .03), .11, .13, tone=tone)
+        elif kind == "porte":
+            door(m, c, y0 + .08, min(1.0, width - .2), 1.95, tone)
+        elif kind == "porte_double":
+            door(m, c, y0 + .05, width - .2, 2.15, tone, double=True)
+        else:
+            if rail:
+                m.beam((a, mid, .03), (b, mid, .03), .11, .12, tone=tone)
+            if i in brace or i - bays in brace:
+                lo, hi = (a, b) if i < bays / 2 else (b, a)
+                m.beam((lo + .05 * np.sign(hi - lo), y0 + .18, .028), (hi - .05 * np.sign(hi - lo), y0 + h - .18, .028), .12, .13, tone=tone, up=(0, 0, 1), bend=.03)
+
+
+def window(m, x, y, w, h, tone):
+    """Petite fenêtre à croisillons, volets ouverts, lueur derrière."""
+    m.wall("vitre" if m.rng.random() < .35 else "carreau", (x - w / 2, y - h / 2, .045), (w, 0, 0), (0, h, 0), bulge=0, frame=.5, dirt=0, step=.2)
+    for s in (-1, 1):
+        m.beam((x + s * w / 2, y - h / 2 - .04, .07), (x + s * w / 2, y + h / 2 + .04, .07), .09, .12, tone=tone, up=(0, 0, 1))
+        m.beam((x - w / 2 - .09, y + s * h / 2, .075), (x + w / 2 + .09, y + s * h / 2, .075), .13 if s < 0 else .09, .09, tone=tone * 1.1)
+        with m.at((x + s * (w / 2 + .05), y, .10), yaw=-s * m.rng.uniform(.1, .5)):
+            m.planks((0 if s > 0 else -w / 2, -h / 2, 0), (w / 2, 0, 0), (0, h, 0), 2, thick=.03, tone=.72, tint=(1.0, .97, .9))
+            for yy in (-h * .3, h * .3):
+                m.beam((s * .01, yy, .03), (s * (w / 2 - .02), yy, .03), .06, .025, tone=.6, segs=1)
+    m.beam((x, y - h / 2, .07), (x, y + h / 2, .07), .035, tone=tone, segs=1, bend=0)
+    for k in (-.17, .17):
+        m.beam((x - w / 2, y + k * h / .5, .07), (x + w / 2, y + k * h / .5, .07), .03, tone=tone, segs=1, bend=0)
+
+
+def door(m, x, y, w, h, tone, double=False):
+    for s in (-1, 1):
+        m.beam((x + s * w / 2, y, .06), (x + s * w / 2, y + h + .1, .06), .14, .15, tone=tone, up=(0, 0, 1))
+    m.beam((x - w / 2 - .12, y + h + .05, .07), (x + w / 2 + .12, y + h + .05, .07), .17, .16, tone=tone)
+    m.planks((x - w / 2 + .06, y + .02, .05), (w - .12, 0, 0), (0, h - .04, 0), 8 if double else 5, thick=.045, tone=.6, ragged=.006)
+    for yy in (.35, h - .4):
+        for s in ((-1, 1) if double else (-1,)):
+            m.beam((x + s * (w / 2 - .07), y + yy, .08), (x + s * .08, y + yy, .08), .05, .012, "fer", tone=.55, segs=1, bend=0)
+    m.lathe("fer", [(.045, -.008), (.06, 0), (.045, .008)], (x + w * .28, y + h * .5, .1), 10, .5)
+    m.block((x, .06, .42), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), w + .35, .16, .55, "moellon", .8)
+
+
+def gable(m, D, y, rise, tone, tint=LIME, hip=0.0, win=True):
+    """Pignon triangulaire dans le plan z = 0 : remplissage, arbalétriers, poinçon, potelets. `hip` : hauteur rognée par la croupe."""
+    top = rise - hip
+    n = 9
+    half = lambda f: D / 2 * (1 - f * top / rise)
+    f = np.linspace(0, 1, n)
+    P = np.array([[[(2 * u - 1) * half(k), y + k * top, 0] for u in np.linspace(0, 1, n)] for k in f])
+    m.grid("torchis", P, P[..., :2] * [1, -1], np.array(tint)[None, None] * (.97 - .1 * f[:, None, None]) * np.ones((n, n, 1)), N=np.broadcast_to(V3(0, 0, 1), P.shape))
+    for s in (-1, 1):
+        m.beam((s * D / 2, y, .04), (s * half(1), y + top, .04), .17, .16, tone=tone, up=(0, 0, 1))
+    m.beam((0, y, .04), (0, y + top, .04), .16, .15, tone=tone, up=(0, 0, 1))
+    c = .46
+    m.beam((-half(c), y + c * top, .035), (half(c), y + c * top, .035), .14, .14, tone=tone)
+    for s in (-1, 1):
+        for q in (.36, .68):
+            x = s * D / 2 * q
+            m.beam((x, y, .03), (x, y + min(c, 1 - q) * top, .03), .12, .13, tone=tone, up=(0, 0, 1))
+        m.beam((s * .1, y + c * top + .05, .03), (s * half(c) * .62, y + .1, .03), .10, .12, tone=tone, up=(0, 0, 1), bend=.02)
+    if win:
+        window(m, .0, y + top * .70, .5, .5, tone)
+
+
+def house(m, L, D, h, slope=1.05, hip=None, hip_y=0.0, base=.45, front={}, back={}, left={}, right={}, bays=4, side_bays=3, jetty=0.0, upper=0.0, chimney=None, moss=.5, tint=LIME, tone=DARK, upper_front={}, thick=.34, sag=.10):
+    """Maison : soubassement de moellons, pan de bois, étage en encorbellement éventuel, toit de chaume."""
+    LL, DD, y = L, D, base
+    with m.at((0, 0, 0)):
+        for yaw, w, d in [(0, L, D), (np.pi, L, D), (np.pi / 2, D, L), (-np.pi / 2, D, L)]:
+            with m.at((0, 0, 0), yaw):
+                m.wall("moellon", (-w / 2 - .06, -.25, d / 2 + .07), (w + .12, 0, 0), (0, base + .25, 0), bulge=.03, frame=0, dirt=.55, tone=.85)
+                m.wall("moellon", (-w / 2 - .06, base, d / 2 + .07), (w + .12, 0, 0), (0, .02, -.14), bulge=0, frame=0, dirt=0, step=1)
+    levels = [(h, L, D, front)]
+    if upper:
+        levels.append((upper, L + 2 * jetty, D + 2 * jetty, upper_front))
+    for k, (hh, l, d, f) in enumerate(levels):
+        for yaw, w, dep, op, n in [(0, l, d, f, bays), (np.pi, l, d, back if k == 0 else {1: "fenetre"}, bays), (np.pi / 2, d, l, right if k == 0 else {}, side_bays), (-np.pi / 2, d, l, left if k == 0 else {1: "fenetre"}, side_bays)]:
+            with m.at((0, 0, 0), yaw):
+                with m.at((0, 0, dep / 2)):
+                    frame_wall(m, w, hh, y, n, op, tint, brace=(0, -1), tone=tone)
+                    if k == 1:
+                        # Abouts de solives sous l'encorbellement.
+                        for x in np.arange(-w / 2 + .2, w / 2, .45):
+                            m.beam((x, y - .07, .07), (x, y - .07, -jetty - .1), .12, .14, tone=tone * 1.1, segs=1)
+        y += hh + (.02 if k == 0 else 0)
+        LL, DD = l, d
+    rise = DD / 2 * slope
+    if hip is None or hip_y > .3:
+        for yaw in (np.pi / 2, -np.pi / 2):
+            with m.at((0, 0, 0), yaw):
+                with m.at((0, 0, LL / 2)):
+                    gable(m, DD, y, rise, tone, tint, max(0.0, rise - hip_y + .1) if hip is not None else 0.0, win=rise > 2.2)
+    m.thatch(LL, DD, y, slope, hip, hip_y + (.5 * slope if hip is not None and hip_y > .3 else 0), moss=moss, thick=thick, sag=sag)
+    if chimney is not None:
+        x, z, top = chimney
+        yy, k = 0.0, 0
+        while yy < top:
+            q = .17 + m.rng.uniform(-.02, .03)
+            w = .95 if yy < top * .55 else .74
+            for sx in (-1, 1):
+                for sz in (-1, 1):
+                    a = .5 + (.12 if (k + (sx > 0) + (sz > 0)) % 2 else -.12)
+                    m.block((x + sx * w * .25 + (a - .5) * .4, yy + q / 2, z + sz * w * .25), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), w * .52, q - .01, w * .52, "moellon", m.rng.uniform(.6, 1.0) * (1 - .35 * (yy / top) ** 3))
+            yy += q
+            k += 1
+        m.lathe("noir", [(.001, yy + .01), (.26, yy + .01)], (x, 0, z), 10, 1.0)
+
+
+def maison_a(m):
+    """Grande maison, pignon sur la place, demi-croupe."""
+    house(m, 9.0, 6.2, 2.5, 1.12, hip=1.3, hip_y=1.9, front={0: "fenetre", 1: "porte", 3: "fenetre"}, back={1: "fenetre"}, right={0: "fenetre", 1: "porte"}, left={1: "fenetre"}, chimney=(-2.0, -.9, 7.0), moss=.7)
+
+
+def maison_b(m):
+    """Longère basse à croupes."""
+    house(m, 12.5, 5.2, 2.05, 1.0, hip=1.15, hip_y=0.0, bays=7, side_bays=3, front={1: "fenetre", 2: "porte", 4: "fenetre", 6: "fenetre"}, back={2: "fenetre"}, left={}, right={1: "fenetre"}, chimney=(1.6, .2, 5.7), moss=.95, sag=.2)
+
+
+def maison_c(m):
+    """Petite chaumière carrée, toit presque en pyramide."""
+    house(m, 5.6, 5.0, 2.0, 1.15, hip=1.45, hip_y=0.0, bays=3, side_bays=3, front={0: "fenetre", 1: "porte"}, back={}, left={1: "fenetre"}, right={1: "fenetre"}, chimney=(1.9, -2.3, 5.4), moss=.8, tint=(1.10, .96, .74))
+
+
+def maison_d(m):
+    """Maison à étage en encorbellement."""
+    house(m, 6.6, 5.6, 2.35, 1.2, hip=None, bays=4, side_bays=3, front={0: "porte", 2: "fenetre", 3: "fenetre"}, upper_front={0: "fenetre", 2: "fenetre"}, back={1: "fenetre"}, left={1: "fenetre"}, right={0: "fenetre", 2: "porte"}, jetty=.38, upper=2.15, chimney=(-1.2, -2.0, 8.9), moss=.45, tint=(1.12, 1.06, .95), tone=.36)
+
+
+def maison_e(m):
+    """Maison d'angle : grand pignon, étage bas sous le toit, enduit ocre."""
+    house(m, 8.0, 6.4, 2.3, 1.22, hip=1.5, hip_y=2.6, bays=5, side_bays=4, front={0: "fenetre", 2: "porte", 4: "fenetre"}, upper_front={1: "fenetre", 3: "fenetre"}, back={1: "fenetre"}, left={1: "fenetre", 2: "fenetre"}, right={1: "porte", 3: "fenetre"}, jetty=.28, upper=1.5, chimney=(1.5, -1.2, 8.8), moss=.8, tint=(1.08, .95, .76), tone=.38)
+
+
+def grange(m):
+    """Grange de planches à grandes portes."""
+    L, D, h = 10.0, 6.6, 3.0
+    for yaw, w, d in [(0, L, D), (np.pi, L, D), (np.pi / 2, D, L), (-np.pi / 2, D, L)]:
+        with m.at((0, 0, 0), yaw):
+            m.wall("moellon", (-w / 2 - .06, -.25, d / 2 + .05), (w + .12, 0, 0), (0, .7, 0), frame=0, dirt=.5, tone=.8)
+            m.planks((-w / 2, .4, d / 2), (w, 0, 0), (0, h - .4, 0), int(w / .24), thick=.035, tone=.62)
+            for x in np.linspace(-w / 2, w / 2, 5):
+                m.beam((x, .3, d / 2 + .05), (x, h, d / 2 + .05), .2, .18, tone=.5, up=(0, 0, 1))
+            m.beam((-w / 2, h - .05, d / 2 + .05), (w / 2, h - .05, d / 2 + .05), .2, .2, tone=.5)
+            if yaw == 0:
+                with m.at((0, 0, d / 2 + .05)):
+                    door(m, 0, .05, 2.6, 2.5, .5, double=True)
+            if abs(yaw) == np.pi / 2:
+                rise = D / 2 * 1.05
+                for i in range(int(D / .24)):
+                    x = -D / 2 + (i + .5) * .24
+                    m.beam((x, h, d / 2), (x, h + max(.05, rise - abs(x) * 1.05), d / 2), .23, .035, tone=.6, up=(0, 0, 1), segs=1, bend=0)
+                m.beam((-D / 2, h, d / 2 + .05), (0, h + rise, d / 2 + .05), .18, tone=.5, up=(0, 0, 1))
+                m.beam((D / 2, h, d / 2 + .05), (0, h + rise, d / 2 + .05), .18, tone=.5, up=(0, 0, 1))
+    m.thatch(L, D, h, 1.05, None, moss=.6, sag=.22)
+
+
+def puits(m):
+    for k in range(4):
+        m.stones((0, 0, 0), 1.02 - .01 * k, .23, 15, y0=-.06 + k * .23, thick=.34, mat="moellon", tone=.9)
+    for i in range(15):
+        a = 2 * np.pi * (i + .5) / 15
+        d = V3(np.cos(a), 0, np.sin(a))
+        m.block(d * 1.03 + V3(0, .90, 0), V3(-d[2], 0, d[0]), V3(0, 1, 0), d, .43, .11, .46, "moellon", m.rng.uniform(.85, 1.1))
+    m.lathe("noir", [(.001, .42), (.9, .42)], sides=18)
+    for s in (-1, 1):
+        m.beam((s * 1.02, .9, 0), (s * 1.02, 2.35, 0), .19, tone=.62)
+        m.beam((s * 1.02, 1.75, 0), (s * .55, 2.32, 0), .11, tone=.6, up=(0, 0, 1))
+        m.beam((s * 1.02, 2.38, -.95), (s * 1.02, 2.38, .95), .15, tone=.6)
+        for q in (-1, 1):
+            m.beam((s * 1.02, 2.40, q * .95), (s * 1.02, 3.22, 0), .12, tone=.6)
+    m.beam((-1.45, 3.22, 0), (1.45, 3.22, 0), .14, tone=.6)
+    m.shingles(2.9, 1.38, .71, 3.32, rows=7, tone=1.05)
+    m.log((-1.15, 1.62, 0), (1.35, 1.62, 0), .085, tone=.6)
+    m.beam((1.35, 1.62, 0), (1.35, 1.28, .12), .05, tone=.55)
+    m.log((1.35, 1.28, .12), (1.62, 1.28, .12), .028, tone=.6)
+    for i in range(7):
+        m.lathe("toile", [(.088, -.022), (.108, 0), (.088, .022)], (0, 0, 0), 10, .7) if False else None
+    with m.at((0, 1.62, 0), roll=np.pi / 2):
+        for i in range(8):
+            m.lathe("toile", [(.085, -.02), (.107, 0), (.085, .02)], (0, -.16 + i * .04, 0), 10, .75, tint=(1, .85, .6))
+    m.log((.1, 1.55, .09), (.1, 1.22, .09), .014, "toile", .8, 6, (1, .85, .6), bend=0)
+    with m.at((.1, .90, .09)):
+        seau(m)
+
+
+def seau(m, r=.16, h=.30):
+    n = 12
+    for i in range(n):
+        a = 2 * np.pi * i / n
+        d = V3(np.cos(a), 0, np.sin(a))
+        m.beam(d * r * .84, d * r + V3(0, h + m.rng.uniform(0, .008), 0), 2 * np.pi * r / n * 1.02, .018, tone=.75, up=d, segs=1, bend=0)
+    for y, k in [(.06, .88), (.23, .98)]:
+        m.lathe("fer", [(r * k + .011, y - .014), (r * k + .016, y), (r * k + .013, y + .014)], sides=18, tone=.55)
+    m.lathe("noir", [(.001, .03), (r * .84, .03)], sides=10)
+    th = np.linspace(0, np.pi, 9)
+    for a, b in zip(th[:-1], th[1:]):
+        m.log((np.cos(a) * r, h + np.sin(a) * .17 - .03, 0), (np.cos(b) * r, h + np.sin(b) * .17 - .03, 0), .008, "fer", .5, 5, bend=0, ends=.5)
+
+
+def tonneau(m, r=.33, h=.86, open_=False):
+    """Douelles cintrées une à une, cercles de fer."""
+    n = 16
+    f = np.linspace(0, 1, 7)
+    rad = r * (.80 + .20 * np.sin(np.pi * f))
+    for i in range(n):
+        a = 2 * np.pi * i / n
+        w = np.pi / n * .96
+        t = m.rng.uniform(.62, .95)
+        top = m.rng.uniform(-.006, .006)
+        th = np.array([-w, -w * .8, w * .8, w]) + a
+        k = np.array([.975, 1, 1, .975])
+        P = np.stack([np.cos(th)[None] * rad[:, None] * k, np.repeat((f * (h + top))[:, None], 4, 1), np.sin(th)[None] * rad[:, None] * k], 2)
+        uv = np.stack([np.repeat((th * r)[None], 7, 0) + m.rng.random(), np.repeat((f * h)[:, None], 4, 1) + m.rng.random()], 2)
+        N = np.stack([np.repeat(np.cos(th)[None], 7, 0), np.zeros((7, 4)), np.repeat(np.sin(th)[None], 7, 0)], 2)
+        m.grid("chene", P, uv, np.array([1.2, .95, .95, 1.2]) * t * (.72 + .28 * f[:, None]), N=N)
+    for y in (.05, .22, .78, .95):
+        rr = r * (.80 + .20 * np.sin(np.pi * y)) + .008
+        m.lathe("fer", [(rr - .006, y * h - .024), (rr + .004, y * h - .02), (rr + .004, y * h + .02), (rr - .006, y * h + .024)], sides=24, tone=.6)
+    m.lathe("chene", [(r * .80, h + .002), (r * .745, h + .002), (r * .74, h - .035)], sides=20, tone=.9)
+    if not open_:
+        for i in range(5):
+            z = (i - 2) * .11
+            q = np.sqrt(max(.01, (r * .745) ** 2 - z * z))
+            m.beam((-q, h - .04, z), (q, h - .04, z), .107, .02, tone=.8, up=(0, 1, 0), segs=1, bend=0)
+    else:
+        m.lathe("noir", [(.001, h * .8), (r * .8, h * .8)], sides=14)
+
+
+def panier(m, r=.24, h=.2, oval=1.0, fill=None):
+    """Osier tressé : brins horizontaux qui passent devant et derrière les montants."""
+    f = np.linspace(0, 1, 15)
+    prof = [(r * (.74 + .26 * k ** .7), k * h) for k in f]
+    m.lathe("chene", prof, sides=36, tone=.95, tint=(1.05, .92, .72), fn=lambda t, y: (.009 * np.sign(np.sin(t * 9)) * np.sign(np.sin(y / h * np.pi * 7)), .68 + .32 * (np.sin(t * 9) * np.sin(y / h * np.pi * 7) > 0)))
+    m.lathe("chene", [(r * .97, h - .012), (r * 1.04, h + .008), (r * .97, h + .02), (r * .9, h - .01), (r * .74, .02), (.001, .02)], sides=30, tone=.75, fn=lambda t, y: (.005 * np.sin(t * 22 + y * 60), .85 + .25 * np.sin(t * 22)), tint=(1.05, .92, .72))
+    if fill:
+        what, n = fill
+        for i in range(n):
+            a, q = m.rng.uniform(0, 6.28), r * .68 * np.sqrt(m.rng.random())
+            what(m, (np.cos(a) * q, h * .82 + .05 * (1 - q / r) + m.rng.uniform(0, .03), np.sin(a) * q))
+
+
+def pomme(m, p):
+    m.blob("lisse", p, .042, 1.0, [(.62, .10, .05), (.55, .32, .06), (.36, .42, .08)][m.rng.integers(3)], .88, .05, 8)
+
+
+def oignon(m, p):
+    m.blob("lisse", p, .045, 1.0, (.50, .25, .09), .9, .06, 8)
+
+
+def navet(m, p):
+    m.blob("lisse", p, .055, 1.0, (.62, .48, .46), .9, .05, 8)
+
+
+def chou(m, p, r=.12):
+    for k in range(3):
+        rr = r * (1 - .18 * k)
+        m.blob("lisse", np.array(p) + V3(0, .025 * k, 0), rr, .7 + .25 * k, (.25, .42, .14), .85, .16, 12)
+
+
+def miche(m, p, r=.13):
+    with m.at(p, yaw=m.rng.uniform(0, 3)):
+        m.lathe("lisse", [(r * np.cos(a) + 1e-4, r * .55 * np.sin(a)) for a in np.linspace(-.5, np.pi / 2, 8)], sides=16, tone=1.0, tint=(.55, .30, .11),
+                fn=lambda t, h: (.006 * np.sin(t * 5), .75 + .35 * (h / r / .55) + .9 * np.exp(-((np.abs(np.sin(t)) * 6) % 2.2) * 5) * (h > r * .2)))
+
+
+def caisse(m, w=.62, h=.34, d=.42, fill=None):
+    for s in (-1, 1):
+        for k in range(3):
+            y = .05 + k * h / 3
+            m.beam((-w / 2, y, s * d / 2), (w / 2, y, s * d / 2), .02, h / 3 - .015, tone=.8, segs=1, bend=0)
+            m.beam((s * w / 2, y, -d / 2), (s * w / 2, y, d / 2), .02, h / 3 - .015, tone=.8, segs=1, bend=0)
+        for q in (-1, 1):
+            m.beam((s * (w / 2 - .025), 0, q * (d / 2 - .025)), (s * (w / 2 - .025), h + .01, q * (d / 2 - .025)), .045, tone=.65, segs=1)
+    m.planks((-w / 2, .03, d / 2), (w, 0, 0), (0, 0, -d), 4, thick=.02, tone=.7)
+    if fill:
+        what, n = fill
+        for i in range(n):
+            what(m, (m.rng.uniform(-w / 2 + .1, w / 2 - .1), h * .8 + m.rng.uniform(0, .05), m.rng.uniform(-d / 2 + .09, d / 2 - .09)))
+
+
+def sac(m, r=.24):
+    m.lathe("toile", [(.001, 0), (r * .9, .01), (r * 1.08, r * .5), (r, r * 1.3), (r * .7, r * 1.9), (r * .28, r * 2.2), (r * .22, r * 2.3), (r * .42, r * 2.55), (r * .3, r * 2.6)], sides=20, tone=1.25, tint=(1.05, .92, .70),
+            fn=lambda t, h: (.018 * np.sin(t * 5 + h * 9) * (h > .02) + .012 * np.sin(t * 11) * (h > r * 1.6), .8 + .2 * np.sin(t * 5 + h * 9 + 1)))
+
+
+def etal(m):
+    """Étal : tréteaux, plateau, auvent de toile rayée qui pend, légumes et pains."""
+    W, D = 2.9, 1.15
+    for sx in (-1, 1):
+        m.beam((sx * W / 2, -.1, .95), (sx * W / 2, 2.15, .95), .10, tone=.62)
+        m.beam((sx * W / 2, -.1, -.75), (sx * W / 2, 2.75, -.75), .10, tone=.62)
+        m.beam((sx * W / 2, 2.13, 1.05), (sx * W / 2, 2.76, -.85), .08, tone=.6)
+        m.beam((sx * W / 2, 1.55, .93), (sx * (W / 2 - .5), 2.12, .93), .07, tone=.6, up=(0, 0, 1))
+        for q in (-1, 1):
+            m.beam((sx * 1.05, 0, q * .42), (sx * 1.0, .82, q * .12), .08, tone=.6)
+    m.beam((-W / 2 - .15, 2.14, 1.0), (W / 2 + .15, 2.14, 1.0), .09, tone=.6)
+    m.beam((-W / 2 - .15, 2.76, -.8), (W / 2 + .15, 2.76, -.8), .09, tone=.6)
+    m.planks((-W / 2 + .12, .86, D / 2), (0, 0, -D), (W - .24, 0, 0), 5, thick=.05, tone=.8)
+    nx, nz = 41, 14
+    u, v = np.meshgrid(np.linspace(0, 1, nx), np.linspace(0, 1, nz), indexing="ij")
+    X = (u - .5) * (W + .3)
+    Z = 1.05 - v * 1.95
+    bag = np.abs(np.sin(u * np.pi * 2))
+    Y = 2.20 + v * .63 - .13 * np.sin(v * np.pi) * bag + .012 * np.sin(u * 40)
+    stripe = (np.floor(u * 10 + 1e-6).astype(int) % 2)[..., None]
+    col = np.where(stripe, np.array([1.25, 1.12, .88]), np.array([.66, .20, .12])) * (.85 + .15 * np.sin(v * 9 + u * 5))[..., None]
+    P = np.stack([X, Y, Z], 2)
+    uv = np.stack([X, Z], 2)
+    m.grid("toile", P, uv, col, N=unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))))
+    vv = np.linspace(0, 1, 5)
+    drop = .26 + .05 * np.abs(np.sin(np.linspace(0, 1, nx) * np.pi * 10))
+    Q = np.stack([np.repeat(X[:, :1], 5, 1), Y[:, :1] - vv[None] * drop[:, None], 1.06 + .03 * np.sin(np.linspace(0, 44, nx))[:, None] * vv[None]], 2)
+    m.grid("toile", Q, np.stack([Q[..., 0], Q[..., 1]], 2), np.repeat(col[:, :1], 5, 1) * .95, N=np.broadcast_to(V3(0, .2, 1), Q.shape))
+    for x, z, what in [(-1.05, .2, ("p", pomme, 26, .24)), (-.5, .22, ("p", oignon, 20, .21)), (-1.0, -.3, ("p", navet, 16, .2))]:
+        with m.at((x, .89, z)):
+            panier(m, what[3], .15, fill=(what[1], what[2]))
+    for i in range(9):
+        chou(m, (.02 + (i % 3) * .24 + m.rng.uniform(-.02, .02), .98 + (.12 if i > 6 else 0), .36 - (i // 3) * .25), .12)
+    for i in range(10):
+        miche(m, (.82 + (i % 4) * .19 + m.rng.uniform(-.02, .02), .93 + (.10 if i > 7 else 0), .33 - (i // 4) * .27), .115)
+    with m.at((-.45, .89, -.32), yaw=.3):
+        m.lathe("terre_cuite", [(.001, 0), (.07, 0), (.11, .09), (.10, .17), (.055, .22), (.07, .26), (.06, .265)], sides=16, tone=1.0)
+    for x in (-.9, .7):
+        with m.at((x, 0, -.95)):
+            sac(m, .22)
+
+
+def roue(m, r=.55, spokes=10):
+    """Roue dans le plan xy, moyeu suivant z."""
+    n = 20
+    for i in range(n):
+        a, b = 2 * np.pi * i / n, 2 * np.pi * (i + 1.02) / n
+        m.beam((np.cos(a) * r, np.sin(a) * r, 0), (np.cos(b) * r, np.sin(b) * r, 0), .07, .085, tone=.72, up=(np.cos(a), np.sin(a), 0), segs=1, bend=0)
+        m.beam((np.cos(a) * (r + .045), np.sin(a) * (r + .045), 0), (np.cos(b) * (r + .045), np.sin(b) * (r + .045), 0), .072, .012, "fer", tone=.6, up=(np.cos(a), np.sin(a), 0), segs=1, bend=0)
+    for i in range(spokes):
+        a = 2 * np.pi * (i + .5) / spokes
+        m.beam((np.cos(a) * .07, np.sin(a) * .07, 0), (np.cos(a) * (r - .02), np.sin(a) * (r - .02), 0), .05, .035, tone=.78, up=(0, 0, 1), segs=1, taper=.75)
+    with m.at((0, 0, 0), pitch=np.pi / 2):
+        m.lathe("chene", [(.001, -.17), (.055, -.17), (.075, -.12), (.10, -.05), (.10, .05), (.075, .12), (.055, .17), (.001, .17)], sides=14, tone=.7)
+        for y in (-.12, .12):
+            m.lathe("fer", [(.075, y - .016), (.085, y), (.075, y + .016)], sides=14, tone=.5)
+
+
+def charrette(m, load=True):
+    """Charrette à bras posée sur ses brancards."""
+    with m.at((0, .60, 0), pitch=.0, roll=-.13):
+        L, W = 1.75, .95
+        for s in (-1, 1):
+            m.beam((-L / 2, 0, s * W * .42), (L / 2 + 1.25, .02, s * W * .36), .085, .10, tone=.68)
+            for k in range(2):
+                m.beam((-L / 2, .15 + k * .17, s * (W / 2 + .05 + k * .03)), (L / 2, .15 + k * .17, s * (W / 2 + .05 + k * .03)), .03, .15, tone=.78, segs=2)
+            for x in (-.75, 0, .75):
+                m.beam((x, -.04, s * (W / 2 + .05)), (x, .44, s * (W / 2 + .14)), .06, .045, tone=.62, up=(0, 0, 1), segs=1)
+            for k in range(2):
+                m.beam((s * L / 2, .15 + k * .17, -W / 2 - .05), (s * L / 2, .15 + k * .17, W / 2 + .05), .03, .15, tone=.74, segs=1)
+            with m.at((-.05, -.02, s * (W / 2 + .26))):
+                roue(m)
+        m.planks((-L / 2, .065, W / 2), (L, 0, 0), (0, 0, -W), 8, thick=.03, tone=.72)
+        m.log((-.05, -.02, -W / 2 - .42), (-.05, -.02, W / 2 + .42), .042, tone=.55)
+        m.log((L / 2 + 1.05, .03, -.45), (L / 2 + 1.05, .03, .45), .03, tone=.75)
+        if load:
+            a = np.linspace(0, 1, 7)
+            for i in range(3):
+                with m.at((-.5 + i * .5, .08, m.rng.uniform(-.12, .12)), yaw=m.rng.uniform(0, 3)):
+                    sac(m, .21)
+
+
+def forge(m):
+    """Appentis ouvert : poteaux, bardeaux moussus, foyer de pierre, enclume, auge."""
+    W, D = 3.8, 3.0
+    for sx in (-1, 1):
+        m.beam((sx * W / 2, -.1, D / 2), (sx * W / 2, 2.35, D / 2), .17, tone=.6)
+        m.beam((sx * W / 2, -.1, -D / 2), (sx * W / 2, 2.35, -D / 2), .17, tone=.6)
+        m.beam((sx * W / 2, 2.38, -D / 2 - .2), (sx * W / 2, 2.38, D / 2 + .2), .15, tone=.6)
+        for q in (-1, 1):
+            m.beam((sx * W / 2, 2.4, q * (D / 2 + .2)), (sx * W / 2, 3.55, 0), .13, tone=.58)
+        m.beam((sx * W / 2, 1.7, D / 2), (sx * (W / 2 - .6), 2.35, D / 2), .11, tone=.58, up=(0, 0, 1))
+    for z in (-D / 2, D / 2):
+        m.beam((-W / 2 - .3, 2.36, z), (W / 2 + .3, 2.36, z), .16, tone=.6)
+    m.beam((-W / 2 - .3, 3.56, 0), (W / 2 + .3, 3.56, 0), .14, tone=.6)
+    m.shingles(W + .7, 2.25, .66, 3.68, rows=9, tone=1.0, moss=.8)
+    m.planks((-W / 2, 0, -D / 2 - .05), (W, 0, 0), (0, 2.3, 0), 16, thick=.035, tone=.55)
+    # Foyer : massif de pierre, niche rougeoyante, hotte.
+    for k in range(4):
+        for i in range(5):
+            m.block((-.75 + i * .36 + (k % 2) * .09, .1 + k * .2, -.45), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), .36, .2, .9, "moellon", m.rng.uniform(.6, .95))
+    for k in range(7):
+        for sx in (-1, 1):
+            m.block((.0 + sx * .78, .9 + k * .19, -.62), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), .30, .18, .62, "moellon", m.rng.uniform(.5, .85))
+        if k > 2:
+            for i in range(3):
+                m.block((-.42 + i * .42, .9 + k * .19, -.55), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), .42, .18, .6, "moellon", m.rng.uniform(.4, .75))
+        m.block((0, .9 + k * .19, -.88), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 1.3, .18, .2, "moellon", .32)
+    for k in range(10):
+        w = .62 - .02 * k
+        m.block((0, 2.25 + k * .19, -.68), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), w * 1.5, .185, w * 1.2, "moellon", m.rng.uniform(.5, .8))
+    for i in range(40):
+        a, q = m.rng.uniform(0, 6.28), np.sqrt(m.rng.random())
+        m.blob("braise" if i % 3 else "noir", (np.cos(a) * q * .5, .86 + .10 * (1 - q), -.42 + np.sin(a) * q * .26), m.rng.uniform(.045, .075), 1.0, (1, 1, 1), .8, .3, 6)
+    # Enclume sur son billot, marteau, auge.
+    with m.at((.95, 0, .75)):
+        m.log((0, -.05, 0), (0, .52, 0), .26, tone=.55, sides=14, taper=.95)
+        m.beam((-.12, .56, 0), (.12, .56, 0), .22, .09, "fer", tone=.55, segs=1)
+        m.beam((-.07, .66, 0), (.07, .66, 0), .13, .13, "fer", tone=.5, segs=1)
+        m.beam((-.20, .775, 0), (.20, .775, 0), .15, .12, "fer", tone=.85, wear=1.6, segs=1, bend=0)
+        m.log((.20, .785, 0), (.46, .815, 0), .065, "fer", .8, 10, taper=.15, bend=0, ends=1)
+        m.log((-.10, .855, .03), (.22, .865, -.05), .014, tone=.9, sides=6, bend=0)
+        m.beam((-.11, .865, -.05), (-.09, .865, .12), .05, .045, "fer", tone=.7, segs=1, bend=0)
+    with m.at((-1.25, 0, .75), yaw=.15):
+        m.log((0, .22, -.55), (0, .22, .55), .24, tone=.5, sides=12, taper=1)
+        m.wall("eau", (-.16, .44, .45), (.32, 0, 0), (0, 0, -.9), bulge=0, frame=0, dirt=0)
+    with m.at((-1.45, 0, -.75)):
+        tonneau(m, .28, .7, True)
+    for i in range(4):
+        m.log((-1.1 + i * .25, 1.9, -D / 2 + .02), (-1.12 + i * .25, 1.35, -D / 2 + .05), .012, "fer", .6, 5, bend=0)
+
+
+def cloture(m, L=2.6):
+    """Plessis : gaulettes tressées entre des pieux."""
+    n = int(L / .42) + 1
+    xs = np.linspace(-L / 2, L / 2, n)
+    for x in xs:
+        m.log((x, -.2, 0), (x + m.rng.uniform(-.03, .03), .98 + m.rng.uniform(-.08, .12), m.rng.uniform(-.03, .03)), .026, tone=.6, sides=6)
+    for k in range(13):
+        y = .05 + k * .065
+        sg = 1 if k % 2 else -1
+        t = np.linspace(-L / 2 - .08, L / 2 + .08, n * 2 + 1)
+        z = sg * .035 * np.cos((t + L / 2) / (L / (n - 1)) * np.pi)
+        yy = y + m.rng.normal(size=len(t)) * .008
+        tone = m.rng.uniform(.5, .85)
+        for a in range(len(t) - 1):
+            m.beam((t[a], yy[a], z[a]), (t[a + 1], yy[a + 1], z[a + 1]), .024, .03, tone=tone / .95, segs=1, bend=0)
+
+
+def bois(m):
+    """Tas de bûches fendues entre deux piquets."""
+    for s in (-1, 1):
+        m.log((s * 1.0, -.1, 0), (s * 1.02, 1.1, 0), .04, tone=.55)
+    for r in range(8):
+        for i in range(14):
+            x = -.90 + i * .137 + (r % 2) * .06
+            if abs(x) < .95:
+                q = m.rng.uniform(.055, .07)
+                m.log((x, .07 + r * .118, -.24 + m.rng.uniform(-.03, .03)), (x, .07 + r * .118, .24 + m.rng.uniform(-.03, .03)), q, tone=m.rng.uniform(.5, .75), sides=6, taper=1, bend=0, ends=2.0, tint=(1, .93, .82))
+
+
+def foin(m):
+    """Meule de foin autour de sa perche."""
+    m.log((0, 0, 0), (0, 2.9, 0), .05, tone=.55)
+    ph = m.rng.random(3) * 9
+    m.lathe("roseau", [(1.25, -.05), (1.42, .35), (1.36, .9), (1.05, 1.5), (.62, 2.0), (.22, 2.4), (.06, 2.55)], sides=26, tone=1.1, tint=(1.1, 1.0, .68),
+            fn=lambda t, h: (.07 * np.sin(t * 4 + h * 3 + ph[0]) + .04 * np.sin(t * 9 - h * 5 + ph[1]), .78 + .2 * np.sin(t * 9 + h * 4) + .1 * (h > 1)))
+
+
+def banc(m):
+    m.beam((-.7, .44, 0), (.7, .44, 0), .30, .06, tone=.85, segs=2)
+    for s in (-1, 1):
+        for q in (-1, 1):
+            m.log((s * .5, .42, q * .08), (s * .6, 0, q * .15), .03, tone=.7, sides=7)
+
+
+def echelle(m):
+    for s in (-1, 1):
+        m.log((s * .22, 0, 0), (s * .19, 3.1, 0), .032, tone=.8, sides=7)
+    for i in range(9):
+        m.log((-.24, .3 + i * .32, 0), (.24, .3 + i * .32, 0), .018, tone=.85, sides=6)
+
+
+def banniere(m):
+    """Mât du recruteur, drap aux couleurs, bouclier au pied."""
+    m.log((0, -.2, 0), (0, 4.2, 0), .055, tone=.65, sides=9)
+    m.log((-.08, 3.95, 0), (.95, 3.95, 0), .025, tone=.7, sides=7)
+    u, v = np.meshgrid(np.linspace(0, 1, 9), np.linspace(0, 1, 15), indexing="ij")
+    tail = np.where(v > .8, np.abs(u - .5) * .6 * (v - .8) / .2, 0)
+    P = np.stack([.06 + u * .82, 3.92 - v * 1.9 + tail * .8, .07 * np.sin(v * 5 + u * 3) * v], 2)
+    c = np.where((np.abs(u - .5) > .42)[..., None], np.array([1.2, .85, .3]), np.array([.16, .26, .56])) * (1 + .25 * np.sin(v * 5 + u * 3 + 1.2))[..., None]
+    m.grid("toile", P, np.stack([P[..., 0], P[..., 1]], 2), c, N=np.broadcast_to(V3(0, 0, 1), P.shape))
+
+
+def cible(m):
+    """Mannequin d'entraînement en paille."""
+    m.log((0, -.2, 0), (0, 1.9, 0), .05, tone=.6)
+    m.log((-.6, 1.38, 0), (.6, 1.38, 0), .035, tone=.65)
+    m.lathe("toile", [(.001, .72), (.16, .75), (.22, 1.05), (.25, 1.35), (.12, 1.5), (.001, 1.5)], sides=14, tone=1.15, tint=(1.05, .9, .6), fn=lambda t, h: (.015 * np.sin(t * 5 + h * 20), .85 + .15 * np.sin(h * 50)))
+    m.blob("toile", (0, 1.68, 0), .14, 1.15, (1.05, .9, .6), 1.15)
+
+
+NAMES = [maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
+         "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
+if __name__ == "__main__":
+    todo = {f.__name__: f for f in NAMES} | EXTRA
+    for i, (name, f) in enumerate(todo.items()):
+        if len(sys.argv) > 1 and name not in sys.argv[1:]:
+            continue
+        m = Model(11 + i)
+        f(m)
+        save(OUT + name + ".glb", m.surfaces())

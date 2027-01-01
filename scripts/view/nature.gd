@@ -83,10 +83,85 @@ static func model(name: String) -> Mesh:
 	var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	for i in mesh.get_surface_count():
 		var material: String = mesh.surface_get_material(i).resource_name
-		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else skin(material))
+		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else (skin(material) if material.begins_with("ecorce_") else matter(material)))
 	scene.free()
 	_models[name] = mesh
 	return mesh
+
+
+## Matières du village (tools/build_village.py) : photo, teinte, rugosité, relief, métal. Couleurs de sommets à moitié : teinte doublée.
+const MATTERS: Dictionary = {
+	"chene": ["chene", Color(1.0, 0.92, 0.84), 1.0, 1.6, 0.0],
+	"planche": ["planche", Color(1.3, 1.25, 1.2), 1.0, 1.0, 0.0],
+	"torchis": ["torchis", Color(1.15, 1.12, 1.05), 1.0, 1.6, 0.0],
+	"moellon": ["moellon", Color(0.95, 0.93, 0.90), 1.0, 1.3, 0.0],
+	"roseau": ["roseau", Color(0.95, 0.90, 0.80), 1.0, 1.8, 0.0],
+	"fer": ["fer", Color(0.9, 0.88, 0.88), 1.0, 0.8, 0.85],
+	"toile": ["toile", Color(1.0, 1.0, 1.0), 1.0, 1.0, 0.0],
+}
+
+
+static func matter(name: String) -> StandardMaterial3D:
+	var key: String = "village_" + name
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(2, 2, 2)
+	m.roughness = 0.9
+	if MATTERS.has(name):
+		var t: Array = MATTERS[name]
+		m.albedo_texture = Mats.texture(t[0] + "_couleur")
+		m.albedo_color = Color(t[1].r * 2.0, t[1].g * 2.0, t[1].b * 2.0)
+		m.normal_enabled = true
+		m.normal_texture = Mats.texture(t[0] + "_relief")
+		m.normal_scale = t[3]
+		m.roughness_texture = Mats.texture(t[0] + "_orm")
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		m.roughness = t[2]
+		m.metallic = t[4]
+		m.ao_enabled = true
+		m.ao_texture = m.roughness_texture
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if name == "toile":
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.backlight_enabled = true
+			m.backlight = Color(0.25, 0.2, 0.14)
+		elif name == "torchis" or name == "roseau":
+			m.metallic_specular = 0.2
+	match name:
+		"noir":
+			m.vertex_color_use_as_albedo = false
+			m.albedo_color = Color(0.008, 0.007, 0.006)
+		"carreau":
+			m.vertex_color_use_as_albedo = false
+			m.albedo_color = Color(0.02, 0.022, 0.025)
+			m.roughness = 0.12
+		"vitre":
+			m.vertex_color_use_as_albedo = false
+			m.albedo_color = Color(0.05, 0.035, 0.02)
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.52, 0.18)
+			m.emission_energy_multiplier = 0.55
+			m.roughness = 0.25
+		"braise":
+			m.albedo_color = Color(0.3, 0.06, 0.02)
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.26, 0.04)
+			m.emission_energy_multiplier = 5.0
+		"eau":
+			m.vertex_color_use_as_albedo = false
+			m.albedo_color = Color(0.02, 0.025, 0.02)
+			m.roughness = 0.04
+		"terre_cuite":
+			m.albedo_color = Color(0.9, 0.42, 0.22)
+			m.roughness = 0.6
+		"lisse":
+			m.roughness = 0.55
+			m.backlight_enabled = true
+			m.backlight = Color(0.05, 0.05, 0.03)
+	_mats[key] = m
+	return m
 
 
 ## Matière d'un objet scanné : ses propres textures, dépliées sur lui.

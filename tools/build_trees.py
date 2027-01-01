@@ -72,6 +72,8 @@ def splat(tris, uv, img, tone, center, basis, r, px, rng, acc):
     nrm = np.where(nrm[:, 2:] < 0, -nrm, nrm)
     i = np.where(ok)[0]
     i = i[np.argsort(p[i, 2], kind="stable")]
+    # Le fond noir des photos de feuilles est leur transparence.
+    i = i[img[((w[i, 1] % 1) * (h - 1)).astype(int), ((w[i, 0] % 1) * (wd - 1)).astype(int)].sum(1) > .17]
     color, normal, depth = acc
     i = i[p[i, 2] >= depth[y[i], x[i]]]
     color[y[i], x[i]] = img[((w[i, 1] % 1) * (h - 1)).astype(int), ((w[i, 0] % 1) * (wd - 1)).astype(int)] * tone
@@ -229,10 +231,87 @@ def build(name):
         up = np.clip((P[:, 1] - base) / 1.2, 0, 1)
         surf.append((short, P, Nn, U, np.repeat((.6 + .4 * up)[:, None], 3, 1), np.zeros((len(P), 2))))
         print("  ", short, mat, len(f), "->", len(P) // 3, flush=True)
+    if name == "chene_b":
+        # Ses branches d'origine ne se simplifient pas : on les remplace par des branches courbes, du tronc vers le feuillage.
+        bark, trunk = surf[1], surf[2][1]
+        del surf[1]
+        goals = pool[rng.choice(len(pool), 300)]
+        for _ in range(5):
+            near = cKDTree(goals[:42]).query(pool)[1]
+            goals = np.array([pool[near == k].mean(0) for k in range(42)])
+        P, Nn, U = [], [], []
+        for g in goals:
+            d = np.linalg.norm(trunk - g, axis=1) - 1.1 * (trunk[:, 1] - base)
+            a = trunk[d.argmin()]
+            L = np.linalg.norm(g - a)
+            bow = rng.normal(size=3) * .10 * L + np.array([0, .14 * L, 0])
+            ring = []
+            for q in np.linspace(0, 1, 5):
+                c = a + (g - a) * q + bow * np.sin(q * np.pi)
+                z = unit(g - a)
+                x = unit(np.cross(z, [0, 1, .1]))
+                y = np.cross(z, x)
+                th = np.arange(6) / 5 * 2 * np.pi
+                dirs = np.cos(th)[:, None] * x + np.sin(th)[:, None] * y
+                ring.append((c + dirs * (.13 * (1 - .8 * q)) / scale, dirs, np.stack([th / 6.28, np.full(6, q * L * scale / 1.2)], 1)))
+            for r0, r1 in zip(ring[:-1], ring[1:]):
+                for j in range(5):
+                    for arr, k in [(P, 0), (Nn, 1), (U, 2)]:
+                        arr += [r0[k][j], r0[k][j + 1], r1[k][j + 1], r0[k][j], r1[k][j + 1], r1[k][j]]
+        P, Nn, U = np.array(P), np.array(Nn), np.array(U)
+        bad = (np.cross(P[1::3] - P[::3], P[2::3] - P[::3]) * Nn[::3]).sum(1) < 0
+        for arr in (P, Nn, U):
+            t = arr.reshape(-1, 3, arr.shape[1])
+            t[bad] = t[bad][:, ::-1]
+        surf.append((bark[0], P, Nn, U, np.full((len(P), 3), .8), np.zeros((len(P), 2))))
     low = np.concatenate([s[1] for s in surf[1:]])
     low = low[low[:, 1] < base + .1 * np.ptp(low[:, 1])]
     foot = np.array([low[:, 0].mean(), base, low[:, 2].mean()])
     save(OUT + f"nature/{name}.glb", [(n, (p - foot) * scale, q, t, c, w) for n, p, q, t, c, w in surf])
+    # Version lointaine : un rameau sur deux, plus grand et sur un seul plan ; bois réduit à presque rien.
+    step = 12
+    far_ = []
+    for n, p, q, t, c, w in surf:
+        if n.startswith("rameau"):
+            cards = p.reshape(-1, step, 3)[::2]
+            pick = lambda a: a.reshape(-1, step, a.shape[1])[::2, :6].reshape(-1, a.shape[1])
+            mid_ = cards[:, :6].mean(1, keepdims=True)
+            p = (mid_ + (cards[:, :6] - mid_) * 1.5).reshape(-1, 3)
+            q, t, c, w = pick(q), pick(t), pick(c), pick(w)
+        else:
+            uniq, inv = np.unique(np.round(p, 4), axis=0, return_inverse=True)
+            uu = np.zeros((len(uniq), 2))
+            uu[inv.ravel()] = t
+            p, q, t = decimate(uniq, uu, inv.reshape(-1, 3), 260, n)
+            c, w = np.full((len(p), 3), .85), np.zeros((len(p), 2))
+        far_.append((n, (p - foot) * scale, q, t, c, w))
+    save(OUT + f"nature/{name}_loin.glb", far_)
+
+
+def bush(name, leaf, size, seed, lobes=4):
+    """Buisson : rameaux de chêne en dômes serrés."""
+    rng = np.random.default_rng(seed)
+    V, N, T, C, W = [], [], [], [], []
+    for l in range(lobes):
+        a = rng.uniform(0, 6.28)
+        o = np.array([np.cos(a), 0, np.sin(a)]) * size * (.55 if l else 0)
+        R = size * rng.uniform(.55, .9)
+        for i in range(26):
+            d = unit(rng.normal(size=3) * [1, .7, 1] + [0, .45, 0])
+            s = o + d * R * rng.uniform(.55, 1) * [1, .85, 1]
+            s[1] = max(s[1], .12 * size)
+            flat = unit(np.cross(d, unit(rng.normal(size=3))))
+            k = rng.integers(4)
+            h = size * rng.uniform(.28, .42)
+            for side in (flat, np.cross(flat, d)):
+                for x, y in [(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)]:
+                    p = s + ((2 * x - 1) * side + (2 * y - 1) * d) * h
+                    V.append(p)
+                    N.append(unit(p - o + [0, .3 * size, 0]))
+                    T.append(((k % 2 + x) * .5, (k // 2 + 1 - y) * .5))
+                    C.append([.45 + .55 * np.clip(p[1] / size, 0, 1)] * 3)
+                    W.append((.3 + .5 * y, 0))
+    save(OUT + f"nature/{name}.glb", [(leaf, *(np.array(a) for a in (V, N, T, C, W)))])
 
 
 def save(path, surfaces):
@@ -267,5 +346,9 @@ def save(path, surfaces):
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for n in sys.argv[1:] or TREES:
-        build(n)
+    for n in sys.argv[1:] or [*TREES, "buissons"]:
+        if n == "buissons":
+            bush("buisson_a", "rameau_chene_a", 1.1, 2)
+            bush("buisson_b", "rameau_chene_b", .8, 5, 3)
+        else:
+            build(n)

@@ -9,33 +9,48 @@ var _shard: Node3D
 var _t: float = 0.0
 
 
+## Ambiance du soir doré : soleil bas devant le visiteur, brume dans la vallée.
+const GOLDEN: Dictionary = {
+	"from": Vector3(-0.42, 0.25, 0.87), "sky": "soir_dore", "azimuth": 2.538, "gain": Vector3(1.25, 1.15, 1.1), "clip": 9.0,
+	"color": Color("ffb56b"), "energy": 3.4, "ambient": 1.25, "exposure": 1.0, "fog": Color("c9a078"), "mist": 0.012, "moon": false,
+}
+const STORM: Dictionary = {
+	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.5, 2.35, 2.2), "clip": 14.0,
+	"color": Color("ffdcae"), "energy": 2.4, "ambient": 1.0, "exposure": 0.95, "fog": Color("8f99a6"), "mist": 0.0, "moon": true,
+}
+
+
 ## Ciel photographié, soleil du soir et lune brisée, communs à tous les décors.
-static func add_sky(parent: Node3D, _rng: RandomNumberGenerator, shadow_distance: float, fog: float) -> void:
+static func add_sky(parent: Node3D, _rng: RandomNumberGenerator, shadow_distance: float, fog: float, mood: Dictionary = STORM) -> void:
 	var env := Environment.new()
 	var shader := Shader.new()
 	shader.code = """
 shader_type sky;
 uniform sampler2D pano : filter_linear, source_color, hint_default_black;
+uniform vec3 gain;
+uniform float clip;
 void sky() {
 	vec2 uv = vec2(atan(EYEDIR.x, -EYEDIR.z) / TAU + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) / PI);
 	uv.y = min(uv.y, 0.497);
 	// Le soleil est rendu par la lumière du décor : on écrête celui de la photo.
-	vec3 c = min(textureLod(pano, uv, 0.0).rgb * vec3(2.5, 2.35, 2.2), vec3(14.0));
+	vec3 c = min(textureLod(pano, uv, 0.0).rgb * gain, vec3(clip));
 	COLOR = mix(c, vec3(0.10, 0.11, 0.065), smoothstep(0.02, -0.05, EYEDIR.y));
 }"""
 	var dome := ShaderMaterial.new()
 	dome.shader = shader
-	dome.set_shader_parameter("pano", load("res://assets/sky/soir_orageux.hdr"))
+	dome.set_shader_parameter("pano", load("res://assets/sky/%s.hdr" % mood["sky"]))
+	dome.set_shader_parameter("gain", mood["gain"])
+	dome.set_shader_parameter("clip", mood["clip"])
 	var sky := Sky.new()
 	sky.sky_material = dome
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.sky_rotation = Vector3(0, atan2(SUN_FROM.x, SUN_FROM.z) - SKY_SUN, 0)
+	env.sky_rotation = Vector3(0, atan2(mood["from"].x, mood["from"].z) - float(mood["azimuth"]), 0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.0
+	env.ambient_light_energy = mood["ambient"]
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.95
+	env.tonemap_exposure = mood["exposure"]
 	env.tonemap_white = 6.0
 	env.ssao_enabled = true
 	env.ssao_radius = 0.8
@@ -44,11 +59,25 @@ void sky() {
 	env.glow_intensity = 0.35
 	env.glow_hdr_threshold = 1.4
 	env.fog_enabled = fog > 0.0
-	env.fog_light_color = Color("8f99a6")
+	env.fog_light_color = mood["fog"]
 	env.fog_light_energy = 0.7
 	env.fog_sun_scatter = 0.25
 	env.fog_density = fog
 	env.fog_sky_affect = 0.15
+	if mood["mist"] > 0.0:
+		# Brume basse, traversée par les rayons ; reflets des flaques (coupés en qualité moindre : quality.gd).
+		env.fog_aerial_perspective = 0.35
+		env.fog_sky_affect = 0.0
+		env.volumetric_fog_enabled = true
+		env.volumetric_fog_density = mood["mist"]
+		env.volumetric_fog_albedo = Color(1.0, 0.93, 0.84)
+		env.volumetric_fog_anisotropy = 0.55
+		env.volumetric_fog_length = 90.0
+		env.volumetric_fog_ambient_inject = 0.35
+		env.volumetric_fog_sky_affect = 0.0
+		env.ssr_enabled = true
+		env.ssr_max_steps = 48
+		env.set_meta("rich", true)
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 1.12
@@ -57,9 +86,9 @@ void sky() {
 	world.add_to_group("sky")
 	parent.add_child(world)
 	var sun := DirectionalLight3D.new()
-	sun.basis = Basis.looking_at(-SUN_FROM, Vector3.UP)
-	sun.light_color = Color("ffdcae")
-	sun.light_energy = 2.4
+	sun.basis = Basis.looking_at(-(mood["from"] as Vector3).normalized(), Vector3.UP)
+	sun.light_color = mood["color"]
+	sun.light_energy = mood["energy"]
 	sun.light_angular_distance = 0.5
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.2
@@ -68,7 +97,8 @@ void sky() {
 	sun.add_to_group("sun")
 	sun.directional_shadow_blend_splits = true
 	parent.add_child(sun)
-	_moon(parent)
+	if mood["moon"]:
+		_moon(parent)
 
 
 ## La lune brisée, pâle en plein jour : une grande image très loin.
