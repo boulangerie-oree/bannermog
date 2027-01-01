@@ -165,7 +165,9 @@ func _physics_process(delta: float) -> void:
 func _finish(w: int) -> void:
 	ended = true
 	_slow = 1.2
-	host.sfx.play("horn", 0.7 if w else 1.2)
+	host.sfx.play("horn", 0.7 if w else 1.1)
+	if w == 0:
+		host.sfx.play("cheer", 1.0, -2.0)
 	var lost: int = 0
 	for u in battle.units:
 		if u.team == 0 and not u.alive():
@@ -193,6 +195,10 @@ func _on_event(e: Dictionary) -> void:
 	match e["kind"]:
 		"hit", "kill", "glance", "arrow_hit":
 			_sound("thud", at2)
+			if e["kind"] == "glance":
+				_sound("clang", at2, 1.2, -8.0)
+			elif to.stats["look"]["model"] in ["centurion", "legionnaire", "lanceur"] and randf() < 0.35:
+				_sound("orc", at2, randf_range(0.85, 1.1), -6.0)
 			if close:
 				host._burst(at, Color("c0271f") if e["kind"] != "glance" else Color("ffd27a"), 14 if mine or on_me else 7)
 			var view: FighterView = _heroes[to.index] if _heroes.has(to.index) else _army.views[to.index]
@@ -204,14 +210,18 @@ func _on_event(e: Dictionary) -> void:
 			if on_me:
 				hud.hurt()
 			if e["kind"] == "kill":
-				_sound("cry", at2, randf_range(0.8, 1.25), -5.0)
+				var orc: bool = to.stats["look"]["model"] in ["centurion", "legionnaire", "lanceur"]
+				_sound("orc" if orc else "cry", at2, randf_range(0.75, 0.9) if orc else randf_range(0.9, 1.15), -3.0)
 				if mine:
 					hud.feed("%s abattu" % to.stats["name"], Color("ffe9b0"))
 					_slow = maxf(_slow, 0.16)
 				if on_me:
 					_fallen()
 		"block", "arrow_block":
-			_sound("clang", at2, 1.0 if e["kind"] == "block" else 1.4, 0.0 if e["kind"] == "block" else -6.0)
+			if to.stats["look"]["shield"] != "":
+				_sound("shield" if e["kind"] == "block" else "wood", at2, randf_range(0.9, 1.1), -2.0)
+			else:
+				_sound("clang", at2, 1.0, -3.0 if e["kind"] == "block" else -8.0)
 			if close:
 				host._burst(at, Color("ffd27a"), 8)
 			if mine or on_me:
@@ -229,7 +239,7 @@ func _on_event(e: Dictionary) -> void:
 				hud.say("Garde brisée !")
 				_shake = 0.22
 		"shot":
-			_sound("twang", from.pos, 0.75 if from.stats["look"]["weapon"] == "spear" else 1.0, -4.0)
+			_sound("bow", from.pos, 0.75 if from.stats["look"]["weapon"] == "spear" else 1.0, -4.0)
 		"banner_planted":
 			host.sfx.play("parry", 0.5)
 			host._burst(Vector3(battle.teams[from.team].banner_pos.x, 1.0, battle.teams[from.team].banner_pos.y), BannerView.GLOW[battle.teams[from.team].boon], 40)

@@ -411,6 +411,10 @@ func _on_event(e: Dictionary) -> void:
 			sfx.play("thud")
 			if e["kind"] == "glance":
 				sfx.play("clang", 0.7, -6.0)
+			if target.id == "orc":
+				sfx.play("orc", 0.9 if e["kind"] != "kill" else 0.75, -4.0)
+			elif e["kind"] == "kill":
+				sfx.play("cry", 1.0, -3.0)
 			views[e["target"]].flash()
 			_burst(at, Color("c0271f") if e["kind"] != "glance" else Color("ffd27a"), 18)
 			_freeze = 0.07
@@ -423,7 +427,7 @@ func _on_event(e: Dictionary) -> void:
 			if on_me:
 				hud.hurt()
 		"block":
-			sfx.play("clang")
+			sfx.play("shield" if target.id == "orc" else "clang")
 			_burst(at, Color("ffd27a"), 12)
 			_freeze = 0.05
 			_shake = 0.08
@@ -433,8 +437,8 @@ func _on_event(e: Dictionary) -> void:
 			_freeze = 0.1
 			hud.say("Parade parfaite !" if on_me else "Il a paré !")
 		"guard_break":
-			sfx.play("clang", 0.55)
-			sfx.play("thud", 0.8)
+			sfx.play("clang", 0.7)
+			sfx.play("wood", 0.7)
 			_burst(at, Color("ffb050"), 30)
 			_shake = 0.25
 			hud.say("Garde brisée !")

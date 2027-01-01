@@ -12,4 +12,4 @@ Tout est sous licence CC0 (domaine public) : utilisation libre, sans obligation 
 Textures et modèles Poly Haven et ambientCG récupérés via le miroir github.com/zuujis-cc0.
 
 Armures, vêtements, armes, boucliers, emblèmes, mailles et peau : fabriqués pour BannerMog par les programmes du dossier `tools/`.
-Sons : synthétisés par le jeu.
+Sons : OpenGameArt, licence CC0, via le miroir github.com/zuujis-cc0 (liste exacte des fichiers dans `tools/fetch_sounds.py`) : Vehicle (épées), StarNinjas (boucliers), Tim Rockk (orcs), mieki256 (cris), StumpyStrust (cor), isaiah658 (oiseaux), artisticdude (sifflements), qubodup (impacts), et les auteurs des paquets « 100 CC0 metal and wood SFX », « Sound effects pack » (Owlish Media), « Battle sound effects » et « Cheers ».
