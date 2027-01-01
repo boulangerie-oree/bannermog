@@ -140,6 +140,7 @@ func _prepare(player: AnimationPlayer) -> void:
 	player.get_animation("Sword_Idle").loop_mode = Animation.LOOP_LINEAR
 	for clip: String in ["Sword_Idle", "Idle", "Walk", "Jog_Fwd", "Sprint", "Death01"]:
 		var a: Animation = player.get_animation(clip)
+		_length[clip] = a.length
 		for i in range(a.get_track_count() - 1, -1, -1):
 			var bone: String = a.track_get_path(i).get_concatenated_subnames()
 			if _is_finger(bone) or (clip != "Death01" and bone in USED and bone != "hips"):
@@ -482,6 +483,16 @@ func _wade(f: Fighter) -> void:
 		_spray.emitting = wet
 
 
+var beat: float = -1.0        ## cadence du rang, -1 : chacun son pas
+static var _length: Dictionary = {}
+
+
+## Tours de jambes par seconde à cette vitesse.
+static func cycles(speed: float) -> float:
+	var gait: String = "Walk" if speed < 1.6 else ("Jog_Fwd" if speed < 4.3 else "Sprint")
+	return clampf(speed / float(GAIT[gait]), 0.5, 1.8) / float(_length.get(gait, 0.8))
+
+
 ## Choisit l'allure, et tourne le bassin dans le sens de la marche (pas chassés, recul).
 func _legs(f: Fighter, dt: float) -> void:
 	var speed: float = f.velocity.length() / _k
@@ -499,6 +510,10 @@ func _legs(f: Fighter, dt: float) -> void:
 		var gait: String = "Walk" if speed < 1.6 else ("Jog_Fwd" if speed < 4.3 else "Sprint")
 		_play(gait)
 		rate = clampf(speed / float(GAIT[gait]), 0.5, 1.8) * (-1.0 if back else 1.0)
+		if beat >= 0.0 and not back:
+			# En rang : chacun raccourcit ou allonge son pas jusqu'à tomber avec le tambour.
+			var phase: float = _player.current_animation_position / _player.current_animation_length
+			rate *= 1.0 + clampf((fposmod(beat - phase + 0.5, 1.0) - 0.5) * 2.0, -0.35, 0.35)
 	_player.speed_scale = rate
 	_legs_yaw = lerp_angle(_legs_yaw, yaw, 1.0 - exp(-10.0 * dt))
 

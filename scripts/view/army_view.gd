@@ -7,11 +7,14 @@ const FAR: float = 36.0
 
 var views: Dictionary = {}       ## index d'unité -> FighterView
 var _units: Array[Unit] = []
+var _battle: Battle
+var _beat: Array[float] = [0.0, 0.0]     ## cadence du pas de chaque armée, de 0 à 1
 var _tick: int = 0
 var _late: Dictionary = {}       ## temps accumulé des soldats éloignés
 
 
 func build(battle: Battle, skip_units: Array) -> void:
+	_battle = battle
 	for u in battle.units:
 		if u.index in skip_units:
 			continue
@@ -25,6 +28,7 @@ func build(battle: Battle, skip_units: Array) -> void:
 
 func update_army(dt: float, eye: Vector3) -> void:
 	_tick += 1
+	_cadence(dt)
 	for u in _units:
 		var v: FighterView = views[u.index]
 		if u.fled:
@@ -41,5 +45,20 @@ func update_army(dt: float, eye: Vector3) -> void:
 			v.settle()
 			continue
 		v.set_shadow(distance < FAR)
+		var free: bool = u.group == "hero" or u.routed or _battle.teams[u.team].orders.get(u.group, Team.Order.CHARGE) == Team.Order.CHARGE
+		v.beat = -1.0 if free else fposmod(_beat[u.team] + (u.index % 7 - 3) * 0.012, 1.0)
 		v.update_view(_late[u.index])
 		_late[u.index] = 0.0
+
+
+## Le tambour de chaque armée : avance à la vitesse moyenne de ceux qui marchent en rang.
+func _cadence(dt: float) -> void:
+	for i in 2:
+		var sum: float = 0.0
+		var n: int = 0
+		for u in _units:
+			if u.team == i and not u.fled and u.alive() and u.velocity.length() > 0.5:
+				sum += u.velocity.length()
+				n += 1
+		if n > 0:
+			_beat[i] = fmod(_beat[i] + dt * FighterView.cycles(sum / n), 1.0)

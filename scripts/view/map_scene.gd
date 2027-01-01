@@ -484,7 +484,7 @@ func update_scene(delta: float) -> void:
 			var r: Dictionary = campaign.band_rules(id)
 			_bands[id] = _pawn(r["army"], false, r.get("boss", false))
 		var node: Node3D = _bands[id]
-		node.visible = not b["beaten"]
+		node.visible = not b["beaten"] and campaign.seen(b)
 		if node.visible:
 			_march(node, b["at"] + (Vector2(0, 48) if campaign.band_rules(id).get("boss", false) else Vector2.ZERO), delta)
 	_light()

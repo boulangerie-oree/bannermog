@@ -120,6 +120,13 @@ func step(dt: float) -> void:
 			return
 
 
+## Une bande sous les arbres ne se voit que de près, sauf celle qu'une quête désigne.
+func seen(b: Dictionary) -> bool:
+	if band_rules(b["id"]).get("boss", false) or meet == b["id"] or woods(b["at"]) < 0.10 or (b["at"] as Vector2).distance_to(pos) < 170.0:
+		return true
+	return quest >= 0 and rules["quests"][quest]["kind"] == "band" and int(rules["quests"][quest]["target"]) == int(b["id"])
+
+
 ## Effectif d'une bande : elle grossit à chaque fois qu'elle se reforme.
 func band_size(i: int) -> int:
 	return int(rules["bands"][i]["count"]) + int(bands[i].get("more", 0))

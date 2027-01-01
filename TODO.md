@@ -8,12 +8,12 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.20 : menu sur la place, cour du duel en ruines, six villages (trois plans, `scripts/view/village_plans.gd`), poules et moutons (`tools/build_animals.py`), batailles en forêt, landes ou champs à quatre heures (`Battlefield.build(radius, site)`), usure, boue et sang (`Mats.WORN_CODE`), visages variés (`BODIES`), nuages et oiseaux sur la carte
 - [x] v0.21 : sons d'ambiance, pluie au sol, fort du Percepteur grandeur nature (`rempart`, lieu `fort`), sept chutes (`scripts/view/falls.gd`, planche `tests/view_falls.gd`), cinq gardes, arbres lointains, fumées
 - [x] v0.22 en cours : drap de laine (`tools/build_cloth.py`), cheveux en mèches, peau adoucie, tabliers et collets coupés net (`Part.clip`)
-- [ ] Marche au pas en formation
+- [x] Marche au pas en formation (`ArmyView._cadence`) ; bandes invisibles sous les arbres (`Campaign.seen`)
 - [x] Bataille au gué (lieu `gue`, choisi près de la rivière)
 - [ ] Assaut du fort (porte à enfoncer, cour) : touche la simulation, donc le réseau
 - [ ] Sapins plus fournis
 - [x] Village : chien, enfants, conversation vue de près ; carte : lumière selon l'heure (`Campaign.light_hour`)
-- [ ] Carte : brigands cachés dans les bois ; village : aboiement du chien, pains et choux plus fins
+- [ ] Village : aboiement du chien, pains et choux plus fins
 - [ ] Mesure : triangles et appels de dessin par scène (environ 5,5 M et 2200 en bataille), baisse si Paul est sous 60 images/s (F3)
 
 ## Étape 1 : duel (fait, v0.4)

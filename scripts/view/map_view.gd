@@ -185,7 +185,7 @@ func _draw() -> void:
 		var fort: bool = p["kind"] == "fort"
 		_label(scene.spot(Vector2(p["at"][0], p["at"][1]), 6.4 if fort else 4.0), p["name"], 20 if fort else 19, UiStyle.PALE, true)
 	for b in c.bands:
-		if b["beaten"]:
+		if b["beaten"] or not c.seen(b):
 			continue
 		var r: Dictionary = c.band_rules(b["id"])
 		var at: Vector2 = scene.spot(b["at"] + (Vector2(0, 48) if r.get("boss", false) else Vector2.ZERO), 4.6)
