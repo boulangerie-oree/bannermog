@@ -12,7 +12,7 @@ func _shoot(a: PackedStringArray) -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var pano := PanoramaSkyMaterial.new()
-	pano.panorama = load("res://assets/sky/pre_du_soir.hdr")
+	pano.panorama = load("res://assets/sky/soir_orageux.hdr")
 	sky.sky_material = pano
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("3b3f46")

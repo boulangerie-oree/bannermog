@@ -3,7 +3,6 @@ extends Node3D
 ## L'étendard d'une armée : porté dans le dos, planté au sol, ou à terre. Le mog brille tant qu'il tient.
 
 var team: Team
-var _cloth: Array[MeshInstance3D] = []
 var _mog: Node3D
 var _ring: MeshInstance3D
 var _light: OmniLight3D
@@ -12,37 +11,98 @@ var _fall: float = 0.0
 
 const GLOW: Dictionary = {"fer": Color("9fc4ff"), "braise": Color("ff9a4a"), "vigie": Color("7dffc0")}
 
+const EMBLEM: Dictionary = {"valbrume": "couronne", "fer_serment": "anneau", "bandits": "piece"}
+
+static var _wave: Shader
+
+
+## Toile pendue par le haut, qui ondule au vent. Origine : milieu du bord haut.
+static func cloth(tint: Color, emblem: String, size: Vector2) -> MeshInstance3D:
+	if _wave == null:
+		_wave = Shader.new()
+		_wave.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D weave : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D weave_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sign : source_color, filter_linear_mipmap;
+uniform vec3 tint : source_color;
+uniform vec2 size;
+varying float fold;
+void vertex() {
+	float down = UV.y;
+	vec3 o = MODEL_MATRIX[3].xyz;
+	float a = TIME * 3.2 - down * 4.5 + UV.x * 2.5 + o.x * 0.7 + o.z;
+	float s = sin(a) + 0.5 * sin(a * 1.9 + 1.0);
+	float gust = sin(TIME * 0.7 + o.x * 0.09 + o.z * 0.07) * 0.5 + 0.6;
+	VERTEX.z += (s * 0.055 + gust * 0.16 * down) * down * size.y * 0.6;
+	VERTEX.y += gust * 0.04 * down * size.y;
+	fold = cos(a);
+	NORMAL = normalize(NORMAL + vec3(-fold * 0.25, fold * 0.35, 0.0) * down);
+}
+void fragment() {
+	// Bas en queue d'aronde.
+	if (UV.y > 0.86 + abs(UV.x - 0.5) * 0.28) discard;
+	vec2 m = UV * size;
+	vec3 c = tint * texture(weave, m / 0.3).rgb * 1.9;
+	float border = step(min(min(m.x, size.x - m.x), m.y), 0.045);
+	vec2 e = (m - vec2(size.x * 0.5, size.y * 0.40)) / (size.x * 0.74) + 0.5;
+	float mark = (e.x > 0.0 && e.y > 0.0 && e.x < 1.0 && e.y < 1.0) ? texture(sign, e).a : 0.0;
+	ALBEDO = mix(c, vec3(0.62, 0.43, 0.13), max(border, smoothstep(0.35, 0.65, mark)));
+	NORMAL_MAP = texture(weave_n, m / 0.3).rgb;
+	ROUGHNESS = 0.85;
+	BACKLIGHT = ALBEDO * 0.5;
+}"""
+	var plane := QuadMesh.new()
+	plane.size = size
+	plane.subdivide_width = 10
+	plane.subdivide_depth = 16
+	plane.center_offset = Vector3(0, -size.y * 0.5, 0)
+	var m := ShaderMaterial.new()
+	m.shader = _wave
+	m.set_shader_parameter("weave", Mats.texture("toile_couleur"))
+	m.set_shader_parameter("weave_n", Mats.texture("lin_relief"))
+	m.set_shader_parameter("sign", load("res://assets/textures/embleme_%s.png" % emblem))
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("size", size)
+	var node := MeshInstance3D.new()
+	node.mesh = plane
+	node.material_override = m
+	node.custom_aabb = AABB(Vector3(-size.x, -size.y * 1.1, -size.y * 0.6), Vector3(size.x * 2.0, size.y * 1.3, size.y * 1.2))
+	return node
+
+
+## Cristal de mog taillé à facettes.
+static func crystal(glow: Color, size: float) -> Node3D:
+	var node := Node3D.new()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = glow.darkened(0.3)
+	m.metallic = 0.2
+	m.roughness = 0.08
+	m.emission_enabled = true
+	m.emission = glow
+	m.emission_energy_multiplier = 1.6
+	m.rim_enabled = true
+	MeshKit.cyl(node, 0.0, size * 0.5, size * 1.3, m, Vector3(0, size * 0.65, 0), Vector3.ZERO, 6)
+	MeshKit.cyl(node, size * 0.5, 0.0, size * 0.75, m, Vector3(0, -size * 0.37, 0), Vector3.ZERO, 6)
+	return node
+
 
 func setup(t: Team) -> void:
 	team = t
-	var gold := MeshKit.mat(Color("d6a93f"), 0.6, 0.4)
 	var glow: Color = GLOW[t.boon]
-	MeshKit.cyl(self, 0.035, 0.045, 3.6, MeshKit.mat(Color("5b3f2a")), Vector3(0, 1.8, 0))
-	MeshKit.box(self, Vector3(1.0, 0.06, 0.06), gold, Vector3(0, 3.3, 0))
-	# Toile en bandes, qui ondule.
-	for i in 5:
-		_cloth.append(MeshKit.box(self, Vector3(0.9 - (0.12 * maxi(0, i - 2)), 0.3, 0.03), MeshKit.mat(t.color), Vector3(0, 3.12 - 0.29 * i, 0)))
-	# Emblème : couronne fendue, serment (chevrons) ou bourse du percepteur.
-	var emblem := Node3D.new()
-	_cloth[1].add_child(emblem)
-	emblem.position = Vector3(0, -0.15, 0)
-	for face: float in [-1.0, 1.0]:
-		match t.army:
-			"valbrume":
-				for i: int in [-1, 0, 1]:
-					MeshKit.box(emblem, Vector3(0.12, 0.26 if i else 0.34, 0.02), gold, Vector3(0.16 * i, 0, 0.02 * face))
-			"fer_serment":
-				for i in 2:
-					for side: float in [-1.0, 1.0]:
-						MeshKit.box(emblem, Vector3(0.3, 0.08, 0.02), gold, Vector3(0.12 * side, 0.1 - 0.16 * i, 0.02 * face), Vector3(0, 0, -0.5 * side))
-			_:
-				MeshKit.cyl(emblem, 0.18, 0.18, 0.02, gold, Vector3(0, 0, 0.02 * face), Vector3(PI / 2.0, 0, 0), 9)
+	var brass: Material = Mats.get_mat("brass")
+	MeshKit.cyl(self, 0.024, 0.032, 3.7, Nature.photo("bois", 0.8, Color(0.5, 0.38, 0.28)), Vector3(0, 1.85, 0), Vector3.ZERO, 10)
+	MeshKit.cyl(self, 0.02, 0.02, 1.12, brass, Vector3(0, 3.35, 0), Vector3(0, 0, PI / 2.0), 10)
+	for side: float in [-1.0, 1.0]:
+		MeshKit.ball(self, 0.04, brass, Vector3(0.57 * side, 3.35, 0), 12)
+	var flag := cloth(t.color, EMBLEM.get(t.army, "piece"), Vector2(1.0, 1.7))
+	flag.position = Vector3(0, 3.33, 0.03)
+	add_child(flag)
 	_mog = Node3D.new()
-	_mog.position = Vector3(0, 3.85, 0)
+	_mog.position = Vector3(0, 3.86, 0)
 	add_child(_mog)
-	var crystal := MeshKit.mat(glow, 0.0, 0.3, 2.2)
-	MeshKit.cyl(_mog, 0.0, 0.14, 0.32, crystal, Vector3(0, 0.16, 0), Vector3.ZERO, 5)
-	MeshKit.cyl(_mog, 0.14, 0.0, 0.2, crystal, Vector3(0, -0.1, 0), Vector3.ZERO, 5)
+	_mog.add_child(crystal(glow, 0.2))
 	_light = OmniLight3D.new()
 	_light.light_color = glow
 	_light.omni_range = 7.0
@@ -50,7 +110,7 @@ func setup(t: Team) -> void:
 	_mog.add_child(_light)
 	# Cercle au sol : portée de l'aura.
 	var torus := TorusMesh.new()
-	torus.inner_radius = t.aura_radius - 0.12
+	torus.inner_radius = t.aura_radius - 0.07
 	torus.outer_radius = t.aura_radius
 	torus.rings = 64
 	torus.ring_segments = 3
@@ -59,7 +119,7 @@ func setup(t: Team) -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(glow, 0.45)
+	m.albedo_color = Color(glow, 0.28)
 	_ring.material_override = m
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.visible = false
@@ -68,8 +128,6 @@ func setup(t: Team) -> void:
 
 func update_banner(dt: float, chief: Unit) -> void:
 	_t += dt
-	for i in _cloth.size():
-		_cloth[i].position.z = sin(_t * 3.0 - i * 0.7) * 0.035 * i
 	_mog.rotation.y += dt
 	_light.visible = team.banner == Team.Banner.PLANTED
 	_ring.visible = _light.visible
@@ -77,7 +135,7 @@ func update_banner(dt: float, chief: Unit) -> void:
 	match team.banner:
 		Team.Banner.CARRIED:
 			# Dans le dos du chef ; il le brandit pendant qu'il le plante.
-			var back: Vector2 = chief.forward() * (-0.32 if team.planting <= 0.0 else 0.7)
+			var back: Vector2 = chief.forward() * (-0.44 if team.planting <= 0.0 else 0.7)
 			position = Vector3(chief.pos.x + back.x, 0.35 if team.planting <= 0.0 else team.planting * 1.2, chief.pos.y + back.y)
 			rotation = Vector3(-0.12, chief.yaw, 0) if team.planting <= 0.0 else Vector3(0, chief.yaw, 0)
 			scale = Vector3.ONE * 0.85

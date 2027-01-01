@@ -1,141 +1,277 @@
 class_name Battlefield
 extends Node3D
-## Décor de bataille : champ fauché de Valbrume, ferme, moulin, forêt et collines.
+## Décor de bataille : pré de Valbrume, chemin de terre, lisière, ferme et moulin.
 
+const CHUNK: float = 9.0
+const GRASS_FAR: float = 38.0
+
+var grass_density: float = 1.0
 var _sails: Node3D
+var _radius: float
+var _bare: float = 0.0        ## rayon sans herbe au centre (cour dallée)
+var _relief := FastNoiseLite.new()
 
 
 func build(radius: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
-	Arena.add_sky(self, rng, 70.0, 0.0035)
-	_ground(radius, rng)
-	var wood := MeshKit.mat(Color("4a3424"))
-	var tree := Node3D.new()
-	MeshKit.cyl(tree, 0.18, 0.26, 1.4, wood, Vector3(0, 0.7, 0))
-	MeshKit.cyl(tree, 0.0, 1.5, 2.6, MeshKit.mat(Color("46653a")), Vector3(0, 2.3, 0))
-	MeshKit.cyl(tree, 0.0, 1.1, 2.1, MeshKit.mat(Color("55763f")), Vector3(0, 3.6, 0))
-	var oak := Node3D.new()
-	MeshKit.cyl(oak, 0.2, 0.32, 1.8, wood, Vector3(0, 0.9, 0))
-	MeshKit.ball(oak, 1.5, MeshKit.mat(Color("7b7a35")), Vector3(0, 2.9, 0), 6)
-	MeshKit.ball(oak, 1.0, MeshKit.mat(Color("93803a")), Vector3(0.9, 2.5, 0.4), 6)
-	var rock := Node3D.new()
-	MeshKit.ball(rock, 0.5, MeshKit.mat(Color("8d8a84")), Vector3(0, 0.1, 0), 5)
-	var tuft := Node3D.new()
+	Arena.add_sky(self, rng, 75.0, 0.0022)
+	build_meadow(radius, rng)
+	_fence(radius, rng)
+	_farm(Vector3(radius * 0.72, 0, radius * 0.95))
+	_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
+
+
+## Terrain, herbe et arbres autour d'un espace de jeu plat de rayon donné.
+func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) -> void:
+	_radius = radius
+	_bare = bare
+	_relief.seed = 12
+	_relief.frequency = 0.011
+	_ground()
+	_grass(rng)
+	var field: Callable = func() -> Vector2: return Vector2.from_angle(rng.randf() * TAU) * (_bare + (radius + 8.0 - _bare) * sqrt(rng.randf()))
+	# La forêt se resserre avec la distance, avec des bosquets.
+	var edge: Callable = func() -> Vector2:
+		for k in 12:
+			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (radius + 7.0 + 75.0 * sqrt(rng.randf()))
+			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.25, 0.25) and absf(at.x - path_x(at.y)) > 5.0:
+				return at
+		return Vector2.from_angle(rng.randf() * TAU) * (radius + 80.0)
 	for i in 3:
-		MeshKit.cyl(tuft, 0.0, 0.05, 0.4, MeshKit.mat(Color("a39a4c") if i else Color("7f8a42")), Vector3(0.08 * (i - 1), 0.18, 0.05 * (i % 2)), Vector3(0, 0, 0.25 * (1 - i)), 3)
-	var field: Callable = func() -> Vector2: return Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * (radius + 6.0)
-	var edge: Callable = func() -> Vector2: return Vector2.from_angle(rng.randf() * TAU) * (radius + 4.0 + 45.0 * rng.randf())
-	_scatter(tree, 170, edge, 0.8, 1.7, rng, true)
-	_scatter(oak, 70, edge, 0.8, 1.5, rng, true)
-	_scatter(rock, 60, field, 0.25, 0.8, rng, false)
-	_scatter(tuft, 1500, field, 0.7, 1.6, rng, false)
-	# Lisière : des piquets marquent la limite du champ.
-	var count: int = 72
-	for i in count:
-		if i % 6 == 5:
-			continue
-		var a: float = TAU * i / count
-		var at := Vector3(cos(a), 0, sin(a)) * (radius + 1.2)
-		MeshKit.box(self, Vector3(0.14, 1.2, 0.14), wood, at + Vector3(0, 0.5, 0), Vector3(rng.randf_range(-0.12, 0.12), 0, 0))
-		MeshKit.box(self, Vector3(4.6, 0.1, 0.08), wood, at + Vector3(0, 0.75, 0), Vector3(0, -a + PI / 2.0, rng.randf_range(-0.05, 0.05)))
-	_farm(Vector3(radius * 0.8, 0, radius * 0.8 + 6.0))
-	_mill(Vector3(-radius * 0.85 - 6.0, 0, radius * 0.72))
+		_scatter(Nature.oak(rng, 6.5 + i * 1.3), 46, edge, 0.8, 1.35, rng, true)
+	for i in 2:
+		_scatter(Nature.fir(rng, 9.0 + i * 2.5), 55, edge, 0.75, 1.3, rng, true)
+	for i in 2:
+		_scatter(Nature.bush(rng), 60, edge, 0.8, 1.7, rng, false)
+		_scatter(Nature.rock(rng), 26, field, 0.2, 0.75, rng, false)
 
 
-func _height(x: float, z: float, radius: float) -> float:
-	var d: float = maxf(0.0, Vector2(x, z).length() - radius - 3.0)
-	return minf(d * 0.05, 1.0) * (sin(x * 0.045) * 2.2 + cos(z * 0.038) * 2.2 + d * 0.05)
+static func path_x(z: float) -> float:
+	return sin(z * 0.04) * 9.0
 
 
-## Sol en facettes, plat là où l'on se bat, vallonné autour.
-func _ground(radius: float, rng: RandomNumberGenerator) -> void:
+func height(x: float, z: float) -> float:
+	var d: float = maxf(0.0, Vector2(x, z).length() - _radius - 4.0)
+	# Bosses minuscules sur le pré (purement visuelles), collines autour.
+	return smoothstep(0.0, 45.0, d) * (_relief.get_noise_2d(x, z) * 16.0 + 5.0 + d * 0.03)
+
+
+func _ground() -> void:
+	var step: float = 3.5
+	var half: int = 60
+	var side: int = half * 2 + 1
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for iz in side:
+		for ix in side:
+			# Maille plus large au loin.
+			var x: float = (ix - half) * step
+			var z: float = (iz - half) * step
+			x *= 1.0 + absf(x) * 0.0015
+			z *= 1.0 + absf(z) * 0.0015
+			v.append(Vector3(x, height(x, z), z))
+			n.append(Vector3(height(x - 1.0, z) - height(x + 1.0, z), 2.0, height(x, z - 1.0) - height(x, z + 1.0)).normalized())
+			uv.append(Vector2(x, z))
+	for iz in side - 1:
+		for ix in side - 1:
+			var q: int = iz * side + ix
+			idx.append_array(PackedInt32Array([q, q + 1, q + side + 1, q, q + side + 1, q + side]))
+	var out: Array = []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_NORMAL] = n
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_INDEX] = idx
 	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var step: float = 5.0
-	var half: int = 34
-	var greens: Array[Color] = [Color("76803f"), Color("6c7a3d"), Color("838646"), Color("8a8448")]
-	for ix in range(-half, half):
-		for iz in range(-half, half):
-			var x: float = ix * step
-			var z: float = iz * step
-			var c: Color = greens[rng.randi() % 4]
-			# Un chemin de terre traverse le champ.
-			if absf(x - sin(z * 0.04) * 9.0) < 4.0:
-				c = Color("8b7350").lerp(c, 0.25)
-			var p: Array[Vector3] = []
-			for o: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-				var px: float = x + o.x * step
-				var pz: float = z + o.y * step
-				p.append(Vector3(px, _height(px, pz, radius), pz))
-			for tri: Array in [[0, 1, 2], [0, 2, 3]]:
-				st.set_color(c.lightened(0.03 * rng.randf()))
-				for k: int in tri:
-					st.add_vertex(p[k])
-	st.generate_normals()
+	st.create_from_arrays(out)
+	st.generate_tangents()
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+uniform sampler2D grass_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dry_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_r : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D blot : filter_linear_mipmap, repeat_enable;
+uniform float bare;
+varying vec3 w;
+void vertex() { w = VERTEX; }
+void fragment() {
+	vec2 p = w.xz;
+	float big = texture(blot, p * 0.011).r;
+	float mid = texture(blot, p * 0.07).r;
+	float small = texture(blot, p * 0.45).r;
+	// Deux échelles mélangées : la répétition ne se voit plus.
+	vec3 g = mix(texture(grass_c, p / 2.3).rgb, texture(grass_c, p.yx / 5.9 + 0.37).rgb, 0.45);
+	vec3 d = texture(dry_c, p / 2.9).rgb * 1.7;
+	float lum = dot(g, vec3(0.33));
+	vec3 green = mix(g, lum * vec3(0.62, 0.86, 0.26), 0.70) * 0.50;
+	vec3 col = mix(green, mix(d, lum * vec3(0.95, 0.78, 0.40), 0.5) * 0.45, smoothstep(0.42, 0.75, big * 0.6 + mid * 0.4));
+	// Chemin de terre : deux ornières et une bande d'herbe au milieu.
+	float off = abs(p.x - sin(p.y * 0.04) * 9.0);
+	float ruts = smoothstep(0.95, 0.35, abs(off - 1.05)) + smoothstep(2.6, 1.2, off) * 0.35;
+	float dirt = bare > 0.0 ? smoothstep(bare + 2.5, bare, length(p) + (small - 0.5) * 2.0) : ruts;
+	// Usure au centre du pré, là où les armées piétinent.
+	dirt = clamp(dirt + smoothstep(0.62, 0.78, mid * 0.55 + small * 0.45) * 0.7 * smoothstep(60.0, 20.0, length(p)), 0.0, 1.0);
+	dirt = smoothstep(0.35, 0.75, dirt + (small - 0.5) * 0.5);
+	vec3 mud = texture(dirt_c, p / 2.6).rgb;
+	ALBEDO = mix(col, mud * vec3(1.0, 1.02, 1.0), dirt);
+	NORMAL_MAP = mix(texture(grass_n, p / 2.3).rgb, texture(dirt_n, p / 2.6).rgb, dirt);
+	NORMAL_MAP_DEPTH = 1.0;
+	ROUGHNESS = mix(0.95, texture(dirt_r, p / 2.6).g, dirt);
+	SPECULAR = 0.3;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.016
+	noise.fractal_octaves = 4
+	var blot := NoiseTexture2D.new()
+	blot.noise = noise
+	blot.seamless = true
+	blot.width = 256
+	blot.height = 256
+	m.set_shader_parameter("blot", blot)
+	m.set_shader_parameter("grass_c", Mats.texture("herbe_couleur"))
+	m.set_shader_parameter("grass_n", Mats.texture("herbe_relief"))
+	m.set_shader_parameter("dry_c", Mats.texture("pre_couleur"))
+	m.set_shader_parameter("dirt_c", Mats.texture("terre_couleur"))
+	m.set_shader_parameter("dirt_n", Mats.texture("terre_relief"))
+	m.set_shader_parameter("dirt_r", Mats.texture("terre_orm"))
+	m.set_shader_parameter("bare", _bare)
 	var node := MeshInstance3D.new()
 	node.mesh = st.commit()
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 1.0
 	node.material_override = m
 	add_child(node)
 
 
-func _scatter(model: Node3D, count: int, place: Callable, low: float, high: float, rng: RandomNumberGenerator, shadow: bool) -> void:
+## Herbe en carrés : seuls ceux qui entourent la caméra sont dessinés.
+func _grass(rng: RandomNumberGenerator) -> void:
+	var near: ArrayMesh = Nature.tuft(rng, 16, 0.24)
+	var span: int = ceili((_radius + 26.0) / CHUNK)
+	for cx in range(-span, span):
+		for cz in range(-span, span):
+			var mid := Vector2(cx + 0.5, cz + 0.5) * CHUNK
+			if mid.length() > _radius + 26.0 or mid.length() < _bare - CHUNK:
+				continue
+			var spots: Array[Transform3D] = []
+			for i in int(CHUNK * CHUNK * 9.0 * grass_density):
+				var x: float = (cx + rng.randf()) * CHUNK
+				var z: float = (cz + rng.randf()) * CHUNK
+				var off: float = absf(x - path_x(z))
+				if (_bare > 0.0 and Vector2(x, z).length() < _bare + 1.2) or (_bare == 0.0 and absf(off - 1.05) < 0.55):
+					continue
+				var s: float = rng.randf_range(0.16, 0.36) * (1.0 + 0.5 * _relief.get_noise_2d(x * 6.0, z * 6.0))
+				if off < 2.6 and _bare == 0.0:
+					s *= 0.6
+				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, s, 1.0))
+				spots.append(Transform3D(basis, Vector3(x, height(x, z) - 0.01, z)))
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = near
+			mm.instance_count = spots.size()
+			for i in spots.size():
+				mm.set_instance_transform(i, spots[i])
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = mm
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_to_group("grass")
+			node.visibility_range_end = GRASS_FAR
+			node.visibility_range_end_margin = 7.0
+			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			add_child(node)
+
+
+func _scatter(mesh: Mesh, count: int, place: Callable, low: float, high: float, rng: RandomNumberGenerator, shadow: bool) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = MeshKit.bake(model)
+	mm.mesh = mesh
 	mm.instance_count = count
 	for i in count:
 		var at: Vector2 = place.call()
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(low, high))
-		mm.set_instance_transform(i, Transform3D(basis, Vector3(at.x, _height(at.x, at.y, float(62)), at.y)))
+		var s: float = rng.randf_range(low, high)
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(at.x, height(at.x, at.y) - 0.02, at.y)))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
-	model.free()
+
+
+## Clôture rustique : la limite du champ.
+func _fence(radius: float, rng: RandomNumberGenerator) -> void:
+	var wood := Nature.photo("bois", 1.4, Color(0.62, 0.54, 0.45), true)
+	var count: int = 110
+	for i in count:
+		var a: float = TAU * i / count
+		var at := Vector3(cos(a), 0, sin(a)) * (radius + 1.4)
+		if absf(at.x - path_x(at.z)) < 4.0 or i % 13 == 7:
+			continue
+		MeshKit.cyl(self, 0.055, 0.075, 1.25, wood, at + Vector3(0, 0.5, 0), Vector3(rng.randf_range(-0.1, 0.1), rng.randf(), rng.randf_range(-0.1, 0.1)), 7)
+		for y: float in [0.45, 0.9]:
+			MeshKit.cyl(self, 0.032, 0.045, 4.0, wood, at + Vector3(0, y + rng.randf_range(-0.05, 0.05), 0), Vector3(0, -a, 0) + Vector3(PI / 2.0 + rng.randf_range(-0.03, 0.03), 0, 0), 6)
 
 
 func _farm(at: Vector3) -> void:
 	var farm := Node3D.new()
-	farm.position = at
-	farm.rotation.y = 0.5
+	farm.position = Vector3(at.x, height(at.x, at.z) - 0.2, at.z)
+	farm.rotation.y = -2.5
 	add_child(farm)
-	var wall := MeshKit.mat(Color("cdb991"))
-	var beam := MeshKit.mat(Color("5b3f2a"))
-	var roof := MeshKit.mat(Color("8c4a32"))
-	for h: Array in [[Vector3(0, 0, 0), Vector3(8, 3.4, 5.5)], [Vector3(10, 0, 3), Vector3(5, 2.6, 4.5)]]:
-		var size: Vector3 = h[1]
-		var base: Vector3 = h[0]
-		MeshKit.box(farm, size, wall, base + Vector3(0, size.y * 0.5, 0))
-		for x: float in [-0.5, 0.0, 0.5]:
-			MeshKit.box(farm, Vector3(0.25, size.y, size.z + 0.15), beam, base + Vector3(x * size.x, size.y * 0.5, 0))
-		for side: float in [-1.0, 1.0]:
-			MeshKit.box(farm, Vector3(size.x + 1.0, 0.25, size.z * 0.78), roof, base + Vector3(0, size.y + size.z * 0.24, side * size.z * 0.27), Vector3(side * 0.75, 0, 0))
+	var wall := Nature.photo("rempart", 2.6, Color(1.0, 0.95, 0.86), true)
+	var beam := Nature.photo("bois", 1.5, Color(0.42, 0.34, 0.27), true)
+	var roof := Nature.photo("chaume", 1.6, Color(1.5, 1.3, 1.0))
+	for h: Array in [[Vector3(0, 0, 0), Vector3(9, 2.9, 5.6)], [Vector3(10.5, 0, 2.5), Vector3(6, 2.5, 4.6)]]:
+		_house(farm, h[0], h[1], wall, beam, roof)
+	# Meules de foin.
 	for i in 5:
-		MeshKit.cyl(farm, 0.9, 0.9, 1.1, MeshKit.mat(Color("c9a94e")), Vector3(-7.0 + i * 2.2, 0.6, 6.5 + (i % 2)), Vector3(PI / 2.0, 0.4 * i, 0), 9)
+		MeshKit.cyl(farm, 0.25, 1.15, 1.9, Nature.photo("chaume", 0.8, Color(2.3, 1.8, 0.95)), Vector3(-7.5 + i * 2.9, 0.95, 7.0 + (i % 2) * 1.5), Vector3.ZERO, 14)
+
+
+func _house(parent: Node3D, base: Vector3, size: Vector3, wall: Material, beam: Material, roof: Material) -> void:
+	MeshKit.box(parent, size, wall, base + Vector3(0, size.y * 0.5, 0))
+	var rise: float = size.z * 0.62
+	# Pignons et toit de chaume à deux pans épais.
+	var gable := PrismMesh.new()
+	gable.size = Vector3(size.z, rise, 0.3)
+	for x: float in [-0.5, 0.5]:
+		MeshKit.add(parent, gable, wall, base + Vector3(x * (size.x - 0.3), size.y + rise * 0.5, 0), Vector3(0, PI / 2.0, 0))
+	var slope: float = atan2(rise, size.z * 0.5)
+	var length: float = sqrt(rise * rise + size.z * size.z * 0.25) + 0.9
+	for side: float in [-1.0, 1.0]:
+		MeshKit.box(parent, Vector3(size.x + 1.3, 0.34, length), roof, base + Vector3(0, size.y + rise * 0.5 - 0.15, side * (size.z * 0.25 + 0.2)), Vector3(side * slope, 0, 0))
+		for x: float in [-0.48, 0.0, 0.48]:
+			MeshKit.box(parent, Vector3(0.24, size.y, 0.16), beam, base + Vector3(x * size.x, size.y * 0.5, side * (size.z * 0.5 + 0.03)))
+		MeshKit.box(parent, Vector3(size.x, 0.24, 0.18), beam, base + Vector3(0, size.y - 0.15, side * (size.z * 0.5 + 0.04)))
+	MeshKit.box(parent, Vector3(1.1, 2.0, 0.14), beam, base + Vector3(1.0, 1.0, size.z * 0.5 + 0.05))
+	MeshKit.box(parent, Vector3(0.9, 0.8, 0.1), beam, base + Vector3(-2.0, 1.6, size.z * 0.5 + 0.05))
 
 
 func _mill(at: Vector3) -> void:
 	var mill := Node3D.new()
-	mill.position = at
-	mill.rotation.y = 2.3
+	mill.position = Vector3(at.x, height(at.x, at.z) - 0.3, at.z)
+	mill.rotation.y = 2.5
 	add_child(mill)
-	MeshKit.cyl(mill, 2.1, 3.2, 9.0, MeshKit.mat(Color("d8cbb0")), Vector3(0, 4.5, 0), Vector3.ZERO, 8)
-	MeshKit.cyl(mill, 0.0, 2.6, 2.8, MeshKit.mat(Color("23335c")), Vector3(0, 10.4, 0), Vector3.ZERO, 8)
-	MeshKit.box(mill, Vector3(1.2, 2.2, 0.3), MeshKit.mat(Color("5b3f2a")), Vector3(0, 1.1, 3.0))
+	var wood := Nature.photo("bois", 1.5, Color(0.5, 0.42, 0.34), true)
+	MeshKit.cyl(mill, 2.1, 3.0, 8.6, Nature.photo("rempart", 2.6, Color(1.05, 1.0, 0.92), true), Vector3(0, 4.3, 0), Vector3.ZERO, 24)
+	MeshKit.cyl(mill, 0.1, 2.6, 2.9, Nature.photo("chaume", 1.2, Color(1.3, 1.15, 0.9)), Vector3(0, 10.0, 0), Vector3.ZERO, 20)
+	MeshKit.box(mill, Vector3(1.2, 2.2, 0.3), wood, Vector3(0, 1.1, 2.85))
+	MeshKit.cyl(mill, 0.16, 0.16, 1.6, wood, Vector3(0, 8.6, 2.4), Vector3(PI / 2.0, 0, 0), 10)
 	_sails = Node3D.new()
-	_sails.position = Vector3(0, 9.0, 2.8)
+	_sails.position = Vector3(0, 8.6, 3.1)
 	mill.add_child(_sails)
+	var canvas := Nature.photo("toile", 0.8, Color(1.7, 1.6, 1.45))
 	for i in 4:
 		var arm := Node3D.new()
 		arm.rotation.z = PI / 2.0 * i
 		_sails.add_child(arm)
-		MeshKit.box(arm, Vector3(0.2, 6.5, 0.15), MeshKit.mat(Color("5b3f2a")), Vector3(0, 3.2, 0))
-		MeshKit.box(arm, Vector3(1.3, 4.8, 0.06), MeshKit.mat(Color("e6dcc2")), Vector3(0.7, 3.9, 0))
+		MeshKit.box(arm, Vector3(0.16, 6.4, 0.14), wood, Vector3(0, 3.2, 0))
+		MeshKit.box(arm, Vector3(1.25, 4.7, 0.03), canvas, Vector3(0.68, 3.9, 0.03), Vector3(0, 0.12, 0))
+		for k in 7:
+			MeshKit.box(arm, Vector3(1.3, 0.05, 0.06), wood, Vector3(0.66, 1.6 + k * 0.77, 0), Vector3(0, 0.12, 0))
 
 
 func _process(delta: float) -> void:

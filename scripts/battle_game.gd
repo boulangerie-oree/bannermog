@@ -72,12 +72,13 @@ func _exit_tree() -> void:
 
 func _arrow_pool(kind: String) -> MultiMesh:
 	var model := Node3D.new()
-	var thick: float = 2.0 if kind == "spear" else 1.0
+	var thick: float = 1.0 if kind == "spear" else 0.5
 	var length: float = {"crossbow": 0.5, "bow": 0.75, "spear": 1.5}[kind]
-	MeshKit.cyl(model, 0.012 * thick, 0.012 * thick, length, MeshKit.mat(Color("7a5534")), Vector3.ZERO, Vector3(PI / 2.0, 0, 0), 4)
-	MeshKit.cyl(model, 0.0, 0.03 * thick, 0.1 * thick, MeshKit.mat(Color("9aa0a8"), 0.7, 0.35), Vector3(0, 0, length * 0.5), Vector3(PI / 2.0, 0, 0), 4)
+	MeshKit.cyl(model, 0.012 * thick, 0.012 * thick, length, MeshKit.mat(Color("6a4a30")), Vector3.ZERO, Vector3(PI / 2.0, 0, 0), 6)
+	MeshKit.cyl(model, 0.0, 0.026 * thick, 0.14 * thick, MeshKit.mat(Color("8a8f96"), 0.8, 0.4), Vector3(0, 0, length * 0.5), Vector3(PI / 2.0, 0, 0), 4)
 	if kind != "spear":
-		MeshKit.box(model, Vector3(0.07, 0.01, 0.12), MeshKit.mat(Color("efe6cf")), Vector3(0, 0, -length * 0.42))
+		for turn: float in [0.0, PI / 2.0]:
+			MeshKit.box(model, Vector3(0.05, 0.004, 0.12), MeshKit.mat(Color("cfc6ae")), Vector3(0, 0, -length * 0.42), Vector3(0, 0, turn))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = MeshKit.bake(model)

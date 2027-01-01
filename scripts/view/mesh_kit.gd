@@ -62,7 +62,7 @@ static func ball(parent: Node3D, radius: float, material: Material, at: Vector3,
 	m.radius = radius
 	m.height = radius * 2.0
 	m.radial_segments = sides
-	m.rings = 4
+	m.rings = maxi(4, sides / 2)
 	return add(parent, m, material, at)
 
 

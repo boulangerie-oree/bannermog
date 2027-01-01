@@ -21,8 +21,11 @@ def need(repo, *paths):
 AMBIENT = {"acier": ("ambientcg-materials-metal-2", "Metal055A"), "fer": ("ambientcg-materials-metal-2", "Metal046B"),
            "laiton": ("ambientcg-materials-metal-2", "Metal048C"), "cuir": ("ambientcg-materials-leather", "Leather001")}
 HAVEN = {"lin": ("polyhaven-textures-textiles-and-leather-2", "rough_linen", 1), "toile": ("polyhaven-textures-textiles-and-leather-2", "hessian_230", 1),
-         "bois": ("polyhaven-textures-wood", "brown_planks_03", 1), "herbe": ("polyhaven-textures-ground-and-terrain-2", "forrest_ground_01", 2), "chemin": ("polyhaven-textures-ground-and-terrain-2", "forest_ground_04", 2),
-         "pre": ("polyhaven-textures-ground-and-terrain-2", "grass_path_2", 2)}
+         "bois": ("polyhaven-textures-wood", "brown_planks_03", 1), "herbe": ("polyhaven-textures-ground-and-terrain-3", "leafy_grass", 2), "chemin": ("polyhaven-textures-ground-and-terrain-4", "muddy_tracks", 2),
+         "pre": ("polyhaven-textures-ground-and-terrain-5", "sparse_grass", 2), "terre": ("polyhaven-textures-ground-and-terrain-5", "stony_dirt_path", 2),
+         "ecorce": ("polyhaven-textures-wood", "bark_brown_02", 1), "chaume": ("polyhaven-textures-organic", "thatch_roof_angled", 1),
+         "rempart": ("polyhaven-textures-stone", "castle_wall_varriation", 2), "roche": ("polyhaven-textures-stone", "cliff_side", 1),
+         "dalles": ("polyhaven-textures-stone", "cobblestone_floor_08", 2)}
 
 if __name__ == "__main__":
     for name, (repo, a) in AMBIENT.items():

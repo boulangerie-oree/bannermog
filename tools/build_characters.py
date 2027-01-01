@@ -211,7 +211,7 @@ class Maker:
         # Le tissu suit les cuisses, puis un peu les genoux.
         y_h, W = b.p("thigh.L")[1], np.zeros((len(p.V), len(rig.names)))
         for i, v in enumerate(p.V):
-            t = np.clip((y_h + .08 - v[1]) / .38, 0, 1) * .88
+            t = np.clip((y_h + .07 - v[1]) / .26, 0, 1) * .97
             lr = np.clip(.5 + v[0] / .16, 0, 1)
             W[i, rig.index["DEF-hips"]] = 1 - t
             W[i, rig.index["DEF-thigh.L"]] = t * lr
@@ -354,7 +354,7 @@ def halves(part, mat2):
     return o
 
 
-def surcoat(m, mat="cloth", low=None, trim="brass", second=None, emblem=None, shoulders=-.03, grow=.027, flare=.10):
+def surcoat(m, mat="cloth", low=None, trim="brass", second=None, emblem=None, shoulders=-.03, grow=.027, flare=.15):
     b = m.b
     waist = b.p("spine.001")[1] - .01
     polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
@@ -700,7 +700,7 @@ def knight():
             lam.V[:, 1] -= .015 * k
             m.add(lam.solid(.0025), **{f"hand__{s}": 1})
         m.add(m.legging(s, "thigh", "shin", .05, 1.1, .010, "mail", n=14, soft=(2, 1)), W=m.leg[s])
-        cu = m.legging(s, "thigh", "shin", .42, .93, .019, "steel", n=9, arc=(-1.7, 1.7), M=21, soft=(2, 1.5))
+        cu = m.legging(s, "thigh", "shin", .62, .93, .015, "steel", n=7, arc=(-1.7, 1.7), M=21, soft=(2, 1.5))
         m.add(cu.solid(.003), **{f"thigh__{s}": 1})
     m.write("chevalier")
 
@@ -863,6 +863,9 @@ def weapons():
     W["epee"] = [blade([(.10, -.026, .026), (.5, -.022, .022), (.86, -.017, .017), (.96, -.009, .009), (1.0, -.001, .001)], .0045, "blade"),
                  box((0, .09, 0), (.022, .022, .20), "brass", bevel=.3), ball((0, .09, .105), (.014, .016, .012), "brass", 6, 10), ball((0, .09, -.105), (.014, .016, .012), "brass", 6, 10),
                  grip(-.07, .08, .0125), ball((0, -.095, 0), (.014, .027, .027), "brass", 8, 14)]
+    W["epee_longue"] = [blade([(.11, -.027, .027), (.55, -.023, .023), (.98, -.018, .018), (1.09, -.010, .010), (1.14, -.001, .001)], .005, "blade"),
+                        box((0, .10, 0), (.022, .022, .25), "brass", bevel=.3), ball((0, .10, .13), (.015, .017, .013), "brass", 6, 10), ball((0, .10, -.13), (.015, .017, .013), "brass", 6, 10),
+                        grip(-.20, .09, .0130), ball((0, -.225, 0), (.015, .029, .029), "brass", 8, 14)]
     W["fendoir"] = [blade([(.09, -.020, .022), (.35, -.022, .032), (.55, -.022, .050), (.72, -.012, .062), (.80, .010, .052), (.84, .038, .042)], .0055, "blade_dark"),
                     box((0, .08, .0), (.028, .024, .12), "iron", bevel=.3), grip(-.08, .07, .015), ball((0, -.10, 0), (.02, .024, .024), "iron", 6, 10)]
     shaft = lambda a, c, r=.014: loft([(0, y, 0) for y in np.linspace(a, c, 8)], X, Z, None, M=10, radius=lambda t, q: r, grow=0, mat="wood")

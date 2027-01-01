@@ -1,0 +1,84 @@
+extends Node
+## Images d'une vraie partie, simulée d'une traite puis dessinée : godot -- --battle-view=<armée 0>,<armée 1>,<secondes>,<sortie.png>[,<effectif>[,<angle>]] (avec un angle : sans affichage, caméra dans la mêlée)
+## Le joueur est remplacé par l'IA ; la caméra est celle du jeu.
+
+var main: Node
+
+
+func _ready() -> void:
+	main = get_parent()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--battle-view="):
+			_run.call_deferred(a.trim_prefix("--battle-view=").split(","))
+
+
+func _run(a: PackedStringArray) -> void:
+	await get_tree().process_frame
+	if a[0] == "menu":
+		await _save(a[3])
+		return
+	if a[0] == "duel":
+		# Duel contre l'IA, le joueur laissé à une IA lui aussi.
+		main.chosen = a[1]
+		main.start_duel()
+		main.menu.visible = false
+		main.demo_ai = AiInput.new(main.balance["ai"]["normal"])
+		main.set_physics_process(false)
+		main.set_process(false)
+		for i in int(float(a[2]) * 60.0):
+			main._physics_process(1.0 / 60.0)
+			main._process(1.0 / 60.0)
+		await _save(a[3])
+		return
+	if a.size() > 4:
+		main.army_size = int(a[4])
+	main.army = a[0]
+	main.enemy = a[1]
+	main.start_battle(true, 5)
+	var g: BattleGame = main.battle_game
+	var us: int = 0
+	var n: int = 0
+	g.set_physics_process(false)
+	g.set_process(false)
+	while g.battle.time < float(a[2]) and not g.ended:
+		g._physics_process(1.0 / 60.0)
+		var t: int = Time.get_ticks_usec()
+		g._process(1.0 / 60.0)
+		us += Time.get_ticks_usec() - t
+		n += 1
+	if a.size() > 5:
+		_film(g, float(a[5]))
+	await _save(a[3], false)
+	print("affichage côté processeur : %.2f ms par image ; appels de dessin %d ; triangles %d ; restants %d / %d" % [us / 1000.0 / maxi(n, 1),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+		g.battle.active_count(0), g.battle.active_count(1)])
+	get_tree().quit()
+
+
+func _save(path: String, leave: bool = true) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(path)
+	if leave:
+		get_tree().quit()
+
+
+## Caméra de reportage : au plus près de la mêlée, sans interface ni chiffres.
+func _film(g: BattleGame, angle: float) -> void:
+	main.ui.visible = false
+	for n: Node in main.find_children("*", "Label3D", true, false):
+		n.queue_free()
+	for n: Node in main.find_children("*", "CPUParticles3D", true, false):
+		n.queue_free()
+	var mid := Vector2.ZERO
+	var n: int = 0
+	for u in g.battle.units:
+		if u.active() and u.group == "melee":
+			mid += u.pos
+			n += 1
+	mid /= maxi(n, 1)
+	var from: Vector2 = mid + Vector2.from_angle(angle) * 7.5
+	main.camera.position = Vector3(from.x, 1.75, from.y)
+	main.camera.look_at(Vector3(mid.x, 1.25, mid.y))
+	main.camera.h_offset = 0.0
+	main.camera.v_offset = 0.0

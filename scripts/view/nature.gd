@@ -1,0 +1,313 @@
+class_name Nature
+extends RefCounted
+## Végétation et roches : maillages fabriqués au chargement, textures photo ou calculées, vent dans les shaders.
+
+const WIND: String = """
+uniform float wind = 1.0;
+vec3 sway(vec3 world, float amount) {
+	float gust = sin(TIME * 0.7 + world.x * 0.09 + world.z * 0.07) * 0.5 + 0.5;
+	float fine = sin(TIME * 3.1 + world.x * 1.7 + world.z * 1.3);
+	return vec3(gust * 0.8 + fine * 0.25, 0.0, gust * 0.35 + fine * 0.18) * amount * wind;
+}
+"""
+
+static var _mats: Dictionary = {}
+
+
+## Matière photo simple : répétée en mètres, ou projetée sur les trois axes.
+static func photo(name: String, metres: float, tint: Color = Color.WHITE, triplanar: bool = false, bump: float = 1.0) -> StandardMaterial3D:
+	var key: String = "%s%.2f%s%s" % [name, metres, tint.to_html(), triplanar]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = Mats.texture(name + "_couleur")
+	m.albedo_color = tint
+	m.normal_enabled = true
+	m.normal_texture = Mats.texture(name + "_relief")
+	m.normal_scale = bump
+	m.roughness_texture = Mats.texture(name + "_orm")
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.ao_enabled = true
+	m.ao_texture = Mats.texture(name + "_orm")
+	m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.vertex_color_use_as_albedo = true
+	m.uv1_scale = Vector3.ONE / metres
+	m.uv1_triplanar = triplanar
+	m.uv1_world_triplanar = triplanar
+	_mats[key] = m
+	return m
+
+
+static func leaves(name: String) -> ShaderMaterial:
+	if _mats.has(name):
+		return _mats[name]
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled, depth_prepass_alpha, diffuse_burley, specular_disabled;
+uniform sampler2D leaf : source_color, filter_linear_mipmap_anisotropic;
+varying vec3 tone;
+""" + WIND + """
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX += (inverse(mat3(MODEL_MATRIX)) * sway(w, 0.16 * UV2.x));
+	float id = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9, 78.2))) * 437.5);
+	tone = COLOR.rgb * mix(vec3(0.92, 1.0, 0.95), vec3(1.25, 1.02, 0.72), id * id);
+}
+void fragment() {
+	vec4 c = texture(leaf, UV);
+	ALBEDO = c.rgb * tone;
+	ALPHA = clamp((c.a - 0.45) * 3.0 + 0.5, 0.0, 1.0);
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ROUGHNESS = 0.8;
+	if (!FRONT_FACING) NORMAL = -NORMAL;
+	NORMAL = normalize(mix(NORMAL, NORMALIZED_UP_VIEW, 0.0));
+	BACKLIGHT = c.rgb * vec3(0.55, 0.6, 0.25);
+}""".replace("	if (!FRONT_FACING) NORMAL = -NORMAL;\n	NORMAL = normalize(mix(NORMAL, NORMALIZED_UP_VIEW, 0.0));\n", "")
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("leaf", load("res://assets/textures/%s.png" % name))
+	_mats[name] = m
+	return m
+
+
+## Accumulateur de triangles avec normales libres.
+class Builder:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var idx := PackedInt32Array()
+
+	func vert(p: Vector3, normal: Vector3, color: Color, t: Vector2, bend: float = 0.0) -> int:
+		v.append(p)
+		n.append(normal)
+		c.append(color)
+		uv.append(t)
+		uv2.append(Vector2(bend, 0))
+		return v.size() - 1
+
+	func quad(a: int, b: int, e: int, d: int) -> void:
+		idx.append_array(PackedInt32Array([a, b, e, a, e, d]))
+
+	func commit(mesh: ArrayMesh, material: Material) -> void:
+		if v.is_empty():
+			return
+		var out: Array = []
+		out.resize(Mesh.ARRAY_MAX)
+		out[Mesh.ARRAY_VERTEX] = v
+		out[Mesh.ARRAY_NORMAL] = n
+		out[Mesh.ARRAY_COLOR] = c
+		out[Mesh.ARRAY_TEX_UV] = uv
+		out[Mesh.ARRAY_TEX_UV2] = uv2
+		out[Mesh.ARRAY_INDEX] = idx
+		var st := SurfaceTool.new()
+		st.create_from_arrays(out)
+		st.generate_tangents()
+		st.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+
+
+## Branche ou tronc : tube effilé le long d'une ligne brisée.
+static func _limb(b: Builder, pts: Array[Vector3], r0: float, r1: float, sides: int = 7) -> void:
+	var first: int = b.v.size()
+	var length: float = 0.0
+	for i in pts.size():
+		var t: float = float(i) / (pts.size() - 1)
+		var dir: Vector3 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var x: Vector3 = dir.cross(Vector3.FORWARD if absf(dir.z) < 0.9 else Vector3.RIGHT).normalized()
+		var z: Vector3 = dir.cross(x)
+		if i > 0:
+			length += pts[i].distance_to(pts[i - 1])
+		var r: float = lerpf(r0, r1, t)
+		for s in sides + 1:
+			var a: float = TAU * s / sides
+			var out: Vector3 = x * cos(a) + z * sin(a)
+			b.vert(pts[i] + out * r, out, Color(0.9, 0.9, 0.9), Vector2(float(s) / sides * maxf(1.0, roundf(r0 * 5.0)), length * 0.8), t * 0.3 * float(r0 < 0.15))
+	for i in pts.size() - 1:
+		for s in sides:
+			var q: int = first + i * (sides + 1) + s
+			b.quad(q, q + sides + 1, q + sides + 2, q + 1)
+
+
+## Une carte de feuillage, normale soufflée depuis le cœur du houppier : lumière douce et volume.
+static func _card(b: Builder, at: Vector3, basis: Basis, size: Vector2, heart: Vector3, radius: float) -> void:
+	var ids: Array[int] = []
+	for o: Vector2 in [Vector2(-0.5, 0), Vector2(0.5, 0), Vector2(0.5, 1), Vector2(-0.5, 1)]:
+		var p: Vector3 = at + basis * Vector3(o.x * size.x, o.y * size.y, 0)
+		var out: Vector3 = (p - heart)
+		var depth: float = clampf(out.length() / radius, 0.0, 1.0)
+		var shade: float = lerpf(0.42, 1.08, depth * depth) * lerpf(0.72, 1.08, clampf(out.y / radius * 0.5 + 0.5, 0.0, 1.0))
+		ids.append(b.vert(p, (out.normalized() + Vector3(0, 0.35, 0)).normalized(), Color(shade, shade, shade), Vector2(o.x + 0.5, 1.0 - o.y), 0.5 + o.y * 0.5))
+	b.quad(ids[0], ids[3], ids[2], ids[1])
+
+
+static func oak(rng: RandomNumberGenerator, height: float = 7.5) -> ArrayMesh:
+	var bark := Builder.new()
+	var leaf := Builder.new()
+	var heart := Vector3(0, height * 0.66, 0)
+	var radius: float = height * 0.42
+	var trunk: Array[Vector3] = []
+	var p := Vector3(0, -0.3, 0)
+	for i in 7:
+		trunk.append(p)
+		p += Vector3(rng.randf_range(-0.14, 0.14), height * 0.085, rng.randf_range(-0.14, 0.14))
+	_limb(bark, trunk, height * 0.045, height * 0.026, 10)
+	var tips: Array[Vector3] = []
+	var limbs: int = 8
+	for i in limbs:
+		var a: float = TAU * i / limbs + rng.randf_range(-0.3, 0.3)
+		var from: Vector3 = trunk[rng.randi_range(3, 6)]
+		var rise: float = rng.randf_range(0.15, 1.1)
+		var line: Array[Vector3] = [from]
+		var d := Vector3(cos(a), rise, sin(a)).normalized()
+		var long: float = radius * rng.randf_range(0.75, 1.0)
+		for k in 4:
+			line.append(line[-1] + d * long * 0.25)
+			d = (d + Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.05, 0.3), rng.randf_range(-0.3, 0.3))).normalized()
+			if k > 0:
+				tips.append(line[-1])
+		_limb(bark, line, height * 0.018, height * 0.005, 5)
+	for k in 9:
+		tips.append(heart + Vector3(rng.randfn(0, 0.35), rng.randf_range(0.1, 0.85), rng.randfn(0, 0.35)) * radius)
+	for t in tips:
+		for k in 7:
+			var at: Vector3 = t + Vector3(rng.randfn(), rng.randfn() * 0.8, rng.randfn()) * radius * 0.17
+			var out: Vector3 = (at - heart).normalized()
+			var basis := Basis.looking_at(Vector3(rng.randfn(), rng.randfn() * 0.5, rng.randfn()).normalized(), (out + Vector3(0, 0.5, 0) + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 0.5).normalized())
+			var s: float = radius * rng.randf_range(0.34, 0.5)
+			_card(leaf, at - basis.y * s * 0.5, basis, Vector2(s, s), heart, radius * 1.15)
+	var mesh := ArrayMesh.new()
+	bark.commit(mesh, photo("ecorce", 1.0, Color(0.85, 0.8, 0.75)))
+	leaf.commit(mesh, leaves("feuillage_chene"))
+	return mesh
+
+
+static func fir(rng: RandomNumberGenerator, height: float = 10.0) -> ArrayMesh:
+	var bark := Builder.new()
+	var leaf := Builder.new()
+	var trunk: Array[Vector3] = [Vector3(0, -0.3, 0), Vector3(0, height * 0.5, 0), Vector3(0, height * 0.97, 0)]
+	_limb(bark, trunk, height * 0.022, 0.02, 7)
+	var rows: int = 17
+	for i in rows:
+		var t: float = float(i) / (rows - 1)
+		var y: float = height * lerpf(0.10, 0.95, t)
+		var long: float = height * 0.25 * pow(1.0 - t, 0.85) + 0.25
+		var count: int = 8 if t < 0.6 else 6
+		for k in count:
+			var a: float = TAU * k / count + i * 0.7 + rng.randf_range(-0.2, 0.2)
+			var out := Vector3(cos(a), 0, sin(a))
+			var droop: float = lerpf(-0.42, 0.25, t) + rng.randf_range(-0.1, 0.1)
+			var dir: Vector3 = (out + Vector3(0, droop, 0)).normalized()
+			var side: Vector3 = Vector3.UP.cross(out)
+			var l: float = long * rng.randf_range(0.85, 1.12)
+			# Deux pans en toit : la branche a du volume vue de côté.
+			for roll: float in [-0.45, 0.45]:
+				var flat: Vector3 = side.rotated(dir, roll)
+				_card(leaf, Vector3(0, y, 0), Basis(flat, dir, flat.cross(dir)), Vector2(l * 0.85, l), Vector3(0, y - long * 0.45, 0), long * 1.1)
+	var mesh := ArrayMesh.new()
+	bark.commit(mesh, photo("ecorce", 1.0, Color(0.7, 0.62, 0.55)))
+	leaf.commit(mesh, leaves("feuillage_sapin"))
+	return mesh
+
+
+static func bush(rng: RandomNumberGenerator) -> ArrayMesh:
+	var leaf := Builder.new()
+	for k in 34:
+		var a: float = rng.randf() * TAU
+		var at := Vector3(cos(a), 0, sin(a)) * rng.randf() * 0.65 + Vector3(0, rng.randf() * 0.5 - 0.1, 0)
+		var basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randfn() * 0.35)
+		_card(leaf, at, basis, Vector2(0.95, 0.95) * rng.randf_range(0.7, 1.1), Vector3(0, 0.2, 0), 1.1)
+	var mesh := ArrayMesh.new()
+	leaf.commit(mesh, leaves("feuillage_chene"))
+	return mesh
+
+
+static func rock(rng: RandomNumberGenerator) -> ArrayMesh:
+	var s := SphereMesh.new()
+	s.radial_segments = 20
+	s.rings = 12
+	var noise := FastNoiseLite.new()
+	noise.seed = rng.randi()
+	noise.frequency = 0.9
+	var a: Array = s.get_mesh_arrays()
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var cols := PackedColorArray()
+	var cuts: Array[Vector3] = []
+	for i in 7:
+		cuts.append(Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized())
+	for i in vs.size():
+		var d: Vector3 = vs[i].normalized()
+		var r: float = 1.0
+		for c in cuts:
+			r = minf(r, 0.72 / maxf(d.dot(c), 0.05))
+		vs[i] = d * r * (0.5 + 0.12 * noise.get_noise_3dv(d * 2.0)) * Vector3(1.2, 0.8, 1.0)
+		cols.append(Color.WHITE * clampf(0.75 + vs[i].y, 0.35, 1.0))
+	a[Mesh.ARRAY_VERTEX] = vs
+	a[Mesh.ARRAY_COLOR] = cols
+	var st := SurfaceTool.new()
+	st.create_from_arrays(a)
+	st.generate_normals()
+	st.generate_tangents()
+	var mesh: ArrayMesh = st.commit()
+	mesh.surface_set_material(0, photo("roche", 1.6, Color(0.95, 0.95, 0.92), true))
+	return mesh
+
+
+## Touffe d'herbe : brins courbés en vraie géométrie.
+static func tuft(rng: RandomNumberGenerator, blades: int, spread: float) -> ArrayMesh:
+	var b := Builder.new()
+	for i in blades:
+		var a: float = rng.randf() * TAU
+		var root := Vector3(cos(a), 0, sin(a)) * sqrt(rng.randf()) * spread
+		var face: float = rng.randf() * TAU
+		var side := Vector3(cos(face), 0, sin(face))
+		var lean: Vector3 = side.cross(Vector3.UP) * rng.randf_range(0.15, 0.6)
+		var h: float = rng.randf_range(0.5, 1.0)
+		var w: float = rng.randf_range(0.011, 0.020)
+		var dry: float = rng.randf()
+		var ids: Array[int] = []
+		for t: float in [0.0, 0.45, 0.8]:
+			var p: Vector3 = root + Vector3(0, h * t, 0) + lean * h * t * t
+			for s: float in [-1.0, 1.0]:
+				ids.append(b.vert(p + side * w * s * (1.0 - t * 0.55), (Vector3.UP * 1.4 + side * s * 0.35 + lean * 0.3).normalized(), Color(dry, t, 0), Vector2(0, t), t * t))
+		var tip: int = b.vert(root + Vector3(0, h * 0.97, 0) + lean * h, Vector3.UP, Color(dry, 1, 0), Vector2(0, 1), 1.0)
+		for q: int in [0, 2]:
+			b.idx.append_array(PackedInt32Array([ids[q], ids[q + 1], ids[q + 3], ids[q], ids[q + 3], ids[q + 2]]))
+		b.idx.append_array(PackedInt32Array([ids[4], ids[5], tip]))
+	var mesh := ArrayMesh.new()
+	b.commit(mesh, grass_material())
+	return mesh
+
+
+static func grass_material() -> ShaderMaterial:
+	if _mats.has("grass"):
+		return _mats["grass"]
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+varying vec3 tone;
+varying float high;
+""" + WIND + """
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float patch = sin(w.x * 0.21 + sin(w.z * 0.13) * 2.0) * sin(w.z * 0.17 + 1.3) * 0.5 + 0.5;
+	high = COLOR.g;
+	vec3 fresh = mix(vec3(0.060, 0.095, 0.022), vec3(0.150, 0.195, 0.052), COLOR.g);
+	vec3 dry = mix(vec3(0.110, 0.092, 0.038), vec3(0.360, 0.290, 0.130), COLOR.g);
+	tone = mix(fresh, dry, smoothstep(0.55, 1.0, COLOR.r * 0.62 + patch * 0.48));
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * sway(w, 0.13 * UV2.x);
+}
+void fragment() {
+	ALBEDO = tone * mix(0.55, 1.0, high);
+	ROUGHNESS = 0.75;
+	SPECULAR = 0.25;
+	BACKLIGHT = tone * 0.9;
+	AO = mix(0.5, 1.0, high);
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	_mats["grass"] = m
+	return m

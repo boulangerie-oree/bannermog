@@ -21,6 +21,17 @@ Donc : apparence et animations d'abord. Bannerlord sert de référence de ressen
 - Blender sans interface : `pip install bpy` dans un environnement Python 3.13 (construction des personnages, `tools/`).
 - Export : `godot --headless --export-release Windows build/BannerMog.exe`, zip livré dans `/mnt/project-files/bannermog/`.
 
-## Captures
-`xvfb-run -a -s "-screen 0 1600x900x24" godot --fixed-fps 60 --resolution 1600x900 --windowed -- --battle-shots` (ou `--shots` pour le duel).
-Images dans `~/.local/share/godot/app_userdata/BannerMog/`. Toujours limiter avec `timeout`.
+## Modèles de Claude (accord de Paul, 2027-01-01)
+Opus pour le nouveau rendu et le réseau ; Sonnet pour tout le reste.
+
+## Personnages et décors
+- `tools/build_characters.py [nom…]` fabrique les personnages et les armes (`assets/characters`, `assets/weapons`). `tools/charkit.py` : squelette, corps, tissus, export.
+  Il lui faut MakeHuman (`~/makehumancommunity/makehuman`) et la Universal Animation Library (`~/j-ponzo/gltf-universal-animation-library`), clonés depuis GitHub.
+- `tools/fetch_assets.py` : photos CC0 (miroir GitHub zuujis-cc0, les sites d'origine sont bloqués ici). `tools/make_textures.py` : mailles, peau, feuillages, emblèmes, lune.
+- `scripts/view/mats.gd` : matières par nom. `nature.gd` : arbres, herbe, roches. Après tout changement d'image ou de modèle : `godot --headless --import`.
+
+## Captures (Vulkan logiciel, lent : 15 à 60 s par image)
+- `tests/shot.sh tests/view_char.gd chevalier /tmp/a.png Idle 0.3` : studio. Aussi `view_poses.gd` (toutes les poses de combat) et `view_field.gd` (décors).
+- `tests/game_shot.sh valbrume,fer_serment,14,/tmp/b.png` : vraie partie au bout de 14 s. `duel,knight,8,/tmp/d.png` pour le duel, `menu,0,0,/tmp/m.png` pour l'accueil.
+  Avec l'effectif et un angle en plus (`…,20,2.6`) : caméra dans la mêlée, sans interface.
+- Lancer deux ou trois captures en parallèle au plus.

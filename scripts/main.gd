@@ -36,6 +36,7 @@ var enemy: String = "bandits"
 var army_size: int = 20
 var boon: String = "fer"
 var army_color: String = ""
+var quality: Quality
 
 
 func _ready() -> void:
@@ -79,13 +80,15 @@ func _ready() -> void:
 	fps_label.position = Vector2(12, 8)
 	fps_label.visible = false
 	ui.add_child(fps_label)
+	quality = Quality.new()
+	add_child(quality)
 	_load_settings()
+	quality.refresh()
 	_build_menu()
 	wind = sfx.ambience()
-	if "--shots" in OS.get_cmdline_user_args():
-		add_child(load("res://tests/screenshots.gd").new())
-	if "--battle-shots" in OS.get_cmdline_user_args():
-		add_child(load("res://tests/battle_shots.gd").new())
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--battle-view"):
+			add_child(load("res://tests/view_battle.gd").new())
 
 
 func _build_menu() -> void:
@@ -103,7 +106,7 @@ func _build_menu() -> void:
 	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
 	box.add_child(_label("BANNERMOG", 56, Color("ffe9b0")))
-	box.add_child(_label("Le duel sous la lune brisée", 20, Color("9fb4d8")))
+	box.add_child(_label("Batailles sous la lune brisée", 20, Color("9fb4d8")))
 	var tabs := TabContainer.new()
 	tabs.tab_alignment = TabBar.ALIGNMENT_CENTER
 	tabs.add_theme_font_size_override("font_size", 20)
@@ -116,6 +119,14 @@ func _build_menu() -> void:
 	box.add_child(_slider("Volume", 0.0, 1.0, db_to_linear(AudioServer.get_bus_volume_db(0)), func(v: float) -> void:
 		_set_volume(v)
 		_save_settings()))
+	var look: HBoxContainer = _choice([[-1, "Auto"], [0, "Basse"], [1, "Moyenne"], [2, "Haute"]], quality.choice, func(v: int) -> void:
+		quality.pick(v)
+		_save_settings())
+	var title := _label("Qualité graphique", 16, Color.WHITE)
+	title.custom_minimum_size.x = 220
+	look.add_child(title)
+	look.move_child(title, 0)
+	box.add_child(look)
 	var quit := Button.new()
 	quit.text = "Quitter"
 	quit.pressed.connect(func() -> void: get_tree().quit())
@@ -132,7 +143,7 @@ func _tab(title: String) -> VBoxContainer:
 func _battle_tab() -> VBoxContainer:
 	var box: VBoxContainer = _tab("Bataille")
 	box.add_child(_label("Ton armée", 18, Color.WHITE))
-	box.add_child(_choice([["valbrume", "Valbrume : lances et arbalètes"], ["fer_serment", "Fer-Serment : orcs lourds, javelots"]], army, func(v: String) -> void: army = v))
+	box.add_child(_choice([["valbrume", "Valbrume : épées et arbalètes"], ["fer_serment", "Fer-Serment : orcs lourds, javelots"]], army, func(v: String) -> void: army = v))
 	box.add_child(_label("Adversaire", 18, Color.WHITE))
 	box.add_child(_choice([["bandits", "Bandits du Percepteur"], ["rival", "L'autre peuple de la Couronne"]], enemy, func(v: String) -> void: enemy = v))
 	box.add_child(_label("Éclat de ton étendard", 18, Color.WHITE))
@@ -197,6 +208,8 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 	world.add_child(battle_game)
 	battle_game.start([mine, {"army": foe, "count": theirs, "boon": ["fer", "braise", "vigie"].pick_random()}], demo, seed_value)
 	menu.visible = false
+	quality.refresh()
+	quality.watching = true
 	_set_paused(false)
 
 
@@ -207,8 +220,10 @@ func _close_battle() -> void:
 	battle_game.queue_free()
 	battle_game = null
 	player.free_look = false
+	quality.watching = false
 	if arena.get_parent() == null:
 		world.add_child(arena)
+		quality.refresh()
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:
@@ -262,12 +277,15 @@ func _load_settings() -> void:
 		return
 	player.sensitivity_scale = config.get_value("jeu", "sensibilite", 1.0)
 	_set_volume(config.get_value("jeu", "volume", 1.0))
+	quality.choice = config.get_value("jeu", "qualite", -1)
+	quality.level = 2 if quality.choice < 0 else quality.choice
 
 
 func _save_settings() -> void:
 	var config := ConfigFile.new()
 	config.set_value("jeu", "sensibilite", player.sensitivity_scale)
 	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
+	config.set_value("jeu", "qualite", quality.choice)
 	config.save("user://reglages.cfg")
 
 
@@ -431,19 +449,34 @@ func _on_event(e: Dictionary) -> void:
 
 
 func _burst(at: Vector3, color: Color, amount: int) -> void:
+	# Rouge : gouttes de sang sombres et lourdes. Sinon : étincelles vives et brèves.
+	var blood: bool = color.r > 0.5 and color.g < 0.3
 	var p := CPUParticles3D.new()
 	p.one_shot = true
-	p.explosiveness = 1.0
-	p.amount = amount
-	p.lifetime = 0.45
+	p.explosiveness = 0.92
+	p.amount = amount * 2
+	p.lifetime = 0.55 if blood else 0.32
 	p.direction = Vector3.UP
-	p.spread = 80.0
-	p.initial_velocity_min = 2.0
-	p.initial_velocity_max = 5.0
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3.ONE * 0.05
+	p.spread = 75.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 3.4 if blood else 5.5
+	p.scale_amount_min = 0.35
+	p.scale_amount_max = 1.2
+	p.particle_flag_align_y = true
+	var mesh: PrimitiveMesh
+	if blood:
+		mesh = SphereMesh.new()
+		mesh.radius = 0.016
+		mesh.height = 0.05
+		mesh.radial_segments = 6
+		mesh.rings = 3
+		p.material_override = MeshKit.mat(Color("5a0a08"), 0.0, 0.25)
+	else:
+		mesh = BoxMesh.new()
+		mesh.size = Vector3(0.007, 0.07, 0.007)
+		p.material_override = MeshKit.mat(color, 0.0, 0.5, 4.0)
 	p.mesh = mesh
-	p.material_override = MeshKit.mat(color, 0.0, 0.5, 1.2)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(p)
 	p.position = at
 	p.emitting = true

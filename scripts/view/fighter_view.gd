@@ -1,126 +1,102 @@
 class_name FighterView
 extends Node3D
-## Modèle low-poly et animation procédurale d'un combattant. Lit l'état, ne le modifie jamais.
+## Personnage réaliste d'un combattant. Lit l'état des règles, ne le modifie jamais.
 ## Repère local : +Z = devant, +X = gauche du personnage.
+## Jambes : animations capturées (marche, course). Buste et bras : calculés d'après le geste en cours,
+## pour que chaque coup et chaque garde se lisent exactement comme les règles les voient.
+
+const LOOKS: Dictionary = {
+	"knight": {"model": "chevalier", "weapon": "sword", "item": "epee_longue", "shield": ""},
+	"orc": {"model": "centurion", "weapon": "cleaver", "item": "fendoir", "shield": "pavois"},
+}
+## Vitesse au sol (m/s) pour laquelle chaque animation a été filmée.
+const GAIT: Dictionary = {"Walk": 1.03, "Jog_Fwd": 4.4, "Sprint": 5.0}
+const PALM := Vector3(0.0, 0.085, 0.0)
+const TIP: Dictionary = {"sword": 1.1, "cleaver": 0.82, "axe": 0.62, "spear": 0.9}
+
+static var _scenes: Dictionary = {}
+static var _fists: Dictionary = {}       ## animation de repos -> doigts fermés
 
 var fighter: Fighter
 var body: Node3D
-var torso: Node3D
-var head: Node3D
 var weapon: Node3D
 var shield: Node3D
-var legs: Array[Node3D] = []
-var knees: Array[Node3D] = []
-var arms: Array[Node3D] = []   ## [droite, gauche] : haut du bras, avant-bras
-var fore: Array[Node3D] = []
+var _skeleton: Skeleton3D
+var _player: AnimationPlayer
+var _mesh: MeshInstance3D
+var _weapon_kind: String = "sword"
+var _k: float = 1.0                      ## taille par rapport à un humain de 1,80 m
+var _size: float = 1.0
+var _clip: String = ""
 var _grip := Vector3(-0.3, 1.0, 0.3)
 var _blade := Vector3(0, 0.8, 0.5)
 var _shield_pos := Vector3(0.38, 1.0, 0.25)
 var _shield_rot := Vector3(0, 0.5, 0)
-var _walk: float = 0.0
+var _lean := Vector3.ZERO
+var _legs_yaw: float = 0.0
 var _flash: float = 0.0
+var _t: float = 0.0
+var _dead: bool = false
+var _weapon_in_hand := Transform3D.IDENTITY
+var _shield_in_hand := Transform3D.IDENTITY
 var _trail_mesh := ImmediateMesh.new()
 var _trail: Array[Array] = []
 var _trail_node: MeshInstance3D
-var _weapon_kind: String = "sword"
+# Squelette : numéros et poses de repos.
+var _b: Dictionary = {}
+var _rest: Dictionary = {}               ## nom -> Basis de repos dans le repère du modèle
+var _len: Dictionary = {}
 
-const SKIN := Color("d9a67e")
-const ORC_SKIN := Color("6f8f4e")
-const STEEL := Color("b8c2cc")
-const NIGHT := Color("23335c")
-const IRON := Color("4a4d55")
-const LEATHER := Color("6b4a32")
-const GOLD := Color("d6a93f")
+const USED: Array[String] = ["root", "hips", "spine_001", "spine_002", "spine_003", "neck", "head",
+	"shoulder_R", "upper_arm_R", "forearm_R", "hand_R", "shoulder_L", "upper_arm_L", "forearm_L", "hand_L"]
 
 
-const LOOKS: Dictionary = {
-	"knight": {"race": "human", "body": "plate", "helm": "great", "weapon": "sword", "shield": "none", "cape": true},
-	"orc": {"race": "orc", "body": "plate", "helm": "legion", "weapon": "cleaver", "shield": "tower", "cape": false},
-}
+static func _scene(path: String) -> Node3D:
+	if not _scenes.has(path):
+		_scenes[path] = load(path)
+	return (_scenes[path] as PackedScene).instantiate()
 
 
-## Construit le modèle. `tint` : couleur de l'armée. `with_trail` : traînée de lame (combattants principaux).
+## Construit le personnage. `tint` : couleur de l'armée. `with_trail` : traînée de lame (combattants principaux).
 func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true) -> void:
 	fighter = f
 	var look: Dictionary = f.stats.get("look", LOOKS.get(f.id, LOOKS["knight"]))
 	_weapon_kind = look["weapon"]
-	var orc: bool = look["race"] == "orc"
-	var bulk: float = 1.18 if orc else 1.0
 	if tint.a == 0.0:
-		tint = Color("7a2f28") if orc else NIGHT
-	var metal := MeshKit.mat(IRON if orc else STEEL, 0.55, 0.45)
-	var cloth := MeshKit.mat(tint)
-	var skin := MeshKit.mat(ORC_SKIN if orc else SKIN)
-	var leather := MeshKit.mat(LEATHER)
-	var mail := MeshKit.mat(Color("7f868f"), 0.35, 0.7)
-	var armored: bool = look["body"] == "plate"
-	# Matière des jambes et du torse selon l'équipement.
-	var guard: StandardMaterial3D = metal if armored else leather
-	var chest: StandardMaterial3D = metal if armored else (mail if look["body"] == "mail" else MeshKit.mat(Color("8a6a48")))
-	body = Node3D.new()
+		tint = Color("8a2f26") if f.id == "orc" else Color("2c437c")
+	body = _scene("res://assets/characters/%s.glb" % look["model"])
 	add_child(body)
+	Mats.dress(body, tint)
+	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
+	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
+	_mesh = body.find_children("*", "MeshInstance3D", true, false)[0]
+	_mesh.custom_aabb = AABB(Vector3(-1.4, -0.3, -1.4), Vector3(2.8, 2.9, 2.8))
+	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_prepare(_player)
+	for n in USED:
+		_b[n] = _skeleton.find_bone(n)
+		_rest[n] = _skeleton.get_bone_global_rest(_b[n]).basis
+	for side: String in ["R", "L"]:
+		_len["u" + side] = _skeleton.get_bone_rest(_b["forearm_" + side]).origin.length()
+		_len["f" + side] = _skeleton.get_bone_rest(_b["hand_" + side]).origin.length()
+	_k = _skeleton.get_bone_global_rest(_b["head"]).origin.y / 1.698
+	if f is Unit and f.group != "hero":
+		# Une troupe, pas des clones : tailles et rythmes différents.
+		_size = 0.96 + 0.08 * fmod(f.index * 0.618, 1.0)
+		_t = fmod(f.index * 1.37, 5.0)
+	body.scale = Vector3.ONE * _size
+	_play("Sword_Idle", 0.0)
+	_player.advance(_t)
 
-	for side: float in [-1.0, 1.0]:
-		var hip := Node3D.new()
-		hip.position = Vector3(0.16 * side * bulk, 0.92, 0)
-		body.add_child(hip)
-		MeshKit.cyl(hip, 0.12 * bulk, 0.09 * bulk, 0.46, leather, Vector3(0, -0.23, 0))
-		var knee := Node3D.new()
-		knee.position = Vector3(0, -0.46, 0)
-		hip.add_child(knee)
-		MeshKit.ball(knee, 0.095 * bulk, guard, Vector3.ZERO)
-		MeshKit.cyl(knee, 0.11 * bulk, 0.09 * bulk, 0.42, guard, Vector3(0, -0.2, 0))
-		MeshKit.box(knee, Vector3(0.17 * bulk, 0.12, 0.3), guard, Vector3(0, -0.4, 0.06))
-		legs.append(hip)
-		knees.append(knee)
-
-	torso = Node3D.new()
-	torso.position = Vector3(0, 0.95, 0)
-	body.add_child(torso)
-	MeshKit.cyl(torso, 0.34 * bulk, 0.23 * bulk, 0.58, chest, Vector3(0, 0.3, 0))
-	MeshKit.cyl(torso, 0.25 * bulk, 0.29 * bulk, 0.22, cloth, Vector3(0, -0.04, 0))
-	MeshKit.cyl(torso, 0.255 * bulk, 0.255 * bulk, 0.07, leather, Vector3(0, 0.08, 0))
-	# Tabard aux couleurs de l'armée.
-	MeshKit.box(torso, Vector3(0.28, 0.62, 0.03), cloth, Vector3(0, 0.12, 0.30 * bulk), Vector3(-0.06, 0, 0))
-	if armored:
-		for i in 3:
-			MeshKit.box(torso, Vector3(0.04, 0.09, 0.02), MeshKit.mat(GOLD, 0.6, 0.4), Vector3(-0.07 + 0.07 * i, 0.34 + (0.03 if i == 1 else 0.0), 0.32 * bulk))
-	for side: float in [-1.0, 1.0]:
-		MeshKit.ball(torso, (0.17 if armored else 0.13) * bulk, metal if armored else cloth, Vector3(0.37 * side * bulk, 0.52, 0))
-	if look["cape"]:
-		MeshKit.box(torso, Vector3(0.52, 0.78, 0.04), cloth, Vector3(0, 0.15, -0.31), Vector3(0.14, 0, 0))
-	elif not _weapon_kind in ["sword", "cleaver", "axe"]:
-		# Carquois dans le dos, seconde silhouette des tireurs.
-		MeshKit.cyl(torso, 0.09, 0.07, 0.5, leather, Vector3(-0.1, 0.35, -0.33 * bulk), Vector3(0.1, 0, -0.35))
-		for i in 3:
-			MeshKit.box(torso, Vector3(0.03, 0.16, 0.03), cloth, Vector3(0.0 + 0.04 * i, 0.64, -0.33 * bulk), Vector3(0.1, 0, -0.35))
-
-	head = Node3D.new()
-	head.position = Vector3(0, 0.74, 0)
-	torso.add_child(head)
-	_build_head(look, metal, cloth, skin, leather)
-
-	for i in 2:
-		var upper := Node3D.new()
-		var lower := Node3D.new()
-		body.add_child(upper)
-		body.add_child(lower)
-		MeshKit.cyl(upper, 0.085 * bulk, 0.07 * bulk, 1.0, skin if orc else (leather if armored else cloth), Vector3.ZERO)
-		MeshKit.cyl(lower, 0.09 * bulk, 0.065 * bulk, 1.0, guard, Vector3.ZERO)
-		MeshKit.ball(lower, 0.085, leather, Vector3(0, 0.5, 0))
-		arms.append(upper)
-		fore.append(lower)
-
-	weapon = Node3D.new()
+	weapon = _scene("res://assets/weapons/%s.glb" % look["item"])
+	Mats.dress(weapon, tint)
 	body.add_child(weapon)
-	_build_weapon(metal, leather)
-	if look["shield"] != "none":
-		shield = Node3D.new()
+	if look["shield"] != "":
+		shield = _scene("res://assets/weapons/%s.glb" % look["shield"])
+		Mats.dress(shield, tint)
 		body.add_child(shield)
-		_build_shield(look["shield"], metal, cloth, tint)
 	if not with_trail:
 		return
-
 	var trail_mat := StandardMaterial3D.new()
 	trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -129,113 +105,48 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	_trail_node = MeshInstance3D.new()
 	_trail_node.mesh = _trail_mesh
 	_trail_node.material_override = trail_mat
+	_trail_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(_trail_node)
 
 
-func _build_head(look: Dictionary, metal: StandardMaterial3D, cloth: StandardMaterial3D, skin: StandardMaterial3D, leather: StandardMaterial3D) -> void:
-	var helm: String = look["helm"]
-	if look["race"] == "orc":
-		MeshKit.ball(head, 0.2, skin, Vector3(0, 0.02, 0.02))
-		MeshKit.box(head, Vector3(0.26, 0.11, 0.2), skin, Vector3(0, -0.09, 0.07))
-		for side: float in [-1.0, 1.0]:
-			MeshKit.cyl(head, 0.0, 0.028, 0.12, MeshKit.mat(Color("efe6cf")), Vector3(0.08 * side, -0.03, 0.17), Vector3(0.25, 0, 0), 5)
-			MeshKit.cyl(head, 0.0, 0.05, 0.18, skin, Vector3(0.23 * side, 0.03, 0), Vector3(0, 0, -1.2 * side), 5)
-			MeshKit.box(head, Vector3(0.05, 0.025, 0.02), MeshKit.mat(Color("ffd23a"), 0, 0.5, 1.5), Vector3(0.07 * side, 0.04, 0.2))
-	elif helm != "great":
-		MeshKit.ball(head, 0.165, skin, Vector3(0, 0.0, 0.02))
-		for side: float in [-1.0, 1.0]:
-			MeshKit.box(head, Vector3(0.035, 0.03, 0.02), MeshKit.mat(Color("23201e")), Vector3(0.06 * side, 0.02, 0.175))
-	match helm:
-		"great":
-			MeshKit.cyl(head, 0.17, 0.19, 0.34, metal, Vector3(0, 0.02, 0), Vector3.ZERO, 8)
-			MeshKit.cyl(head, 0.06, 0.17, 0.08, metal, Vector3(0, 0.23, 0), Vector3.ZERO, 8)
-			MeshKit.box(head, Vector3(0.25, 0.03, 0.04), MeshKit.mat(Color("101014")), Vector3(0, 0.05, 0.175))
-			MeshKit.box(head, Vector3(0.035, 0.3, 0.03), MeshKit.mat(GOLD, 0.6, 0.4), Vector3(0, 0.0, 0.19))
-			MeshKit.box(head, Vector3(0.05, 0.18, 0.3), cloth, Vector3(0, 0.34, -0.05), Vector3(-0.25, 0, 0))
-		"legion":
-			MeshKit.cyl(head, 0.12, 0.23, 0.17, metal, Vector3(0, 0.15, 0))
-			MeshKit.box(head, Vector3(0.04, 0.12, 0.34), cloth, Vector3(0, 0.25, -0.02))
-		"kettle":
-			# Chapeau de fer à large bord.
-			MeshKit.cyl(head, 0.1, 0.17, 0.14, metal, Vector3(0, 0.16, 0), Vector3.ZERO, 8)
-			MeshKit.cyl(head, 0.17, 0.27, 0.05, metal, Vector3(0, 0.08, 0), Vector3.ZERO, 8)
-		"hood":
-			MeshKit.cyl(head, 0.03, 0.21, 0.3, cloth, Vector3(0, 0.14, -0.03), Vector3(-0.25, 0, 0))
-			MeshKit.cyl(head, 0.17, 0.24, 0.12, cloth, Vector3(0, -0.14, -0.01))
-		"band":
-			MeshKit.cyl(head, 0.2, 0.21, 0.06, leather, Vector3(0, 0.09, 0.01))
-			MeshKit.box(head, Vector3(0.07, 0.2, 0.2), cloth, Vector3(0, 0.2, -0.08), Vector3(-0.4, 0, 0))
-		"horned":
-			MeshKit.cyl(head, 0.09, 0.19, 0.18, metal, Vector3(0, 0.13, 0))
-			for side: float in [-1.0, 1.0]:
-				MeshKit.cyl(head, 0.0, 0.045, 0.28, MeshKit.mat(Color("efe6cf")), Vector3(0.22 * side, 0.24, 0), Vector3(0, 0, -0.6 * side), 5)
-			MeshKit.box(head, Vector3(0.22, 0.14, 0.08), MeshKit.mat(Color("7a3b1e")), Vector3(0, -0.13, 0.13))
+## Une fois par modèle : on retire des animations ce que _pose calcule, et les doigts (poing fermé partout).
+func _prepare(player: AnimationPlayer) -> void:
+	var fist: Animation = player.get_animation("Idle")
+	if not _fists.has(fist):
+		_fists[fist] = {}
+		for i in fist.get_track_count():
+			var bone: String = fist.track_get_path(i).get_concatenated_subnames()
+			if _is_finger(bone) and fist.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+				_fists[fist][bone] = fist.rotation_track_interpolate(i, 0.0)
+	for bone: String in _fists[fist]:
+		_skeleton.set_bone_pose_rotation(_skeleton.find_bone(bone), _fists[fist][bone])
+	if player.get_animation("Sword_Idle").loop_mode == Animation.LOOP_LINEAR:
+		return
+	player.get_animation("Sword_Idle").loop_mode = Animation.LOOP_LINEAR
+	for clip: String in ["Sword_Idle", "Idle", "Walk", "Jog_Fwd", "Sprint", "Death01"]:
+		var a: Animation = player.get_animation(clip)
+		for i in range(a.get_track_count() - 1, -1, -1):
+			var bone: String = a.track_get_path(i).get_concatenated_subnames()
+			if _is_finger(bone) or (clip != "Death01" and bone in USED and bone != "hips"):
+				a.remove_track(i)
 
 
-func _build_weapon(metal: StandardMaterial3D, leather: StandardMaterial3D) -> void:
-	var gold := MeshKit.mat(GOLD, 0.6, 0.4)
-	var iron := MeshKit.mat(Color("9aa0a8"), 0.7, 0.35)
-	var wood := MeshKit.mat(Color("7a5534"))
-	match _weapon_kind:
-		"cleaver":
-			MeshKit.cyl(weapon, 0.03, 0.03, 0.34, leather, Vector3(0, -0.04, 0))
-			MeshKit.box(weapon, Vector3(0.18, 0.04, 0.06), metal, Vector3(0, 0.15, 0))
-			MeshKit.box(weapon, Vector3(0.05, 0.62, 0.15), iron, Vector3(0, 0.47, 0.02))
-			MeshKit.box(weapon, Vector3(0.05, 0.22, 0.25), iron, Vector3(0, 0.76, 0.06))
-		"axe":
-			MeshKit.cyl(weapon, 0.025, 0.03, 0.9, wood, Vector3(0, 0.25, 0))
-			MeshKit.box(weapon, Vector3(0.04, 0.2, 0.22), iron, Vector3(0, 0.6, 0.12))
-			MeshKit.box(weapon, Vector3(0.03, 0.3, 0.06), iron, Vector3(0, 0.6, 0.24))
-		"spear":
-			MeshKit.cyl(weapon, 0.022, 0.022, 1.5, wood, Vector3(0, 0.25, 0))
-			MeshKit.cyl(weapon, 0.0, 0.05, 0.24, iron, Vector3(0, 1.1, 0), Vector3.ZERO, 4)
-		"crossbow":
-			MeshKit.box(weapon, Vector3(0.07, 0.75, 0.08), wood, Vector3(0, 0.2, 0))
-			for side: float in [-1.0, 1.0]:
-				MeshKit.box(weapon, Vector3(0.36, 0.05, 0.05), metal, Vector3(0.17 * side, 0.5, 0), Vector3(0, 0, -0.35 * side))
-				MeshKit.box(weapon, Vector3(0.35, 0.012, 0.012), MeshKit.mat(Color("e8dcc0")), Vector3(0.17 * side, 0.32, 0.03), Vector3(0, 0, 0.3 * side))
-		"bow":
-			# Arc tenu droit : la corde regarde le tireur.
-			for side: float in [-1.0, 1.0]:
-				MeshKit.cyl(weapon, 0.018, 0.028, 0.42, wood, Vector3(0, 0.2 * side, 0.02), Vector3(-0.15 * side, 0, 0), 5)
-				MeshKit.cyl(weapon, 0.01, 0.018, 0.36, wood, Vector3(0, 0.55 * side, -0.08), Vector3(-0.5 * side, 0, 0), 5)
-			MeshKit.box(weapon, Vector3(0.01, 1.4, 0.01), MeshKit.mat(Color("e8dcc0")), Vector3(0, 0, -0.16))
-		_:
-			var blade := MeshKit.mat(Color("dde4ea"), 0.8, 0.25)
-			MeshKit.cyl(weapon, 0.028, 0.028, 0.3, leather, Vector3(0, -0.05, 0))
-			MeshKit.ball(weapon, 0.045, gold, Vector3(0, -0.22, 0))
-			MeshKit.box(weapon, Vector3(0.3, 0.045, 0.06), gold, Vector3(0, 0.12, 0))
-			MeshKit.box(weapon, Vector3(0.025, 0.95, 0.075), blade, Vector3(0, 0.62, 0))
-			MeshKit.cyl(weapon, 0.0, 0.052, 0.14, blade, Vector3(0, 1.165, 0), Vector3(0, PI / 4.0, 0), 4)
+func _is_finger(bone: String) -> bool:
+	return bone.begins_with("f_") or bone.begins_with("thumb")
 
 
-func _build_shield(kind: String, metal: StandardMaterial3D, cloth: StandardMaterial3D, tint: Color) -> void:
-	var gold := MeshKit.mat(GOLD, 0.6, 0.4)
-	match kind:
-		"round":
-			MeshKit.cyl(shield, 0.36, 0.36, 0.05, MeshKit.mat(Color("7a5534")), Vector3.ZERO, Vector3(PI / 2.0, 0, 0), 9)
-			MeshKit.box(shield, Vector3(0.16, 0.66, 0.02), cloth, Vector3(0, 0, 0.03))
-			MeshKit.ball(shield, 0.09, metal, Vector3(0, 0, 0.04))
-		"kite":
-			MeshKit.box(shield, Vector3(0.5, 0.5, 0.05), cloth, Vector3(0, 0.16, 0))
-			for n in 3:
-				MeshKit.box(shield, Vector3(0.42 - 0.13 * n, 0.15, 0.05), cloth, Vector3(0, -0.16 - 0.14 * n, 0))
-			MeshKit.box(shield, Vector3(0.54, 0.05, 0.08), metal, Vector3(0, 0.42, 0))
-			MeshKit.box(shield, Vector3(0.05, 0.8, 0.03), gold, Vector3(0, 0.02, 0.03))
-			MeshKit.box(shield, Vector3(0.46, 0.05, 0.03), gold, Vector3(0, 0.2, 0.03))
-		_:
-			var face: StandardMaterial3D = cloth if tint == MeshKit.CLOTH else MeshKit.mat(NIGHT, 0.2, 0.7)
-			MeshKit.box(shield, Vector3(0.62, 0.86, 0.06), face, Vector3.ZERO)
-			for y: float in [-0.43, 0.43]:
-				MeshKit.box(shield, Vector3(0.66, 0.06, 0.09), metal, Vector3(0, y, 0))
-			for x: float in [-0.31, 0.31]:
-				MeshKit.box(shield, Vector3(0.05, 0.86, 0.09), metal, Vector3(x, 0, 0))
-			MeshKit.ball(shield, 0.1, gold, Vector3(0, 0, 0.04))
-			MeshKit.box(shield, Vector3(0.035, 0.6, 0.02), MeshKit.mat(Color("0d1326")), Vector3(0.05, 0.05, 0.035), Vector3(0, 0, 0.18))
+func set_shadow(on: bool) -> void:
+	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func flash() -> void:
-	_flash = 0.16
+	_flash = 0.22
+
+
+func _play(clip: String, blend: float = 0.18) -> void:
+	if clip != _clip:
+		_clip = clip
+		_player.play(clip, blend)
 
 
 ## Pose de l'arme [prise, direction de lame] : armée (a), milieu du geste (m), fin (b).
@@ -243,25 +154,25 @@ func flash() -> void:
 func _swing(d: int) -> Array:
 	match d:
 		Fighter.Dir.UP:
-			return [[Vector3(-0.12, 1.82, 0.0), Vector3(0, 0.45, -0.9)], [Vector3(-0.1, 1.65, 0.55), Vector3(0, 0.75, 0.65)], [Vector3(-0.08, 0.95, 0.6), Vector3(0, -0.45, 0.9)]]
+			return [[Vector3(-0.10, 1.84, 0.06), Vector3(-0.1, 0.45, -0.9)], [Vector3(-0.08, 1.66, 0.48), Vector3(0, 0.75, 0.65)], [Vector3(-0.04, 1.02, 0.50), Vector3(0, -0.45, 0.9)]]
 		Fighter.Dir.RIGHT:
-			return [[Vector3(-0.62, 1.42, -0.08), Vector3(-0.75, 0.35, -0.55)], [Vector3(-0.22, 1.28, 0.62), Vector3(-0.2, 0.05, 1.0)], [Vector3(0.42, 1.12, 0.32), Vector3(0.95, -0.1, -0.1)]]
+			return [[Vector3(-0.46, 1.50, 0.02), Vector3(-0.60, 0.55, -0.60)], [Vector3(-0.20, 1.30, 0.55), Vector3(-0.2, 0.05, 1.0)], [Vector3(0.32, 1.12, 0.36), Vector3(0.95, -0.1, 0.05)]]
 		Fighter.Dir.LEFT:
-			return [[Vector3(0.38, 1.45, 0.12), Vector3(0.75, 0.4, -0.55)], [Vector3(-0.02, 1.28, 0.65), Vector3(0.2, 0.05, 1.0)], [Vector3(-0.58, 1.1, 0.25), Vector3(-0.95, -0.1, -0.1)]]
+			return [[Vector3(0.26, 1.50, 0.22), Vector3(0.70, 0.5, -0.55)], [Vector3(0.0, 1.30, 0.58), Vector3(0.2, 0.05, 1.0)], [Vector3(-0.50, 1.10, 0.28), Vector3(-0.95, -0.1, 0.05)]]
 		_:
-			return [[Vector3(-0.38, 1.08, -0.25), Vector3(0.08, 0.05, 1.0)], [Vector3(-0.22, 1.15, 0.35), Vector3(0.03, 0.03, 1.0)], [Vector3(-0.1, 1.2, 0.88), Vector3(0, 0.02, 1.0)]]
+			return [[Vector3(-0.34, 1.12, -0.06), Vector3(0.10, 0.10, 1.0)], [Vector3(-0.22, 1.20, 0.35), Vector3(0.03, 0.05, 1.0)], [Vector3(-0.10, 1.28, 0.80), Vector3(0, 0.02, 1.0)]]
 
 
 func _guard(d: int) -> Array:
 	match d:
 		Fighter.Dir.UP:
-			return [Vector3(-0.42, 1.78, 0.35), Vector3(1.0, 0.1, 0.05)]
+			return [Vector3(-0.32, 1.76, 0.34), Vector3(1.0, 0.12, 0.10)]
 		Fighter.Dir.LEFT:
-			return [Vector3(0.34, 1.02, 0.46), Vector3(0.1, 1.0, 0.05)]
+			return [Vector3(0.26, 1.10, 0.42), Vector3(0.15, 1.0, 0.10)]
 		Fighter.Dir.RIGHT:
-			return [Vector3(-0.46, 1.02, 0.46), Vector3(-0.1, 1.0, 0.05)]
+			return [Vector3(-0.42, 1.10, 0.42), Vector3(-0.15, 1.0, 0.10)]
 		_:
-			return [Vector3(-0.32, 1.25, 0.46), Vector3(0.85, -0.5, 0.15)]
+			return [Vector3(-0.28, 1.30, 0.42), Vector3(0.85, -0.5, 0.2)]
 
 
 ## Tenue des armes de tir : visée, lancer, et port au repos.
@@ -269,27 +180,32 @@ func _ranged_pose(u: Unit, grip: Vector3, blade: Vector3) -> Array:
 	var aiming: bool = u.shooting and u.state == Fighter.State.WINDUP
 	if _weapon_kind == "spear":
 		if aiming:
-			return [Vector3(-0.42, 1.72, -0.15), Vector3(0.0, 0.12, 1.0)]
+			return [Vector3(-0.38, 1.74, -0.12), Vector3(0.0, 0.12, 1.0)]
 		if u.shooting and u.state == Fighter.State.RELEASE:
-			return [Vector3(-0.2, 1.5, 0.75), Vector3(0.0, -0.2, 1.0)]
+			return [Vector3(-0.2, 1.55, 0.55), Vector3(0.0, -0.2, 1.0)]
 		return [grip, blade]
 	if u.state == Fighter.State.WINDUP or u.state == Fighter.State.RELEASE:
 		if not u.shooting:
 			return [grip, blade]
-		return [Vector3(-0.06, 1.42, 0.3), Vector3(0, 0.02, 1)] if _weapon_kind == "crossbow" else [Vector3(0.12, 1.42, 0.62), Vector3(0.12, 1, 0)]
-	return [Vector3(-0.12, 1.08, 0.34), Vector3(0.5, 0.35, 0.6)] if _weapon_kind == "crossbow" else [Vector3(0.3, 1.0, 0.3), Vector3(0.1, 1.0, 0.25)]
+		return [Vector3(-0.12, 1.50, 0.26), Vector3(0.02, 0.02, 1)] if _weapon_kind == "crossbow" else [Vector3(0.14, 1.50, 0.58), Vector3(-0.15, 1, 0)]
+	return [Vector3(-0.20, 1.10, 0.28), Vector3(0.45, 0.45, 0.6)] if _weapon_kind == "crossbow" else [Vector3(0.30, 1.05, 0.30), Vector3(-0.25, 1.0, 0.25)]
 
 
 func update_view(dt: float) -> void:
 	var f: Fighter = fighter
+	_t += dt
 	position = Vector3(f.pos.x, 0, f.pos.y)
 	rotation.y = f.yaw
-	var grip := Vector3(-0.34, 1.02, 0.28)
+	_flash = maxf(0.0, _flash - dt)
+	if f.state == Fighter.State.DEAD:
+		_fall(dt)
+		return
+	_dead = false
+	var grip := Vector3(-0.30, 1.08, 0.30)
 	var blade := Vector3(0.18, 0.85, 0.5)
-	var shield_pos := Vector3(0.4, 1.08, 0.22)
-	var shield_rot := Vector3(0, 0.6, 0)
-	var lean := Vector3.ZERO
-	var twist: float = 0.0
+	var shield_pos := Vector3(0.30, 1.16, 0.34)
+	var shield_rot := Vector3(0, 0.45, 0)
+	var lean := Vector3(0.05, -0.18, 0)      ## x : penché en avant, y : buste tourné
 	var sharp: float = 14.0
 	var swinging: bool = false
 
@@ -298,8 +214,7 @@ func update_view(dt: float) -> void:
 			var pose: Array = _swing(f.dir)
 			grip = pose[0][0]
 			blade = pose[0][1]
-			twist = [0.0, -0.45, -0.25, 0.4][f.dir]
-			lean.x = -0.1 if f.dir == Fighter.Dir.UP else 0.0
+			lean = [Vector3(-0.14, -0.15, 0), Vector3(0, -0.75, 0.06), Vector3(0.05, -0.65, 0), Vector3(0.0, 0.55, -0.06)][f.dir]
 			sharp = 11.0
 			# La charge se voit : léger tremblement.
 			if f.state_time > float(f.stats["windup"]) + 0.15:
@@ -311,8 +226,9 @@ func update_view(dt: float) -> void:
 			var k: float = (t * 2.0) if t < 0.5 else (t - 0.5) * 2.0
 			grip = (pose[from][0] as Vector3).lerp(pose[from + 1][0], k)
 			blade = (pose[from][1] as Vector3).normalized().slerp((pose[from + 1][1] as Vector3).normalized(), k)
-			twist = lerpf([0.0, -0.45, -0.25, 0.4][f.dir], [0.0, 0.5, 0.2, -0.45][f.dir], t)
-			lean.x = 0.22 * t
+			# Le buste entraîne le bras : il part le premier.
+			var lead: float = minf(1.0, t * 1.35)
+			lean = Vector3(0.10 + 0.26 * lead, lerpf([-0.15, -0.75, -0.65, 0.55][f.dir], [0.12, 0.60, 0.55, -0.65][f.dir], lead), 0)
 			sharp = 60.0
 			swinging = true
 		Fighter.State.RECOVERY:
@@ -320,130 +236,236 @@ func update_view(dt: float) -> void:
 				var pose: Array = _swing(f.dir)
 				grip = pose[2][0]
 				blade = pose[2][1]
-				lean.x = 0.12
+				lean = Vector3(0.24, [0.12, 0.60, 0.55, -0.65][f.dir] * 0.8, 0)
 			sharp = 9.0
 		Fighter.State.BLOCK:
 			var pose: Array = _guard(f.dir)
 			grip = pose[0]
 			blade = pose[1]
+			lean = Vector3(0.10, [0.0, -0.20, -0.1, 0.20][f.dir], 0)
 			sharp = 22.0
 			if shield != null:
 				# Bouclier : il se place du côté paré, l'arme reste en retrait.
-				grip = Vector3(-0.44, 1.05, 0.15)
+				grip = Vector3(-0.42, 1.12, 0.12)
 				blade = Vector3(0, 0.8, 0.6)
 				match f.dir:
 					Fighter.Dir.UP:
-						shield_pos = Vector3(0.05, 1.86, 0.4)
-						shield_rot = Vector3(-1.05, 0, 0)
+						shield_pos = Vector3(0.08, 1.72, 0.40)
+						shield_rot = Vector3(-0.95, 0, 0)
 					Fighter.Dir.LEFT:
-						shield_pos = Vector3(0.46, 1.25, 0.3)
+						shield_pos = Vector3(0.38, 1.30, 0.34)
 						shield_rot = Vector3(0, 0.75, 0)
 					Fighter.Dir.RIGHT:
-						shield_pos = Vector3(-0.08, 1.25, 0.55)
-						shield_rot = Vector3(0, -0.55, 0)
-						grip = Vector3(-0.55, 0.95, -0.05)
+						shield_pos = Vector3(0.0, 1.30, 0.50)
+						shield_rot = Vector3(0, -0.45, 0)
+						grip = Vector3(-0.50, 1.0, -0.05)
+						lean.y = -0.45
 					_:
-						shield_pos = Vector3(0.1, 0.95, 0.52)
-						shield_rot = Vector3(0.15, 0, 0)
+						shield_pos = Vector3(0.10, 1.08, 0.50)
+						shield_rot = Vector3(0.10, 0, 0)
 		Fighter.State.STAGGER:
 			var k: float = 1.0 - f.progress()
-			lean.x = -0.35 * k
-			grip = Vector3(-0.55, 0.9, 0.05)
-			blade = Vector3(-0.6, -0.2, 0.5)
-			shield_pos = Vector3(0.55, 0.9, 0.0)
+			lean = Vector3(-0.42 * k, 0.25 * k, 0.1 * k)
+			grip = Vector3(-0.50, 1.0, 0.10)
+			blade = Vector3(-0.6, -0.1, 0.5)
+			shield_pos = Vector3(0.48, 1.0, 0.1)
 		Fighter.State.DODGE:
-			lean.x = 0.35
-		Fighter.State.DEAD:
-			grip = Vector3(-0.6, 0.9, 0.1)
-			blade = Vector3(-0.8, -0.2, 0.3)
+			lean.x = 0.45
 
 	if f is Unit and not f.ranged_stats.is_empty():
 		var pose: Array = _ranged_pose(f, grip, blade)
 		grip = pose[0]
 		blade = pose[1]
-		swinging = swinging and not f.shooting
+		if f.shooting and f.state in [Fighter.State.WINDUP, Fighter.State.RELEASE]:
+			swinging = false
+			lean = Vector3(0.0, -0.75, 0) if _weapon_kind == "bow" else Vector3(0.02, -0.35, 0)
+			if _weapon_kind == "spear":
+				lean = Vector3(-0.12, -0.6, 0) if f.state == Fighter.State.WINDUP else Vector3(0.3, 0.3, 0)
 
 	var blend: float = 1.0 - exp(-sharp * dt)
 	_grip = _grip.lerp(grip, blend)
-	_blade = _blade.normalized().slerp(blade.normalized(), blend)
+	_blade = _blade.normalized().slerp(blade.normalized(), blend) if _blade.normalized().dot(blade.normalized()) > -0.995 else blade
 	_shield_pos = _shield_pos.lerp(shield_pos, blend)
 	_shield_rot = _shield_rot.lerp(shield_rot, blend)
 
+	_legs(f, dt)
 	var speed: float = f.velocity.length()
-	_walk += dt * speed * 2.6
-	var local_vel: Vector2 = f.velocity.rotated(f.yaw)
-	var swing: float = sin(_walk) * minf(speed / 3.0, 1.0) * 0.6
-	var back: float = -1.0 if local_vel.y < -0.3 else 1.0
-	legs[0].rotation.x = swing * back - 0.06
-	legs[1].rotation.x = -swing * back + 0.06
-	# Genoux : pliés pendant la foulée, fléchis en garde et à l'esquive.
-	var stride: float = minf(speed / 3.0, 1.0)
-	var crouch: float = 0.16
-	if f.state == Fighter.State.DODGE:
-		crouch = 0.9
-	elif f.state == Fighter.State.BLOCK:
-		crouch = 0.34
-	knees[0].rotation.x = lerpf(knees[0].rotation.x, crouch + maxf(0.0, cos(_walk) * back) * 0.9 * stride, blend)
-	knees[1].rotation.x = lerpf(knees[1].rotation.x, crouch + maxf(0.0, -cos(_walk) * back) * 0.9 * stride, blend)
-	for i in 2:
-		legs[i].rotation.x -= crouch * 0.5
-	body.position.y = absf(cos(_walk)) * 0.04 * stride - crouch * crouch * 0.22
-	torso.rotation = torso.rotation.lerp(Vector3(lean.x, twist, 0), blend if not swinging else 1.0)
-
-	if f.state == Fighter.State.DEAD:
-		var t: float = minf(f.state_time / 0.7, 1.0)
-		body.rotation.x = -PI / 2.0 * t * t
-		body.position.y = 0.25 * t
-
-	var turn := Basis(Vector3.UP, torso.rotation.y)
-	var grip_now: Vector3 = _grip
-	weapon.position = grip_now
-	var up: Vector3 = _blade.normalized()
-	var side: Vector3 = up.cross(Vector3.BACK if absf(up.z) < 0.95 else Vector3.UP).normalized()
-	weapon.basis = Basis(side, up, side.cross(up))
-	var left_hand: Vector3 = grip_now - up * 0.16
-	if shield != null:
-		shield.position = _shield_pos
-		shield.rotation = _shield_rot
-		left_hand = _shield_pos - Basis.from_euler(_shield_rot).z * 0.08
-	var shoulder_y: float = 1.46
-	_arm(0, turn * Vector3(-0.38, shoulder_y - 0.95, 0) + Vector3(0, 0.95, 0), grip_now, Vector3(-1, -0.6, -0.2))
-	_arm(1, turn * Vector3(0.38, shoulder_y - 0.95, 0) + Vector3(0, 0.95, 0), left_hand, Vector3(1, -0.6, -0.2))
-
-	_flash = maxf(0.0, _flash - dt)
-	body.scale = Vector3.ONE * (1.0 + _flash * 0.35)
+	lean.x += minf(speed, 6.0) * 0.035 - _flash * 1.6
+	_lean = _lean.lerp(lean, blend if not swinging else 1.0)
+	_player.advance(dt)
+	_pose()
 	if _trail_node != null:
 		_update_trail(swinging)
 
 
-## Cinématique inverse simple à deux os : épaule, coude, main.
-func _arm(i: int, shoulder: Vector3, hand: Vector3, bend: Vector3) -> void:
-	var delta: Vector3 = hand - shoulder
-	var length: float = clampf(delta.length(), 0.05, 0.83)
+## Choisit l'allure, et tourne le bassin dans le sens de la marche (pas chassés, recul).
+func _legs(f: Fighter, dt: float) -> void:
+	var speed: float = f.velocity.length() / _k
+	var yaw: float = 0.0
+	var rate: float = 1.0
+	if speed < 0.35:
+		_play("Idle" if f is Unit and not f.ranged_stats.is_empty() else "Sword_Idle", 0.25)
+	else:
+		var local: Vector2 = f.velocity.rotated(f.yaw)
+		yaw = atan2(local.x, local.y)
+		var back: bool = absf(yaw) > 1.85
+		if back:
+			yaw = wrapf(yaw + PI, -PI, PI)
+		yaw = clampf(yaw, -1.2, 1.2)
+		var gait: String = "Walk" if speed < 1.6 else ("Jog_Fwd" if speed < 4.3 else "Sprint")
+		_play(gait)
+		rate = clampf(speed / float(GAIT[gait]), 0.5, 1.8) * (-1.0 if back else 1.0)
+	_player.speed_scale = rate
+	_legs_yaw = lerp_angle(_legs_yaw, yaw, 1.0 - exp(-10.0 * dt))
+
+
+## Calcule buste, tête et bras par-dessus l'animation des jambes.
+func _pose() -> void:
+	var s: Skeleton3D = _skeleton
+	s.set_bone_pose_rotation(_b["root"], (Basis(Vector3.UP, _legs_yaw) * (_rest["root"] as Basis)).get_rotation_quaternion())
+	var at: Transform3D = s.get_bone_pose(_b["root"]) * s.get_bone_pose(_b["hips"])
+	var breath: float = sin(_t * 1.9) * 0.012
+	var turn := Basis.from_euler(Vector3(_lean.x + breath, _lean.y, _lean.z))
+	var full := turn.get_rotation_quaternion()
+	at = _bone("spine_001", at, Basis(Quaternion.IDENTITY.slerp(full, 0.3)))
+	at = _bone("spine_002", at, Basis(Quaternion.IDENTITY.slerp(full, 0.65)))
+	var chest: Transform3D = _bone("spine_003", at, turn)
+	# La tête reste sur l'adversaire pendant que le buste tourne.
+	var neck: Transform3D = _bone("neck", chest, Basis(Quaternion.IDENTITY.slerp(full, 0.45)))
+	_bone("head", neck, Basis.from_euler(Vector3(_lean.x * 0.25, _lean.y * 0.12, 0)))
+
+	var up: Vector3 = _blade.normalized()
+	var left_handed: bool = _weapon_kind == "bow"
+	var main_side: String = "L" if left_handed else "R"
+	var off_side: String = "R" if left_handed else "L"
+	var held: Vector3 = _arm(main_side, chest, turn, _grip * _k, up)
+	weapon.position = held
+	var side: Vector3 = up.cross(Vector3.BACK if absf(up.z) < 0.95 else Vector3.UP).normalized()
+	weapon.basis = Basis(side, up, side.cross(up))
+	if shield != null:
+		var frame := Basis.from_euler(_shield_rot)
+		var hand: Vector3 = _arm("L", chest, turn, _shield_pos * _k - frame.z * 0.05, -frame.x, frame.z)
+		shield.position = hand + frame.z * 0.05
+		shield.basis = frame
+	elif left_handed:
+		_arm("R", chest, turn, _string_hand(held, weapon.basis), Vector3(0.3, 1, 0))
+	elif _weapon_kind == "crossbow":
+		_arm("L", chest, turn, held + up * 0.26 - weapon.basis.z * 0.03, weapon.basis.x, up)
+	elif _weapon_kind == "spear":
+		_arm(off_side, chest, turn, turn * Vector3(0.30, 1.02, 0.34) * _k, Vector3(0, 0.3, 1))
+	else:
+		_arm(off_side, chest, turn, held - up * 0.15, up)
+
+
+## Main de corde de l'archer : elle tire de l'arc jusqu'à la joue.
+func _string_hand(bow: Vector3, frame: Basis) -> Vector3:
+	var f: Fighter = fighter
+	var rest: Vector3 = bow - frame.z * 0.24
+	if f is Unit and f.shooting and f.state == Fighter.State.WINDUP:
+		var pull: float = smoothstep(0.1, 0.85, f.state_time / float(f.stats["windup"]))
+		return rest.lerp(Vector3(-0.12, 1.53, 0.08) * _k, pull)
+	if f is Unit and f.shooting and f.state == Fighter.State.RELEASE:
+		return Vector3(-0.2, 1.53, 0.0) * _k
+	return Vector3(-0.26, 1.0, 0.22) * _k
+
+
+## Oriente un os : `turn` est sa rotation voulue par rapport au repos, dans le repère du modèle.
+func _bone(bone: String, parent: Transform3D, turn: Basis) -> Transform3D:
+	var i: int = _b[bone]
+	var wanted: Basis = turn * (_rest[bone] as Basis)
+	_skeleton.set_bone_pose_rotation(i, (parent.basis.inverse() * wanted).get_rotation_quaternion())
+	return Transform3D(wanted, parent * _skeleton.get_bone_pose_position(i))
+
+
+func _aim(bone: String, parent: Transform3D, y: Vector3, z: Vector3) -> Transform3D:
+	z = (z - y * z.dot(y)).normalized()
+	var wanted := Basis(y.cross(z), y, z)
+	var i: int = _b[bone]
+	_skeleton.set_bone_pose_rotation(i, (parent.basis.inverse() * wanted).get_rotation_quaternion())
+	return Transform3D(wanted, parent * _skeleton.get_bone_pose_position(i))
+
+
+## Épaule, coude, poignet : la paume va en `goal`, le pouce suit `thumb`. Rend la position réelle de la paume.
+func _arm(side: String, chest: Transform3D, turn: Basis, goal: Vector3, thumb: Vector3, fingers := Vector3.ZERO) -> Vector3:
+	var out: float = -1.0 if side == "R" else 1.0
+	# L'omoplate accompagne les bras levés ou tendus.
+	var raise: float = clampf((goal.y / _k - 1.35) * 0.9, 0.0, 0.42)
+	var reach: float = clampf(goal.z / _k * 0.45, -0.1, 0.3)
+	var girdle: Transform3D = _bone("shoulder_" + side, chest, turn * Basis.from_euler(Vector3(0, -out * reach, out * raise)))
+	var shoulder: Vector3 = girdle * _skeleton.get_bone_pose_position(_b["upper_arm_" + side])
+	var line: Vector3 = (goal - shoulder).normalized()
+	# La main : pouce le long de la poignée, doigts au plus près de l'avant-bras.
+	var flat: Vector3 = (line - thumb * line.dot(thumb))
+	var y: Vector3 = fingers if fingers != Vector3.ZERO else (line.lerp(flat.normalized(), 0.55).normalized() if flat.length() > 0.05 else line)
+	var z: Vector3 = (thumb - y * thumb.dot(y)).normalized()
+	var hand := Basis(y.cross(z), y, z)
+	var palm: Vector3 = hand * (PALM * _k) + y.cross(z) * (0.028 * out * _k)
+	var wrist: Vector3 = goal - palm
+	var a: float = _len["u" + side]
+	var b: float = _len["f" + side]
+	var delta: Vector3 = wrist - shoulder
+	var d: float = clampf(delta.length(), absf(a - b) + 0.12, (a + b) * 0.995)
 	var axis: Vector3 = delta.normalized()
-	var half: float = length * 0.5
-	var out: float = sqrt(maxf(0.0, 0.42 * 0.42 - half * half))
-	var side: Vector3 = (bend - axis * bend.dot(axis)).normalized()
-	var elbow: Vector3 = shoulder + axis * half + side * out
-	_segment(arms[i], shoulder, elbow)
-	_segment(fore[i], elbow, shoulder + axis * length)
+	wrist = shoulder + axis * d
+	var bend: Vector3 = turn * Vector3(out * 0.75, -1.0, -0.35)
+	var pole: Vector3 = (bend - axis * bend.dot(axis)).normalized()
+	var along: float = (a * a - b * b + d * d) / (2.0 * d)
+	var elbow: Vector3 = shoulder + axis * along + pole * sqrt(maxf(0.0, a * a - along * along))
+	var upper: Transform3D = _aim("upper_arm_" + side, girdle, (elbow - shoulder).normalized(), -pole)
+	var fore: Transform3D = _aim("forearm_" + side, upper, (wrist - elbow).normalized(), (-pole).lerp(z, 0.5))
+	_aim("hand_" + side, fore, y, z)
+	return wrist + palm
 
 
-func _segment(node: Node3D, a: Vector3, b: Vector3) -> void:
-	var y: Vector3 = b - a
-	var length: float = maxf(y.length(), 0.01)
-	y /= length
-	var x: Vector3 = y.cross(Vector3.BACK if absf(y.z) < 0.95 else Vector3.RIGHT).normalized()
-	node.position = (a + b) * 0.5
-	node.basis = Basis(x, y * length, x.cross(y))
+## Mort : chute capturée, l'arme et le bouclier restent dans les mains.
+func _fall(dt: float) -> void:
+	if not _dead:
+		_dead = true
+		_play("Death01", 0.15)
+		_player.speed_scale = 1.35
+		_weapon_in_hand = _hand("L" if _weapon_kind == "bow" else "R").affine_inverse() * weapon.transform
+		if shield != null:
+			_shield_in_hand = _hand("L").affine_inverse() * shield.transform
+		_trail.clear()
+		_trail_mesh.clear_surfaces()
+	_player.advance(dt)
+	_legs_yaw = lerp_angle(_legs_yaw, 0.0, minf(1.0, dt * 4.0))
+	_skeleton.set_bone_pose_rotation(_b["root"], (Basis(Vector3.UP, _legs_yaw) * (_rest["root"] as Basis)).get_rotation_quaternion())
+	weapon.transform = _above(_hand("L" if _weapon_kind == "bow" else "R") * _weapon_in_hand)
+	if shield != null:
+		shield.transform = _above(_hand("L") * _shield_in_hand)
+		# Le bouclier se couche à plat une fois l'homme au sol.
+		var down: float = smoothstep(0.6, 1.5, fighter.state_time)
+		if down > 0.0:
+			var face: Vector3 = shield.basis.z.normalized()
+			var wanted := (Vector3.UP if face.y >= 0.0 else Vector3.DOWN)
+			var axis: Vector3 = face.cross(wanted)
+			if axis.length() > 0.01:
+				shield.basis = Basis(axis.normalized(), face.angle_to(wanted) * down) * shield.basis
+			shield.position.y = lerpf(shield.position.y, 0.10, down)
+
+
+func _hand(side: String) -> Transform3D:
+	return _skeleton.get_bone_global_pose(_b["hand_" + side])
+
+
+func _above(t: Transform3D) -> Transform3D:
+	t.origin.y = maxf(t.origin.y, 0.05)
+	# Une lame ne s'enfonce pas dans le sol : elle se couche.
+	var up: Vector3 = t.basis.y.normalized()
+	if t.origin.y + up.y * 0.9 < 0.03:
+		var wanted := Vector3(up.x, (0.03 - t.origin.y) / 0.9, up.z).normalized()
+		if up.cross(wanted).length() > 0.001:
+			t.basis = Basis(Quaternion(up, wanted)) * t.basis
+	return t
 
 
 func _update_trail(active: bool) -> void:
-	var tip_length: float = 1.15 if _weapon_kind == "sword" else 0.8
 	if active:
 		var up: Vector3 = _blade.normalized()
-		_trail.append([_grip + up * 0.35, _grip + up * tip_length])
-		if _trail.size() > 9:
+		var tip: float = TIP.get(_weapon_kind, 0.8)
+		_trail.append([weapon.position + up * tip * 0.55, weapon.position + up * tip])
+		if _trail.size() > 8:
 			_trail.pop_front()
 	elif not _trail.is_empty():
 		_trail.pop_front()
@@ -452,8 +474,8 @@ func _update_trail(active: bool) -> void:
 		return
 	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in _trail.size():
-		var alpha: float = 0.55 * float(i) / float(_trail.size())
-		for p: Vector3 in _trail[i]:
-			_trail_mesh.surface_set_color(Color(1, 0.97, 0.85, alpha))
-			_trail_mesh.surface_add_vertex(p)
+		var alpha: float = 0.22 * float(i) / float(_trail.size())
+		for j in 2:
+			_trail_mesh.surface_set_color(Color(1, 0.98, 0.92, alpha * (0.15 if j == 0 else 1.0)))
+			_trail_mesh.surface_add_vertex(_trail[i][j])
 	_trail_mesh.surface_end()

@@ -6,7 +6,7 @@ Tout est sous licence CC0 (domaine public) : utilisation libre, sans obligation 
 |---|---|---|
 | MakeHuman (corps de base et morphologies) | communauté MakeHuman | corps des humains et des orcs |
 | Universal Animation Library | Quaternius | squelette, marche, course, chutes |
-| Lin, toile, bois, herbe, terre, ciel « evening_meadow » | Poly Haven | textures et éclairage |
+| Lin, toile, bois, herbe, terre, ciel « table_mountain_2_puresky » | Poly Haven | textures et éclairage |
 | Acier, fer, laiton, cuir | ambientCG | armures et harnachement |
 
 Textures et modèles Poly Haven et ambientCG récupérés via le miroir github.com/zuujis-cc0.
