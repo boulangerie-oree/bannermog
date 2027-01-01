@@ -710,24 +710,30 @@ def knight():
     m.write("chevalier")
 
 
-def man_at_arms(name="homme_armes", hat=True):
+def man_at_arms(name="homme_armes", hat=True, style=0):
     m = Maker("human"); b = m.b
     hauberk(m, sleeve_to=.98)
     waist = surcoat(m, low=b.p("shin.L")[1] + .12, trim=None, second="cloth2", emblem="couronne", grow=.026, flare=.08)
     m.skirt(waist - .05, b.p("shin.L")[1] + .06, .013, "mail", depth=.008, flare=.06, folds=5)
     m.belt(waist - .012, .033)
-    face(m, beard=.5 if hat else .85); hood(m, "mail", point=False)
+    face(m, beard=.5 if hat else .85)
+    if style == 2:
+        # Vétéran tête nue : camail rabattu, cape courte.
+        coif(m, "mail", low=-.085, grow=.022, high=-.045)
+        hair(m, "hair", low=-.075); shawl(m, "cloth2")
+    else:
+        hood(m, "mail", point=False)
     if hat:
         kettle_hat(m)
     for s in "LR":
         m.add(m.sleeve(s, -.05, .9, .012, "mail", src=("forearm", "hand"), n=12, soft=(2, 1)).solid(.004), W=m.arm[s])
         m.boots(s, tall=.35)
     hands(m, "leather", .003)
-    trousers(m, "padding")
+    trousers(m, "cloth2" if style == 0 else "leather_dark")
     m.write(name)
 
 
-def crossbowman(name="arbaletrier", hat=True):
+def crossbowman(name="arbaletrier", hat=True, style=0):
     m = Maker("human"); b = m.b
     waist = b.p("spine.001")[1] - .01
     polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
@@ -738,7 +744,11 @@ def crossbowman(name="arbaletrier", hat=True):
     m.skirt(waist, b.p("shin.L")[1] + .16, .026, "padding", depth=.007, folds=12, flare=.05)
     sleeves(m, "padding", fore="padding", grow=.016)
     m.belt(waist - .012, .032)
-    face(m, beard=.75 if hat else .3); hood(m, "cloth", point=not hat)
+    face(m, beard=.75 if hat else .3)
+    if style == 2:
+        hair(m, "hair", low=-.07); coif(m, "cloth", low=-.10, grow=.030, high=-.03)
+    else:
+        hood(m, "cloth", point=not hat)
     if hat:
         kettle_hat(m, "iron")
     hands(m, "skin"); trousers(m, "cloth"); quiver(m)
@@ -748,17 +758,17 @@ def crossbowman(name="arbaletrier", hat=True):
     m.write(name)
 
 
-def bandit(name, captain=False, archer=False, bare=False):
+def bandit(name, captain=False, archer=False, bare=False, style=0):
     m = Maker("human"); b = m.b
     waist = b.p("spine.001")[1] - .01
     if captain:
         hauberk(m)
-    surcoat(m, "leather" if not archer else "padding", low=b.p("shin.L")[1] + .10, trim=None, grow=.026, shoulders=-.005, flare=.08)
+    surcoat(m, ("cloth" if style == 2 else "leather") if not archer else "padding", low=b.p("shin.L")[1] + .10, trim=None, grow=.026, shoulders=-.005, flare=.08)
     sleeves(m, "mail" if captain else "padding", fore="padding", grow=.015)
     m.belt(waist - .012, .034, "leather_dark")
     face(m, beard=.38)
     bracers(m, "leather_dark", "iron", .25, .92, .016)
-    trousers(m, "padding" if not archer else "leather_dark"); hands(m, "leather_dark", .003)
+    trousers(m, ("cloth2" if style == 0 else "leather_dark")); hands(m, "leather_dark", .003)
     if captain:
         cape(m); hood(m, "mail", point=False)
         legion_helm_human(m)
@@ -771,7 +781,11 @@ def bandit(name, captain=False, archer=False, bare=False):
             m.pauldron(s, lames=3, mat="iron", trim="brass")
         greaves(m, "iron", "brass")
     else:
-        if not bare:
+        if style == 2:
+            hair(m, "hair", low=-.085, grow=.018); coif(m, "leather_dark", low=-.10, grow=.030, high=-.04)
+        elif bare:
+            hair(m, "hair", low=-.06); bonnet(m, "cloth2")
+        else:
             hood(m)
         if archer:
             quiver(m)
@@ -876,6 +890,13 @@ def apron(m, top, sk, mat, half=.15, bib=.0, lift=.006):
         m.parts.append(p.solid(.003))
 
 
+def bonnet(m, mat):
+    """Bonnet de laine affaissé vers l'arrière."""
+    c, rx, rz, top_ = head_axes(m)
+    h = m.b.region(lambda q: q.startswith("head"))[1]
+    m.add(shell(m.b, h, mat, lambda p, q: .018 + .03 * max(0, (p[1] - c[1] - .05) / .08) * (1 if p[2] < c[2] else .5), [((0, c[1] + .042, c[2]), (0, 1, -.25))], smooth=4).solid(.004), head=1)
+
+
 def shawl(m, mat="cloth"):
     coif(m, mat, low=-.17, grow=.030, high=-.02)
 
@@ -911,9 +932,7 @@ def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, h
     if hat == "capuche":
         hood(m, "cloth2")
     elif hat == "bonnet":
-        c, rx, rz, top_ = head_axes(m)
-        h = b.region(lambda q: q.startswith("head"))[1]
-        m.add(shell(b, h, "cloth2", lambda p, q: .018 + .03 * max(0, (p[1] - c[1] - .05) / .08) * (1 if p[2] < c[2] else .5), [((0, c[1] + .042, c[2]), (0, 1, -.25))], smooth=4).solid(.004), head=1)
+        bonnet(m, "cloth2")
     trousers(m, legs)
     for s in "LR":
         m.boots(s, "leather", tall=.55)
@@ -1043,7 +1062,9 @@ ALL = {"chevalier": knight, "homme_armes": man_at_arms, "arbaletrier": crossbowm
        "vieux": lambda: peasant("vieux", "man_old", grey=True, bald=True, beard=.8, hem=-.12), "voyageur": lambda: peasant("voyageur", hat="capuche", beard=.4),
        # Variantes tête différente : un soldat sur deux (voir FighterView.setup).
        "homme_armes_b": lambda: man_at_arms("homme_armes_b", hat=False), "arbaletrier_b": lambda: crossbowman("arbaletrier_b", hat=False),
-       "legionnaire_b": lambda: orc("legionnaire_b", bare=True), "brigand_b": lambda: bandit("brigand_b", bare=True)}
+       "legionnaire_b": lambda: orc("legionnaire_b", bare=True), "brigand_b": lambda: bandit("brigand_b", bare=True, style=1),
+       "homme_armes_c": lambda: man_at_arms("homme_armes_c", hat=False, style=2), "arbaletrier_c": lambda: crossbowman("arbaletrier_c", hat=False, style=2),
+       "brigand_c": lambda: bandit("brigand_c", bare=True, style=2), "braconnier_b": lambda: bandit("braconnier_b", archer=True, bare=True, style=1)}
 if __name__ == "__main__":
     os.makedirs(OUT + "../weapons", exist_ok=True)
     for n in sys.argv[1:] or ALL:

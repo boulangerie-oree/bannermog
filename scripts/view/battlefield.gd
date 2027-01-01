@@ -38,10 +38,19 @@ func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) 
 	# La forêt se resserre avec la distance, avec des bosquets.
 	var edge: Callable = func() -> Vector2:
 		for k in 12:
-			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (radius + 7.0 + 75.0 * sqrt(rng.randf()))
+			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (radius + 26.0 + 62.0 * sqrt(rng.randf()))
 			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.25, 0.25) and absf(at.x - path_x(at.y)) > 5.0 and (lay == null or absf(at.x + 0.28 * at.y) > 9.0 or at.y < 0.0):
 				return at
 		return Vector2.from_angle(rng.randf() * TAU) * (radius + 80.0)
+	# Lisière : les seuls arbres assez proches pour mériter le modèle complet.
+	var near: Callable = func() -> Vector2:
+		for k in 20:
+			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (radius + 8.0 + 17.0 * rng.randf())
+			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.05, 0.3) and absf(at.x - path_x(at.y)) > 6.0 and (lay == null or absf(at.x + 0.28 * at.y) > 9.0):
+				return at
+		return Vector2.from_angle(rng.randf() * TAU) * (radius + 26.0)
+	for tree: Array in [["chene_a", 22], ["chene_b", 7], ["sapin_a", 9], ["sapin_b", 7]]:
+		_scatter(Nature.model(tree[0]), tree[1], near, 0.8, 1.25, rng, true)
 	for tree: Array in [["chene_a_loin", 190], ["sapin_a_loin", 70], ["sapin_b_loin", 60]]:
 		_scatter(Nature.model(tree[0]), tree[1], edge, 0.8, 1.3, rng, true)
 	for i in 2:
