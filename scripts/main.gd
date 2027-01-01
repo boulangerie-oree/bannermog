@@ -24,6 +24,11 @@ var _step_timer: float = 0.0
 var _ended: bool = false
 var _playing: bool = false
 var _previous: Array[int] = [0, 0]
+var training: bool = false
+var _parries: int = 0
+var _tries: int = 0
+var fps_label: Label
+var wind: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -53,7 +58,7 @@ func _ready() -> void:
 	hud.camera = camera
 	ui.add_child(hud)
 	pause_label = Label.new()
-	pause_label.text = "PAUSE\n\nÉchap : reprendre\nR : recommencer\nM : menu\nF11 : plein écran"
+	pause_label.text = "PAUSE\n\nÉchap : reprendre\nR : recommencer\nM : menu\nF11 : plein écran\nF3 : images par seconde"
 	pause_label.add_theme_font_size_override("font_size", 34)
 	pause_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	pause_label.add_theme_constant_override("outline_size", 10)
@@ -63,7 +68,13 @@ func _ready() -> void:
 	pause_label.grow_vertical = Control.GROW_DIRECTION_BOTH
 	pause_label.visible = false
 	ui.add_child(pause_label)
+	fps_label = _label("", 16, Color.WHITE)
+	fps_label.position = Vector2(12, 8)
+	fps_label.visible = false
+	ui.add_child(fps_label)
+	_load_settings()
 	_build_menu()
+	wind = sfx.ambience()
 	if "--shots" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/screenshots.gd").new())
 
@@ -88,6 +99,17 @@ func _build_menu() -> void:
 	box.add_child(_choice([["knight", "Chevalier : rapide, épée longue"], ["orc", "Orc : lourd, bouclier"]], chosen, func(v: String) -> void: chosen = v))
 	box.add_child(_label("Adversaire", 18, Color.WHITE))
 	box.add_child(_choice([["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"]], level, func(v: String) -> void: level = v))
+	var mode := CheckBox.new()
+	mode.text = "Entraînement à la parade (personne ne meurt, l'adversaire attaque sans cesse)"
+	mode.button_pressed = training
+	mode.toggled.connect(func(on: bool) -> void: training = on)
+	box.add_child(mode)
+	box.add_child(_slider("Sensibilité de la souris", 0.3, 2.5, player.sensitivity_scale, func(v: float) -> void:
+		player.sensitivity_scale = v
+		_save_settings()))
+	box.add_child(_slider("Volume", 0.0, 1.0, db_to_linear(AudioServer.get_bus_volume_db(0)), func(v: float) -> void:
+		_set_volume(v)
+		_save_settings()))
 	var start := Button.new()
 	start.text = "COMBATTRE"
 	start.add_theme_font_size_override("font_size", 28)
@@ -126,6 +148,42 @@ func _choice(options: Array, current: String, picked: Callable) -> HBoxContainer
 	return row
 
 
+func _slider(text: String, low: float, high: float, value: float, changed: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var l := _label(text, 16, Color.WHITE)
+	l.custom_minimum_size.x = 220
+	row.add_child(l)
+	var s := HSlider.new()
+	s.min_value = low
+	s.max_value = high
+	s.step = 0.05
+	s.value = value
+	s.custom_minimum_size.x = 260
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.value_changed.connect(changed)
+	row.add_child(s)
+	return row
+
+
+func _set_volume(v: float) -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001)))
+
+
+func _load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load("user://reglages.cfg") != OK:
+		return
+	player.sensitivity_scale = config.get_value("jeu", "sensibilite", 1.0)
+	_set_volume(config.get_value("jeu", "volume", 1.0))
+
+
+func _save_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("jeu", "sensibilite", player.sensitivity_scale)
+	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
+	config.save("user://reglages.cfg")
+
+
 func start_duel() -> void:
 	for v in views:
 		v.queue_free()
@@ -137,8 +195,15 @@ func start_duel() -> void:
 		v.setup(f)
 		v.update_view(1.0)
 		views.append(v)
-	ai = AiInput.new(balance["ai"][level])
+	var ai_level: Dictionary = balance["ai"][level].duplicate()
+	if training:
+		# Attaques fréquentes, aucune défense : on travaille la parade.
+		ai_level.merge({"attack_every": 1.0, "block_chance": 0.0, "dodge_chance": 0.0}, true)
+	ai = AiInput.new(ai_level)
+	_parries = 0
+	_tries = 0
 	hud.duel = duel
+	hud.training_text = "Entraînement : pare les coups" if training else ""
 	hud.say("En garde !", 1.4)
 	player.cam_yaw = 0.0
 	player.lock_on = true
@@ -170,6 +235,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	match event.physical_keycode:
+		KEY_F3:
+			fps_label.visible = not fps_label.visible
 		KEY_F11:
 			var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -192,6 +259,8 @@ func _physics_process(delta: float) -> void:
 	var mine: Command = demo_ai.command(first, second, delta) if demo_ai != null else player.command(first, second, delta)
 	var commands: Array[Command] = [mine, ai.command(second, first, delta)]
 	duel.step(commands, delta)
+	if training:
+		_train_tick()
 	for i in 2:
 		var f: Fighter = duel.fighters[i]
 		if f.state == Fighter.State.RELEASE and _previous[i] != Fighter.State.RELEASE:
@@ -199,6 +268,19 @@ func _physics_process(delta: float) -> void:
 		_previous[i] = f.state
 	for e in duel.events:
 		_on_event(e)
+
+
+## En entraînement, la vie et l'endurance remontent et les parades sont comptées.
+func _train_tick() -> void:
+	for f in duel.fighters:
+		f.stamina = float(f.stats["stamina"])
+		f.health = float(f.stats["health"])
+	for e in duel.events:
+		if e["target"] == 0 and e["kind"] in ["hit", "glance", "block", "parry"]:
+			_tries += 1
+			if e["kind"] in ["block", "parry"]:
+				_parries += 1
+			hud.training_text = "Entraînement : %d parades sur %d coups" % [_parries, _tries]
 
 
 func _on_event(e: Dictionary) -> void:
@@ -282,6 +364,8 @@ func _damage_number(at: Vector3, value: int, on_me: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if fps_label.visible:
+		fps_label.text = "%d images/s" % Engine.get_frames_per_second()
 	if not _playing or get_tree().paused:
 		return
 	var real: float = delta / maxf(Engine.time_scale, 0.05)

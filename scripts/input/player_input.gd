@@ -8,6 +8,7 @@ var cam_yaw: float = 0.0
 var cam_pitch: float = -0.22
 var lock_on: bool = true
 var dir: int = 1
+var sensitivity_scale: float = 1.0
 var _gesture: Vector2 = Vector2.ZERO
 var _dodge: bool = false
 
@@ -15,15 +16,15 @@ var _dodge: bool = false
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion: Vector2 = event.relative
-		_gesture = _gesture * 0.6 + motion
+		_gesture = _gesture * 0.6 + motion * sensitivity_scale
 		if _gesture.length() > 14.0:
 			if absf(_gesture.x) > absf(_gesture.y):
 				dir = Fighter.Dir.RIGHT if _gesture.x > 0.0 else Fighter.Dir.LEFT
 			else:
 				dir = Fighter.Dir.THRUST if _gesture.y > 0.0 else Fighter.Dir.UP
 		if not lock_on:
-			cam_yaw -= motion.x * SENSITIVITY
-			cam_pitch = clampf(cam_pitch - motion.y * SENSITIVITY, -0.9, 0.4)
+			cam_yaw -= motion.x * SENSITIVITY * sensitivity_scale
+			cam_pitch = clampf(cam_pitch - motion.y * SENSITIVITY * sensitivity_scale, -0.9, 0.4)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_SPACE:
 			_dodge = true

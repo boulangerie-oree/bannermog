@@ -11,6 +11,7 @@ var camera: Camera3D
 var message: String = ""
 var message_time: float = 0.0
 var _hurt: float = 0.0
+var training_text: String = ""
 
 
 func say(text: String, seconds: float = 0.9) -> void:
@@ -58,6 +59,10 @@ func _draw() -> void:
 			draw_circle(screen, 30.0, Color(0, 0, 0, 0.4))
 			_arrow(screen - ARROWS[need] * 12.0, need, 24.0, Color("ff5a48"), 15.0)
 
+	if training_text != "":
+		var tw: float = font.get_string_size(training_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		draw_string_outline(font, Vector2((w - tw) * 0.5, 110), training_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 8, Color(0, 0, 0, 0.8))
+		draw_string(font, Vector2((w - tw) * 0.5, 110), training_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("9fe8ff"))
 	if message_time > 0.0:
 		var ts: Vector2 = font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 44)
 		var pos := Vector2((w - ts.x) * 0.5, h * 0.3)

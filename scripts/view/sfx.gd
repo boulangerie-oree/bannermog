@@ -39,6 +39,24 @@ func _make(length: float, wave: Callable, rng: RandomNumberGenerator, smooth: fl
 	return s
 
 
+## Vent du soir et grondement grave, en boucle (synthétisés).
+func ambience() -> AudioStreamPlayer:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var length: float = 8.0
+	var stream: AudioStreamWAV = _make(length, func(t: float, n: float) -> float:
+		var fade: float = minf(1.0, minf(t, length - t) * 2.0)
+		return (n * (0.5 + 0.3 * sin(TAU * t / 8.0)) + sin(TAU * 55.0 * t) * 0.12 + sin(TAU * 82.5 * t) * 0.06) * fade, rng, 0.04)
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = int(length * RATE)
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.volume_db = -12.0
+	add_child(p)
+	p.play()
+	return p
+
+
 func play(sound: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
 	var p: AudioStreamPlayer = _players[_next]
 	_next = (_next + 1) % _players.size()
