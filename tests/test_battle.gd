@@ -134,6 +134,21 @@ func _rules() -> void:
 	k.meet = 4
 	k.settle(true, 99, 99)
 	check(k.won and k.soldiers() == 21, "le fort pris, la campagne est gagnée")
+	var q := Campaign.new("valbrume", 5)
+	q.party = ["Paul", "Ami"]
+	for i in 3:
+		q.reward([9, 2], true)
+	check(q.level_of("Paul") == 3 and q.level_of("Ami") == 1 and q.veterancy == 3.0, "expérience des joueurs et de la troupe")
+	q.meet = 0
+	var trained := Battle.new(q.setups().duplicate(true), 2)
+	var plain := Battle.new([{"army": "valbrume", "count": 20}, {"army": "bandits", "count": 10}], 2)
+	check(trained.units[0].health > plain.units[0].health and trained.units[5].damage_bonus > 1.1, "l'expérience se sent au combat")
+	for i in 12:
+		trained.step({}, DT)
+	check(trained.units[5].damage_bonus > 1.1, "l'aura ne l'efface pas")
+	q.meet = -1
+	q.recruit("melee")
+	check(q.veterancy < 3.0, "les recrues diluent l'expérience")
 	# Reproductible : utile pour rejouer un bug et pour le réseau.
 	var x := make(10)
 	var y := make(10)

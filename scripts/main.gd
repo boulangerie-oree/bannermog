@@ -286,6 +286,7 @@ func _on_map_wish(kind: String, a: int, b: int) -> void:
 
 
 func _fight() -> void:
+	_update_party()
 	campaign.save()
 	var setups: Array = campaign.setups()
 	var friends: int = net.guests().size() if net.hosting else 0
@@ -297,6 +298,15 @@ func _fight() -> void:
 		_open_battle(setups, net_demo, 0)
 
 
+## Les joueurs présents : l'hôte puis ses amis, dans l'ordre des capitaines.
+func _update_party() -> void:
+	var list: Array = [net.my_name]
+	if net.hosting:
+		for id: int in net.guests():
+			list.append(net.names[id])
+	campaign.party = list
+
+
 ## Fin d'une bataille de campagne : pertes et butin, puis retour à la carte.
 func end_campaign_battle() -> void:
 	if campaign == null or battle_game == null or _guest():
@@ -306,6 +316,10 @@ func end_campaign_battle() -> void:
 	for u in b.units:
 		if u.team == 0 and u.alive():
 			left[u.group] += 1
+	var kills: Array = []
+	for i in b.teams[0].heroes:
+		kills.append(b.units[i].kills)
+	campaign.reward(kills, b.winner() == 0)
 	campaign.settle(b.winner() == 0, left["melee"], left["ranged"])
 	campaign.save()
 	if net.hosting:
@@ -330,6 +344,7 @@ func _process_map(delta: float) -> void:
 		return
 	if map_view != null:
 		campaign.step(delta)
+		_update_party()
 		_map_wait -= delta
 		if net.hosting and _map_wait <= 0.0:
 			_map_wait = 0.15

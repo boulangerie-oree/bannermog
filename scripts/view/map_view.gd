@@ -81,7 +81,10 @@ func _refresh() -> void:
 	var where: String = ""
 	if c.meet < 0 and not here.is_empty():
 		where = "  (%s)" % here["name"]
-	_news.text = c.news + where
+	var who: PackedStringArray = []
+	for player: String in c.party:
+		who.append("%s niv. %d (%d/%d)" % [player, c.level_of(player), int(c.heroes.get(player, 0)) % Campaign.XP_PER_LEVEL, Campaign.XP_PER_LEVEL] if c.level_of(player) < Campaign.MAX_LEVEL else "%s niv. %d" % [player, Campaign.MAX_LEVEL])
+	_news.text = "%s\n%s   ·   Troupe %s" % [c.news + where, "   ·   ".join(who), ["recrue", "éprouvée", "aguerrie", "vétérane", "d'élite"][int(c.veterancy)]]
 	_buttons["fight"].visible = c.meet >= 0
 	_buttons["fight"].text = "LIVRER BATAILLE"
 	_buttons["flee"].visible = c.meet >= 0
@@ -98,7 +101,7 @@ func _refresh() -> void:
 ## Échelle et décalage pour que toute la carte tienne à l'écran.
 func _fit() -> Transform2D:
 	var map := Vector2(campaign.rules["map"][0], campaign.rules["map"][1])
-	var room: Vector2 = size - Vector2(40, 190)
+	var room: Vector2 = size - Vector2(40, 215)
 	var k: float = minf(room.x / map.x, room.y / map.y)
 	return Transform2D(0.0, Vector2(k, k), 0.0, Vector2(20, 20) + (room - map * k) * 0.5)
 

@@ -32,8 +32,9 @@ L'ordre compte : prendre la première ligne non cochée. Les retours de Paul pas
 ## Campagne (demande de Paul, 2027-01-01 : priorité)
 Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun peut diriger (dernier clic).
 - [x] v0.11 : carte, villages, recrutement, solde, bandes errantes, fort, sauvegarde, carte partagée
-- [ ] Personnage qui progresse (chaque joueur : expérience, équipement, choix d'arme)
-- [ ] Vétérans : les soldats survivants deviennent meilleurs
+- [x] v0.12 : expérience par joueur (niveaux : vie et dégâts)
+- [ ] Équipement et choix d'arme par joueur
+- [x] v0.12 : la troupe devient vétérane, les recrues diluent
 - [ ] Marcher dans les villages à la troisième personne, quêtes
 - [ ] Carte plus riche (3D ou illustrée), plus de lieux et de rencontres
 

@@ -12,6 +12,8 @@ var slot: int = 0
 var target: int = -1
 var shooting: bool = false     ## le geste en cours est un tir
 var kills: int = 0
+var skill_damage: float = 1.0  ## expérience (campagne)
+var skill_armor: float = 0.0
 var revives: int = 2          ## fois où un ami peut encore le relever
 var brain: SoldierAi
 var cmd := Command.new()
@@ -36,6 +38,19 @@ func active() -> bool:
 ## Présent sur le terrain (même en fuite).
 func present() -> bool:
 	return state != State.DEAD and not fled
+
+
+## Expérience : `level` de 0 à 5. `tough` : points de vie en plus par niveau (héros).
+func train(level: float, tough: float = 0.0) -> void:
+	skill_damage = 1.0 + 0.05 * level
+	skill_armor = 0.02 * level
+	damage_bonus = skill_damage
+	armor_bonus = skill_armor
+	if tough > 0.0:
+		melee_stats = melee_stats.duplicate()
+		melee_stats["health"] = float(melee_stats["health"]) * (1.0 + tough * level)
+		stats = melee_stats
+		health = melee_stats["health"]
 
 
 func use_ranged(on: bool) -> void:

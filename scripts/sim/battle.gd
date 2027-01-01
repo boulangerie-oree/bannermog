@@ -24,7 +24,7 @@ static func load_rules() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json"))
 
 
-## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int, ranged?: int}.
+## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int, ranged?: int, skill?: float, hero_levels?: Array}.
 func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> void:
 	rng.seed = seed_value
 	balance = Duel.load_balance()
@@ -68,6 +68,15 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	for n in count:
 		_spawn(army["ranged"] if n < ranged else army["melee"], i, start, facing)
 	t.start_count = count + 1 + captains
+	# Expérience gagnée en campagne.
+	var levels: Array = setup.get("hero_levels", [])
+	for n in t.heroes.size():
+		if n < levels.size():
+			units[t.heroes[n]].train(float(levels[n]), 0.08)
+	var skill: float = setup.get("skill", 0.0)
+	if skill > 0.0:
+		for n in range(units.size() - count, units.size()):
+			units[n].train(skill)
 	for g: String in ["melee", "ranged"]:
 		t.anchors[g] = start
 		t.facings[g] = facing
@@ -261,12 +270,12 @@ func _auras(dt: float) -> void:
 		if not u.present():
 			continue
 		var t: Team = teams[u.team]
-		u.damage_bonus = 1.0
-		u.armor_bonus = 0.0
+		u.damage_bonus = u.skill_damage
+		u.armor_bonus = u.skill_armor
 		if in_aura(u):
 			var boon: Dictionary = rules["boons"][t.boon]
-			u.damage_bonus = float(b["damage"]) * float(boon.get("damage", 1.0))
-			u.armor_bonus = float(b["armor"]) + float(boon.get("armor", 0.0))
+			u.damage_bonus *= float(b["damage"]) * float(boon.get("damage", 1.0))
+			u.armor_bonus += float(b["armor"]) + float(boon.get("armor", 0.0))
 			u.morale += float(b["morale"]) * float(boon.get("morale", 1.0)) * dt
 			u.stamina = minf(u.stats["stamina"], u.stamina + float(b["stamina"]) * dt)
 		elif u.morale < float(m["start"]) and not u.routed:

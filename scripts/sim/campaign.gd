@@ -15,6 +15,9 @@ var meet: int = -1                  ## bande rencontrée : voyage suspendu
 var away_from: int = -1             ## bande qu'on vient de fuir : pas de nouvelle rencontre tant qu'on reste près
 var news: String = ""
 var won: bool = false
+var veterancy: float = 0.0          ## expérience moyenne de la troupe, 0 à 4
+var heroes: Dictionary = {}         ## nom du joueur -> points d'expérience
+var party: Array = ["Joueur"]       ## joueurs présents, dans l'ordre des capitaines
 var rng := RandomNumberGenerator.new()
 
 
@@ -122,6 +125,8 @@ func recruit(kind: String) -> void:
 		return
 	var r: Dictionary = rules["recruit"][kind]
 	gold -= int(r["price"])
+	# Les nouveaux diluent l'expérience.
+	veterancy *= float(soldiers()) / float(soldiers() + int(r["count"]))
 	if kind == "melee":
 		melee += int(r["count"])
 	else:
@@ -140,13 +145,30 @@ func flee() -> void:
 	news = "Vous rompez le combat en abandonnant %d pièces." % lost
 
 
+const XP_PER_LEVEL: int = 10
+const MAX_LEVEL: int = 5
+
+
+func level_of(player: String) -> int:
+	return mini(MAX_LEVEL, int(heroes.get(player, 0)) / XP_PER_LEVEL)
+
+
+## Après une bataille : chaque joueur gagne ses ennemis abattus, plus un bonus de victoire.
+func reward(kills: Array, victory: bool) -> void:
+	for n in party.size():
+		var gained: int = (int(kills[n]) if n < kills.size() else 0) + (4 if victory else 1)
+		heroes[party[n]] = int(heroes.get(party[n], 0)) + gained
+	if victory:
+		veterancy = minf(4.0, veterancy + 1.0)
+
+
 ## Réglages des deux camps pour la bataille en cours.
 func setups() -> Array:
 	var r: Dictionary = band_rules(meet)
 	var foe: String = r["army"]
 	if foe == army:
 		foe = "bandits"
-	return [{"army": army, "count": soldiers(), "ranged": ranged, "boon": "fer", "human": true},
+	return [{"army": army, "count": soldiers(), "ranged": ranged, "boon": "fer", "human": true, "skill": veterancy, "hero_levels": party.map(level_of)},
 		{"army": foe, "count": int(r["count"]), "boon": ["fer", "braise", "vigie"][meet % 3]}]
 
 
@@ -180,7 +202,7 @@ func settle(victory: bool, alive_melee: int, alive_ranged: int) -> void:
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"army": army, "pos": pos, "goal": goal, "melee": melee, "ranged": ranged, "gold": gold, "day": day, "bands": bands, "meet": meet, "away": away_from, "news": news, "won": won}
+	return {"army": army, "pos": pos, "goal": goal, "melee": melee, "ranged": ranged, "gold": gold, "day": day, "bands": bands, "meet": meet, "away": away_from, "news": news, "won": won, "veterancy": veterancy, "heroes": heroes, "party": party}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -196,6 +218,9 @@ func from_dict(d: Dictionary) -> void:
 	away_from = d["away"]
 	news = d["news"]
 	won = d["won"]
+	veterancy = d.get("veterancy", 0.0)
+	heroes = d.get("heroes", {})
+	party = d.get("party", ["Joueur"])
 
 
 const SAVE: String = "user://campagne.sav"
