@@ -339,6 +339,7 @@ func _load_settings() -> void:
 	player.sensitivity_scale = config.get_value("jeu", "sensibilite", 1.0)
 	_set_volume(config.get_value("jeu", "volume", 1.0))
 	net.my_name = Net.clean_name(str(config.get_value("jeu", "nom", "Joueur")))
+	net.my_color = str(config.get_value("jeu", "couleur_capitaine", ""))
 	_music_level = config.get_value("jeu", "musique", 0.6)
 	quality.choice = config.get_value("jeu", "qualite", -1)
 	quality.level = 2 if quality.choice < 0 else quality.choice
@@ -348,6 +349,7 @@ func _save_settings() -> void:
 	var config := ConfigFile.new()
 	config.set_value("jeu", "sensibilite", player.sensitivity_scale)
 	config.set_value("jeu", "nom", net.my_name)
+	config.set_value("jeu", "couleur_capitaine", net.my_color)
 	config.set_value("jeu", "musique", _music_level)
 	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
 	config.set_value("jeu", "qualite", quality.choice)

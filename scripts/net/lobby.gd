@@ -7,6 +7,7 @@ var net: Net
 var _name: LineEdit
 var _code: LineEdit
 var _doors: VBoxContainer
+var _colors: HBoxContainer
 var _room: VBoxContainer
 var _status: Label
 var _web: Label
@@ -28,6 +29,12 @@ func build(from: Node) -> void:
 		net.my_name = Net.clean_name(t)
 		main._save_settings())
 	add_child(_name)
+
+	add_child(main._label("Couleur de ton capitaine quand tu rejoins un ami", 16, Color.WHITE))
+	_colors = main._choice([["", "D'armée"], ["6b2f6e", "Pourpre"], ["2f6b4a", "Émeraude"], ["b8862d", "Or"], ["c9c4b4", "Ivoire"]], net.my_color, func(v: String) -> void:
+		net.my_color = v
+		main._save_settings())
+	add_child(_colors)
 
 	_doors = VBoxContainer.new()
 	_doors.add_theme_constant_override("separation", 7)
@@ -95,6 +102,9 @@ func refresh() -> void:
 	_doors.visible = not net.active
 	_room.visible = net.active
 	_name.editable = not net.active
+	# La couleur part avec la demande d'entrée.
+	for b: Button in _colors.get_children():
+		b.disabled = net.active
 	if not net.active:
 		return
 	_go.visible = net.hosting

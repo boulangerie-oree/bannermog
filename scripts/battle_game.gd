@@ -56,7 +56,8 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 			leaders.append(i)
 			var v := FighterView.new()
 			add_child(v)
-			v.setup(battle.units[i], t.color)
+			var tints: Dictionary = setups[t.index].get("tints", {})
+			v.setup(battle.units[i], Color(str(tints[i])) if tints.has(i) else t.color)
 			_heroes[i] = v
 		var b := BannerView.new()
 		add_child(b)

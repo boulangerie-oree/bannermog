@@ -17,6 +17,8 @@ var active: bool = false
 var hosting: bool = false
 var my_name: String = "Joueur"
 var names: Dictionary = {}         ## joueur -> nom
+var my_color: String = ""          ## couleur de mon capitaine ("" : celle de l'armée)
+var colors: Dictionary = {}        ## hôte : joueur -> couleur
 var lan_code: String = ""
 var web_code: String = ""
 var web_state: String = ""
@@ -40,7 +42,7 @@ var _upnp: UPNP
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	multiplayer.peer_disconnected.connect(_on_left)
-	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, version, my_name))
+	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, version, my_name, my_color))
 	multiplayer.connection_failed.connect(func() -> void: _drop("Connexion impossible. Vérifie le code, et que l'hôte a bien ouvert sa partie."))
 	multiplayer.server_disconnected.connect(func() -> void: _drop("L'hôte a quitté la partie."))
 	for a in OS.get_cmdline_user_args():
@@ -68,6 +70,7 @@ func host() -> bool:
 	active = true
 	hosting = true
 	names = {1: my_name}
+	colors = {}
 	lan_code = ""
 	for ip in IP.get_local_addresses():
 		if ip.begins_with("192.168.") or ip.begins_with("10.") or (ip.begins_with("172.") and int(ip.split(".")[1]) in range(16, 32)):
@@ -158,14 +161,14 @@ func _on_left(id: int) -> void:
 		return
 	# Son capitaine continue seul, mené par l'ordinateur.
 	names.erase(id)
-	for table: Dictionary in [_seats, _waiting, _queues, _last, _acks, _seen]:
+	for table: Dictionary in [_seats, _waiting, _queues, _last, _acks, _seen, colors]:
 		table.erase(id)
 	_roster.rpc(names)
 	changed.emit()
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hello(their_version: String, their_name: String) -> void:
+func _hello(their_version: String, their_name: String, their_color: String) -> void:
 	if not hosting:
 		return
 	var id: int = multiplayer.get_remote_sender_id()
@@ -176,6 +179,7 @@ func _hello(their_version: String, their_name: String) -> void:
 		_refuse(id, "La partie est complète (3 joueurs).")
 		return
 	names[id] = clean_name(their_name)
+	colors[id] = their_color if their_color.length() == 6 and their_color.is_valid_hex_number() else ""
 	_roster.rpc(names)
 	changed.emit()
 
@@ -236,6 +240,11 @@ func launch(setups: Array, seed_value: int) -> void:
 		_waiting[id] = true
 		by_unit[i] = names[id]
 		i += 1
+	var tints: Dictionary = {}
+	for id: int in _seats:
+		if colors.get(id, "") != "":
+			tints[_seats[id]] = colors[id]
+	setups[0]["tints"] = tints
 	for id: int in _seats:
 		_start.rpc_id(id, _round, setups, seed_value, _seats[id], by_unit)
 	started.emit(setups, seed_value, 0, by_unit)
