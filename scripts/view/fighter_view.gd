@@ -139,6 +139,30 @@ func set_shadow(on: bool) -> void:
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+var _stuck: int = 0
+var _chest_mount: BoneAttachment3D
+
+
+## Une flèche ou un javelot reste planté dans l'écu ou dans le buste. `way` : direction du tir.
+func stick(mesh: Mesh, way: Vector3, on_shield: bool) -> void:
+	if _stuck >= 4 or not is_inside_tree():
+		return
+	_stuck += 1
+	var host: Node3D = shield if on_shield and shield != null else null
+	if host == null:
+		if _chest_mount == null:
+			_chest_mount = BoneAttachment3D.new()
+			_skeleton.add_child(_chest_mount)
+			_chest_mount.bone_name = "spine_002"
+		host = _chest_mount
+	var flat: Vector3 = Vector3(way.x, randf_range(-0.22, 0.05), way.z).normalized()
+	var target: Vector3 = host.global_position + Vector3(randf_range(-0.14, 0.14), randf_range(-0.2, 0.2), randf_range(-0.14, 0.14))
+	var arrow := MeshInstance3D.new()
+	arrow.mesh = mesh
+	host.add_child(arrow)
+	arrow.global_transform = Transform3D(Basis.looking_at(flat, Vector3.UP, true), target - flat * 0.34)
+
+
 func flash() -> void:
 	_flash = 0.22
 

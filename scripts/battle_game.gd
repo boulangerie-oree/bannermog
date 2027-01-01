@@ -14,6 +14,7 @@ var group_choice: int = 0
 var ended: bool = false
 var demo: bool = false
 var _army: ArmyView
+var _impacts: Impacts
 var _heroes: Dictionary = {}
 var _banners: Array[BannerView] = []
 var _arrows: Dictionary = {}
@@ -47,6 +48,8 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0) -> void:
 	_army = ArmyView.new()
 	add_child(_army)
 	_army.build(battle, leaders)
+	_impacts = Impacts.new()
+	add_child(_impacts)
 	for kind: String in ["crossbow", "bow", "spear"]:
 		_arrows[kind] = _arrow_pool(kind)
 	hud = BattleHud.new()
@@ -203,6 +206,13 @@ func _on_event(e: Dictionary) -> void:
 				host._burst(at, Color("c0271f") if e["kind"] != "glance" else Color("ffd27a"), 14 if mine or on_me else 7)
 			var view: FighterView = _heroes[to.index] if _heroes.has(to.index) else _army.views[to.index]
 			view.flash()
+			# Un coup venu de loin est un projectile.
+			if e["kind"] == "arrow_hit" or (e["kind"] == "kill" and from.pos.distance_to(to.pos) > 4.0):
+				_stick(view, from, to, false)
+			if e["kind"] != "glance" and randf() < (1.0 if e["kind"] == "kill" else 0.4):
+				_impacts.stain(to.pos, randf_range(1.2, 1.9) if e["kind"] == "kill" else randf_range(0.5, 0.9))
+			if e["kind"] == "kill":
+				_impacts.dust(to.pos)
 			if mine or on_me:
 				host._damage_number(at, int(e["damage"]), on_me)
 				_freeze = 0.05
@@ -218,6 +228,8 @@ func _on_event(e: Dictionary) -> void:
 				if on_me:
 					_fallen()
 		"block", "arrow_block":
+			if e["kind"] == "arrow_block":
+				_stick(_heroes[to.index] if _heroes.has(to.index) else _army.views[to.index], from, to, true)
 			if to.stats["look"]["shield"] != "":
 				_sound("shield" if e["kind"] == "block" else "wood", at2, randf_range(0.9, 1.1), -2.0)
 			else:
@@ -258,6 +270,11 @@ func _on_event(e: Dictionary) -> void:
 		"leader_dead":
 			if from != me:
 				hud.say("Leur chef est tombé !", 1.8)
+
+
+func _stick(view: FighterView, from: Unit, to: Unit, on_shield: bool) -> void:
+	var d: Vector2 = to.pos - from.pos
+	view.stick((_arrows[from.stats["look"]["weapon"]] as MultiMesh).mesh, Vector3(d.x, 0, d.y).normalized(), on_shield)
 
 
 ## Le joueur est à terre : ses hommes continuent seuls.
