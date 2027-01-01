@@ -23,7 +23,7 @@ static func _splat(seed_value: int) -> ImageTexture:
 		for x in range(maxi(0, int(c.x - r)), mini(128, int(c.x + r) + 1)):
 			for y in range(maxi(0, int(c.y - r)), mini(128, int(c.y + r) + 1)):
 				if Vector2(x, y).distance_to(c) <= r:
-					image.set_pixel(x, y, Color(0.36, 0.01, 0.005, 0.92))
+					image.set_pixel(x, y, Color(0.17, 0.008, 0.005, 0.9))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 

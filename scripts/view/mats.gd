@@ -8,7 +8,7 @@ static var _cache: Dictionary = {}
 const TABLE: Dictionary = {
 	"steel": ["acier", 0.5, Color(0.80, 0.82, 0.85), 1.0, 1.25, 0.5],
 	"iron": ["fer", 0.5, Color(1.25, 1.2, 1.2), 0.9, 1.1, 0.8],
-	"brass": ["laiton", 0.3, Color(0.95, 0.85, 0.7), 1.0, 1.1, 0.5],
+	"brass": ["laiton", 0.3, Color(0.72, 0.62, 0.48), 1.0, 1.1, 0.5],
 	"mail": ["mailles", 0.14, Color(0.8, 0.82, 0.86), 0.8, 1.0, 1.0],
 	"leather": ["cuir", 0.35, Color(0.50, 0.38, 0.30), 0.0, 1.5, 1.0],
 	"leather_dark": ["cuir", 0.35, Color(0.24, 0.19, 0.17), 0.0, 1.5, 1.0],
@@ -16,7 +16,7 @@ const TABLE: Dictionary = {
 	"cloth2": ["lin", 0.28, Color(1, 1, 1), 0.0, 1.0, 1.0],
 	"skin": ["peau", 0.30, Color("c08a6b"), 0.0, 1.0, 0.5],
 	"orc_skin": ["peau", 0.30, Color("66703f"), 0.0, 1.0, 0.9],
-	"embroidery": ["lin", 0.28, Color("d9b45a"), 0.0, 1.0, 1.0],
+	"embroidery": ["lin", 0.28, Color("a98a48"), 0.0, 1.0, 1.0],
 	"wood": ["bois", 0.6, Color(0.85, 0.78, 0.7), 0.0, 1.0, 1.0],
 	"blade": ["acier", 0.6, Color(0.95, 0.96, 1.0), 1.0, 0.75, 0.25],
 	"blade_dark": ["fer", 0.5, Color(1.25, 1.22, 1.2), 1.0, 0.8, 0.5],
@@ -31,7 +31,7 @@ static func texture(name: String) -> Texture2D:
 
 ## Variantes d'un soldat à l'autre : teint, cheveux, drap délavé, métal plus ou moins terni.
 const SKINS: Array[Color] = [Color("c08a6b"), Color("b47a5c"), Color("d09c7e"), Color("8a5a40")]
-const ORC_SKINS: Array[Color] = [Color("66703f"), Color("56663c"), Color("767446"), Color("586050")]
+const ORC_SKINS: Array[Color] = [Color("6a6a4a"), Color("5a6044"), Color("756c4c"), Color("5c5c50")]
 const HAIRS: Array[Color] = [Color("3a2618"), Color("15100c"), Color("7a5a30"), Color("6a625a")]
 const FADE: Array[float] = [0.0, 0.12, -0.14, -0.06]
 const WORN: Array[float] = [1.0, 1.25, 1.1, 1.45]
@@ -41,76 +41,172 @@ static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0) -
 	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "orc_skin", "hair", "steel", "iron"]
 	var v: int = variant % 4 if varies else 0
 	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "") + str(v)
-	if _cache.has(key):
-		return _cache[key]
+	if not _cache.has(key):
+		_cache[key] = _worn(name, tint, v) if TABLE.has(name) else _plain(name, v)
+	return _cache[key]
+
+
+static func _plain(name: String, v: int) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	if name.begins_with("emblem_"):
 		m.albedo_texture = load("res://assets/textures/embleme_%s.png" % name.trim_prefix("emblem_"))
-		m.albedo_color = Color("c9a24a")
+		m.albedo_color = Color("b08c40")
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.5
 		m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
-		m.roughness = 0.75
-		m.metallic = 0.25
-	elif TABLE.has(name):
-		var t: Array = TABLE[name]
-		m.albedo_texture = texture(t[0] + "_couleur")
-		m.albedo_color = t[2]
-		if name == "embroidery":
-			m.albedo_texture = texture("toile_couleur")
-			m.albedo_color = (t[2] as Color) * 2.2
-		if name.begins_with("cloth"):
-			# Le lin photographié est bleu : on garde sa trame et on applique la couleur de l'armée.
-			m.albedo_texture = texture("toile_couleur")
-			# cloth2 : seconde moitié du mi-parti, plus sombre et tirant vers l'acier.
-			m.albedo_color = (tint if name == "cloth" else tint.lerp(Color("50555f"), 0.55).darkened(0.25)) * 1.6
-			m.albedo_color.a = 1.0
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.normal_enabled = true
-		m.normal_texture = texture(t[0] + "_relief")
-		m.normal_scale = t[5]
-		m.roughness_texture = texture(t[0] + "_orm")
-		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-		m.roughness = t[4]
-		m.metallic = t[3]
-		m.metallic_specular = 0.5
-		if t[3] > 0.0:
-			m.metallic_texture = texture(t[0] + "_orm")
-			m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-		m.uv1_scale = Vector3.ONE / float(t[1])
-	else:
-		match name:
-			"dark":
-				m.albedo_color = Color("0a0a0c")
-				m.roughness = 1.0
-			"bone":
-				m.albedo_color = Color("d8caa4")
-				m.roughness = 0.45
-			"eye":
-				m.albedo_color = Color("e9e4da")
-				m.roughness = 0.15
-			"hair_grey":
-				m.albedo_color = Color("8d8880")
-				m.roughness = 0.75
-			"hair":
-				m.albedo_color = Color("3a2618")
-				m.roughness = 0.7
-			_:
-				m.albedo_color = Color.MAGENTA
-	if v > 0:
-		var fade: float = FADE[v]
-		if name == "skin":
-			m.albedo_color = SKINS[v]
-		elif name == "orc_skin":
-			m.albedo_color = ORC_SKINS[v]
-		elif name == "hair":
+		m.roughness = 0.85
+		m.metallic = 0.1
+		return m
+	match name:
+		"dark":
+			m.albedo_color = Color("0a0a0c")
+			m.roughness = 1.0
+		"bone":
+			m.albedo_color = Color("d8caa4")
+			m.roughness = 0.45
+		"eye":
+			m.albedo_color = Color("e9e4da")
+			m.roughness = 0.15
+		"hair_grey":
+			m.albedo_color = Color("8d8880")
+			m.roughness = 0.75
+		"hair":
 			m.albedo_color = HAIRS[v]
-		elif name == "steel" or name == "iron":
-			m.roughness *= WORN[v]
-		else:
-			m.albedo_color = m.albedo_color.lightened(fade) if fade > 0.0 else m.albedo_color.darkened(-fade)
-	_cache[key] = m
+			m.roughness = 0.7
+		_:
+			m.albedo_color = Color.MAGENTA
+	return m
+
+
+## Matière usée : photo, puis boue en bas du corps, crasse dans les creux, arêtes polies, et sang (variable d'instance `gore`).
+## UV2, écrit par tools/charkit.py : hauteur au repos / 2,5 m, et arête (1) ou creux (0).
+static var _worn_shader: Dictionary = {}
+
+const WORN_CODE: String = """
+shader_type spatial;
+render_mode CULL;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stain : filter_linear_mipmap, repeat_enable;
+uniform vec3 tint;
+uniform float metal;
+uniform float rough;
+uniform float depth;
+uniform float tile;
+uniform int kind;      // 0 métal, 1 tissu, 2 cuir, 3 peau
+uniform float age = 1.0;
+uniform vec3 beard = vec3(0.04, 0.02, 0.01);
+instance uniform float gore = 0.0;
+
+void fragment() {
+	vec2 uv = UV * tile;
+	vec3 o = texture(orm, uv).rgb;
+	vec3 col = texture(tex, uv).rgb * tint;
+	float ao = COLOR.r;
+	// Taches larges et fines, en mètres.
+	float big = texture(stain, UV * 0.9 + 0.37).r;
+	float fine = texture(stain, UV * 4.3).r;
+	float edge = smoothstep(0.58, 0.86, UV2.y + (fine - 0.5) * 0.35);
+	float hollow = clamp(1.0 - ao, 0.0, 1.0);
+	float r = o.g * rough;
+	float me = metal * mix(1.0, o.b, step(0.001, metal));
+	float mud = 0.0;
+	if (kind != 3) mud = smoothstep(0.24, 0.0, UV2.x + (big - 0.5) * 0.30 + (fine - 0.5) * 0.22) * 0.55;
+	if (kind == 0) {
+		// Le métal se ternit dans les creux et brille sur les arêtes frottées.
+		float dull = clamp(hollow * 1.1 + smoothstep(0.50, 0.68, big * 0.6 + fine * 0.4) * 0.45, 0.0, 0.85) * age;
+		col *= mix(vec3(1.0), vec3(0.42, 0.36, 0.30), dull);
+		r = clamp(r + dull * 0.28 - edge * 0.16, 0.12, 1.0);
+		col *= 1.0 + edge * 0.35;
+		me *= 1.0 - dull * 0.25;
+	} else if (kind == 1) {
+		// Tissu : délavé sur les plis saillants, sombre dans les creux, bords effrangés.
+		float lum = dot(col, vec3(0.3, 0.6, 0.1));
+		col = mix(col, vec3(lum) * vec3(1.06, 1.0, 0.92), 0.34 + 0.24 * smoothstep(0.42, 0.62, big));
+		col *= 0.78 + 0.42 * fine;
+		col *= mix(1.0, 1.35, edge * 0.5) * mix(1.0, 0.70, hollow);
+		r = 0.95;
+	} else if (kind == 2) {
+		col *= 0.95 + 0.65 * big;
+		col = mix(col, col * 1.9 + vec3(0.02, 0.012, 0.006), edge * 0.55);
+		r = clamp(r - edge * 0.2, 0.3, 1.0);
+	} else {
+		// Peau : sang sous la surface dans les creux, traces de terre.
+		col *= mix(vec3(1.0), vec3(0.80, 0.52, 0.44), hollow * 0.9);
+		col *= 1.0 - 0.28 * smoothstep(0.50, 0.66, big * 0.65 + fine * 0.35);
+		// Barbe, sourcils et lèvres : peints à la maille du modèle, le grain fin casse le contour.
+		float grain = texture(stain, UV * 19.0).r;
+		float hairy = smoothstep(0.25, 0.75, UV2.y + (grain - 0.5) * 0.9 * step(0.02, UV2.y)) * 0.85;
+		col = mix(col, beard * (0.6 + 0.8 * grain), hairy);
+		col = mix(col, col * vec3(0.95, 0.55, 0.52), clamp(-UV2.y, 0.0, 1.0) * 0.7);
+		r = clamp(r * (0.82 + 0.3 * fine), 0.3, 1.0);
+	}
+	vec3 dirt = vec3(0.050, 0.035, 0.022) * (0.7 + 0.6 * fine);
+	col = mix(col, dirt, mud);
+	r = mix(r, 0.92, mud);
+	me *= 1.0 - mud;
+	if (gore > 0.0) {
+		float splash = smoothstep(0.66 - gore * 0.26, 0.70 - gore * 0.22, big * 0.55 + fine * 0.45) * smoothstep(0.15, 0.45, UV2.x);
+		col = mix(col, vec3(0.085, 0.006, 0.004), splash * 0.9);
+		r = mix(r, 0.32, splash * 0.8);
+		me *= 1.0 - splash;
+	}
+	ALBEDO = col * mix(1.0, ao, kind == 1 ? 0.4 : 0.65);
+	METALLIC = me;
+	ROUGHNESS = r;
+	SPECULAR = kind == 1 ? 0.25 : 0.5;
+	AO = mix(1.0, ao, 0.7);
+	AO_LIGHT_AFFECT = 0.25;
+	NORMAL_MAP = texture(relief, uv).rgb;
+	NORMAL_MAP_DEPTH = depth;
+	EXTRA
+}"""
+
+
+static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
+	var t: Array = TABLE[name]
+	var cloth: bool = name.begins_with("cloth") or name in ["linen", "padding", "embroidery"]
+	var kind: int = 1 if cloth else (2 if name.begins_with("leather") or name == "wood" else (3 if name.ends_with("skin") else 0))
+	if not _worn_shader.has(kind):
+		var shader := Shader.new()
+		shader.code = WORN_CODE.replace("CULL", "cull_disabled" if kind == 1 else "cull_back").replace("EXTRA", "RIM = 0.35; RIM_TINT = 0.6;" if kind == 1 else "")
+		_worn_shader[kind] = shader
+	var m := ShaderMaterial.new()
+	m.shader = _worn_shader[kind]
+	var color: Color = t[2]
+	var photo: String = t[0]
+	if name == "embroidery":
+		photo = "toile"
+		color = color * 1.3
+	if name.begins_with("cloth"):
+		# Le lin photographié est bleu : on garde sa trame et on applique la couleur de l'armée.
+		photo = "toile"
+		# cloth2 : seconde moitié du mi-parti, plus sombre et tirant vers l'acier.
+		color = (tint if name == "cloth" else tint.lerp(Color("50555f"), 0.55).darkened(0.25)) * 1.7
+	if name == "skin":
+		color = SKINS[v]
+	elif name == "orc_skin":
+		color = ORC_SKINS[v]
+	elif cloth or kind == 2:
+		color = color.lightened(FADE[v]) if FADE[v] > 0.0 else color.darkened(-FADE[v])
+	# La teinte est donnée en couleur d'écran, comme dans les matières de Godot.
+	var linear: Color = color.srgb_to_linear()
+	m.set_shader_parameter("tint", Vector3(linear.r, linear.g, linear.b))
+	m.set_shader_parameter("tex", texture(photo + "_couleur"))
+	m.set_shader_parameter("relief", texture(t[0] + "_relief"))
+	m.set_shader_parameter("orm", texture(t[0] + "_orm"))
+	m.set_shader_parameter("stain", texture("boue_hauteur"))
+	m.set_shader_parameter("metal", t[3])
+	m.set_shader_parameter("rough", t[4] * (WORN[v] if name in ["steel", "iron"] else 1.0))
+	m.set_shader_parameter("depth", t[5])
+	m.set_shader_parameter("tile", 1.0 / float(t[1]))
+	m.set_shader_parameter("kind", kind)
+	if kind == 3:
+		var hair: Color = HAIRS[v].srgb_to_linear()
+		m.set_shader_parameter("beard", Vector3(hair.r, hair.g, hair.b) * (0.35 if name == "orc_skin" else 1.0))
+	m.set_shader_parameter("age", 0.35 if name.begins_with("blade") else 1.0)
 	return m
 
 

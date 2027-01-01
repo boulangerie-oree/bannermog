@@ -26,11 +26,33 @@ BODIES = {
 }
 
 
+def _kin(base, grow=1.0, **more):
+    """Un frère du corps `base` : mêmes muscles, autre visage."""
+    h, t = BODIES[base]
+    t = {k: v for k, v in t.items() if base == "orc" or not k.startswith(("nose", "chin", "forehead", "head"))}
+    both = lambda k: [k.replace("lr-", s + "-") for s in "lr"] if "lr-" in k else [k]
+    return (h * grow, t | {q: v for k, v in more.pop("t").items() for q in both(k)})
+
+
+BODIES |= {
+    # Le sec : long visage, nez busqué, joues creuses.
+    "human_b": _kin("human", 1.01, t={"head/head-age-incr": .8, "head/head-rectangular": .7, "head/head-fat-decr": .8, "nose/nose-hump-incr": .9, "nose/nose-scale-vert-incr": .5, "nose/nose-point-down": .5,
+                                "cheek/lr-cheek-inner-decr": .9, "cheek/lr-cheek-bones-incr": .7, "eyes/lr-eye-bag-incr": .7, "eyes/lr-eye-eyefold-down": .5, "mouth/mouth-scale-horiz-incr": .3, "chin/chin-height-incr": .4}),
+    # Le costaud : face carrée, nez cassé, arcades lourdes.
+    "human_c": _kin("human", .99, t={"head/head-age-incr": .6, "head/head-square": .8, "head/head-fat-incr": .4, "nose/nose-compression-compress": .4, "nose/nose-width2-incr": .8, "nose/nose-width3-incr": .6, "nose/nose-trans-in": .5,
+                                "chin/chin-width-incr": .9, "chin/chin-cleft-incr": .7, "eyebrows/eyebrows-trans-down": .8, "eyebrows/eyebrows-trans-forward": .6, "forehead/forehead-nubian-decr": .5, "mouth/mouth-angles-down": .5, "eyes/lr-eye-scale-decr": .4}),
+    # Le jeune : visage rond, nez court, lèvres pleines.
+    "human_d": _kin("human", .98, t={"head/head-age-decr": .3, "head/head-oval": .7, "nose/nose-hump-decr": .5, "nose/nose-point-up": .6, "nose/nose-scale-vert-decr": .4, "mouth/mouth-lowerlip-volume-incr": .5, "mouth/mouth-upperlip-volume-incr": .4,
+                                "cheek/lr-cheek-volume-incr": .5, "eyes/lr-eye-scale-incr": .2, "chin/chin-width-decr": .3, "chin/chin-prominent-incr": .2}),
+    "orc_b": _kin("orc", .99, t={"head/head-invertedtriangular": .5, "head/head-fat-incr": .6, "nose/nose-hump-incr": .9, "nose/nose-compression-compress": .3, "cheek/lr-cheek-bones-incr": 1, "eyes/lr-eye-bag-incr": 1, "mouth/mouth-scale-vert-incr": .6}),
+}
+
+
 class Maker:
     def __init__(self, kind):
         height, targets = BODIES[kind]
         targets = {k: v for k, v in targets.items() if os.path.exists(MH + "targets/" + k + ".target")}
-        self.kind, self.b = kind, Body(rig, targets, height)
+        self.kind, self.b = kind.split("_")[0] if kind.startswith(("human", "orc")) else kind, Body(rig, targets, height)
         self.k = height / 1.8
         b = self.b
         self.torso = b.region(lambda n: n.startswith(("hips", "spine", "neck", "shoulder")))
@@ -78,7 +100,7 @@ class Maker:
             p = Part(b.V[used], [[back[c[0]] for c in f] for f in fs], [[tuple(b.vt[c[1]]) for c in f] for f in fs], mat, angle=180)
             c = p.V.mean(0)
             # Iris sombre : assombrit l'avant du globe.
-            p.ao = np.where((p.V[:, 2] > c[2] + .0095 * self.k) & (np.hypot(*(p.V[:, :2] - c[:2]).T) < .0068 * self.k), .08, 1.0)
+            p.ao = np.where((p.V[:, 2] > c[2] + .0095 * self.k) & (np.hypot(*(p.V[:, :2] - c[:2]).T) < .0073 * self.k), .08, .78 - .30 * np.clip((p.V[:, 1] - c[1]) / (.006 * self.k), 0, 1))
             self.add(p, head=1)
 
     def line(self, a, b, n, t0=0.0, t1=1.0):
@@ -112,7 +134,7 @@ class Maker:
                 j2 = (j + 1) % 16
                 F.append([i * 16 + j, i * 16 + j2, (i + 1) * 16 + j2, (i + 1) * 16 + j])
                 UV.append([(j * .02, i * .02), (j * .02 + .02, i * .02), (j * .02 + .02, i * .02 + .02), (j * .02, i * .02 + .02)])
-        for i, r in ((0, range(16)), (14, range(15, -1, -1))):
+        for i, r in ((0, range(15, -1, -1)), (14, range(16))):
             F.append([i * 16 + j for j in r]); UV.append([(0, 0)] * 16)
         p = Part(V, F, UV, plates or mat, angle=60)
         if p.face_normals()[16 * 7 + 4] @ U < 0:
@@ -386,21 +408,24 @@ def hands(m, mat="skin", grow=0.0):
 
 
 def face(m, mat="skin", beard=.6, brow=.4):
-    """Tête nue : sourcils et barbe assombris dans la couleur des sommets, yeux à part."""
+    """Tête nue : sourcils, barbe (masque de poil) et lèvres (masque négatif), yeux à part."""
     b = m.b
     p = m.flesh(lambda n: n in ("head", "neck"), mat)
     e = np.array([b.V[[c[0] for f in b.faces[f"helper-{s}-eye"] for c in f]].mean(0) for s in "lr"])
     chin = p.V[p.V[:, 2] > e[0][2] - .02][:, 1].min()
     k = m.k
+    p.mask = np.zeros(len(p.V))
     for i, v in enumerate(p.V):
         d = min(abs(v[0] - e[0][0]), abs(v[0] - e[1][0]))
         if d < .021 * k and .012 * k < v[1] - e[0][1] < .021 * k and v[2] > e[0][2]:
-            p.ao[i] = brow
+            p.ao[i], p.mask[i] = .8, 1 - brow * .5
         elif d < .018 * k and abs(v[1] - e[0][1]) < .010 * k and v[2] > e[0][2] - .005:
-            p.ao[i] = .72
+            p.ao[i] = .62
         low = (e[0][1] - .052 * k) - v[1]
         if low > 0 and v[2] > e[0][2] - .075 and v[1] > chin - .02 and not (abs(v[0]) < .024 * k and abs(v[1] - (e[0][1] - .066 * k)) < .008 * k):
-            p.ao[i] = min(p.ao[i], 1 - (1 - beard) * min(1, low / .012))
+            p.mask[i] = max(p.mask[i], (1 - beard) * 1.25 * min(1, low / .016))
+        elif abs(v[0]) < .024 * k and abs(v[1] - (e[0][1] - .066 * k)) < .008 * k and v[2] > e[0][2]:
+            p.mask[i] = -1.0
     m.eyes()
     return e[0]
 
@@ -513,7 +538,10 @@ def hood(m, mat="cloth", point=True, grow=.012):
     if len(rim) > 3:
         m.add(cord(rim + [rim[0]], .0055, mat), head=1)
     if point:
-        m.add(ball((0, top - .035 * k, c[2] - rz - .012), np.array([.050, .052, .060]) * k, mat, n=7, m=12), head=1)
+        # Pointe qui retombe dans le dos, plis en bourrelets.
+        for t in np.linspace(0, 1, 9):
+            r = .056 * (1 - t) ** .8 + .012
+            m.add(ball((.010 * math.sin(t * 9), top - .045 * k - .17 * k * t ** 1.5, c[2] - rz * .78 - .055 * k * math.sin(t * 2.2)), np.array([r, r * 1.15, r * .9]) * k, mat, n=7, m=12), head=1)
     coif(m, mat, low=-.10 if point else -.085, grow=.030, high=-.062)
 
 
@@ -711,7 +739,7 @@ def knight():
 
 
 def man_at_arms(name="homme_armes", hat=True, style=0):
-    m = Maker("human"); b = m.b
+    m = Maker("human" if hat else ("human_b" if style == 0 else "human_c")); b = m.b
     hauberk(m, sleeve_to=.98)
     waist = surcoat(m, low=b.p("shin.L")[1] + .12, trim=None, second="cloth2", emblem="couronne", grow=.026, flare=.08)
     m.skirt(waist - .05, b.p("shin.L")[1] + .06, .013, "mail", depth=.008, flare=.06, folds=5)
@@ -734,7 +762,7 @@ def man_at_arms(name="homme_armes", hat=True, style=0):
 
 
 def crossbowman(name="arbaletrier", hat=True, style=0):
-    m = Maker("human"); b = m.b
+    m = Maker("human_d" if hat else ("human_c" if style == 0 else "human")); b = m.b
     waist = b.p("spine.001")[1] - .01
     polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
     sx = b.p("upper_arm.L")[0] + .01
@@ -759,7 +787,7 @@ def crossbowman(name="arbaletrier", hat=True, style=0):
 
 
 def bandit(name, captain=False, archer=False, bare=False, style=0):
-    m = Maker("human"); b = m.b
+    m = Maker("human_c" if captain else ["human", "human_b", "human_d"][style]); b = m.b
     waist = b.p("spine.001")[1] - .01
     if captain:
         hauberk(m)
@@ -812,7 +840,7 @@ def legion_helm_human(m):
 
 
 def orc(name, captain=False, light=False, bare=False):
-    m = Maker("orc"); b, k = m.b, m.k
+    m = Maker("orc_b" if bare or light else "orc"); b, k = m.b, m.k
     waist = b.p("spine.001")[1] - .01
     face(m, "orc_skin", beard=1.0, brow=.45); tusks(m)
     m.flesh(lambda n: n.startswith(("upper_arm", "forearm", "hand", "f_", "thumb", "shoulder", "thigh", "shin")) or (light and n.startswith("spine")), "orc_skin")

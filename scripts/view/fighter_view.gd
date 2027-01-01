@@ -58,6 +58,9 @@ static func _scene(path: String) -> Node3D:
 	return (_scenes[path] as PackedScene).instantiate()
 
 
+var _gore: float = 0.0
+
+
 ## Construit le personnage. `tint` : couleur de l'armée. `with_trail` : traînée de lame (combattants principaux).
 func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true) -> void:
 	fighter = f
@@ -264,6 +267,11 @@ func update_view(dt: float) -> void:
 	position = Vector3(f.pos.x, 0, f.pos.y)
 	rotation.y = f.yaw
 	_flash = maxf(0.0, _flash - dt)
+	# Le sang apparaît avec les blessures et reste (les soignés gardent leurs taches).
+	var hurt: float = 1.0 - clampf(f.health / float(f.stats["health"]), 0.0, 1.0)
+	if hurt > _gore + 0.02:
+		_gore = hurt
+		_mesh.set_instance_shader_parameter("gore", _gore)
 	if f.state == Fighter.State.DEAD:
 		_fall(dt)
 		return

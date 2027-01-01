@@ -472,6 +472,26 @@ def export_static(path, parts):
     export_glb(path, None, parts)
 
 
+def wear_of(p, fn, touch):
+    """Par sommet : 1 sur les arêtes vives et les bords libres, 0 au creux (0,5 : plat)."""
+    N = np.array([fn[t].sum(0) if t else (0, 1, 0) for t in touch])
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+    bend, num, edges = np.zeros(len(p.V)), np.zeros(len(p.V)), {}
+    for f in p.F:
+        for i, j in zip(f, list(f[1:]) + [f[0]]):
+            d = p.V[i] - p.V[j]
+            l = max(np.linalg.norm(d), 1e-6)
+            bend[i] += N[i] @ d / l; bend[j] -= N[j] @ d / l
+            num[i] += 1; num[j] += 1
+            k = (min(i, j), max(i, j))
+            edges[k] = edges.get(k, 0) + 1
+    w = np.clip(.5 + bend / np.maximum(num, 1) * 1.1, 0, 1)
+    for (i, j), n in edges.items():
+        if n == 1:
+            w[i], w[j] = max(w[i], .85), max(w[j], .85)
+    return w
+
+
 def export_glb(path, body, parts, clips=CLIPS):
     """Écrit un GLB : un maillage à peau, une surface par matière, le squelette et les animations."""
     rig = body.rig if body else None
@@ -493,7 +513,7 @@ def export_glb(path, body, parts, clips=CLIPS):
         by.setdefault(p.mat, []).append(p)
     total = 0
     for mat, group in by.items():
-        VV, NN, TT, CC, JJ, WW, II = [], [], [], [], [], [], []
+        VV, NN, TT, CC, JJ, WW, II, EE = [], [], [], [], [], [], [], []
         for p in group:
             fn = p.face_normals()
             unit = norm(fn)
@@ -504,6 +524,8 @@ def export_glb(path, body, parts, clips=CLIPS):
             top = np.argsort(-p.W, 1)[:, :4]
             w4 = np.take_along_axis(p.W, top, 1)
             w4 /= w4.sum(1, keepdims=True)
+            # Peau : la deuxième valeur porte le poil (1) ou les lèvres (-1).
+            wear = getattr(p, "mask", np.zeros(len(p.V))) if p.mat.endswith("skin") else wear_of(p, fn, touch)
             lim, seen = math.cos(math.radians(p.angle)), {}
             for k, f in enumerate(p.F):
                 ids = []
@@ -514,7 +536,7 @@ def export_glb(path, body, parts, clips=CLIPS):
                     key = (i, round(uv[0], 4), round(uv[1], 4), round(n[0], 2), round(n[1], 2), round(n[2], 2))
                     if key not in seen:
                         seen[key] = len(VV)
-                        VV.append(p.V[i]); NN.append(n); TT.append(uv); CC.append(p.ao[i]); JJ.append(top[i]); WW.append(w4[i])
+                        VV.append(p.V[i]); NN.append(n); TT.append(uv); CC.append(p.ao[i]); JJ.append(top[i]); WW.append(w4[i]); EE.append((p.V[i][1] / 2.5 if body else 1.0, wear[i]))
                     ids.append(seen[key])
                 for a in range(1, len(ids) - 1):
                     II += [ids[0], ids[a], ids[a + 1]]
@@ -523,6 +545,7 @@ def export_glb(path, body, parts, clips=CLIPS):
         prims.append({"attributes": {
             "POSITION": put(np.array(VV, np.float32), "VEC3", 5126, 34962, True), "NORMAL": put(np.array(NN, np.float32), "VEC3", 5126, 34962),
             "TEXCOORD_0": put(np.array(TT, np.float32), "VEC2", 5126, 34962), "COLOR_0": put(np.stack([c, c, c, np.ones_like(c)], 1).astype(np.float32), "VEC4", 5126, 34962),
+            "TEXCOORD_1": put(np.array(EE, np.float32), "VEC2", 5126, 34962),
             "JOINTS_0": put(np.array(JJ, np.uint16), "VEC4", 5123, 34962), "WEIGHTS_0": put(np.array(WW, np.float32), "VEC4", 5126, 34962)},
             "indices": put(np.array(II, np.uint32), "SCALAR", 5125, 34963), "material": len(mats)})
         mats.append({"name": mat, "pbrMetallicRoughness": {"baseColorFactor": [.7, .7, .7, 1]}})

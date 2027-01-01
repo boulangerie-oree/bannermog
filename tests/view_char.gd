@@ -47,7 +47,7 @@ func _shoot(a: PackedStringArray) -> void:
 		world.add_child(model)
 		model.position.x = (i - 1) * 1.35
 		if names.size() > 1:
-			model.position.x = (i - (names.size() - 1) * 0.5) * 1.05
+			model.position.x = (i - (names.size() - 1) * 0.5) * (0.42 if OS.get_environment("CLOSE") != "" else 1.05)
 			model.rotation.y = PI + 0.35 if back else 0.35
 		else:
 			model.rotation.y = [0.35, PI, -1.1][i]
@@ -62,6 +62,11 @@ func _shoot(a: PackedStringArray) -> void:
 	cam.fov = 30.0 if names.size() < 5 else 44.0
 	cam.position = Vector3(0, 1.25, 4.6)
 	cam.look_at(Vector3(0, 1.0, 0))
+	if OS.get_environment("CLOSE") != "":
+		# Portraits : visages en gros plan.
+		cam.fov = 24.0
+		cam.position = Vector3(0, 1.66, 0.62 * names.size() + 0.3)
+		cam.look_at(Vector3(0, 1.64, 0))
 	for i in 6:
 		await process_frame
 	root.get_texture().get_image().save_png(a[1])

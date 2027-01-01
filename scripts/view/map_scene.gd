@@ -39,6 +39,8 @@ func build(c: Campaign) -> void:
 	_water()
 	_forest(rng)
 	_settle(rng)
+	_clouds()
+	_birds(rng)
 	camera = Camera3D.new()
 	camera.fov = 38.0
 	camera.near = 1.0
@@ -312,6 +314,8 @@ func _settle(rng: RandomNumberGenerator) -> void:
 			if _road_gap(spot) < 0.9:
 				spot += Vector2(-sin(a), cos(a)) * 1.5
 			_put(houses[(k + i) % houses.size()], spot, atan2(at.x - spot.x, at.y - spot.y) + rng.randf_range(-0.25, 0.25), 0.25)
+			if k % 3 == 0:
+				Battlefield._smoke(self, Vector3(spot.x, height(spot.x, spot.y) + 1.9, spot.y), 0.22)
 		for k in 4:
 			var a: float = rng.randf() * TAU
 			_put(["foin", "mini_chene", "foin", "mini_hetre"][k], at + Vector2(cos(a), sin(a)) * rng.randf_range(5.4, 6.8), a, 0.24)
@@ -336,6 +340,93 @@ func _settle(rng: RandomNumberGenerator) -> void:
 				bridge.position.y = 0.30
 				bridge.scale = Vector3(0.52, 0.42, 0.42)
 			was = now
+
+
+## Ombres de nuages : un voile sur toute l'image, qui retrouve le point du sol par la profondeur et l'assombrit.
+func _clouds() -> void:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled, unshaded, blend_mul, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
+uniform sampler2D blot : filter_linear_mipmap, repeat_enable;
+void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
+void fragment() {
+	float d = texture(depth_texture, SCREEN_UV).r;
+	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
+	vec3 w = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
+	vec2 q = w.xz + w.y * vec2(0.8, 0.5) + vec2(1.5, 0.6) * TIME;
+	float c = textureLod(blot, q * 0.0050, 0.0).r * 0.7 + textureLod(blot, q * 0.017 + 0.3, 0.0).r * 0.3;
+	float shade = smoothstep(0.50, 0.64, c) * step(0.00001, d);
+	ALBEDO = mix(vec3(1.0), vec3(0.50, 0.56, 0.68), shade);
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.render_priority = -50
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.012
+	var blot := NoiseTexture2D.new()
+	blot.noise = noise
+	blot.seamless = true
+	m.set_shader_parameter("blot", blot)
+	var node := MeshInstance3D.new()
+	node.mesh = QuadMesh.new()
+	(node.mesh as QuadMesh).size = Vector2(2, 2)
+	node.material_override = m
+	node.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+## Trois vols d'oiseaux qui tournent au-dessus de la vallée.
+func _birds(rng: RandomNumberGenerator) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Corps en losange et deux ailes coudées ; UV.x : distance au corps, pour le battement.
+	for t: Array in [[Vector3(0, 0, .5), Vector3(.09, 0, -.1), Vector3(-.09, 0, -.1)], [Vector3(.09, 0, -.1), Vector3(.12, 0, -.5), Vector3(-.12, 0, -.5)], [Vector3(.09, 0, -.1), Vector3(-.12, 0, -.5), Vector3(-.09, 0, -.1)],
+			[Vector3(.05, 0, .2), Vector3(.6, 0, .18), Vector3(.05, 0, -.15)], [Vector3(.6, 0, .18), Vector3(.55, 0, -.12), Vector3(.05, 0, -.15)], [Vector3(.6, 0, .18), Vector3(1.15, 0, -.2), Vector3(.55, 0, -.12)],
+			[Vector3(-.05, 0, .2), Vector3(-.05, 0, -.15), Vector3(-.6, 0, .18)], [Vector3(-.6, 0, .18), Vector3(-.05, 0, -.15), Vector3(-.55, 0, -.12)], [Vector3(-.6, 0, .18), Vector3(-.55, 0, -.12), Vector3(-1.15, 0, -.2)]]:
+		for c: Vector3 in t:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(c)
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+void vertex() {
+	float phase = INSTANCE_CUSTOM.x * 6.28;
+	float beat = sin(TIME * (7.0 + INSTANCE_CUSTOM.y * 2.0) + phase) * smoothstep(-0.3, 0.4, sin(TIME * 0.7 + phase));
+	float a = abs(VERTEX.x);
+	VERTEX.y += (beat * 0.55 + 0.12) * a * (0.6 + 0.5 * a);
+	// Chaque vol tourne en rond ; l'oiseau garde sa place dans le groupe.
+	float turn = TIME * 0.055 * (INSTANCE_CUSTOM.z > 0.5 ? 1.0 : -1.0);
+	mat3 r = mat3(vec3(cos(turn), 0.0, -sin(turn)), vec3(0.0, 1.0, 0.0), vec3(sin(turn), 0.0, cos(turn)));
+	vec3 mid = NODE_POSITION_WORLD;
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(r * ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - mid) + mid, 1.0)).xyz;
+}
+void fragment() { ALBEDO = vec3(0.035, 0.035, 0.04); ROUGHNESS = 0.9; }"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	var mesh: ArrayMesh = st.commit()
+	mesh.surface_set_material(0, m)
+	for flock in 3:
+		var way: float = 1.0 if flock % 2 == 0 else -1.0
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = mesh
+		mm.instance_count = 11 + flock * 3
+		var reach: float = 14.0 + flock * 7.0
+		for i in mm.instance_count:
+			var at := Vector3(reach + rng.randf_range(-3.0, 3.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-4.5, 4.5))
+			# Le bec suit le cercle.
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI if way > 0.0 else 0.0).scaled(Vector3.ONE * 0.42), at))
+			mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 1.0 if way > 0.0 else 0.0))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.position = Vector3(_w * [0.13, 0.62, 0.45][flock], 13.0 + flock * 2.0, _h * [0.72, 0.6, 0.5][flock])
+		node.custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 10, 80))
+		add_child(node)
 
 
 ## Un pion : un chef en armes, sa bannière au dos, deux hommes derrière lui.

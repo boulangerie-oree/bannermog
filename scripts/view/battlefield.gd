@@ -455,22 +455,22 @@ func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
 
 
 ## Fumée de la cheminée, poussée par le vent.
-func _smoke(parent: Node3D, at: Vector3) -> void:
+static func _smoke(parent: Node3D, at: Vector3, size: float = 1.0) -> void:
 	var p := CPUParticles3D.new()
 	p.amount = 40
 	p.lifetime = 9.0
 	p.preprocess = 9.0
 	p.direction = Vector3.UP
 	p.spread = 12.0
-	p.initial_velocity_min = 0.7
-	p.initial_velocity_max = 1.0
-	p.gravity = Vector3(0.22, 0.03, 0.08)
+	p.initial_velocity_min = 0.7 * size
+	p.initial_velocity_max = 1.0 * size
+	p.gravity = Vector3(0.22, 0.03, 0.08) * size
 	var grow := Curve.new()
 	grow.add_point(Vector2(0, 0.25))
 	grow.add_point(Vector2(1, 1.0))
 	p.scale_amount_curve = grow
 	var quad := QuadMesh.new()
-	quad.size = Vector2(3.2, 3.2)
+	quad.size = Vector2(3.2, 3.2) * size
 	var m := StandardMaterial3D.new()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

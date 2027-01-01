@@ -19,7 +19,7 @@
   "armies": {
     "valbrume": {"name": "Ost de Valbrume", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "color": "2c437c"},
     "fer_serment": {"name": "Cohorte de Fer-Serment", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "color": "8a2f26"},
-    "bandits": {"name": "Bande du Percepteur", "captain": "captain_bandit", "melee": "brigand", "ranged": "poacher", "color": "6f6a2c"}
+    "bandits": {"name": "Bande du Percepteur", "captain": "captain_bandit", "melee": "brigand", "ranged": "poacher", "color": "5f5a3c"}
   },
   "ai": {
     "recrue": {"reaction": 0.50, "block_chance": 0.35, "right_dir": 0.60, "attack_every": 2.6, "feint_chance": 0.0, "parry_chance": 0.0, "dodge_chance": 0.03},
