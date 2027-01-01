@@ -53,6 +53,21 @@ func train(level: float, tough: float = 0.0) -> void:
 		health = melee_stats["health"]
 
 
+## Arme choisie par un joueur : multiplie dégâts, allonge et durées, change ce qu'on voit.
+func equip(loadout: Dictionary) -> void:
+	melee_stats = melee_stats.duplicate()
+	for key: String in ["damage", "reach", "windup", "recovery"]:
+		melee_stats[key] = float(melee_stats[key]) * float(loadout.get(key, 1.0))
+	melee_stats["shield"] = loadout["shield"]
+	var look: Dictionary = (melee_stats["look"] as Dictionary).duplicate()
+	look.merge(loadout["look"], true)
+	# Les orcs portent leur grand pavois, pas l'écu de Valbrume.
+	if look["shield"] == "ecu" and look["model"] in ["centurion", "percepteur"]:
+		look["shield"] = "pavois"
+	melee_stats["look"] = look
+	stats = melee_stats
+
+
 func use_ranged(on: bool) -> void:
 	if ranged_stats.is_empty() or state in [State.WINDUP, State.RELEASE, State.RECOVERY]:
 		return

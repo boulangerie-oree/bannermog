@@ -73,8 +73,8 @@ static func underline(color: Color, width: int) -> StyleBoxFlat:
 	s.bg_color = Color.TRANSPARENT
 	s.border_color = color
 	s.border_width_bottom = width
-	s.content_margin_left = 22
-	s.content_margin_right = 22
+	s.content_margin_left = 12
+	s.content_margin_right = 12
 	s.content_margin_top = 4
 	s.content_margin_bottom = 6
 	return s

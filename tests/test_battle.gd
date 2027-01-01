@@ -149,6 +149,9 @@ func _rules() -> void:
 	q.meet = -1
 	q.recruit("melee")
 	check(q.veterancy < 3.0, "les recrues diluent l'expérience")
+	var arms := Battle.new([{"army": "valbrume", "count": 2, "captains": 2, "loadouts": ["longue", "bouclier", "hache"]}, {"army": "bandits", "count": 2}], 2)
+	check(not arms.units[0].stats["shield"] and arms.units[1].stats["shield"] and arms.units[2].stats["look"]["item"] == "hache", "chacun son arme")
+	check(float(arms.units[2].stats["damage"]) > float(arms.units[0].stats["damage"]) and float(arms.units[1].stats["damage"]) < float(arms.units[0].stats["damage"]), "la hache frappe fort, le bouclier moins")
 	# Reproductible : utile pour rejouer un bug et pour le réseau.
 	var x := make(10)
 	var y := make(10)

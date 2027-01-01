@@ -11,6 +11,11 @@
     "brigand": {"name": "Brigand", "base": "knight", "group": "melee", "ai": "recrue", "health": 58, "stamina": 85, "damage": 15, "armor": 0.08, "reach": 2.1, "walk_speed": 3.1, "sprint_speed": 4.9, "shield": true, "look": {"model": "brigand", "weapon": "axe", "item": "hache", "shield": "rondache"}},
     "poacher": {"name": "Braconnier", "base": "knight", "group": "ranged", "ai": "recrue", "health": 42, "stamina": 70, "damage": 9, "armor": 0.03, "reach": 1.9, "walk_speed": 3.2, "sprint_speed": 5.0, "shield": false, "ranged": {"damage": 17, "range": 40, "speed": 34, "spread": 0.03, "windup": 0.8, "release": 0.16, "recovery": 1.7}, "look": {"model": "braconnier", "weapon": "bow", "item": "arc", "shield": ""}}
   },
+  "loadouts": {
+    "longue": {"look": {"weapon": "sword", "item": "epee_longue", "shield": ""}, "shield": false, "reach": 1.05},
+    "bouclier": {"look": {"weapon": "sword", "item": "epee", "shield": "ecu"}, "shield": true, "damage": 0.88, "reach": 0.95},
+    "hache": {"look": {"weapon": "axe", "item": "hache", "shield": ""}, "shield": false, "damage": 1.28, "windup": 1.18, "recovery": 1.15, "reach": 0.95}
+  },
   "armies": {
     "valbrume": {"name": "Ost de Valbrume", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "color": "2c437c"},
     "fer_serment": {"name": "Cohorte de Fer-Serment", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "color": "8a2f26"},

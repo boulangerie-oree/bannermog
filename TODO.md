@@ -33,7 +33,8 @@ L'ordre compte : prendre la première ligne non cochée. Les retours de Paul pas
 Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun peut diriger (dernier clic).
 - [x] v0.11 : carte, villages, recrutement, solde, bandes errantes, fort, sauvegarde, carte partagée
 - [x] v0.12 : expérience par joueur (niveaux : vie et dégâts)
-- [ ] Équipement et choix d'arme par joueur
+- [x] v0.13 : choix d'arme par joueur (épée longue, épée et bouclier, hache)
+- [ ] Équipement à acheter en ville
 - [x] v0.12 : la troupe devient vétérane, les recrues diluent
 - [ ] Marcher dans les villages à la troisième personne, quêtes
 - [ ] Carte plus riche (3D ou illustrée), plus de lieux et de rencontres

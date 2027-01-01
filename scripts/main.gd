@@ -39,6 +39,8 @@ var army_color: String = ""
 var quality: Quality
 var showcase: Showcase
 var net: Net
+const WEAPONS: Array = [["longue", "Épée longue"], ["bouclier", "Épée et bouclier"], ["hache", "Hache lourde"]]
+var _weapon_rows: Array[HBoxContainer] = []
 var campaign: Campaign          ## nul hors campagne
 var map_view: MapView
 var _map_wait: float = 0.0
@@ -149,7 +151,8 @@ func _build_menu() -> void:
 	box.add_child(_label("Batailles sous la lune brisée", 22, UiStyle.GOLD))
 	var tabs := TabContainer.new()
 	tabs.tab_alignment = TabBar.ALIGNMENT_CENTER
-	tabs.add_theme_font_size_override("font_size", 22)
+	tabs.add_theme_font_size_override("font_size", 19)
+	tabs.clip_tabs = false
 	box.add_child(tabs)
 	tabs.add_child(_campaign_tab())
 	tabs.add_child(_battle_tab())
@@ -289,6 +292,7 @@ func _fight() -> void:
 	_update_party()
 	campaign.save()
 	var setups: Array = campaign.setups()
+	setups[0]["loadouts"] = [net.my_weapon]
 	var friends: int = net.guests().size() if net.hosting else 0
 	_close_map()
 	if friends > 0:
@@ -359,6 +363,8 @@ func _battle_tab() -> VBoxContainer:
 	box.add_child(_choice([["bandits", "Bandits du Percepteur"], ["rival", "L'autre peuple de la Couronne"]], enemy, func(v: String) -> void: enemy = v))
 	box.add_child(_label("Éclat de ton étendard", 18, Color.WHITE))
 	box.add_child(_choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v))
+	box.add_child(_label("Ton arme", 18, Color.WHITE))
+	box.add_child(weapon_choice())
 	box.add_child(_label("Couleurs", 18, Color.WHITE))
 	box.add_child(_choice([["", "D'origine"], ["6b2f6e", "Pourpre"], ["2f6b4a", "Émeraude"], ["b8862d", "Or"], ["c9c4b4", "Ivoire"]], army_color, func(v: String) -> void: army_color = v))
 	box.add_child(_label("Soldats par camp et difficulté", 18, Color.WHITE))
@@ -373,6 +379,18 @@ func _battle_tab() -> VBoxContainer:
 	box.add_child(go)
 	box.add_child(_label("Plante ton étendard près du combat (G) : tes hommes y sont plus forts.\nS'il tombe, leur moral s'effondre.", 15, Color("9fb4d8")))
 	return box
+
+
+## Arme du joueur, la même rangée dans l'onglet Bataille et dans le salon.
+func weapon_choice() -> HBoxContainer:
+	var row: HBoxContainer = _choice(WEAPONS, net.my_weapon, func(v: String) -> void:
+		net.my_weapon = v
+		_save_settings()
+		for other in _weapon_rows:
+			for i in WEAPONS.size():
+				(other.get_child(i) as Button).set_pressed_no_signal(WEAPONS[i][0] == v))
+	_weapon_rows.append(row)
+	return row
 
 
 func _duel_tab() -> VBoxContainer:
@@ -402,7 +420,7 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 	var foe: String = enemy
 	if foe == "rival":
 		foe = "fer_serment" if army == "valbrume" else "valbrume"
-	var mine: Dictionary = {"army": army, "count": army_size, "boon": boon, "human": not demo}
+	var mine: Dictionary = {"army": army, "count": army_size, "boon": boon, "human": not demo, "loadouts": [net.my_weapon]}
 	if army_color != "":
 		mine["color"] = army_color
 	var theirs: int = roundi(army_size * {"facile": 0.75, "normal": 1.0, "difficile": 1.3}[level])
@@ -514,6 +532,7 @@ func _load_settings() -> void:
 	player.sensitivity_scale = config.get_value("jeu", "sensibilite", 1.0)
 	_set_volume(config.get_value("jeu", "volume", 1.0))
 	net.my_name = Net.clean_name(str(config.get_value("jeu", "nom", "Joueur")))
+	net.my_weapon = str(config.get_value("jeu", "arme", "longue"))
 	net.my_color = str(config.get_value("jeu", "couleur_capitaine", ""))
 	_music_level = config.get_value("jeu", "musique", 0.6)
 	quality.choice = config.get_value("jeu", "qualite", -1)
@@ -525,6 +544,7 @@ func _save_settings() -> void:
 	config.set_value("jeu", "sensibilite", player.sensitivity_scale)
 	config.set_value("jeu", "nom", net.my_name)
 	config.set_value("jeu", "couleur_capitaine", net.my_color)
+	config.set_value("jeu", "arme", net.my_weapon)
 	config.set_value("jeu", "musique", _music_level)
 	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
 	config.set_value("jeu", "qualite", quality.choice)
