@@ -38,6 +38,7 @@ var boon: String = "fer"
 var army_color: String = ""
 var quality: Quality
 var showcase: Showcase
+var _duel_marks: Impacts
 var _music_level: float = 0.6
 
 
@@ -234,6 +235,9 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 
 
 func _close_battle() -> void:
+	if _duel_marks != null:
+		_duel_marks.queue_free()
+		_duel_marks = null
 	if battle_game == null:
 		return
 	world.remove_child(battle_game)
@@ -319,6 +323,8 @@ func start_duel() -> void:
 	for v in views:
 		v.queue_free()
 	views.clear()
+	_duel_marks = Impacts.new()
+	world.add_child(_duel_marks)
 	duel = Duel.new(chosen, "orc" if chosen == "knight" else "knight", balance)
 	for f in duel.fighters:
 		var v := FighterView.new()
@@ -456,6 +462,11 @@ func _on_event(e: Dictionary) -> void:
 			elif e["kind"] == "kill":
 				sfx.play("cry", 1.0, -3.0)
 			views[e["target"]].flash()
+			if e["kind"] == "kill":
+				_duel_marks.stain(target.pos, 1.6)
+				_duel_marks.dust(target.pos)
+			elif e["kind"] == "hit":
+				_duel_marks.stain(target.pos, randf_range(0.5, 0.9))
 			_burst(at, Color("c0271f") if e["kind"] != "glance" else Color("ffd27a"), 18)
 			_freeze = 0.07
 			_shake = 0.22 if on_me else 0.12
