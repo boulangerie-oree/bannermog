@@ -296,13 +296,13 @@ def bush(name, leaf, size, seed, lobes=4):
         a = rng.uniform(0, 6.28)
         o = np.array([np.cos(a), 0, np.sin(a)]) * size * (.55 if l else 0)
         R = size * rng.uniform(.55, .9)
-        for i in range(26):
+        for i in range(44):
             d = unit(rng.normal(size=3) * [1, .7, 1] + [0, .45, 0])
             s = o + d * R * rng.uniform(.55, 1) * [1, .85, 1]
             s[1] = max(s[1], .12 * size)
             flat = unit(np.cross(d, unit(rng.normal(size=3))))
             k = rng.integers(4)
-            h = size * rng.uniform(.28, .42)
+            h = size * rng.uniform(.17, .27)
             for side in (flat, np.cross(flat, d)):
                 for x, y in [(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)]:
                     p = s + ((2 * x - 1) * side + (2 * y - 1) * d) * h
@@ -349,6 +349,6 @@ if __name__ == "__main__":
     for n in sys.argv[1:] or [*TREES, "buissons"]:
         if n == "buissons":
             bush("buisson_a", "rameau_chene_a", 1.1, 2)
-            bush("buisson_b", "rameau_chene_b", .8, 5, 3)
+            bush("buisson_b", "rameau_chene_a", .8, 5, 3)
         else:
             build(n)

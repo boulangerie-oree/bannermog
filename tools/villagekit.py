@@ -253,7 +253,7 @@ class Model:
         nse = np.sin(X * .9 + ph[4]) * np.sin(Z * 1.1 + ph[5]) + .5 * np.sin(X * 2.9 + Z * 2.3 + ph[2])
         green = np.clip(nse * .7 + .15 + .4 * (1 - H / ridge), 0, 1) * moss
         dark = .80 + .28 * H / ridge + .05 * np.sin(X * 7 + ph[1]) + .06 * nse
-        col = dark[..., None] * (1 - green[..., None] * (1 - np.array([.62, .82, .36])))
+        col = dark[..., None] * (1 - green[..., None] * (1 - np.array([.60, .68, .40])))
         uv = np.stack([along + ph[0], -down + ph[1]], 2)
         self._quads_by_side("roseau", P, uv, col, on_hip, along, down, ph)
         # Tranche de chaume à l'égout et sur les rives, puis sous-face sombre.

@@ -118,7 +118,7 @@ func _smokes() -> void:
 
 
 func _lights() -> void:
-	_fire = _glow(Vector3(-7.6, 1.25, 1.6) + Basis(Vector3.UP, deg_to_rad(138.0)) * Vector3(0, 0, -.15), Color("ff7a2a"), 5.0, 5.5)
+	_fire = _glow(Vector3(-7.6, 1.25, 1.6) + Basis(Vector3.UP, deg_to_rad(138.0)) * Vector3(0, 0, -.15), Color("ff7a2a"), 2.2, 5.0)
 
 
 func _glow(at: Vector3, color: Color, energy: float, reach: float) -> OmniLight3D:
@@ -149,7 +149,7 @@ func _mist() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_fire.light_energy = 5.0 + sin(_t * 11.0) * 0.7 + sin(_t * 27.0 + 1.0) * 0.5
+	_fire.light_energy = 2.2 + sin(_t * 11.0) * 0.35 + sin(_t * 27.0 + 1.0) * 0.25
 
 
 ## Repousse un marcheur hors des obstacles.
