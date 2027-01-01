@@ -75,6 +75,7 @@ func build(rng: RandomNumberGenerator) -> void:
 	add_child(ground)
 	Arena.add_sky(ground, rng, 62.0, 0.0035, Arena.GOLDEN)
 	ground.build_meadow(FLAT, rng)
+	Nature.grass_material().set_shader_parameter("dry_add", 0.0)
 	for h: Array in HOUSES:
 		_place(h[0], h[1], h[2])
 		blocks.append([h[1], h[3], deg_to_rad(h[2])])

@@ -406,8 +406,32 @@ func setups() -> Array:
 			for i in int(troops[kind][tier]):
 				tiers.append(tier)
 	var sheets: Array = party.map(func(player: String) -> Dictionary: return hero(player).duplicate())
-	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets, "morale": (morale - 60.0) * 0.4},
+	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets, "morale": (morale - 60.0) * 0.4, "site": site()},
 		{"army": foe, "count": band_size(meet), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0)))}]
+
+
+## Décor de la bataille : ce qui entoure la troupe sur la carte, à l'heure qu'il est.
+func site() -> Dictionary:
+	var place_: String = "foret" if woods(pos) > 0.10 else "landes"
+	for p: Dictionary in rules["places"]:
+		if pos.distance_to(Vector2(p["at"][0], p["at"][1])) < 190.0:
+			place_ = "champs"
+	var hour_: String = ["matin", "jour", "jour", "soir"][int(fposmod(day, 1.0) * 4.0)]
+	if hash(int(day)) % 4 == 0:
+		hour_ = "pluie"
+	return {"place": place_, "hour": hour_}
+
+
+static var _woods: FastNoiseLite
+
+
+## Densité de la forêt sur la carte : sert au dessin et au choix du champ de bataille.
+static func woods(at: Vector2) -> float:
+	if _woods == null:
+		_woods = FastNoiseLite.new()
+		_woods.seed = 8
+		_woods.frequency = 0.0035
+	return _woods.get_noise_2d(at.x, at.y)
 
 
 ## Les bandes aguerries : tous leurs hommes ont un grade.

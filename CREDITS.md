@@ -8,6 +8,7 @@ Tout est sous licence CC0 (domaine public) : utilisation libre, sans obligation 
 | Universal Animation Library | Quaternius | squelette, marche, course, chutes |
 | Lin, toile, bois, herbe, terre, ciel « table_mountain_2_puresky » | Poly Haven | textures et éclairage |
 | Torchis, moellon, roseau, boue, chêne, planche, ciel « evening_road_01_puresky » | Poly Haven | village et carte |
+| Granit, ciels « kloofendal_misty_morning_puresky » et « overcast_soil_puresky » | Poly Haven | rochers, batailles |
 | island_tree_01, jacaranda_tree, fir_tree_01 (fortement transformés par `tools/build_trees.py`) | Poly Haven | arbres et buissons |
 | Acier, fer, laiton, cuir | ambientCG | armures et harnachement |
 

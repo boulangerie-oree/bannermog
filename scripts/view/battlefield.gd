@@ -14,16 +14,56 @@ const LAY: float = 48.0        ## côté du carré qu'il couvre
 var _relief := FastNoiseLite.new()
 
 
-func build(radius: float) -> void:
+var place: String = "champs"   ## champs, foret ou landes
+var hour: String = "jour"      ## clé de Arena.HOURS
+var _wet: float = 0.0
+
+const PLACES: Array[String] = ["champs", "foret", "landes"]
+
+
+## Décor tiré au sort d'après la graine : le même chez tous les joueurs.
+static func any_site(seed_value: int) -> Dictionary:
+	return {"place": PLACES[absi(seed_value) % 3], "hour": Arena.HOURS.keys()[absi(seed_value / 7) % 4]}
+
+
+func build(radius: float, site: Dictionary = {}) -> void:
+	place = site.get("place", "champs")
+	hour = site.get("hour", "jour")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--site="):
+			place = a.trim_prefix("--site=").split(",")[0]
+			hour = a.trim_prefix("--site=").split(",")[1]
+	_wet = 1.0 if hour == "pluie" else 0.0
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 21
-	Arena.add_sky(self, rng, 75.0, 0.0030, Arena.FIELD)
+	rng.seed = 21 + PLACES.find(place) * 7
+	Arena.add_sky(self, rng, 75.0, 0.0030, Arena.HOURS[hour])
 	build_meadow(radius, rng)
 	_wide_grass(rng)
 	_flowers(rng)
-	_fence(radius, rng)
-	_farm(Vector3(radius * 0.72, 0, radius * 0.95))
-	_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
+	match place:
+		"champs":
+			_fence(radius, rng)
+			_farm(Vector3(radius * 0.72, 0, radius * 0.95))
+			_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
+		"landes":
+			_ruins(radius, rng)
+	Nature.grass_material().set_shader_parameter("dry_add", {"champs": 0.0, "foret": -0.25, "landes": 0.08}[place])
+	if _wet > 0.0:
+		add_child(Rain.new())
+
+
+## Vieille tour effondrée au bord des landes.
+func _ruins(radius: float, rng: RandomNumberGenerator) -> void:
+	var at := Vector2(radius * 0.55, radius * 1.02)
+	for i in 7:
+		var a: float = TAU * i / 7.0
+		if i == 2:
+			continue
+		_put(["ruine_a", "ruine_d", "ruine_b", "ruine_a", "ruine_c", "ruine_b", "ruine_d"][i], at + Vector2.from_angle(a) * 4.9, -a - PI / 2.0)
+	for i in 6:
+		_put("eboulis", at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(4.0, 8.0), rng.randf() * TAU)
+	for i in 3:
+		_put(["colonne", "colonne_b", "colonne"][i], Vector2(-radius * 0.7 + i * 4.0, radius * 1.05 + (i % 2) * 2.0), i * 1.1)
 
 
 ## Terrain, herbe et arbres autour d'un espace de jeu plat de rayon donné.
@@ -46,17 +86,19 @@ func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) 
 	var near: Callable = func() -> Vector2:
 		for k in 20:
 			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (radius + 8.0 + 17.0 * rng.randf())
-			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.05, 0.3) and absf(at.x - path_x(at.y)) > 6.0 and (lay == null or absf(at.x + 0.28 * at.y) > 9.0):
+			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > (rng.randf_range(-0.6, -0.1) if place == "foret" and lay == null else rng.randf_range(-0.05, 0.3)) and absf(at.x - path_x(at.y)) > 6.0 and (lay == null or absf(at.x + 0.28 * at.y) > 9.0):
 				return at
 		return Vector2.from_angle(rng.randf() * TAU) * (radius + 26.0)
-	for tree: Array in [["chene_a", 22], ["chene_b", 7], ["sapin_a", 9], ["sapin_b", 7]]:
+	var woods: bool = place == "foret" and lay == null
+	var heath: bool = place == "landes" and lay == null
+	for tree: Array in [["chene_a", 46 if woods else (3 if heath else 22)], ["chene_b", 12 if woods else (1 if heath else 7)], ["sapin_a", 24 if woods else (4 if heath else 9)], ["sapin_b", 18 if woods else (3 if heath else 7)]]:
 		_scatter(Nature.model(tree[0]), tree[1], near, 0.8, 1.25, rng, true)
-	for tree: Array in [["chene_a_loin", 190], ["sapin_a_loin", 70], ["sapin_b_loin", 60]]:
+	for tree: Array in [["chene_a_loin", 260 if woods else (40 if heath else 190)], ["sapin_a_loin", 120 if woods else (45 if heath else 70)], ["sapin_b_loin", 90 if woods else (35 if heath else 60)]]:
 		_scatter(Nature.model(tree[0]), tree[1], edge, 0.8, 1.3, rng, true)
 	for i in 2:
-		_scatter(Nature.model(["buisson_a", "buisson_b"][i]), 110, edge, 0.9, 2.2, rng, false)
-		_scatter(Nature.model("rocher"), 14, field, 0.15, 0.5, rng, false)
-		_scatter(Nature.model("rocher"), 22, edge, 0.5, 1.6, rng, false)
+		_scatter(Nature.model(["buisson_a", "buisson_b"][i]), 110, near if woods else edge, 0.9, 2.0, rng, false)
+		_scatter(Nature.model(["rocher", "rocher_b"][i]), 30 if heath else 14, field, 0.15, 0.55, rng, false)
+		_scatter(Nature.model(["rocher", "rocher_b"][i]), 70 if heath else 22, near if heath else edge, 0.5, 2.4 if heath else 1.6, rng, false)
 
 
 static func path_x(z: float) -> float:
@@ -112,6 +154,8 @@ uniform sampler2D dirt_n : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D dirt_r : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D blot : filter_linear_mipmap, repeat_enable;
 uniform float bare;
+uniform float wetness = 0.0;
+uniform float heath = 0.0;
 uniform bool village;
 uniform float lift;
 uniform sampler2D lay : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -147,6 +191,8 @@ void fragment() {
 	else if (id > 0.45) land = mix(land, vec3(0.055, 0.095, 0.022), 0.6);
 	land *= 0.72 + 0.56 * small;
 	land = mix(land, vec3(0.032, 0.046, 0.014), hedge);
+	// Landes : bruyère et herbe rase, sans cultures.
+	land = mix(land, mix(vec3(0.125, 0.100, 0.060), vec3(0.155, 0.075, 0.095), smoothstep(0.45, 0.65, mid)) * (0.7 + 0.6 * small), heath);
 	float away = smoothstep(62.0, 85.0, length(p)) * (village ? 0.0 : 1.0);
 	col = mix(col, mix(mix(vec3(0.085, 0.110, 0.030), vec3(0.19, 0.17, 0.065), smoothstep(0.35, 0.75, big * 0.6 + mid * 0.4)) * (0.72 + 0.56 * small), land, away), far);
 	// Chemin de terre : deux ornières et une bande d'herbe au milieu.
@@ -164,6 +210,14 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = mix(0.95, texture(dirt_r, p / 2.6).g, dirt);
 	SPECULAR = 0.3;
+	if (wetness > 0.0) {
+		// Sous la pluie : terre sombre, flaques dans les ornières.
+		float pool = wetness * dirt * smoothstep(0.52, 0.60, mid * 0.5 + (1.0 - small) * 0.5);
+		ALBEDO *= mix(1.0, 0.62, wetness) * mix(1.0, 0.45, pool);
+		ROUGHNESS = mix(mix(ROUGHNESS, 0.55, wetness * 0.7), 0.05, pool);
+		SPECULAR = 0.5;
+		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), pool * 0.95);
+	}
 	vec2 q = p / 48.0 + 0.5;
 	if (village && max(abs(p.x), abs(p.y)) < 23.9) {
 		vec4 L = texture(lay, q);
@@ -208,6 +262,8 @@ void fragment() {
 	m.set_shader_parameter("dirt_n", Mats.texture("terre_relief"))
 	m.set_shader_parameter("dirt_r", Mats.texture("terre_orm"))
 	m.set_shader_parameter("bare", _bare)
+	m.set_shader_parameter("wetness", _wet)
+	m.set_shader_parameter("heath", 1.0 if place == "landes" and lay == null else 0.0)
 	m.set_shader_parameter("mud_c", Mats.texture("boue_couleur"))
 	m.set_shader_parameter("mud_n", Mats.texture("boue_relief"))
 	var node := MeshInstance3D.new()
@@ -310,9 +366,9 @@ func _wide_grass(rng: RandomNumberGenerator) -> void:
 ## Fleurs des champs et hautes herbes sèches, par taches.
 func _flowers(rng: RandomNumberGenerator) -> void:
 	for kind in 3:
-		var mesh: ArrayMesh = Nature.flower(rng, [Color(0.95, 0.93, 0.85), Color(0.75, 0.10, 0.05), Color(0.90, 0.68, 0.10)][kind])
+		var mesh: ArrayMesh = Nature.flower(rng, ([Color(0.62, 0.28, 0.48), Color(0.72, 0.40, 0.58), Color(0.50, 0.22, 0.42)] if place == "landes" else [Color(0.95, 0.93, 0.85), Color(0.75, 0.10, 0.05), Color(0.90, 0.68, 0.10)])[kind])
 		var spots: Array[Vector3] = []
-		while spots.size() < 420:
+		while spots.size() < (1500 if place == "landes" else 420):
 			var mid: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (_radius + 15.0) * sqrt(rng.randf())
 			for i in rng.randi_range(8, 30):
 				var at: Vector2 = mid + Vector2(rng.randfn(), rng.randfn()) * 1.8

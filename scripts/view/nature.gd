@@ -96,6 +96,7 @@ const MATTERS: Dictionary = {
 	"torchis": ["torchis", Color(0.90, 0.80, 0.72), 1.0, 1.6, 0.0],
 	"moellon": ["moellon", Color(0.95, 0.93, 0.90), 1.0, 1.3, 0.0],
 	"roseau": ["roseau", Color(0.95, 0.90, 0.80), 1.0, 1.8, 0.0],
+	"granit": ["granit", Color(0.46, 0.47, 0.47), 1.0, 2.0, 0.0],
 	"dalles": ["dalles", Color(0.85, 0.83, 0.80), 1.0, 1.0, 0.0],
 	"fer": ["fer", Color(0.9, 0.88, 0.88), 1.0, 0.8, 0.85],
 	"toile": ["toile", Color(1.0, 1.0, 1.0), 1.0, 1.0, 0.0],
@@ -479,6 +480,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 varying vec3 tone;
 varying float high;
+uniform float dry_add = 0.0;
 uniform sampler2D trample : hint_default_black, filter_linear, repeat_disable;
 """ + WIND + """
 void vertex() {
@@ -487,7 +489,7 @@ void vertex() {
 	high = COLOR.g;
 	vec3 fresh = mix(vec3(0.060, 0.095, 0.022), vec3(0.150, 0.195, 0.052), COLOR.g);
 	vec3 dry = mix(vec3(0.110, 0.092, 0.038), vec3(0.360, 0.290, 0.130), COLOR.g);
-	tone = mix(fresh, dry, smoothstep(0.55, 1.0, COLOR.r * 0.62 + patch * 0.48));
+	tone = mix(fresh, dry, smoothstep(0.55, 1.0, COLOR.r * 0.62 + patch * 0.48 + dry_add));
 	float flat_ = textureLod(trample, w.xz / 160.0 + 0.5, 0.0).r;
 	VERTEX.xz *= 1.0 + flat_ * 0.35;
 	VERTEX.y *= 1.0 - flat_ * 0.72;

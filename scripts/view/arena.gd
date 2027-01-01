@@ -29,6 +29,22 @@ const COURT: Dictionary = {
 	"from": Vector3(-0.62, 0.34, 0.70), "sky": "soir_dore", "azimuth": 2.538, "gain": Vector3(0.85, 0.66, 0.52), "clip": 3.0,
 	"color": Color("ffae66"), "energy": 2.9, "ambient": 1.15, "exposure": 0.90, "fog": Color("b08d6e"), "mist": 0.004, "moon": true,
 }
+## Heures de bataille (voir Battlefield.build) : FIELD sert d'après-midi.
+const HOURS: Dictionary = {
+	"jour": FIELD,
+	"matin": {
+		"from": Vector3(0.66, 0.42, 0.55), "sky": "matin", "azimuth": 2.401, "gain": Vector3(1.05, 1.0, 0.95), "clip": 2.5,
+		"color": Color("ffe3bd"), "energy": 1.7, "ambient": 0.80, "exposure": 0.95, "fog": Color("b9c2cc"), "mist": 0.011, "haze": 0.5, "density": 0.008, "moon": false,
+	},
+	"soir": {
+		"from": Vector3(-0.70, 0.30, 0.62), "sky": "soir_dore", "azimuth": 2.419, "gain": Vector3(0.92, 0.66, 0.50), "clip": 3.0,
+		"color": Color("ffb27a"), "energy": 2.5, "ambient": 1.0, "exposure": 0.92, "fog": Color("b78f70"), "mist": 0.003, "haze": 0.4, "moon": true,
+	},
+	"pluie": {
+		"from": Vector3(-0.40, 0.80, 0.30), "sky": "couvert", "azimuth": -2.95, "gain": Vector3(0.42, 0.45, 0.50), "clip": 1.4,
+		"color": Color("c9d4e2"), "energy": 0.55, "ambient": 1.15, "exposure": 0.95, "fog": Color("828c98"), "mist": 0.006, "haze": 0.5, "density": 0.010, "moon": false,
+	},
+}
 const STORM: Dictionary = {
 	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.5, 2.35, 2.2), "clip": 14.0,
 	"color": Color("ffdcae"), "energy": 2.4, "ambient": 1.0, "exposure": 0.95, "fog": Color("8f99a6"), "mist": 0.0, "moon": true,
@@ -77,7 +93,7 @@ void sky() {
 	env.fog_light_color = mood["fog"]
 	env.fog_light_energy = 0.7
 	env.fog_sun_scatter = 0.25
-	env.fog_density = fog
+	env.fog_density = mood.get("density", fog)
 	env.fog_sky_affect = 0.15
 	env.fog_aerial_perspective = mood.get("haze", 0.0)
 	if mood["mist"] > 0.0:

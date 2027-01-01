@@ -350,6 +350,54 @@ class Model:
         self.lathe(mat, np.stack([np.cos(a) * r + 1e-4, np.sin(a) * r * squash], 1), c, sides,
                    tone * self.rng.uniform(.85, 1.1), lambda t, h: (lump * r * np.sin(t * 3 + ph[0]) * np.cos(h / r * 2 + ph[1]), .85 + .15 * np.clip(h / r, -1, 1)), tint)
 
+    def boulder(self, c, size, tone=.9, sub=4, facets=13, moss=.6, mat="granit"):
+        """Bloc de roche : sphère taillée par des plans, arêtes émoussées, grain, mousse sur le dessus."""
+        g = (1 + 5 ** .5) / 2
+        v = [(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)]
+        v = [np.array(a, float) / np.linalg.norm(a) for a in v]
+        f = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+             (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+        for _ in range(sub):
+            mid, out = {}, []
+            def m(a, b):
+                k = (min(a, b), max(a, b))
+                if k not in mid:
+                    q = v[a] + v[b]
+                    v.append(q / np.linalg.norm(q)); mid[k] = len(v) - 1
+                return mid[k]
+            for a, b, d in f:
+                x, y, z = m(a, b), m(b, d), m(d, a)
+                out += [(a, x, z), (b, y, x), (d, z, y), (x, y, z)]
+            f = out
+        D, F = np.array(v), np.array(f)
+        N = self.rng.normal(size=(facets, 3)); N /= np.linalg.norm(N, axis=1)[:, None]
+        cut = self.rng.uniform(.62, 1.0, facets)
+        k = D @ N.T
+        r = np.where(k > .05, cut / np.maximum(k, .05), 9.0)
+        r = np.minimum(-np.log(np.exp(-22 * np.minimum(r, 3)).sum(1)) / 22, 1.15)   # minimum adouci : arêtes usées
+        ph = self.rng.random(9) * 9
+        w = lambda q, s, i: np.sin(q[:, 0] * s + ph[i]) * np.cos(q[:, 1] * s * 1.3 + ph[i + 1]) * np.sin(q[:, 2] * s * .9 + ph[i + 2] + q[:, 0] * s * .6)
+        r = r * (1 + .05 * w(D, 4, 0) + .025 * w(D, 10, 3) + .012 * w(D, 23, 6))
+        P = D * r[:, None] * np.array(size)
+        T = P[F]
+        fn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        if (fn * T.mean(1)).sum() < 0:
+            F = F[:, ::-1]; T = P[F]; fn = -fn
+        nv = np.zeros_like(P)
+        for i in range(3):
+            np.add.at(nv, F[:, i], fn)
+        nv /= np.linalg.norm(nv, axis=1)[:, None]
+        edge = np.clip((r - .8) * 1.4, -.25, .35)
+        green = np.clip((nv[:, 1] - .45 + .35 * w(D, 6, 2)) * 2.5, 0, 1)[:, None] * moss
+        h = np.clip((P[:, 1] + c[1]) / max(size[1], .1) * 1.6, 0, 1)[:, None]
+        col = (tone * (.86 + edge) * (1 + .10 * w(D, 7, 1)))[:, None] * np.array([1.0, .98, .94])
+        col = (col * (1 - green) + np.array([.50, .60, .26]) * tone * green) * (.45 + .55 * h)
+        keep = (T[:, :, 1] + c[1]).max(1) > -.12
+        F, fn = F[keep], fn[keep]
+        ax = np.abs(fn).argmax(1)
+        uv = np.where((ax == 0)[:, None, None], P[F][:, :, [2, 1]], np.where((ax == 1)[:, None, None], P[F][:, :, [0, 2]], P[F][:, :, [0, 1]])) * np.array([.55, -.55])
+        self.tris(mat, (P[F] + np.array(c)).reshape(-1, 3), nv[F].reshape(-1, 3), uv.reshape(-1, 2), np.clip(col, 0, 2)[F].reshape(-1, 3))
+
     def surfaces(self):
         """Pièces réunies par matière, au format de build_trees.save. Couleurs divisées par deux (Godot écrête à 1)."""
         out = []

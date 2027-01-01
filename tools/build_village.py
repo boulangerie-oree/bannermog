@@ -556,8 +556,17 @@ def moulin_ailes(m):
 
 def rocher(m):
     """Rocher moussu, à demi enterré."""
-    for p, r in [((0, .15, 0), .8), ((.75, .02, .2), .45), ((-.5, -.02, .5), .38)]:
-        m.blob("moellon", p, r, .72, (.95, .95, .92), .9, .30, 14)
+    m.boulder((0, .22, 0), (1.0, .75, .85), sub=3)
+    m.boulder((.85, .04, .35), (.45, .34, .5), sub=2)
+    m.boulder((-.7, .0, .6), (.36, .28, .3), sub=2)
+
+
+def rocher_b(m):
+    """Dalle dressée et sa voisine couchée."""
+    with m.at((0, 0, 0), roll=.22):
+        m.boulder((0, .55, 0), (.62, 1.25, .48), sub=3, facets=11)
+    m.boulder((.95, .1, -.1), (.8, .36, .62), sub=3)
+    m.boulder((-.55, .0, .55), (.3, .26, .34), sub=2)
 
 
 def crenels(m, x0, x1, y, z, tone=.9):
@@ -713,7 +722,7 @@ def brasero(m):
         m.blob("braise" if i % 4 else "noir", (np.cos(a) * q * .25, 1.03 + .09 * (1 - q), np.sin(a) * q * .25), m.rng.uniform(.035, .06), 1.0, (1, 1, 1), .8, .3, 6)
 
 
-NAMES = [brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, pont, moulin, moulin_ailes, rocher, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+NAMES = [brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
          "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
 if __name__ == "__main__":

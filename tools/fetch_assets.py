@@ -34,6 +34,7 @@ HAVEN = {"lin": ("polyhaven-textures-textiles-and-leather-2", "rough_linen", 1),
          "pre": ("polyhaven-textures-ground-and-terrain-5", "sparse_grass", 2), "terre": ("polyhaven-textures-ground-and-terrain-5", "stony_dirt_path", 2),
          "ecorce": ("polyhaven-textures-wood", "bark_brown_02", 1), "chaume": ("polyhaven-textures-organic", "thatch_roof_angled", 1),
          "rempart": ("polyhaven-textures-stone", "castle_wall_varriation", 2), "roche": ("polyhaven-textures-stone", "cliff_side", 1),
+         "granit": ("polyhaven-textures-stone-3", "rock_boulder_dry", 1),
          "dalles": ("polyhaven-textures-stone", "cobblestone_floor_08", 2),
          "torchis": ("polyhaven-textures-concrete-3", "plastered_wall", 2), "moellon": ("polyhaven-textures-stone-4", "stone_wall", 2),
          "roseau": ("polyhaven-textures-organic", "reed_roof_04", 2), "boue": ("polyhaven-textures-ground-and-terrain", "brown_mud", 2),
@@ -54,3 +55,4 @@ if __name__ == "__main__":
     # La photo du chaume a une bande de mousse en haut : on la coupe, puis on raccorde haut et bas.
     for dst in ["couleur", "relief", "orm"]:
         crop_loop(OUT + f"roseau_{dst}.jpg")
+    # Ciels : voir CREDITS.md. matin = kloofendal_misty_morning_puresky, couvert = overcast_soil_puresky (2k), copiés tels quels dans assets/sky.

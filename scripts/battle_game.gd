@@ -37,7 +37,8 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	demo = demo_mode
 	net = session
 	names = players
-	battle = Battle.new(setups, seed_value if seed_value != 0 else randi())
+	var battle_seed: int = seed_value if seed_value != 0 else randi()
+	battle = Battle.new(setups, battle_seed)
 	me = battle.units[mine if mine >= 0 else battle.teams[0].leader]
 	if net != null:
 		if net.hosting:
@@ -49,7 +50,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 			net.finished.connect(_finish)
 	var field := Battlefield.new()
 	add_child(field)
-	field.build(battle.rules["battle"]["radius"])
+	field.build(battle.rules["battle"]["radius"], setups[0].get("site", Battlefield.any_site(battle_seed)))
 	var leaders: Array = []
 	for t in battle.teams:
 		for i in t.heroes:

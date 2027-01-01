@@ -256,13 +256,10 @@ func _road_gap(p: Vector2) -> float:
 
 
 func _forest(rng: RandomNumberGenerator) -> void:
-	var wood := FastNoiseLite.new()
-	wood.seed = 8
-	wood.frequency = 0.035
 	var spots: Array = [[], [], []]
 	for i in 26000:
 		var p := Vector2(rng.randf_range(-EDGE + 2.0, _w + EDGE - 2.0), rng.randf_range(-EDGE + 2.0, _h + EDGE - 2.0))
-		var dense: float = wood.get_noise_2d(p.x, p.y)
+		var dense: float = Campaign.woods(p / K)
 		if dense < rng.randf_range(0.02, 0.24) and rng.randf() > 0.012:
 			continue
 		if absf(p.y - river(p.x)) < 3.6 or _road_gap(p) < 1.5:
