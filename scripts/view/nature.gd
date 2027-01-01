@@ -238,8 +238,8 @@ void fragment() {
 	m.set_shader_parameter("leaf", load("res://assets/textures/%s.png" % name))
 	m.set_shader_parameter("relief", Mats.texture(name + "_relief"))
 	if name.contains("chene"):
-		m.set_shader_parameter("tint", Color(0.86, 1.0, 0.80))
-	m.set_shader_parameter("gain", {"rameau_chene_a": 1.5, "rameau_chene_b": 0.85}.get(name, 0.85))
+		m.set_shader_parameter("tint", Color(0.97, 1.0, 0.92))
+	m.set_shader_parameter("gain", {"rameau_chene_a": 1.0, "rameau_chene_b": 1.0}.get(name, 0.85))
 	_mats[name] = m
 	return m
 

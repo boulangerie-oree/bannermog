@@ -12,7 +12,8 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] Bataille au gué (lieu `gue`, choisi près de la rivière)
 - [x] Assaut du fort (`scripts/sim/fort.gd` : plan, hauteurs, chemins ; `Battle.hits_gate`, `SoldierAi._ram` ; équilibre : `tests/sim_siege.gd` ; vues : `OEIL=x,y,z,x,y,z`)
 - [x] Épicéas refaits entièrement (`tools/build_firs.py`)
-- [ ] Fort : bélier porté à quatre, archers aux créneaux plutôt que derrière les merlons, chênes et buissons refaits comme les épicéas
+- [ ] Fort : bélier porté à quatre, archers aux créneaux plutôt que derrière les merlons
+- [x] Chênes, hêtres et buissons refaits (`tools/build_oaks.py` : ramure qui pousse vers la lumière, feuilles dessinées une à une)
 - [x] Village : chien, enfants, conversation vue de près ; carte : lumière selon l'heure (`Campaign.light_hour`)
 - [ ] Village : aboiement du chien, pains et choux plus fins
 - [ ] Mesure : triangles et appels de dessin par scène (environ 5,5 M et 2200 en bataille), baisse si Paul est sous 60 images/s (F3)
