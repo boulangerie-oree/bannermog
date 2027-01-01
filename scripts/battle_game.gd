@@ -158,6 +158,10 @@ func _physics_process(delta: float) -> void:
 	if me.state == Fighter.State.RELEASE and _previous != Fighter.State.RELEASE:
 		host.sfx.play("whoosh", 1.0)
 	_previous = me.state
+	# Poussière au départ d'une esquive.
+	for u in battle.units:
+		if u.state == Fighter.State.DODGE and u.state_time <= delta * 1.5:
+			_impacts.dust(u.pos)
 	_heard = 0
 	for e in battle.events:
 		_on_event(e)

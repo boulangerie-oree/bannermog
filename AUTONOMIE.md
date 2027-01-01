@@ -1,6 +1,7 @@
 # Règles de travail autonome
 Paul (2027-01-01) : développement entièrement autonome, tous les jours, environ 90 % de son utilisation ; il teste de temps en temps.
-Passages planifiés : 1 h 17, 6 h 17, 15 h 17 et 20 h 17 (heure de Paris).
+Reprise planifiée toutes les heures (à :17), pour qu'un arrêt ne dure jamais des heures. Ne pas attendre ce passage : après chaque version livrée ou chaque réponse à Paul, enchaîner sur la tâche suivante dans le même tour.
+Garder à Paul ses 10 % d'utilisation pour Orée ; si une limite est atteinte, le passage suivant reprend.
 
 ## Cap (accepté par Paul le 2027-01-01)
 Un petit jeu complet et amusant à 2-3 : Valbrume, batailles à 20 contre 20, étendard. Autres régions et dragons seulement si ce noyau plaît.

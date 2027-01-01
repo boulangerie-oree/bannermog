@@ -226,9 +226,49 @@ func _farm(at: Vector3) -> void:
 	var roof := Nature.photo("chaume", 1.6, Color(1.5, 1.3, 1.0))
 	for h: Array in [[Vector3(0, 0, 0), Vector3(9, 2.9, 5.6)], [Vector3(10.5, 0, 2.5), Vector3(6, 2.5, 4.6)]]:
 		_house(farm, h[0], h[1], wall, beam, roof)
+	MeshKit.box(farm, Vector3(0.9, 1.8, 0.9), wall, Vector3(-2.6, 5.6, 0))
+	_smoke(farm, Vector3(-2.6, 6.8, 0))
 	# Meules de foin.
 	for i in 5:
 		MeshKit.cyl(farm, 0.25, 1.15, 1.9, Nature.photo("chaume", 0.8, Color(2.3, 1.8, 0.95)), Vector3(-7.5 + i * 2.9, 0.95, 7.0 + (i % 2) * 1.5), Vector3.ZERO, 14)
+
+
+## Fumée de la cheminée, poussée par le vent.
+func _smoke(parent: Node3D, at: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 40
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.direction = Vector3.UP
+	p.spread = 12.0
+	p.initial_velocity_min = 0.7
+	p.initial_velocity_max = 1.0
+	p.gravity = Vector3(0.22, 0.03, 0.08)
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.25))
+	grow.add_point(Vector2(1, 1.0))
+	p.scale_amount_curve = grow
+	var quad := QuadMesh.new()
+	quad.size = Vector2(3.2, 3.2)
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	var soft := GradientTexture2D.new()
+	soft.gradient = Gradient.new()
+	soft.gradient.colors = PackedColorArray([Color(0.62, 0.6, 0.58, 0.42), Color(0.62, 0.6, 0.58, 0.0)])
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(1.0, 0.5)
+	m.albedo_texture = soft
+	quad.material = m
+	p.mesh = quad
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	p.color_ramp = fade
+	p.position = at
+	parent.add_child(p)
 
 
 func _house(parent: Node3D, base: Vector3, size: Vector3, wall: Material, beam: Material, roof: Material) -> void:

@@ -9,15 +9,15 @@ L'ordre compte : prendre la première ligne non cochée. Les retours de Paul pas
 - [x] v0.6 : rendu réaliste (personnages, animations, pré, cour de duel, ciel, lune brisée), qualité automatique
 - [ ] Vérifier la v0.7 sous Windows : démarrage, clavier-souris, 60 images/s (jamais testée sur un vrai PC)
 - [x] v0.7 : vrais sons CC0
-- [ ] Musique : dépôts `opengameart-music*` du miroir zuujis-cc0
+- [x] v0.8 : musique (menu, bataille)
 - [x] v0.7 : interface à la hauteur du rendu : police, barres, indicateur de direction discret, écran d'accueil avec l'armée en scène
 - [x] v0.7 : flèches plantées, sang au sol, poussière
 - [ ] Sang et entailles sur les armures ; impacts aussi en duel
 - [x] v0.7 : mêlée plus aérée
-- [ ] Réactions des soldats (cris, recul, acclamations à la victoire)
-- [ ] Esquive, coup de pied et coups chargés plus lisibles sur les nouveaux modèles
-- [ ] Variété : visages, casques, teintes et usure des tenues
-- [ ] Herbe couchée sous les pas, chemin qui s'use, fumée à la ferme
+- [x] v0.8 : réactions (acclamations, fuite, recul)
+- [x] v0.8 : esquive et coup chargé lisibles, variété des teints et tenues, fumée, étendard porté moins encombrant
+- [ ] Variété : casques et visages différents (modèles à reconstruire)
+- [ ] Herbe couchée sous les pas, chemin qui s'use
 - [ ] Objectif 150 combattants à 60 images/s : fusionner les matières des soldats lointains
 
 ## Étape 3 : coopération à 2 ou 3 en réseau

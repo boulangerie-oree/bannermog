@@ -66,7 +66,10 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 		tint = Color("8a2f26") if f.id == "orc" else Color("2c437c")
 	body = _scene("res://assets/characters/%s.glb" % look["model"])
 	add_child(body)
-	Mats.dress(body, tint)
+	var variant: int = 0
+	if f is Unit and f.group != "hero":
+		variant = (f.index * 7 + 3) % 4
+	Mats.dress(body, tint, variant)
 	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
 	_mesh = body.find_children("*", "MeshInstance3D", true, false)[0]
@@ -84,7 +87,8 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 		# Une troupe, pas des clones : tailles et rythmes différents.
 		_size = 0.96 + 0.08 * fmod(f.index * 0.618, 1.0)
 		_t = fmod(f.index * 1.37, 5.0)
-	body.scale = Vector3.ONE * _size
+	var girth: float = 1.0 + 0.05 * (float(variant) - 1.5) / 1.5 if f is Unit and f.group != "hero" else 1.0
+	body.scale = Vector3(girth, 1.0, girth) * _size
 	_play("Sword_Idle", 0.0)
 	_player.advance(_t)
 
@@ -163,6 +167,27 @@ func stick(mesh: Mesh, way: Vector3, on_shield: bool) -> void:
 	arrow.mesh = mesh
 	host.add_child(arrow)
 	arrow.global_transform = Transform3D(Basis.looking_at(flat, Vector3.UP, true), target - flat * 0.34)
+
+
+var _charged: bool = false
+static var _ember: StandardMaterial3D
+
+
+## Coup chargé prêt : la lame rougeoie.
+func _glow(on: bool) -> void:
+	if on == _charged:
+		return
+	_charged = on
+	if _ember == null:
+		_ember = StandardMaterial3D.new()
+		_ember.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ember.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_ember.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_ember.albedo_color = Color(1.0, 0.45, 0.08, 0.55)
+		_ember.grow = true
+		_ember.grow_amount = 0.006
+	for node in weapon.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).material_overlay = _ember if on else null
 
 
 func flash() -> void:
@@ -297,7 +322,11 @@ func update_view(dt: float) -> void:
 			blade = Vector3(-0.6, -0.1, 0.5)
 			shield_pos = Vector3(0.48, 1.0, 0.1)
 		Fighter.State.DODGE:
-			lean.x = 0.45
+			# Bond ramassé : le corps plonge du côté où il part.
+			var way: Vector2 = f.dodge_dir.rotated(f.yaw)
+			lean = Vector3(0.45 + way.y * 0.35, 0.0, -way.x * 0.55)
+			shield_pos = Vector3(0.34, 0.98, 0.30)
+			sharp = 24.0
 
 	if f is Unit and not f.ranged_stats.is_empty():
 		var pose: Array = _ranged_pose(f, grip, blade)
@@ -326,6 +355,10 @@ func update_view(dt: float) -> void:
 	# Un coup reçu secoue le buste.
 	_jolt = maxf(0.0, _jolt - dt * 5.0)
 	lean.x -= 0.28 * _jolt
+
+	var crouch: float = sin(f.progress() * PI) * 0.16 if f.state == Fighter.State.DODGE else 0.0
+	body.position.y = lerpf(body.position.y, -crouch, 1.0 - exp(-20.0 * dt))
+	_glow(f.state == Fighter.State.WINDUP and f.state_time > float(f.stats["windup"]) + 0.15)
 
 	var blend: float = 1.0 - exp(-sharp * dt)
 	_grip = _grip.lerp(grip, blend)

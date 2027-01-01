@@ -4,6 +4,7 @@ extends Node3D
 
 var team: Team
 var _mog: Node3D
+var _flag: MeshInstance3D
 var _ring: MeshInstance3D
 var _light: OmniLight3D
 var _t: float = 0.0
@@ -96,9 +97,9 @@ func setup(t: Team) -> void:
 	MeshKit.cyl(self, 0.02, 0.02, 1.12, brass, Vector3(0, 3.35, 0), Vector3(0, 0, PI / 2.0), 10)
 	for side: float in [-1.0, 1.0]:
 		MeshKit.ball(self, 0.04, brass, Vector3(0.57 * side, 3.35, 0), 12)
-	var flag := cloth(t.color, EMBLEM.get(t.army, "piece"), Vector2(1.0, 1.7))
-	flag.position = Vector3(0, 3.33, 0.03)
-	add_child(flag)
+	_flag = cloth(t.color, EMBLEM.get(t.army, "piece"), Vector2(1.0, 1.7))
+	_flag.position = Vector3(0, 3.33, 0.03)
+	add_child(_flag)
 	_mog = Node3D.new()
 	_mog.position = Vector3(0, 3.86, 0)
 	add_child(_mog)
@@ -132,10 +133,15 @@ func update_banner(dt: float, chief: Unit) -> void:
 	_light.visible = team.banner == Team.Banner.PLANTED
 	_ring.visible = _light.visible
 	var ground := Vector3(team.banner_pos.x, 0, team.banner_pos.y)
+	# Porté, il est replié en fanion pour ne pas boucher la vue.
+	var carried: bool = team.banner == Team.Banner.CARRIED and team.planting <= 0.0
+	_flag.scale = Vector3(0.6, 0.48, 1.0) if carried else Vector3.ONE
 	match team.banner:
 		Team.Banner.CARRIED:
 			# Dans le dos du chef ; il le brandit pendant qu'il le plante.
 			var back: Vector2 = chief.forward() * (-0.44 if team.planting <= 0.0 else 0.7)
+			if team.planting <= 0.0:
+				back += chief.forward().orthogonal() * -0.28
 			position = Vector3(chief.pos.x + back.x, 0.35 if team.planting <= 0.0 else team.planting * 1.2, chief.pos.y + back.y)
 			rotation = Vector3(-0.12, chief.yaw, 0) if team.planting <= 0.0 else Vector3(0, chief.yaw, 0)
 			scale = Vector3.ONE * 0.85

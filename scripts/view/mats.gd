@@ -28,8 +28,18 @@ static func texture(name: String) -> Texture2D:
 	return load("res://assets/textures/%s.jpg" % name)
 
 
-static func get_mat(name: String, tint: Color = Color.WHITE) -> Material:
-	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "")
+## Variantes d'un soldat à l'autre : teint, cheveux, drap délavé, métal plus ou moins terni.
+const SKINS: Array[Color] = [Color("c08a6b"), Color("b47a5c"), Color("d09c7e"), Color("8a5a40")]
+const ORC_SKINS: Array[Color] = [Color("66703f"), Color("56663c"), Color("767446"), Color("586050")]
+const HAIRS: Array[Color] = [Color("3a2618"), Color("15100c"), Color("7a5a30"), Color("6a625a")]
+const FADE: Array[float] = [0.0, 0.12, -0.14, -0.06]
+const WORN: Array[float] = [1.0, 1.25, 1.1, 1.45]
+
+
+static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0) -> Material:
+	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "orc_skin", "hair", "steel", "iron"]
+	var v: int = variant % 4 if varies else 0
+	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "") + str(v)
 	if _cache.has(key):
 		return _cache[key]
 	var m := StandardMaterial3D.new()
@@ -84,14 +94,26 @@ static func get_mat(name: String, tint: Color = Color.WHITE) -> Material:
 				m.roughness = 0.7
 			_:
 				m.albedo_color = Color.MAGENTA
+	if v > 0:
+		var fade: float = FADE[v]
+		if name == "skin":
+			m.albedo_color = SKINS[v]
+		elif name == "orc_skin":
+			m.albedo_color = ORC_SKINS[v]
+		elif name == "hair":
+			m.albedo_color = HAIRS[v]
+		elif name == "steel" or name == "iron":
+			m.roughness *= WORN[v]
+		else:
+			m.albedo_color = m.albedo_color.lightened(fade) if fade > 0.0 else m.albedo_color.darkened(-fade)
 	_cache[key] = m
 	return m
 
 
 ## Remplace les matières d'un modèle importé d'après leur nom.
-static func dress(model: Node, tint: Color) -> void:
+static func dress(model: Node, tint: Color, variant: int = 0) -> void:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh
 		for i in mesh.get_surface_count():
 			var source: Material = mesh.surface_get_material(i)
-			(node as MeshInstance3D).set_surface_override_material(i, get_mat(source.resource_name if source != null else "", tint))
+			(node as MeshInstance3D).set_surface_override_material(i, get_mat(source.resource_name if source != null else "", tint, variant))
