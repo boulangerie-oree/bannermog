@@ -59,9 +59,6 @@ func _ready() -> void:
 	world = Node3D.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
-	arena = Arena.new()
-	world.add_child(arena)
-	arena.build(balance["arena_radius"])
 	camera = Camera3D.new()
 	camera.fov = 68.0
 	add_child(camera)
@@ -113,9 +110,6 @@ func _ready() -> void:
 	_load_settings()
 	quality.refresh()
 	_build_menu()
-	showcase = Showcase.new()
-	world.add_child(showcase)
-	showcase.build()
 	_frame_menu()
 	wind = sfx.ambience()
 	sfx.set_music_level(_music_level)
@@ -233,6 +227,7 @@ func _show_map() -> void:
 	pause_label.visible = false
 	Engine.time_scale = 1.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_decor("")
 	map_view = MapView.new()
 	map_view.campaign = campaign
 	map_view.me = net.names.get(multiplayer.get_unique_id(), net.my_name) if net.active else net.my_name
@@ -255,9 +250,6 @@ func visit_village() -> void:
 	if village != null or campaign == null or campaign.meet >= 0 or campaign.place_here().get("kind", "") != "village":
 		return
 	map_view.visible = false
-	showcase.visible = false
-	if arena.get_parent() != null:
-		world.remove_child(arena)
 	village = VillageVisit.new()
 	village.host = self
 	world.add_child(village)
@@ -279,9 +271,6 @@ func _end_visit() -> void:
 	world.remove_child(village)
 	village.queue_free()
 	village = null
-	if arena.get_parent() == null:
-		world.add_child(arena)
-		quality.refresh()
 
 
 func _guest() -> bool:
@@ -511,7 +500,7 @@ func _open_battle_net(setups: Array, seed_value: int, mine: int, names: Dictiona
 func _open_battle(setups: Array, demo: bool, seed_value: int, mine: int = -1, session: Net = null, names: Dictionary = {}) -> void:
 	_close_map()
 	sfx.music("battle")
-	showcase.visible = false
+	_decor("")
 	camera.fov = 68.0
 	_close_battle()
 	_playing = false
@@ -519,8 +508,6 @@ func _open_battle(setups: Array, demo: bool, seed_value: int, mine: int = -1, se
 	for v in views:
 		v.queue_free()
 	views.clear()
-	if arena.get_parent() != null:
-		world.remove_child(arena)
 	battle_game = BattleGame.new()
 	battle_game.host = self
 	world.add_child(battle_game)
@@ -543,9 +530,27 @@ func _close_battle() -> void:
 	battle_game = null
 	player.free_look = false
 	quality.watching = false
-	if arena.get_parent() == null:
+
+
+## Un seul décor à la fois, construit à la première demande : "menu", "duel", ou aucun (carte, village, bataille).
+func _decor(which: String) -> void:
+	if which == "menu" and showcase == null:
+		showcase = Showcase.new()
+		world.add_child(showcase)
+		showcase.build()
+	if which == "duel" and arena == null:
+		arena = Arena.new()
 		world.add_child(arena)
-		quality.refresh()
+		arena.build(balance["arena_radius"])
+	for pair: Array in [[showcase, "menu"], [arena, "duel"]]:
+		var node: Node3D = pair[0]
+		if node == null:
+			continue
+		if pair[1] == which and node.get_parent() == null:
+			world.add_child(node)
+		elif pair[1] != which and node.get_parent() != null:
+			world.remove_child(node)
+	quality.refresh()
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:
@@ -621,7 +626,7 @@ func _save_settings() -> void:
 
 func start_duel() -> void:
 	sfx.music("battle")
-	showcase.visible = false
+	_decor("duel")
 	camera.fov = 68.0
 	_close_battle()
 	for v in views:
@@ -658,10 +663,10 @@ func start_duel() -> void:
 
 ## Caméra de l'écran d'accueil : la troupe à droite du panneau.
 func _frame_menu() -> void:
-	showcase.visible = true
+	_decor("menu")
 	camera.fov = 45.0
-	camera.position = Vector3(-1.55, 1.45, 5.4)
-	camera.look_at(Vector3(-1.55, 1.3, 0))
+	camera.position = Vector3(1.1, 1.55, -13.2)
+	camera.look_at(Vector3(0.9, 1.45, 0))
 	camera.h_offset = 0.0
 	camera.v_offset = 0.0
 

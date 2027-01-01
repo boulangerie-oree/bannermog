@@ -627,7 +627,93 @@ def pont(m):
     m.grid("dalles", P, P[..., [0, 2]], np.full(P.shape[:2], .8), N=np.broadcast_to(V3(0, 1, 0), P.shape))
 
 
-NAMES = [fort, pont, moulin, moulin_ailes, rocher, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+def _ruine(m, heights, hole=None):
+    """Pan de mur écroulé, 4,2 m de long, moellon par moellon ; `heights` : profil du sommet."""
+    L = 4.2
+    y = 0.0
+    k = 0
+    while y < max(heights):
+        q = m.rng.uniform(.20, .30)
+        for face in (-1, 1):
+            x = -L / 2 - m.rng.uniform(0, .25)
+            while x < L / 2:
+                w = m.rng.uniform(.28, .62)
+                c = x + w / 2
+                top = np.interp(c, np.linspace(-L / 2, L / 2, len(heights)), heights)
+                if y + q * .6 < top and not (hole and abs(c) < hole[0] + w * .35 and hole[1] < y + q / 2 < hole[2]):
+                    edge = y + q * 2 > top
+                    out = m.rng.uniform(-.02, .03)
+                    with m.at((c, y + q / 2, face * (.21 + out)), yaw=m.rng.normal() * (.10 if edge else .012), roll=m.rng.normal() * (.09 if edge else .01)):
+                        m.block((0, 0, 0), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), w * .985, q * .97, .44, "moellon", m.rng.uniform(.62, 1.05) * (.72 + .28 * min(1, y / .7)))
+                x += w
+        y += q
+        k += 1
+
+
+def ruine_a(m):
+    _ruine(m, [2.9, 3.2, 3.0, 2.5, 2.7, 2.2])
+
+
+def ruine_b(m):
+    _ruine(m, [2.2, 1.7, 1.2, .8, 1.0, 1.5])
+
+
+def ruine_c(m):
+    _ruine(m, [1.5, .9, .35, .3, .7, 1.3, 2.9])
+
+
+def ruine_d(m):
+    """Pan haut percé d'une fenêtre en arc."""
+    _ruine(m, [2.9, 3.9, 4.4, 4.3, 3.6, 2.9], (.5, 1.1, 2.85))
+    for i in range(9):
+        a = np.pi * (i + .5) / 9
+        m.block((np.cos(a) * .62, 2.35 + np.sin(a) * .62, 0), V3(-np.sin(a), np.cos(a), 0), V3(np.cos(a), np.sin(a), 0), V3(0, 0, 1), .27, .32, 1.0, "moellon", m.rng.uniform(.9, 1.2))
+    for s in (-1, 1):
+        for j in range(4):
+            m.block((s * .62, 1.3 + j * .28, 0), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), .32, .27, 1.0, "moellon", m.rng.uniform(.9, 1.2))
+
+
+def colonne(m, h=3.4):
+    """Colonne brisée : base moulurée, tambours cannelés, cassure nette."""
+    m.block((0, .12, 0), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 1.15, .30, 1.15, "dalles", .9)
+    m.lathe("dalles", [(.54, .26), (.56, .33), (.50, .40), (.46, .44), (.48, .50), (.42, .56)], sides=32, tone=1.0)
+    y = .56
+    while y < h:
+        q = min(.85, h - y + .05)
+        flute = lambda t, hh: (-.022 * abs(np.sin(t * 10)) ** .6, .82 + .22 * abs(np.cos(t * 10)))
+        r = .40 - .012 * y
+        m.lathe("dalles", [(r - .015, y), (r, y + .02), (r - .005, y + q - .02), (r - .02, y + q)], (m.rng.normal() * .008, 0, m.rng.normal() * .008), 40, m.rng.uniform(.88, 1.02), flute)
+        y += q
+    m.blob("dalles", (.03, y - .05, 0), .36, .45, (1, 1, 1), .8, .22, 14)
+
+
+def colonne_b(m):
+    colonne(m, 1.5)
+    with m.at((1.2, .36, .9), yaw=.5, roll=np.pi / 2):
+        m.lathe("dalles", [(.01, -.8), (.36, -.8), (.38, 0), (.36, .8), (.01, .8)], sides=32, tone=.9, fn=lambda t, hh: (-.022 * abs(np.sin(t * 10)) ** .6, .82 + .22 * abs(np.cos(t * 10))))
+
+
+def eboulis(m):
+    for i in range(16):
+        a, q = m.rng.uniform(0, 6.28), m.rng.uniform(0, 1) ** .6
+        with m.at((np.cos(a) * q * 1.1, .10 + .22 * (1 - q) * m.rng.random(), np.sin(a) * q * .8), yaw=m.rng.uniform(0, 3), pitch=m.rng.uniform(-.4, .4), roll=m.rng.uniform(-.4, .4)):
+            m.block((0, 0, 0), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), m.rng.uniform(.25, .55), m.rng.uniform(.18, .28), m.rng.uniform(.22, .42), "moellon", m.rng.uniform(.65, 1.05))
+
+
+def brasero(m):
+    """Vasque de fer sur trois pieds, braises au cœur."""
+    for i in range(3):
+        a = i * 2 * np.pi / 3
+        d = V3(np.cos(a), 0, np.sin(a))
+        m.log(d * .34, d * .20 + V3(0, .95, 0), .020, "fer", .6, 6, bend=0)
+    m.lathe("fer", [(.20, .42), (.215, .44), (.20, .46)], sides=18, tone=.6)
+    m.lathe("fer", [(.05, .82), (.22, .88), (.33, 1.02), (.36, 1.10), (.33, 1.10), (.28, 1.0), (.01, .95)], sides=22, tone=.6)
+    for i in range(34):
+        a, q = m.rng.uniform(0, 6.28), np.sqrt(m.rng.random())
+        m.blob("braise" if i % 4 else "noir", (np.cos(a) * q * .25, 1.03 + .09 * (1 - q), np.sin(a) * q * .25), m.rng.uniform(.035, .06), 1.0, (1, 1, 1), .8, .3, 6)
+
+
+NAMES = [brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, pont, moulin, moulin_ailes, rocher, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
          "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
 if __name__ == "__main__":

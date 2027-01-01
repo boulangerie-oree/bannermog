@@ -24,6 +24,11 @@ const VALLEY: Dictionary = {
 	"from": Vector3(-0.72, 0.55, 0.28), "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.2, 2.0, 1.8), "clip": 8.0,
 	"color": Color("ffd09a"), "energy": 2.5, "ambient": 0.8, "exposure": 0.95, "fog": Color("a8adb2"), "mist": 0.0, "haze": 0.3, "moon": false,
 }
+## Cour du duel : soleil bas de côté, brume légère entre les ruines.
+const COURT: Dictionary = {
+	"from": Vector3(-0.62, 0.34, 0.70), "sky": "soir_dore", "azimuth": 2.538, "gain": Vector3(0.85, 0.66, 0.52), "clip": 3.0,
+	"color": Color("ffae66"), "energy": 2.9, "ambient": 1.15, "exposure": 0.90, "fog": Color("b08d6e"), "mist": 0.004, "moon": true,
+}
 const STORM: Dictionary = {
 	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.5, 2.35, 2.2), "clip": 14.0,
 	"color": Color("ffdcae"), "energy": 2.4, "ambient": 1.0, "exposure": 0.95, "fog": Color("8f99a6"), "mist": 0.0, "moon": true,
@@ -137,46 +142,112 @@ static func block(parent: Node3D, size: Vector3, material: Material, at: Vector3
 	return MeshKit.box(parent, size, material, at, rot)
 
 
+## Pose un modèle sur un cercle, face au centre.
+func _put(model: String, a: float, away: float, turn: float, size: float = 1.0) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = Nature.model(model)
+	node.position = Vector3(cos(a) * away, -0.03, sin(a) * away)
+	node.rotation.y = -a - PI / 2.0 + turn
+	node.scale = Vector3.ONE * size
+	add_child(node)
+	return node
+
+
+## Pavés usés : mousse dans les joints, flaques dans les creux.
+func _paving() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+uniform sampler2D stone_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_r : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D blot : filter_linear_mipmap, repeat_enable;
+varying vec3 w;
+void vertex() { w = VERTEX; }
+void fragment() {
+	vec2 p = w.xz;
+	vec2 uv = p / 3.0;
+	float big = texture(blot, p * 0.035).r;
+	float small = texture(blot, p * 0.23 + 0.4).r;
+	vec3 orm = texture(stone_r, uv).rgb;
+	vec3 c = texture(stone_c, uv).rgb * vec3(0.68, 0.65, 0.60) * (0.70 + 0.6 * small);
+	float joint = smoothstep(0.85, 0.45, orm.r);
+	c = mix(c, vec3(0.075, 0.095, 0.030), joint * smoothstep(0.35, 0.65, big + (small - 0.5) * 0.5) * 0.85);
+	// Terre apportée du pré au pied des murs.
+	c = mix(c, vec3(0.13, 0.095, 0.06) * (0.7 + 0.6 * small), smoothstep(10.5, 13.0, length(p) + (small - 0.5) * 3.0) * 0.8);
+	float wet = smoothstep(0.50, 0.66, big * 0.75 + (1.0 - small) * 0.25);
+	float pool = smoothstep(0.64, 0.68, big * 0.75 + (1.0 - small) * 0.25 + joint * 0.05);
+	ALBEDO = c * mix(1.0, 0.45, wet);
+	NORMAL_MAP = mix(texture(stone_n, uv).rgb, vec3(0.5, 0.5, 1.0), pool * 0.96);
+	NORMAL_MAP_DEPTH = 1.2;
+	TANGENT = normalize((VIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+	BINORMAL = normalize((VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	ROUGHNESS = mix(mix(orm.g, 0.35, wet), 0.04, pool);
+	SPECULAR = 0.5;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.016
+	noise.fractal_octaves = 4
+	var blot := NoiseTexture2D.new()
+	blot.noise = noise
+	blot.seamless = true
+	blot.width = 256
+	blot.height = 256
+	m.set_shader_parameter("blot", blot)
+	m.set_shader_parameter("stone_c", Mats.texture("dalles_couleur"))
+	m.set_shader_parameter("stone_n", Mats.texture("dalles_relief"))
+	m.set_shader_parameter("stone_r", Mats.texture("dalles_orm"))
+	return m
+
+
 func build(radius: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	add_sky(self, rng, 45.0, 0.004)
+	add_sky(self, rng, 50.0, 0.0035, COURT)
 	var ground := Battlefield.new()
 	add_child(ground)
 	ground.build_meadow(radius + 3.0, rng, radius + 0.5)
-	var floor_ := MeshKit.cyl(self, radius + 0.4, radius + 0.6, 0.3, Nature.photo("dalles", 3.0, Color(0.72, 0.70, 0.66), true), Vector3(0, -0.145, 0), Vector3.ZERO, 64)
+	var floor_ := MeshKit.cyl(self, radius + 1.2, radius + 1.4, 0.3, _paving(), Vector3(0, -0.145, 0), Vector3.ZERO, 64)
 	floor_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var wall := Nature.photo("rempart", 2.6, Color(0.92, 0.9, 0.86), true)
-	var wood := Nature.photo("bois", 1.5, Color(0.55, 0.44, 0.34), true)
-	# Mur d'enceinte écroulé : hauteur irrégulière, brèches.
-	var noise := FastNoiseLite.new()
-	noise.seed = 4
-	noise.frequency = 0.16
-	var count: int = 72
+	# Mur d'enceinte écroulé, avec une brèche, du lierre et des éboulis à son pied.
+	var wall: float = radius + 1.5
+	var count: int = int(TAU * wall / 4.1)
 	for i in count:
-		var a: float = TAU * i / count
-		var h: float = clampf(1.5 + noise.get_noise_1d(i * 1.6) * 4.5, 0.25, 4.0) + rng.randf_range(0.0, 0.22)
-		block(self, Vector3(TAU * (radius + 1.0) / count + 0.1, h, 0.85), wall, Vector3(cos(a) * (radius + 1.0), h * 0.5 - 0.1, sin(a) * (radius + 1.0)), Vector3(0, -a + PI / 2.0, 0))
-		if h < 1.2 and rng.randf() < 0.7:
-			for k in 3:
-				var at := Vector3(cos(a), 0, sin(a)) * (radius + rng.randf_range(-0.5, 2.6))
-				var s: float = rng.randf_range(0.2, 0.55)
-				block(self, Vector3(s * 1.5, s, s), wall, at + Vector3(0, s * 0.3, 0), Vector3(rng.randf(), rng.randf() * TAU, rng.randf()) * 0.5)
+		var a: float = TAU * (i + 0.5) / count
+		if i == count / 2:
+			_put("eboulis", a, wall, 0.0)
+			_put("eboulis", a + 0.12, wall + 0.6, 1.4)
+			continue
+		_put(["ruine_a", "ruine_b", "ruine_d", "ruine_c", "ruine_b", "ruine_a", "ruine_c"][i % 7], a, wall, 0.0 if i % 2 == 0 else PI)
+		if i % 2 == 1:
+			_put("eboulis", a + 0.1, wall - 1.1, a * 3.0, rng.randf_range(0.4, 0.8))
+		_put(["buisson_a", "buisson_b"][i % 2], a + rng.randf_range(-0.12, 0.12), wall + 1.2, a, rng.randf_range(0.9, 1.6))
+		if i % 3 == 0:
+			_put("buisson_b", a - 0.14, wall - 0.75, a * 2.0, 0.55)
 	for i in 8:
 		var a: float = TAU * (i + 0.5) / 8.0
-		var at := Vector3(cos(a), 0, sin(a)) * (radius - 0.4)
 		if i % 2 == 0:
-			var h: float = rng.randf_range(2.4, 5.2)
-			block(self, Vector3(1.15, 0.35, 1.15), wall, at + Vector3(0, 0.15, 0), Vector3(0, -a, 0))
-			MeshKit.cyl(self, 0.38, 0.44, h, wall, at + Vector3(0, h * 0.5 + 0.3, 0), Vector3.ZERO, 20)
-			block(self, Vector3(1.0, 0.28, 1.0), wall, at + Vector3(0, h + 0.4, 0), Vector3(0.05, -a, 0.06))
-		else:
-			MeshKit.cyl(self, 0.05, 0.065, 4.6, wood, at + Vector3(0, 2.3, 0), Vector3.ZERO, 10)
-			var flag := BannerView.cloth(Color("2c437c") if i % 4 == 1 else Color("8a2f26"), "couronne" if i % 4 == 1 else "anneau", Vector2(1.1, 2.2))
-			flag.position = at + Vector3(0, 4.35, 0)
-			flag.rotation.y = -a - PI / 2.0
-			add_child(flag)
-			MeshKit.cyl(self, 0.03, 0.03, 1.3, wood, at + Vector3(0, 4.38, 0), Vector3(0, -a + PI / 2.0, PI / 2.0), 8)
+			_put("colonne" if i % 4 == 0 else "colonne_b", a, radius - 0.4, a)
+			continue
+		var at := Vector3(cos(a), 0, sin(a)) * (radius - 0.4)
+		var wood := Nature.photo("bois", 1.5, Color(0.55, 0.44, 0.34), true)
+		MeshKit.cyl(self, 0.05, 0.065, 4.6, wood, at + Vector3(0, 2.3, 0), Vector3.ZERO, 10)
+		var flag := BannerView.cloth(Color("2c437c") if i % 4 == 1 else Color("8a2f26"), "couronne" if i % 4 == 1 else "anneau", Vector2(1.1, 2.2))
+		flag.position = at + Vector3(0, 4.35, 0)
+		flag.rotation.y = -a - PI / 2.0
+		add_child(flag)
+		MeshKit.cyl(self, 0.03, 0.03, 1.3, wood, at + Vector3(0, 4.38, 0), Vector3(0, -a + PI / 2.0, PI / 2.0), 8)
+	# Deux braseros éclairent l'entrée du champ clos.
+	for s: float in [-1.0, 1.0]:
+		var fire := OmniLight3D.new()
+		fire.light_color = Color("ff9a4a")
+		fire.light_energy = 2.0
+		fire.omni_range = 6.0
+		_put("brasero", PI / 2.0 + s * 0.30, radius - 0.6, 0.0).add_child(fire)
+		fire.position = Vector3(0, 1.3, 0)
 	# L'éclat de mog qui veille sur la cour.
 	_shard = Node3D.new()
 	_shard.position = Vector3(0, 3.4, radius + 1.0)

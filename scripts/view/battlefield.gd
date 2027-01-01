@@ -121,7 +121,7 @@ uniform sampler2D mud_h : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 w;
 void vertex() {
 	w = VERTEX;
-	if (lift > 0.0) VERTEX.y += (textureLod(lay, w.xz / 48.0 + 0.5, 1.0).b - 0.6) * 0.30 * lift * smoothstep(24.0, 21.0, max(abs(w.x), abs(w.z)));
+	if (lift > 0.0) VERTEX.y += (textureLod(lay, w.xz / 48.0 + 0.5, 3.2).b - 0.6) * 0.30 * lift * smoothstep(24.0, 21.0, max(abs(w.x), abs(w.z)));
 }
 void fragment() {
 	vec2 p = w.xz;
