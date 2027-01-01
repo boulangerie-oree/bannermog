@@ -1,0 +1,120 @@
+extends SceneTree
+## Tests de bataille, une partie par processus :
+## godot --headless -s tests/test_battle.gd -- regles | stats <armée> <armée> [n] | perf
+
+const DT: float = 1.0 / 60.0
+var failures: int = 0
+
+
+func _init() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	match args[0] if args.size() > 0 else "regles":
+		"stats":
+			_stats(args[1], args[2], int(args[3]) if args.size() > 3 else 8)
+		"perf":
+			_perf()
+		_:
+			_rules()
+	print("ECHECS: %d" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+func check(ok: bool, label: String) -> void:
+	print(("ok   " if ok else "ECHEC ") + label)
+	if not ok:
+		failures += 1
+
+
+func make(count: int = 20, a: String = "valbrume", b: String = "bandits", seed_value: int = 1, human: bool = false) -> Battle:
+	return Battle.new([{"army": a, "count": count, "human": human}, {"army": b, "count": count}], seed_value)
+
+
+func _rules() -> void:
+	var b := make(20, "valbrume", "bandits", 1, true)
+	check(b.units.size() == 42, "20 contre 20 plus deux chefs")
+	b.teams[1].commander = null
+	b.give_order(1, ["melee", "ranged"], Team.Order.HOLD)
+	var idle := Command.new()
+	b.give_order(0, ["melee"], Team.Order.HOLD)
+	var anchor: Vector2 = b.teams[0].anchors["melee"]
+	b.units[0].pos += Vector2(12, 0)
+	for i in 240:
+		b.step({0: idle}, DT)
+	var worst_hold: float = 0.0
+	var worst_follow: float = 0.0
+	for u in b.units:
+		if u.team == 0 and u.group == "melee" and u.active():
+			worst_hold = maxf(worst_hold, u.pos.distance_to(anchor))
+		if u.team == 0 and u.group == "ranged" and u.active():
+			worst_follow = maxf(worst_follow, u.pos.distance_to(b.slot_of(u)))
+	check(worst_hold < 9.0, "TENIR : la mêlée reste sur place (%.1f m)" % worst_hold)
+	check(worst_follow < 6.0, "SUIVRE : les tireurs rejoignent leur chef (%.1f m)" % worst_follow)
+	check(b.use_banner(0), "planter l'étendard")
+	for i in 80:
+		b.step({0: idle}, DT)
+	check(b.teams[0].banner == Team.Banner.PLANTED, "étendard planté après une seconde")
+	check(b.in_aura(b.units[0]) and b.units[0].damage_bonus > 1.0, "l'aura renforce les troupes proches")
+	var before: float = b.units[5].morale
+	b._drop_banner(b.teams[0])
+	check(b.units[5].morale < before - 20.0, "sa chute fait tomber le moral")
+	b.units[6].morale = 5.0
+	for i in 12:
+		b.step({0: idle}, DT)
+	check(b.units[6].routed, "moral trop bas = fuite")
+	var c := make(1, "fer_serment", "bandits", 1, true)
+	var chief: Unit = c.units[0]
+	var shooter: int = c.units.size() - 1
+	chief.set_state(Fighter.State.BLOCK)
+	c._arrow_hit({"vel": Vector3(0, 0, -30), "damage": 30.0, "from": shooter}, chief)
+	check(chief.health == 120.0, "un bouclier levé arrête la flèche")
+	chief.set_state(Fighter.State.IDLE)
+	c._arrow_hit({"vel": Vector3(0, 0, 30), "damage": 30.0, "from": shooter}, chief)
+	check(chief.health < 120.0, "une flèche dans le dos blesse")
+	# Reproductible : utile pour rejouer un bug et pour le réseau.
+	var x := make(10)
+	var y := make(10)
+	for i in 1200:
+		x.step({}, DT)
+		y.step({}, DT)
+	check(x.units[4].pos == y.units[4].pos and x.active_count(0) == y.active_count(0), "même graine = même bataille")
+
+
+func _stats(a: String, b: String, n: int) -> void:
+	var wins: Array[int] = [0, 0]
+	var total: float = 0.0
+	var left: float = 0.0
+	var kills: Dictionary = {"melee": 0, "ranged": 0, "hero": 0}
+	var routs: int = 0
+	var unfinished: int = 0
+	for s in n:
+		var battle := make(20, a, b, s + 1)
+		while battle.winner() < 0 and battle.time < 300.0:
+			battle.step({}, DT)
+			for e in battle.events:
+				if e["kind"] == "rout":
+					routs += 1
+		total += battle.time
+		var w: int = battle.winner()
+		if w < 0:
+			unfinished += 1
+		else:
+			wins[w] += 1
+			left += battle.active_count(w)
+		for u in battle.units:
+			kills[u.group] += u.kills
+	print("%s / %s : victoires %s, durée %.0f s, survivants du vainqueur %.1f, fuites %.1f, tués par %s, inachevées %d" % [a, b, wins, total / n, left / n, float(routs) / n, kills, unfinished])
+	check(unfinished == 0, "les batailles se terminent")
+
+
+func _perf() -> void:
+	for count: int in [20, 75]:
+		var b := make(count)
+		var worst: int = 0
+		var sum: int = 0
+		for i in 1500:
+			var t: int = Time.get_ticks_usec()
+			b.step({}, DT)
+			t = Time.get_ticks_usec() - t
+			worst = maxi(worst, t)
+			sum += t
+		print("%d contre %d : règles %.2f ms par tick en moyenne, pire %.2f ms" % [count, count, sum / 1500000.0, worst / 1000.0])

@@ -7,11 +7,16 @@ var data: Dictionary
 
 func _init() -> void:
 	data = Duel.load_balance()
-	_test_hit()
-	_test_block_and_parry()
-	_test_dodge_and_range()
-	_test_controls()
-	_test_stats()
+	# Sans argument : tout. « regles » ou un niveau d'IA : une seule partie (pour lancer en parallèle).
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var part: String = args[0] if args.size() > 0 else ""
+	if part in ["", "regles"]:
+		_test_hit()
+		_test_block_and_parry()
+		_test_dodge_and_range()
+		_test_controls()
+	if part != "regles":
+		_test_stats(part)
 	print("ECHECS: %d" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -93,8 +98,10 @@ func _test_controls() -> void:
 
 
 ## Duels IA contre IA : durée et équilibre.
-func _test_stats() -> void:
+func _test_stats(only: String) -> void:
 	for level_name: String in data["ai"]:
+		if only != "" and only != level_name:
+			continue
 		var total_time: float = 0.0
 		var total_hits: int = 0
 		var wins: Array[int] = [0, 0]

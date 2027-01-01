@@ -1,0 +1,45 @@
+{
+  "units": {
+    "captain_valbrume": {"name": "Capitaine de Valbrume", "base": "knight", "group": "hero", "ai": "normal", "look": {"race": "human", "body": "plate", "helm": "great", "weapon": "sword", "shield": "none", "cape": true}},
+    "captain_orc": {"name": "Centurion de Fer-Serment", "base": "orc", "group": "hero", "ai": "normal", "look": {"race": "orc", "body": "plate", "helm": "legion", "weapon": "cleaver", "shield": "tower", "cape": false}},
+    "captain_bandit": {"name": "Mordrac le Percepteur", "base": "orc", "group": "hero", "ai": "normal", "health": 110, "look": {"race": "human", "body": "mail", "helm": "horned", "weapon": "axe", "shield": "round", "cape": true}},
+
+    "man_at_arms": {"name": "Homme d'armes", "base": "knight", "group": "melee", "ai": "soldat", "health": 62, "stamina": 80, "damage": 14, "armor": 0.16, "reach": 2.2, "walk_speed": 3.0, "sprint_speed": 4.6, "shield": true, "look": {"race": "human", "body": "mail", "helm": "kettle", "weapon": "sword", "shield": "kite", "cape": false}},
+    "crossbowman": {"name": "Arbalétrier", "base": "knight", "group": "ranged", "ai": "recrue", "health": 46, "stamina": 70, "damage": 9, "armor": 0.06, "reach": 1.9, "walk_speed": 3.0, "sprint_speed": 4.6, "shield": false, "ranged": {"damage": 27, "range": 44, "speed": 40, "spread": 0.022, "windup": 1.0, "release": 0.16, "recovery": 3.4}, "look": {"race": "human", "body": "leather", "helm": "kettle", "weapon": "crossbow", "shield": "none", "cape": false}},
+    "legionary": {"name": "Légionnaire", "base": "orc", "group": "melee", "ai": "soldat", "health": 74, "stamina": 90, "damage": 15, "armor": 0.20, "reach": 2.05, "walk_speed": 2.7, "sprint_speed": 4.1, "shield": true, "look": {"race": "orc", "body": "plate", "helm": "legion", "weapon": "cleaver", "shield": "tower", "cape": false}},
+    "javelineer": {"name": "Lanceur de Fer-Serment", "base": "orc", "group": "ranged", "ai": "recrue", "health": 56, "stamina": 80, "damage": 11, "armor": 0.10, "reach": 2.1, "walk_speed": 2.9, "sprint_speed": 4.4, "shield": false, "ranged": {"damage": 31, "range": 27, "speed": 24, "spread": 0.03, "windup": 0.7, "release": 0.2, "recovery": 2.8}, "look": {"race": "orc", "body": "leather", "helm": "band", "weapon": "spear", "shield": "none", "cape": false}},
+    "brigand": {"name": "Brigand", "base": "knight", "group": "melee", "ai": "recrue", "health": 58, "stamina": 85, "damage": 15, "armor": 0.08, "reach": 2.1, "walk_speed": 3.1, "sprint_speed": 4.9, "shield": true, "look": {"race": "human", "body": "leather", "helm": "hood", "weapon": "axe", "shield": "round", "cape": false}},
+    "poacher": {"name": "Braconnier", "base": "knight", "group": "ranged", "ai": "recrue", "health": 42, "stamina": 70, "damage": 9, "armor": 0.03, "reach": 1.9, "walk_speed": 3.2, "sprint_speed": 5.0, "shield": false, "ranged": {"damage": 17, "range": 40, "speed": 34, "spread": 0.03, "windup": 0.8, "release": 0.16, "recovery": 1.7}, "look": {"race": "human", "body": "leather", "helm": "hood", "weapon": "bow", "shield": "none", "cape": false}}
+  },
+  "armies": {
+    "valbrume": {"name": "Ost de Valbrume", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "color": "2c437c"},
+    "fer_serment": {"name": "Cohorte de Fer-Serment", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "color": "8a2f26"},
+    "bandits": {"name": "Bande du Percepteur", "captain": "captain_bandit", "melee": "brigand", "ranged": "poacher", "color": "6f6a2c"}
+  },
+  "ai": {
+    "recrue": {"reaction": 0.50, "block_chance": 0.35, "right_dir": 0.60, "attack_every": 2.6, "feint_chance": 0.0, "parry_chance": 0.0, "dodge_chance": 0.03},
+    "soldat": {"reaction": 0.40, "block_chance": 0.52, "right_dir": 0.68, "attack_every": 2.5, "feint_chance": 0.03, "parry_chance": 0.03, "dodge_chance": 0.02}
+  },
+  "battle": {
+    "radius": 62, "start_distance": 27, "ranged_share": 0.35,
+    "max_attackers_on_hero": 2, "cleave": 0.55, "shield_arrow_chance": 0.40, "wall_arrow_chance": 0.85, "wall_armor": 0.10
+  },
+  "formations": {
+    "line": {"name": "Ligne", "spacing": 1.35, "columns": 10, "speed": 1.0},
+    "wall": {"name": "Mur de boucliers", "spacing": 0.95, "columns": 8, "speed": 0.6},
+    "loose": {"name": "Dispersée", "spacing": 2.7, "columns": 8, "speed": 1.0}
+  },
+  "morale": {
+    "start": 70, "rout_below": 18, "rally_above": 45, "near": 8, "ally_death": -7, "team_death": -1.0, "enemy_death": 5,
+    "leader_death": -22, "banner_fall": -30, "recover": 0.5
+  },
+  "banner": {
+    "radius": 12, "health": 100, "plant_time": 1.0, "pickup_range": 3.0, "drain_range": 3.2, "drain": 7.0,
+    "damage": 1.12, "armor": 0.08, "morale": 4.0, "stamina": 4.0
+  },
+  "boons": {
+    "fer": {"name": "Éclat de fer", "text": "Les troupes proches encaissent mieux", "armor": 0.12},
+    "braise": {"name": "Éclat de braise", "text": "Les troupes proches frappent plus fort", "damage": 1.16},
+    "vigie": {"name": "Éclat de vigie", "text": "Aura plus large, moral doublé", "morale": 2.0, "radius": 5}
+  }
+}
