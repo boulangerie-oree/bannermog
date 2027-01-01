@@ -294,6 +294,31 @@ func update_view(dt: float) -> void:
 		shield_pos = Vector3(0.27, 0.86, 0.04)
 		lean = Vector3(0.02, 0, 0)
 
+	elif f is Unit and f.group != "hero" and f.state == Fighter.State.IDLE:
+		# Chacun sa garde, et il en change de temps en temps.
+		match (f.index * 3 + int(_t / (7.0 + f.index % 5))) % 5:
+			1:    # lame sur l'épaule
+				grip = Vector3(-0.34, 1.22, 0.16)
+				blade = Vector3(-0.05, 0.9, -0.55)
+				lean = Vector3(0.02, 0.10, 0)
+			2:    # garde basse, ramassé
+				grip = Vector3(-0.36, 0.92, 0.28)
+				blade = Vector3(0.10, -0.15, 1.0)
+				shield_pos = Vector3(0.22, 1.20, 0.40)
+				lean = Vector3(0.16, -0.30, 0)
+			3:    # lame haute, prête à tomber
+				grip = Vector3(-0.38, 1.50, 0.12)
+				blade = Vector3(0.05, 0.85, -0.15)
+				shield_pos = Vector3(0.20, 1.22, 0.42)
+				lean = Vector3(0.06, -0.35, 0)
+			4:    # à l'abri derrière l'écu, pointe par-dessus
+				grip = Vector3(-0.34, 1.42, 0.24)
+				blade = Vector3(0.15, 0.12, 1.0)
+				shield_pos = Vector3(0.12, 1.26, 0.46)
+				shield_rot = Vector3(0, 0.10, 0)
+				lean = Vector3(0.12, -0.20, 0)
+		sharp = 5.0 if f.state_time > 0.5 else 12.0
+
 	match f.state:
 		Fighter.State.WINDUP:
 			var pose: Array = _swing(f.dir)

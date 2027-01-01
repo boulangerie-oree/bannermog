@@ -149,7 +149,7 @@ void fragment() {
 	r = mix(r, 0.92, mud);
 	me *= 1.0 - mud;
 	if (gore > 0.0) {
-		float splash = smoothstep(0.66 - gore * 0.26, 0.70 - gore * 0.22, big * 0.55 + fine * 0.45) * smoothstep(0.15, 0.45, UV2.x);
+		float splash = smoothstep(0.68 - gore * 0.17, 0.72 - gore * 0.14, big * 0.55 + fine * 0.45) * smoothstep(0.15, 0.45, UV2.x);
 		col = mix(col, vec3(0.085, 0.006, 0.004), splash * 0.9);
 		r = mix(r, 0.32, splash * 0.8);
 		me *= 1.0 - splash;

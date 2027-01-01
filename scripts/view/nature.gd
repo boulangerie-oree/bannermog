@@ -196,28 +196,39 @@ static func foliage(name: String) -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
-render_mode cull_disabled, depth_prepass_alpha, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, alpha_to_coverage, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D leaf : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float gain = 1.0;
 varying vec3 tone;
+varying vec3 puff;
 """ + WIND + """
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * sway(w, 0.14 * UV2.x);
+	// Normale en boule autour du houppier : le soleil éclaire l'arbre comme un volume, pas carte par carte.
+	puff = (MODELVIEW_MATRIX * vec4(normalize(vec3(VERTEX.x, max(VERTEX.y - 3.0, 0.0) * 0.45, VERTEX.z) + vec3(0.0, 0.3, 0.0)), 0.0)).xyz;
 	float id = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9, 78.2))) * 437.5);
 	tone = COLOR.rgb * mix(vec3(0.90, 1.0, 0.92), vec3(1.22, 1.02, 0.70), id * id);
 }
 void fragment() {
-	vec4 c = texture(leaf, UV);
+	// Images réduites plus fines au loin, et découpe adoucie sur la largeur d'un pixel : des feuilles, pas des taches.
+	vec4 c = texture(leaf, UV, -1.0);
+	float mip = max(0.0, 0.5 * log2(max(dot(dFdx(UV), dFdx(UV)), dot(dFdy(UV), dFdy(UV))) * 1048576.0));
+	c.a *= 1.0 + mip * 0.10;
 	ALBEDO = c.rgb * tone * tint * gain;
 	// Une carte vue par la tranche s'efface : pas de traits dans le feuillage.
 	float side = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));
-	ALPHA = clamp((c.a * smoothstep(0.05, 0.35, side) - 0.45) * 4.0 + 0.5, 0.0, 1.0);
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	float a = c.a * smoothstep(0.05, 0.35, side);
+	ALPHA = clamp((a - 0.45) / max(fwidth(a), 0.15) + 0.5, 0.0, 1.0);
+	ALPHA_SCISSOR_THRESHOLD = 0.25;
+	ALPHA_ANTIALIASING_EDGE = 0.0;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(leaf, 0));
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.7;
+	if (!FRONT_FACING) NORMAL = -NORMAL;
+	NORMAL = normalize(mix(NORMAL, normalize(puff), 0.25 + 0.5 * smoothstep(15.0, 60.0, -VERTEX.z)));
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.25;
 	BACKLIGHT = ALBEDO * vec3(1.1, 1.15, 0.5);

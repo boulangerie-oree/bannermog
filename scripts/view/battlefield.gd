@@ -510,6 +510,30 @@ func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
 
 
 ## Fumée de la cheminée, poussée par le vent.
+static var _puff_image: ImageTexture
+
+
+## Une bouffée de fumée : boule de bruit aux bords effilochés.
+static func _puff() -> ImageTexture:
+	if _puff_image != null:
+		return _puff_image
+	var noise := FastNoiseLite.new()
+	noise.seed = 5
+	noise.frequency = 0.03
+	noise.fractal_octaves = 4
+	var img := Image.create(96, 96, true, Image.FORMAT_RGBA8)
+	for y in 96:
+		for x in 96:
+			var r: float = Vector2(x - 47.5, y - 47.5).length() / 48.0
+			var n: float = noise.get_noise_2d(x, y) * 0.5 + 0.5
+			var a: float = smoothstep(1.0, 0.0, r) * smoothstep(0.25, 0.75, n + 0.35 * (1.0 - r))
+			var g: float = lerpf(0.50, 0.70, n)
+			img.set_pixel(x, y, Color(g, g * 0.98, g * 0.95, a * 0.34))
+	img.generate_mipmaps()
+	_puff_image = ImageTexture.create_from_image(img)
+	return _puff_image
+
+
 static func _smoke(parent: Node3D, at: Vector3, size: float = 1.0) -> void:
 	var p := CPUParticles3D.new()
 	p.amount = 40
@@ -531,17 +555,18 @@ static func _smoke(parent: Node3D, at: Vector3, size: float = 1.0) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
-	var soft := GradientTexture2D.new()
-	soft.gradient = Gradient.new()
-	soft.gradient.colors = PackedColorArray([Color(0.62, 0.6, 0.58, 0.42), Color(0.62, 0.6, 0.58, 0.0)])
-	soft.fill = GradientTexture2D.FILL_RADIAL
-	soft.fill_from = Vector2(0.5, 0.5)
-	soft.fill_to = Vector2(1.0, 0.5)
-	m.albedo_texture = soft
+	m.albedo_texture = _puff()
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 1.5
 	quad.material = m
 	p.mesh = quad
 	var fade := Gradient.new()
-	fade.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	fade.offsets = PackedFloat32Array([0.0, 0.08, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)])
+	p.angle_min = -180.0
+	p.angle_max = 180.0
+	p.angular_velocity_min = -9.0
+	p.angular_velocity_max = 9.0
 	p.color_ramp = fade
 	p.position = at
 	parent.add_child(p)
