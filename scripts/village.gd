@@ -7,20 +7,20 @@ const WALK: float = 3.2
 const RUN: float = 5.6
 const LIMIT: float = 17.0
 const TALK: float = 2.4
-## Qui, où, ce qu'il dit, ce qu'on peut faire avec lui.
+## Qui, ce qu'il dit, ce qu'on peut faire avec lui.
 const PEOPLE: Array = [
-	{"name": "Le recruteur", "model": "", "tint": "2c437c", "at": Vector2(4.0, 10.2), "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "enlist", "up_melee", "up_ranged"]},
-	{"name": "La marchande", "model": "marchande", "tint": "7d3b26", "at": Vector2(5.2, -0.6), "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
-	{"name": "L'ancienne", "model": "ancienne", "tint": "4c4a55", "at": Vector2(-3.3, 9.6), "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
-	{"name": "Le forgeron", "model": "forgeron", "tint": "5a4632", "at": Vector2(-5.6, 0.9), "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
+	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "enlist", "up_melee", "up_ranged"]},
+	{"name": "La marchande", "model": "marchande", "tint": "7d3b26", "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
+	{"name": "L'ancienne", "model": "ancienne", "tint": "4c4a55", "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
+	{"name": "Le forgeron", "model": "forgeron", "tint": "5a4632", "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
 ]
 
-## Ceux qui vivent là sans rien vendre : modèle, teinte, promenade (un seul point : immobile, tourné vers le deuxième).
+## Ceux qui vivent là sans rien vendre : modèle, teinte, immobile ou non. Promenades : VillagePlans, "life".
 const LIFE: Array = [
-	{"model": "villageoise", "tint": "6b7a4a", "walk": [Vector2(-1.3, 5.4)], "face": Vector2(.5, 4.2)},
-	{"model": "paysan", "tint": "8a6a34", "walk": [Vector2(5.0, 6.8), Vector2(2.6, 2.4), Vector2(3.0, -2.0), Vector2(2.6, 2.4)]},
-	{"model": "vieux", "tint": "5d5348", "walk": [Vector2(-4.6, 10.2)], "face": Vector2(-3.3, 9.6)},
-	{"model": "voyageur", "tint": "3f5260", "walk": [Vector2(-2.4, 12.5), Vector2(-3.2, 5.5), Vector2(-4.4, -2.6), Vector2(-3.2, 5.5)]},
+	{"model": "villageoise", "tint": "6b7a4a", "still": true},
+	{"model": "paysan", "tint": "8a6a34"},
+	{"model": "vieux", "tint": "5d5348", "still": true},
+	{"model": "voyageur", "tint": "3f5260"},
 ]
 const STROLL: float = 1.05
 
@@ -47,9 +47,13 @@ func start(c: Campaign, who: String) -> void:
 	player_name = who
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(c.place_here().get("name", "Orée"))
+	var village: String = c.place_here().get("name", "Orée")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--village="):
+			village = a.trim_prefix("--village=")
 	scene = VillageScene.new()
 	add_child(scene)
-	scene.build(rng)
+	scene.build(rng, village)
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
 	var crowd := Battle.new([{"army": c.army, "count": 3, "ranged": 1}, {"army": "bandits", "count": 2}], 7)
@@ -63,7 +67,7 @@ func start(c: Campaign, who: String) -> void:
 			cast.append(u)
 	for i in PEOPLE.size():
 		var u: Unit = cast[[1, 3, 0, 2][i] % cast.size()]
-		u.pos = PEOPLE[i]["at"]
+		u.pos = scene.plan["people"][i]
 		u.yaw = atan2(-u.pos.x, -4.0 - u.pos.y)
 		_folk.append(u)
 		_folk_all.append(u)
@@ -74,9 +78,9 @@ func start(c: Campaign, who: String) -> void:
 		var spare := Battle.new([{"army": "bandits", "count": 2}, {"army": "bandits", "count": 2}], 11 + i)
 		var u: Unit = spare.units[0]
 		_dress(u, LIFE[i]["model"])
-		u.pos = LIFE[i]["walk"][0]
-		if LIFE[i].has("face"):
-			var way: Vector2 = LIFE[i]["face"] - u.pos
+		u.pos = scene.plan["life"][i][0]
+		if LIFE[i].has("still"):
+			var way: Vector2 = scene.plan["life"][i][1] - u.pos
 			u.yaw = atan2(way.x, way.y)
 		_passers.append({"unit": u, "next": 0, "wait": 1.5 * i})
 		_folk_all.append(u)
@@ -271,6 +275,8 @@ func _process(delta: float) -> void:
 		var cmd: Command = host.player.command(me, null, delta)
 		walk(cmd.move, cmd.sprint, delta)
 	_stroll(delta)
+	for b in scene.beasts:
+		b.scare = me.pos
 	for v in _views:
 		v.update_view(delta)
 	_camera(delta)
@@ -282,9 +288,9 @@ func _stroll(delta: float) -> void:
 	for i in _passers.size():
 		var p: Dictionary = _passers[i]
 		var u: Unit = p["unit"]
-		var route: Array = LIFE[i]["walk"]
+		var route: Array = scene.plan["life"][i]
 		u.velocity = Vector2.ZERO
-		if route.size() < 2 or me.pos.distance_to(u.pos) < 1.3:
+		if LIFE[i].has("still") or me.pos.distance_to(u.pos) < 1.3:
 			continue
 		p["wait"] -= delta
 		if p["wait"] > 0.0:

@@ -619,7 +619,7 @@ def fort(m):
 
 def pont(m):
     """Pont de pierre en dos d'âne, deux arches. Long de 12 m suivant x."""
-    xs = np.linspace(-7, 7, 29)
+    xs = np.linspace(-7, 7, 57)
     top = lambda x: 1.5 * (1 - (x / 7.5) ** 2) + .15
     for s in (-1, 1):
         lo = []
@@ -627,13 +627,16 @@ def pont(m):
             a = min((abs(x - c) for c in (-2.6, 2.6)))
             lo.append(top(x) - .45 if False else (-1.2 + (1.75 * np.sqrt(max(0, 1 - (a / 2.1) ** 2)) if a < 2.1 else 0)))
         P = np.stack([[(x, l, s * 1.6), (x, top(x) + .55, s * 1.6)] for x, l in zip(xs, lo)])
-        m.grid("moellon", P, P[..., :2], np.full(P.shape[:2], .9), N=np.broadcast_to(V3(0, 0, s), P.shape))
+        Q = P[:, :1] * np.linspace(1, 0, 9)[None, :, None] + P[:, 1:] * np.linspace(0, 1, 9)[None, :, None]
+        P, h = Q, Q[..., 1]
+        grime = .42 + .30 * np.clip((h + .3) / 1.4, 0, 1) + .07 * np.sin(Q[..., 0] * 2.1 + s) * np.cos(Q[..., 1] * 3.3) - .12 * np.clip(np.sin(Q[..., 0] * 5.3 + 1.7 * s) - .55, 0, 1)
+        m.grid("moellon", P, P[..., :2], grime, N=np.broadcast_to(V3(0, 0, s), P.shape))
         P2 = np.stack([[(x, top(x) + .55, s * 1.6), (x, top(x) + .55, s * 1.3)] for x in xs])
-        m.grid("moellon", P2, P2[..., [0, 2]], np.full(P.shape[:2], 1.0), N=np.broadcast_to(V3(0, 1, 0), P.shape))
+        m.grid("moellon", P2, P2[..., [0, 2]], .74 + .10 * np.sin(P2[..., 0] * 3.1), N=np.broadcast_to(V3(0, 1, 0), P2.shape))
         P3 = np.stack([[(x, top(x), s * 1.3), (x, top(x) + .55, s * 1.3)] for x in xs])
-        m.grid("moellon", P3, P3[..., :2], np.full(P.shape[:2], .8), N=np.broadcast_to(V3(0, 0, -s), P.shape))
+        m.grid("moellon", P3, P3[..., :2], np.full(P3.shape[:2], .55), N=np.broadcast_to(V3(0, 0, -s), P3.shape))
     P = np.stack([[(x, top(x), -1.35), (x, top(x), 1.35)] for x in xs])
-    m.grid("dalles", P, P[..., [0, 2]], np.full(P.shape[:2], .8), N=np.broadcast_to(V3(0, 1, 0), P.shape))
+    m.grid("dalles", P, P[..., [0, 2]], np.full(P.shape[:2], .62), N=np.broadcast_to(V3(0, 1, 0), P.shape))
 
 
 def _ruine(m, heights, hole=None):

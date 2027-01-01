@@ -9,6 +9,8 @@ func _ready() -> void:
 	main = get_parent()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--battle-view="):
+			# Rien n'est dessiné avant l'image finale (avec --fixed-fps) : le menu et la mise en place coûtent cher sans carte graphique.
+			RenderingServer.render_loop_enabled = false
 			_run.call_deferred(a.trim_prefix("--battle-view=").split(","))
 
 
@@ -40,11 +42,8 @@ func _run(a: PackedStringArray) -> void:
 		main.open_campaign(c)
 		main.visit_village()
 		main.village.talk(int(a[1]))
-		# Sans dessiner pendant l'attente (avec --fixed-fps) : bien plus rapide sans carte graphique.
-		RenderingServer.render_loop_enabled = false
 		for i in int(float(a[2]) * 60.0):
 			await get_tree().process_frame
-		RenderingServer.render_loop_enabled = true
 		await _save(a[3])
 		return
 	if a[0] == "menu":
@@ -102,6 +101,7 @@ func _run(a: PackedStringArray) -> void:
 
 
 func _save(path: String, leave: bool = true) -> void:
+	RenderingServer.render_loop_enabled = true
 	for i in 3:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path)

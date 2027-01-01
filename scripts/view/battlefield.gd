@@ -14,6 +14,9 @@ const LAY: float = 48.0        ## côté du carré qu'il couvre
 var _relief := FastNoiseLite.new()
 
 
+var lay_mirror: float = 1.0    ## -1 : village retourné, gauche pour droite
+var heath: float = 0.0         ## part de bruyère (0 à 1)
+var _sol: Image
 var place: String = "champs"   ## champs, foret ou landes
 var hour: String = "jour"      ## clé de Arena.HOURS
 var _wet: float = 0.0
@@ -33,7 +36,7 @@ func build(radius: float, site: Dictionary = {}) -> void:
 		if a.begins_with("--site="):
 			place = a.trim_prefix("--site=").split(",")[0]
 			hour = a.trim_prefix("--site=").split(",")[1]
-	_wet = 1.0 if hour == "pluie" else 0.0
+	heath = 1.0 if place == "landes" else 0.0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21 + PLACES.find(place) * 7
 	Arena.add_sky(self, rng, 75.0, 0.0030, Arena.HOURS[hour])
@@ -48,7 +51,7 @@ func build(radius: float, site: Dictionary = {}) -> void:
 		"landes":
 			_ruins(radius, rng)
 	Nature.grass_material().set_shader_parameter("dry_add", {"champs": 0.0, "foret": -0.25, "landes": 0.08}[place])
-	if _wet > 0.0:
+	if hour == "pluie":
 		add_child(Rain.new())
 
 
@@ -68,6 +71,7 @@ func _ruins(radius: float, rng: RandomNumberGenerator) -> void:
 
 ## Terrain, herbe et arbres autour d'un espace de jeu plat de rayon donné.
 func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) -> void:
+	_wet = 1.0 if hour == "pluie" else 0.0
 	_radius = radius
 	_bare = bare
 	_relief.seed = 12
@@ -79,26 +83,27 @@ func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) 
 	var edge: Callable = func() -> Vector2:
 		for k in 12:
 			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (radius + 26.0 + 62.0 * sqrt(rng.randf()))
-			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.25, 0.25) and absf(at.x - path_x(at.y)) > 5.0 and (lay == null or absf(at.x + 0.28 * at.y) > 9.0 or at.y < 0.0):
+			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.25, 0.25) and absf(at.x - path_x(at.y)) > 5.0 and (lay == null or absf(at.x * lay_mirror + 0.28 * at.y) > 9.0 or at.y < 0.0):
 				return at
 		return Vector2.from_angle(rng.randf() * TAU) * (radius + 80.0)
 	# Lisière : les seuls arbres assez proches pour mériter le modèle complet.
 	var near: Callable = func() -> Vector2:
 		for k in 20:
 			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (radius + 8.0 + 17.0 * rng.randf())
-			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > (rng.randf_range(-0.6, -0.1) if place == "foret" and lay == null else rng.randf_range(-0.05, 0.3)) and absf(at.x - path_x(at.y)) > 6.0 and (lay == null or absf(at.x + 0.28 * at.y) > 9.0):
+			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > (rng.randf_range(-0.6, -0.1) if place == "foret" and lay == null else rng.randf_range(-0.05, 0.3)) and absf(at.x - path_x(at.y)) > 6.0 and (lay == null or absf(at.x * lay_mirror + 0.28 * at.y) > 9.0):
 				return at
 		return Vector2.from_angle(rng.randf() * TAU) * (radius + 26.0)
 	var woods: bool = place == "foret" and lay == null
-	var heath: bool = place == "landes" and lay == null
-	for tree: Array in [["chene_a", 46 if woods else (3 if heath else 22)], ["chene_b", 12 if woods else (1 if heath else 7)], ["sapin_a", 24 if woods else (4 if heath else 9)], ["sapin_b", 18 if woods else (3 if heath else 7)]]:
+	var moor: bool = place == "landes" and lay == null
+	for tree: Array in [["chene_a", 46 if woods else (3 if moor else 22)], ["chene_b", 12 if woods else (1 if moor else 7)], ["sapin_a", 24 if woods else (4 if moor else 9)], ["sapin_b", 18 if woods else (3 if moor else 7)]]:
 		_scatter(Nature.model(tree[0]), tree[1], near, 0.8, 1.25, rng, true)
-	for tree: Array in [["chene_a_loin", 260 if woods else (40 if heath else 190)], ["sapin_a_loin", 120 if woods else (45 if heath else 70)], ["sapin_b_loin", 90 if woods else (35 if heath else 60)]]:
+	for tree: Array in [["chene_a_loin", 260 if woods else (40 if moor else 190)], ["sapin_a_loin", 120 if woods else (45 if moor else 70)], ["sapin_b_loin", 90 if woods else (35 if moor else 60)]]:
 		_scatter(Nature.model(tree[0]), tree[1], edge, 0.8, 1.3, rng, true)
 	for i in 2:
 		_scatter(Nature.model(["buisson_a", "buisson_b"][i]), 110, near if woods else edge, 0.9, 2.0, rng, false)
-		_scatter(Nature.model(["rocher", "rocher_b"][i]), 30 if heath else 14, field, 0.15, 0.55, rng, false)
-		_scatter(Nature.model(["rocher", "rocher_b"][i]), 70 if heath else 22, near if heath else edge, 0.5, 2.4 if heath else 1.6, rng, false)
+		if lay == null:
+			_scatter(Nature.model(["rocher", "rocher_b"][i]), 30 if moor else 14, field, 0.15, 0.55, rng, false)
+		_scatter(Nature.model(["rocher", "rocher_b"][i]), 70 if moor else 22, near if moor else edge, 0.5, 2.4 if moor else 1.6, rng, false)
 
 
 static func path_x(z: float) -> float:
@@ -158,6 +163,7 @@ uniform float wetness = 0.0;
 uniform float heath = 0.0;
 uniform bool village;
 uniform float lift;
+uniform float mirror = 1.0;
 uniform sampler2D lay : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D mud_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D mud_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -165,7 +171,7 @@ uniform sampler2D mud_h : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 w;
 void vertex() {
 	w = VERTEX;
-	if (lift > 0.0) VERTEX.y += (textureLod(lay, w.xz / 48.0 + 0.5, 3.2).b - 0.6) * 0.30 * lift * smoothstep(24.0, 21.0, max(abs(w.x), abs(w.z)));
+	if (lift > 0.0) VERTEX.y += (max(textureLod(lay, w.xz * vec2(mirror, 1.0) / 48.0 + 0.5, 3.2).b, 0.40) - 0.6) * 0.30 * lift * smoothstep(24.0, 21.0, max(abs(w.x), abs(w.z)));
 }
 void fragment() {
 	vec2 p = w.xz;
@@ -218,7 +224,7 @@ void fragment() {
 		SPECULAR = 0.5;
 		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), pool * 0.95);
 	}
-	vec2 q = p / 48.0 + 0.5;
+	vec2 q = p * vec2(mirror, 1.0) / 48.0 + 0.5;
 	if (village && max(abs(p.x), abs(p.y)) < 23.9) {
 		vec4 L = texture(lay, q);
 		float fine = texture(mud_h, p / 1.9).r;
@@ -226,12 +232,12 @@ void fragment() {
 		float m = smoothstep(0.35, 0.65, L.a + (small - 0.5) * 0.35 + (fine - 0.5) * 0.3);
 		vec3 earth = mix(texture(mud_c, p / 1.9).rgb, texture(mud_c, p.yx / 4.7 + 0.3).rgb, 0.35);
 		// Sec et paillé sur les hauteurs, sombre et luisant près de l'eau.
-		float wet = smoothstep(0.012, -0.045, h);
+		float wet = max(smoothstep(0.012, -0.045, h), wetness * 0.75);
 		vec3 straw = lum * vec3(1.25, 0.98, 0.58);
 		earth = mix(earth * vec3(1.15, 1.0, 0.84), straw, smoothstep(0.50, 0.72, mid * 0.6 + small * 0.4) * 0.55 * (1.0 - wet));
 		earth *= mix(1.0, 0.42, wet);
-		float pool = smoothstep(-0.052, -0.060, h) * m;
-		vec2 slope = (L.rg - 0.5) * 2.0;
+		float pool = smoothstep(-0.052 + wetness * 0.022, -0.060 + wetness * 0.022, h) * m;
+		vec2 slope = (L.rg - 0.5) * vec2(2.0 * mirror, 2.0);
 		vec3 t = texture(mud_n, p / 1.9).rgb * 2.0 - 1.0;
 		vec3 nw = normalize(vec3(slope.x + t.x * 0.8, 1.0, slope.y - t.y * 0.8));
 		vec2 rip = vec2(sin(p.x * 21.0 + TIME * 1.7 + p.y * 9.0), sin(p.y * 24.0 - TIME * 1.4 + p.x * 7.0)) * 0.004;
@@ -263,7 +269,7 @@ void fragment() {
 	m.set_shader_parameter("dirt_r", Mats.texture("terre_orm"))
 	m.set_shader_parameter("bare", _bare)
 	m.set_shader_parameter("wetness", _wet)
-	m.set_shader_parameter("heath", 1.0 if place == "landes" and lay == null else 0.0)
+	m.set_shader_parameter("heath", heath)
 	m.set_shader_parameter("mud_c", Mats.texture("boue_couleur"))
 	m.set_shader_parameter("mud_n", Mats.texture("boue_relief"))
 	var node := MeshInstance3D.new()
@@ -274,6 +280,7 @@ void fragment() {
 		return
 	m.set_shader_parameter("village", true)
 	m.set_shader_parameter("lay", lay)
+	m.set_shader_parameter("mirror", lay_mirror)
 	m.set_shader_parameter("mud_h", Mats.texture("boue_hauteur"))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(LAY, LAY)
@@ -289,10 +296,18 @@ void fragment() {
 	add_child(near)
 
 
+## Part de boue (0 à 1) du sol du village.
+func mud_at(x: float, z: float) -> float:
+	if _sol == null:
+		_sol = lay.get_image()
+	if maxf(absf(x), absf(z)) > 23.5:
+		return 0.0
+	return _sol.get_pixel(int((x * lay_mirror / LAY + 0.5) * _sol.get_width()), int((z / LAY + 0.5) * _sol.get_height())).a
+
+
 ## Herbe en carrés : seuls ceux qui entourent la caméra sont dessinés.
 func _grass(rng: RandomNumberGenerator) -> void:
 	var near: ArrayMesh = Nature.tuft(rng, 16, 0.24)
-	var sol: Image = lay.get_image() if lay != null else null
 	var span: int = ceili((_radius + 26.0) / CHUNK)
 	for cx in range(-span, span):
 		for cz in range(-span, span):
@@ -304,9 +319,8 @@ func _grass(rng: RandomNumberGenerator) -> void:
 				var x: float = (cx + rng.randf()) * CHUNK
 				var z: float = (cz + rng.randf()) * CHUNK
 				var off: float = absf(x - path_x(z))
-				if sol != null and maxf(absf(x), absf(z)) < 23.5:
-					var mud: float = sol.get_pixel(int((x / LAY + 0.5) * sol.get_width()), int((z / LAY + 0.5) * sol.get_height())).a
-					if mud > rng.randf_range(0.30, 0.55):
+				if lay != null and maxf(absf(x), absf(z)) < 23.5:
+					if mud_at(x, z) > rng.randf_range(0.30, 0.55):
 						continue
 				elif (_bare > 0.0 and Vector2(x, z).length() < _bare + 1.2) or (_bare == 0.0 and absf(off - 1.05) < 0.55):
 					continue

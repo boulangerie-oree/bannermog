@@ -158,6 +158,9 @@ static func matter(name: String) -> StandardMaterial3D:
 		"terre_cuite":
 			m.albedo_color = Color(0.9, 0.42, 0.22)
 			m.roughness = 0.6
+		"bete":
+			m.roughness = 0.92
+			m.metallic_specular = 0.25
 		"lisse":
 			m.roughness = 0.55
 			m.backlight_enabled = true

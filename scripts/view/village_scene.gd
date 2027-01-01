@@ -1,104 +1,103 @@
 class_name VillageScene
 extends Node3D
-## La place du village : maisons, objets, sol boueux, arbres et lumière du soir. Image cible : docs/cible/village.png.
-## Repère : on arrive par le sud (z négatif) et l'on regarde vers +z ; la gauche de l'écran est du côté des x positifs.
+## Un village : maisons, objets, sol boueux, arbres, bêtes et lumière. Plans : VillagePlans. Image cible : docs/cible/village.png.
 
 const FLAT: float = 24.0
-## Modèle, place, angle en degrés, demi-largeur et demi-profondeur de l'obstacle.
-const HOUSES: Array = [
-	["maison_d", Vector2(11.3, 1.6), -84.0, Vector2(3.8, 3.3)],
-	["maison_b", Vector2(7.6, 15.5), 186.0, Vector2(6.4, 2.8)],
-	["maison_c", Vector2(-.6, 21.5), 172.0, Vector2(3.0, 2.7)],
-	["maison_a", Vector2(-9.6, 13.2), 152.0, Vector2(4.7, 3.3)],
-	["maison_e", Vector2(-14.2, 4.0), 98.0, Vector2(4.4, 3.6)],
-	["grange", Vector2(12.5, -12.0), -62.0, Vector2(5.2, 3.5)],
-	["maison_c", Vector2(-11.5, -11.5), 55.0, Vector2(3.0, 2.7)],
-	["maison_b", Vector2(-10.0, -21.0), 12.0, Vector2(6.4, 2.8)],
-]
-## Modèle, place, angle en degrés, rayon de l'obstacle (0 : on passe).
-const PROPS: Array = [
-	["puits", Vector2(.5, 4.2), 8.0, 1.5],
-	["etal", Vector2(6.3, -1.9), -142.0, 1.2],
-	["forge", Vector2(-7.6, 1.6), 138.0, 0.0],
-	["charrette", Vector2(7.0, 7.6), 150.0, 1.1],
-	["banniere", Vector2(4.6, 11.2), 200.0, 0.3],
-	["cible", Vector2(2.6, 12.6), 170.0, 0.4],
-	["cible", Vector2(1.3, 13.0), 190.0, 0.4],
-	["tonneau", Vector2(4.5, -4.0), 10.0, 0.45],
-	["tonneau_ouvert", Vector2(5.1, -4.5), 70.0, 0.45],
-	["caisse_choux", Vector2(3.9, -3.4), 24.0, 0.4],
-	["caisse", Vector2(7.9, -3.8), 64.0, 0.4],
-	["panier_pommes", Vector2(4.35, -2.75), 0.0, 0.35],
-	["panier", Vector2(-3.4, 10.4), 0.0, 0.3],
-	["tonneau", Vector2(8.1, .4), 0.0, 0.45],
-	["tonneau", Vector2(8.3, 1.2), 50.0, 0.45],
-	["bois", Vector2(-5.4, 9.4), 60.0, 0.9],
-	["bois", Vector2(-10.4, 3.9), 98.0, 0.9],
-	["banc", Vector2(-3.9, 11.2), 164.0, 0.6],
-	["foin", Vector2(1.2, 17.6), 0.0, 1.5],
-	["foin", Vector2(8.8, -7.0), 0.0, 1.5],
-	["echelle", Vector2(-7.2, 9.7), 152.0, 0.0],
-	["sac", Vector2(8.0, 9.6), 20.0, 0.3],
-	["sac", Vector2(8.45, 9.9), 90.0, 0.3],
-	["seau", Vector2(-.9, 3.5), 0.0, 0.3],
-	["caisse", Vector2(-4.9, -.3), 30.0, 0.4],
-	["tonneau_ouvert", Vector2(-10.3, -.6), 30.0, 0.45],
-	["charrette_vide", Vector2(-9.2, -7.4), 40.0, 1.1],
-]
-## Plessis : d'un point à l'autre.
-const FENCES: Array = [
-	[Vector2(3.2, 14.6), Vector2(0.9, 15.2)], [Vector2(-3.6, 8.9), Vector2(-5.6, 6.1)], [Vector2(-5.6, 6.1), Vector2(-9.6, 5.9)],
-	[Vector2(7.9, 5.6), Vector2(7.7, 9.0)], [Vector2(-3.2, 17.0), Vector2(-5.6, 16.6)], [Vector2(7.4, -8.6), Vector2(4.2, -11.5)],
-	[Vector2(-7.4, -8.9), Vector2(-4.6, -11.6)], [Vector2(-12.0, -3.2), Vector2(-12.5, -7.4)],
-]
-const TREES: Array = [
-	["chene_a", Vector2(15.5, 9.5), 1.25], ["chene_b", Vector2(19.5, 3.5), .95], ["chene_a", Vector2(-16.5, 12.0), 1.35], ["chene_b", Vector2(-20.5, 5.5), 1.0],
-	["chene_b", Vector2(14.5, 22.0), .9], ["chene_a", Vector2(-13.0, 24.5), 1.0], ["chene_a", Vector2(5.0, 26.5), .9], ["chene_b", Vector2(-17.0, -6.0), .9],
-	["chene_a", Vector2(18.5, -4.5), 1.1], ["sapin_a", Vector2(-15.0, 20.5), 1.0], ["sapin_b", Vector2(21.5, 15.5), 1.1], ["chene_a", Vector2(4.0, -23.0), 1.0],
-]
-const BUSHES: Array = [
-	["buisson_a", Vector2(6.3, -7.6), 1.0], ["buisson_b", Vector2(5.2, -8.9), 1.0], ["buisson_a", Vector2(-6.6, -5.9), .9], ["buisson_b", Vector2(-5.6, -7.6), 1.1],
-	["buisson_a", Vector2(-7.7, -6.6), 1.2], ["buisson_b", Vector2(2.2, 15.9), 1.0], ["buisson_a", Vector2(-6.7, 7.0), .8], ["buisson_b", Vector2(-8.3, 6.9), 1.0],
-	["buisson_a", Vector2(13.3, 7.3), 1.3], ["buisson_a", Vector2(-4.6, 18.3), 1.2], ["buisson_b", Vector2(10.2, -3.0), 1.1], ["buisson_a", Vector2(-13.5, 10.2), 1.3],
-	["buisson_b", Vector2(12.1, 11.4), 1.2], ["buisson_a", Vector2(2.9, 20.3), 1.2],
-]
-
 var ground: Battlefield
 var blocks: Array = []         ## cercles [centre, rayon] et boîtes [centre, demi-taille, angle]
 var _fire: OmniLight3D
 var _t: float = 0.0
 
 
-func build(rng: RandomNumberGenerator) -> void:
+var plan: Dictionary
+var beasts: Array[Critter] = []
+
+
+func build(rng: RandomNumberGenerator, village: String = "Orée") -> void:
+	plan = VillagePlans.of(village)
 	ground = Battlefield.new()
-	ground.lay = load("res://assets/textures/village_sol.png")
+	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts"}[plan["plan"]])
+	ground.lay_mirror = plan["mirror"]
+	ground.hour = plan["hour"]
+	ground.heath = plan.get("heath", 0.0) * 5.0
 	add_child(ground)
-	Arena.add_sky(ground, rng, 62.0, 0.0035, Arena.GOLDEN)
+	var mood: Dictionary = (Arena.GOLDEN if plan["hour"] == "or" else Arena.HOURS[plan["hour"]]).duplicate()
+	if plan["hour"] == "jour":
+		# Les murs clairs renvoient plus que l'herbe du champ de bataille.
+		mood["energy"] = float(mood["energy"]) * 0.62
+		mood["ambient"] = float(mood["ambient"]) * 1.15
+	Arena.add_sky(ground, rng, 62.0, 0.0035, mood)
 	ground.build_meadow(FLAT, rng)
-	Nature.grass_material().set_shader_parameter("dry_add", 0.0)
-	for h: Array in HOUSES:
+	Nature.grass_material().set_shader_parameter("dry_add", plan.get("heath", 0.0))
+	for h: Array in plan["houses"]:
 		_place(h[0], h[1], h[2])
-		blocks.append([h[1], h[3], deg_to_rad(h[2])])
-	for p: Array in PROPS:
+		blocks.append([h[1], VillagePlans.HALF[h[0]], deg_to_rad(h[2])])
+	for p: Array in plan["props"]:
 		_place(p[0], p[1], p[2])
 		if p[3] > 0.0:
 			blocks.append([p[1], p[3]])
+	for s: Array in plan.get("stones", []):
+		var big: bool = s[1] > 0.45
+		_place("rocher_b" if big and rng.randf() < 0.5 or s[1] >= 2.0 else "rocher", s[0], rng.randf() * 360.0).scale = Vector3.ONE * float(s[1])
+		if s[1] > 0.2:
+			blocks.append([s[0], float(s[1]) * 0.95])
 	# La forge : les murs arrêtent, l'avant reste ouvert.
-	blocks.append([Vector2(-7.6, 1.6), Vector2(2.0, 1.55), deg_to_rad(138.0)])
-	for f: Array in FENCES:
+	_place("forge", plan["forge"][0], plan["forge"][1])
+	blocks.append([plan["forge"][0], Vector2(2.0, 1.55), deg_to_rad(plan["forge"][1])])
+	if plan.has("bridge"):
+		_place("pont", plan["bridge"][0], plan["bridge"][1])
+		blocks.append([plan["bridge"][0], Vector2(7.0, 1.9), deg_to_rad(plan["bridge"][1])])
+	for f: Array in plan["fences"]:
 		var run: Vector2 = f[1] - f[0]
 		var n: int = maxi(1, roundi(run.length() / 2.6))
 		for i in n:
 			var node: MeshInstance3D = _place("cloture", f[0] + run * (i + 0.5) / n, rad_to_deg(-run.angle()))
 			node.scale.x = run.length() / n / 2.6
 		blocks.append([(f[0] + f[1]) * 0.5, Vector2(run.length() * 0.5, 0.15), -run.angle()])
-	for t: Array in TREES:
+	for t: Array in plan["trees"]:
 		_place(t[0], t[1], rng.randf() * 360.0).scale = Vector3.ONE * float(t[2])
-	for b: Array in BUSHES:
+	for b: Array in plan["bushes"]:
 		_place(b[0], b[1], rng.randf() * 360.0).scale = Vector3.ONE * float(b[2])
+	if plan["trees"].is_empty():
+		_plant(rng)
+	_beasts(rng)
 	_smokes()
 	_lights()
-	_mist()
+	if plan["hour"] != "pluie":
+		_mist()
+	else:
+		add_child(Rain.new())
+
+
+## Arbres et buissons là où il n'y a ni maison, ni chemin, ni eau.
+func _plant(rng: RandomNumberGenerator) -> void:
+	for i in 64:
+		var bush: bool = i >= 16
+		for k in 30:
+			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (rng.randf_range(9.0, 23.0) if bush else rng.randf_range(16.5, 27.0))
+			if ground.mud_at(at.x, at.y) > 0.12 or slide(at, 0.5 if bush else 2.6) != at:
+				continue
+			# Les buissons poussent contre quelque chose : mur, clôture ou rocher.
+			if bush and slide(at, 1.5) == at:
+				continue
+			var kind: String = ["buisson_a", "buisson_b"][i % 2] if bush else plan["trees_of"][i % plan["trees_of"].size()]
+			_place(kind, at, rng.randf() * 360.0).scale = Vector3.ONE * rng.randf_range(0.8, 1.3)
+			if not bush:
+				blocks.append([at, 0.5])
+			break
+
+
+func _beasts(rng: RandomNumberGenerator) -> void:
+	var flock: int = 0
+	for spot: Array in plan["hens"].map(func(at: Vector2) -> Array: return [at, ["poule", "poule_b", "poule", "coq"]]) + plan["sheep"].map(func(at: Vector2) -> Array: return [at, ["mouton", "mouton_b", "mouton_b"]]):
+		for model: String in spot[1]:
+			flock += 1
+			if flock == 8:
+				continue    # un seul coq par village
+			var at: Vector2 = slide(spot[0] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.3, 1.3), 0.45)
+			var c: Critter = Critter.make(model, at, rng.randi(), self)
+			beasts.append(c)
+			add_child(c)
 
 
 func _place(model: String, at: Vector2, angle: float) -> MeshInstance3D:
@@ -113,13 +112,13 @@ func _place(model: String, at: Vector2, angle: float) -> MeshInstance3D:
 ## Cheminées : place du conduit dans chaque modèle (tools/build_village.py).
 func _smokes() -> void:
 	var stacks: Dictionary = {"maison_a": Vector3(-2.0, 7.3, -.9), "maison_b": Vector3(1.6, 6.0, .2), "maison_d": Vector3(-1.2, 9.2, -2.0), "maison_e": Vector3(1.5, 9.1, -1.2)}
-	for h: Array in HOUSES:
+	for h: Array in plan["houses"]:
 		if stacks.has(h[0]):
 			ground._smoke(self, Vector3(h[1].x, 0, h[1].y) + Basis(Vector3.UP, deg_to_rad(h[2])) * (stacks[h[0]] as Vector3))
 
 
 func _lights() -> void:
-	_fire = _glow(Vector3(-7.6, 1.25, 1.6) + Basis(Vector3.UP, deg_to_rad(138.0)) * Vector3(0, 0, -.15), Color("ff9a48"), 1.5, 4.5)
+	_fire = _glow(Vector3(plan["forge"][0].x, 1.25, plan["forge"][0].y) + Basis(Vector3.UP, deg_to_rad(plan["forge"][1])) * Vector3(0, 0, -.15), Color("ff9a48"), 1.5, 4.5)
 
 
 func _glow(at: Vector3, color: Color, energy: float, reach: float) -> OmniLight3D:

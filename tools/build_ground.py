@@ -1,5 +1,6 @@
-"""Sol de la place du village : boue, ornières, flaques. Sortie : assets/textures/village_sol.png (RV : pente, B : hauteur, A : boue)."""
+"""Sol des villages (place, gue, hauts) : boue, ornières, flaques. Sortie : assets/textures/village_sol[_plan].png (RV : pente, B : hauteur, A : boue)."""
 import os
+import sys
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, distance_transform_edt, zoom
@@ -21,7 +22,7 @@ def noise(metres, seed):
 def dist(points, side=0.0, wob=0.0):
     """Distance au tracé (décalé de `side` mètres)."""
     p = np.array(points, float)
-    (x, z), _ = splev(np.linspace(0, 1, 5000), splprep(p.T, s=0)[0]), 0
+    (x, z), _ = splev(np.linspace(0, 1, 5000), splprep(p.T, s=0, k=min(3, len(p) - 1))[0]), 0
     dx, dz = np.gradient(x), np.gradient(z)
     l = np.hypot(dx, dz)
     side = side + wob * np.sin(np.cumsum(l) * 1.3 + side)
@@ -33,15 +34,31 @@ def dist(points, side=0.0, wob=0.0):
     return distance_transform_edt(m) * PX
 
 
-TRACKS = [[(-3, -23.5), (-.8, -14), (-.9, -6), (-3.0, 0), (-3.0, 6), (-2, 13), (-5, 23.5)],
-          [(3, -23.5), (1.2, -13), (-.6, -7), (-2.9, -3.4), (-9, -4.6), (-23.5, -6)],
-          [(-.5, -12), (1.2, -5.5), (3.6, 0), (4.4, 6), (10, 9.3), (23.5, 9)],
-          [(-.2, -9), (2.2, -4.5), (5.0, -3.8), (12, -6), (23.5, -7)]]
+PLANS = {
+    "place": dict(tracks=[[(-3, -23.5), (-.8, -14), (-.9, -6), (-3.0, 0), (-3.0, 6), (-2, 13), (-5, 23.5)],
+                          [(3, -23.5), (1.2, -13), (-.6, -7), (-2.9, -3.4), (-9, -4.6), (-23.5, -6)],
+                          [(-.5, -12), (1.2, -5.5), (3.6, 0), (4.4, 6), (10, 9.3), (23.5, 9)],
+                          [(-.2, -9), (2.2, -4.5), (5.0, -3.8), (12, -6), (23.5, -7)]],
+                  yard=[(0, 1, 9.5, 12.5)], pools=[(1.7, -7.6, 1.5, .8, .3), (-2.6, -6.2, 1.5, .6, -.5), (-.1, -3.6, 1.0, .45, .8), (-3.9, -1.2, 1.2, .55, .2), (-4.9, 1.9, .9, .5, .9), (2.9, 2.0, .8, .4, 1.2), (-2.0, 9.5, 1.4, .6, .1), (4.8, -5.3, .8, .5, 0), (.4, -11.5, 1.7, .7, .2), (-5.6, -4.3, 1.2, .5, -.2)]),
+    "gue": dict(tracks=[[(-2, -23.5), (-.4, -14), (-.3, -6), (-1.0, 1), (-1.1, 6), (-.9, 11), (-1.4, 16), (-3, 23.5)],
+                        [(-.4, -9), (2.3, -5.0), (5.2, -2.6), (6.0, 0), (6.0, 4)], [(6.0, 9), (6.0, 13), (3, 15.2), (-.8, 14.2)],
+                        [(-.5, -12), (3.5, -10.6), (12, -9.9), (23.5, -11)], [(6, 13), (10, 12.8), (23.5, 11)]],
+                yard=[(.5, -5, 5.5, 7.5), (-.5, 11, 4.5, 3.0), (-6.2, 2, 2.4, 2.2)],
+                pools=[(1.7, -8.6, 1.3, .7, .3), (-2.3, -6.8, 1.3, .5, -.5), (.1, -2.6, 1.0, .45, .8), (-.5, 10.2, 1.2, .5, .2), (-.6, -13, 1.4, .6, .1)],
+                stream=[(-24, 8.6), (-14, 6.9), (-6, 6.2), (0, 6.0), (6, 6.0), (13, 5.2), (24, 1.5)]),
+    "hauts": dict(tracks=[[(1, -23.5), (.2, -14), (-.6, -7), (-2.2, 0), (-2.0, 6), (.6, 11), (1.6, 15.5), (2.5, 23.5)],
+                          [(-.3, -9), (3, -9.0), (10, -10.2), (23.5, -12)], [(-.9, -5), (2.0, -2.2), (3.6, 2), (3.4, 5.5), (.9, 8.2), (-1.4, 7.4)]],
+                  yard=[(.5, 1, 4.5, 8), (-6.8, .6, 2.5, 2.2), (-5, -9.4, 2.4, 2)],
+                  pools=[(-1.6, -3.6, 1.3, .6, .3), (1.3, -5.8, 1.2, .5, -.5), (-2.6, 4.0, 1.0, .5, .8), (2.4, -.3, .8, .4, 1.1), (-.1, -12, 1.5, .6, .2), (-6.3, .2, .9, .5, 0)]),
+}
+NAME = sys.argv[1] if len(sys.argv) > 1 else "place"
+PLAN = PLANS[NAME]
+TRACKS = PLAN["tracks"]
 h = noise(3.0, 1) * .010 + noise(.9, 2) * .006 + noise(.3, 4) * .0035
-mud = np.exp(-(np.hypot(X / 9.5, (Z - 1) / 12.5) ** 4))
+mud = np.max([np.exp(-(np.hypot((X - x) / a, (Z - z) / b) ** 4)) for x, z, a, b in PLAN["yard"]], 0)
 along = noise(1.6, 9)
 for k, t in enumerate(TRACKS):
-    depth = [.075, .065, .050, .04][k]
+    depth = [.075, .065, .050, .04, .04][k]
     for s in (-.62, .62):
         for q in range(2):       # deux passages presque au même endroit
             d = dist(t, s + (q - .5) * .17 * (k + 1) ** .5, .05)
@@ -52,7 +69,7 @@ for k, t in enumerate(TRACKS):
     mid = dist(t)
     mud = np.maximum(mud, np.exp(-(mid / 1.9) ** 4))
 # Cuvettes où l'eau reste.
-for x, z, a, b, r in [(1.7, -7.6, 1.5, .8, .3), (-2.6, -6.2, 1.5, .6, -.5), (-.1, -3.6, 1.0, .45, .8), (-3.9, -1.2, 1.2, .55, .2), (-4.9, 1.9, .9, .5, .9), (2.9, 2.0, .8, .4, 1.2), (-2.0, 9.5, 1.4, .6, .1), (4.8, -5.3, .8, .5, 0), (.4, -11.5, 1.7, .7, .2), (-5.6, -4.3, 1.2, .5, -.2)]:
+for x, z, a, b, r in PLAN["pools"]:
     u, v = (X - x) * np.cos(r) + (Z - z) * np.sin(r), -(X - x) * np.sin(r) + (Z - z) * np.cos(r)
     h -= .060 * np.exp(-((u / a) ** 2 + (v / b) ** 2) ** 1.5)
 # Pas et sabots.
@@ -67,9 +84,14 @@ for i in range(2600):
     q = (u / .13) ** 2 + (v / .055) ** 2
     h[w] += -.022 * np.exp(-q ** 2) + .010 * np.exp(-((q - 1.9) / .8) ** 2)
 h *= np.clip(mud * 1.3, .15, 1)
+if "stream" in PLAN:       # lit du ruisseau, berges en pente, galets qui affleurent
+    d = dist(PLAN["stream"]) + noise(1.8, 21) * .22 + noise(.5, 22) * .05
+    bed = np.exp(-(d / 1.75) ** 6)
+    h = h * (1 - bed) - bed * (.13 - .035 * np.clip(noise(.35, 23) - 1.2, 0, 2)) + .05 * np.exp(-((d - 2.35) / .45) ** 2)
+    mud = np.maximum(mud, np.exp(-(d / 2.45) ** 8))
 h = gaussian_filter(h, .7)
 mud = np.clip(mud + noise(1.4, 7) * .13, 0, 1)
 gz, gx = np.gradient(h, PX)
 out = np.stack([.5 - gx * .5, .5 - gz * .5, h / .30 + .6, mud], 2)
 print("hauteur", h.min().round(3), h.max().round(3), "eau", round(float((h < -.056).mean() * SIZE * SIZE), 1), "m²")
-Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets/textures/village_sol.png"))
+Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets/textures", "village_sol" + ("" if NAME == "place" else "_" + NAME) + ".png"))
