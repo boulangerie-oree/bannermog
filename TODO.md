@@ -9,7 +9,8 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.21 : sons d'ambiance, pluie au sol, fort du Percepteur grandeur nature (`rempart`, lieu `fort`), sept chutes (`scripts/view/falls.gd`, planche `tests/view_falls.gd`), cinq gardes, arbres lointains, fumées
 - [x] v0.22 en cours : drap de laine (`tools/build_cloth.py`), cheveux en mèches, peau adoucie, tabliers et collets coupés net (`Part.clip`)
 - [ ] Marche au pas en formation
-- [ ] Bataille au gué ; assaut du fort (porte à enfoncer, cour) : touche la simulation, donc le réseau
+- [x] Bataille au gué (lieu `gue`, choisi près de la rivière)
+- [ ] Assaut du fort (porte à enfoncer, cour) : touche la simulation, donc le réseau
 - [ ] Sapins plus fournis
 - [ ] Village : chien, enfants, drapeaux, intérieur éclairé le soir ; dialogue avec portrait
 - [ ] Carte : lumière selon l'heure, brigands cachés dans les bois

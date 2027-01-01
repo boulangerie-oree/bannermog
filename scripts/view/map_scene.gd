@@ -51,7 +51,7 @@ func build(c: Campaign) -> void:
 
 
 static func river(x: float) -> float:
-	return (420.0 + sin(x / K * 0.006) * 130.0 + sin(x / K * 0.017) * 30.0) * K
+	return Campaign.river(x / K) * K
 
 
 func height(x: float, z: float) -> float:

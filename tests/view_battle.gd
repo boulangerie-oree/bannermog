@@ -101,6 +101,9 @@ func _run(a: PackedStringArray) -> void:
 
 
 func _save(path: String, leave: bool = true) -> void:
+	# Les particules n'avancent qu'avec les images : ATTENTE=25 leur laisse le temps d'apparaître (sans rien dessiner).
+	for i in int(OS.get_environment("ATTENTE")):
+		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true
 	for i in 3:
 		await get_tree().process_frame
@@ -115,8 +118,9 @@ func _film(g: BattleGame, angle: float) -> void:
 	main.ui.visible = false
 	for n: Node in main.find_children("*", "Label3D", true, false):
 		n.queue_free()
-	for n: Node in main.find_children("*", "CPUParticles3D", true, false):
-		n.queue_free()
+	for p: CPUParticles3D in main.find_children("*", "CPUParticles3D", true, false):
+		if p.one_shot:
+			p.queue_free()
 	var mid := Vector2.ZERO
 	var n: int = 0
 	for u in g.battle.units:

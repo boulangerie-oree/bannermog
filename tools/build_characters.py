@@ -329,7 +329,7 @@ def coif(m, mat="mail", low=-.085, grow=.016, high=.05):
     # Le col repose sur les épaules : il ne passe jamais à travers le vêtement du dessous.
     for i, v in enumerate(p.V):
         co, no, _, far = b.bvh.find_nearest(Vector(v), .15)
-        if co is not None and i >= 44 * 4:
+        if co is not None and i >= 44 * 6:
             gap = (Vector(v) - co).dot(no)
             if gap < grow + .011:
                 p.V[i] = np.array(co + no * (grow + .011))
@@ -970,7 +970,8 @@ def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, h
         cuffs(m, mat)
         hands(m)
     face(m, beard=beard)
-    hair(m, "hair_grey" if grey else "hair", bald=bald)
+    if hat != "capuche":
+        hair(m, "hair_grey" if grey else "hair", bald=bald)
     if hat == "capuche":
         hood(m, "cloth2")
     elif hat == "bonnet":

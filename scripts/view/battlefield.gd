@@ -21,12 +21,24 @@ var place: String = "champs"   ## champs, foret ou landes
 var hour: String = "jour"      ## clé de Arena.HOURS
 var _wet: float = 0.0
 
-const PLACES: Array[String] = ["champs", "foret", "landes"]
+const PLACES: Array[String] = ["champs", "foret", "landes", "gue"]
+const SHORE := 7.0             ## demi-largeur de la rivière au gué
+static var ford: bool = false  ## le combat en cours se livre dans l'eau
+
+
+## Milieu de la rivière qui coupe le champ entre les deux armées.
+static func river_z(x: float) -> float:
+	return sin(x * 0.045) * 6.0 - sin(x * 0.11) * 1.5
+
+
+## 0 au milieu de l'eau, 1 au bord, davantage sur la rive.
+static func shore(x: float, z: float) -> float:
+	return absf(z - river_z(x)) / SHORE
 
 
 ## Décor tiré au sort d'après la graine : le même chez tous les joueurs.
 static func any_site(seed_value: int) -> Dictionary:
-	return {"place": PLACES[absi(seed_value) % 3], "hour": Arena.HOURS.keys()[absi(seed_value / 7) % 4]}
+	return {"place": PLACES[absi(seed_value) % PLACES.size()], "hour": Arena.HOURS.keys()[absi(seed_value / 7) % 4]}
 
 
 func build(radius: float, site: Dictionary = {}) -> void:
@@ -52,7 +64,9 @@ func build(radius: float, site: Dictionary = {}) -> void:
 			_ruins(radius, rng)
 		"fort":
 			_fort()
-	Nature.grass_material().set_shader_parameter("dry_add", {"champs": 0.0, "foret": -0.25, "fort": 0.05, "landes": 0.08}[place])
+		"gue":
+			_river(rng)
+	Nature.grass_material().set_shader_parameter("dry_add", {"champs": 0.0, "foret": -0.25, "fort": 0.05, "gue": -0.18, "landes": 0.08}[place])
 	if hour == "pluie":
 		add_child(Rain.new())
 
@@ -74,6 +88,7 @@ func _ruins(radius: float, rng: RandomNumberGenerator) -> void:
 ## Terrain, herbe et arbres autour d'un espace de jeu plat de rayon donné.
 func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) -> void:
 	_wet = 1.0 if hour == "pluie" else 0.0
+	ford = place == "gue" and lay == null
 	RenderingServer.global_shader_parameter_set("rain", _wet)
 	_radius = radius
 	_bare = bare
@@ -101,7 +116,7 @@ func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) 
 	for tree: Array in [["chene_a", 46 if woods else (3 if moor else 22)], ["chene_b", 12 if woods else (1 if moor else 7)], ["sapin_a", 24 if woods else (4 if moor else 9)], ["sapin_b", 18 if woods else (3 if moor else 7)]]:
 		_scatter(Nature.model(tree[0]), tree[1], near, 0.8, 1.25, rng, true)
 	for tree: Array in [["chene_a_loin", 260 if woods else (40 if moor else 190)], ["sapin_a_loin", 120 if woods else (45 if moor else 70)], ["sapin_b_loin", 90 if woods else (35 if moor else 60)]]:
-		_scatter(Nature.model(tree[0]), tree[1], edge, 0.8, 1.3, rng, true)
+		_scatter(Nature.model(tree[0]), tree[1], edge, 0.8, 1.3, rng, false)    # plus loin que les ombres portées
 	for i in 2:
 		_scatter(Nature.model(["buisson_a", "buisson_b"][i]), 110, near if woods else edge, 0.9, 2.0, rng, false)
 		if lay == null:
@@ -119,6 +134,8 @@ func height(x: float, z: float) -> float:
 	if place == "fort" and lay == null:
 		# Le fort est bâti sur un replat.
 		d *= 1.0 - smoothstep(66.0, 54.0, absf(x - FORT.x)) * smoothstep(38.0, 52.0, z)
+	if place == "gue" and lay == null:
+		d *= smoothstep(1.5, 5.0, shore(x, z))
 	return smoothstep(0.0, 45.0, d) * (_relief.get_noise_2d(x, z) * 16.0 + 5.0 + d * 0.03)
 
 
@@ -168,6 +185,7 @@ uniform float bare;
 uniform float wetness = 0.0;
 uniform float heath = 0.0;
 uniform bool village;
+uniform bool ford = false;
 uniform float lift;
 uniform float mirror = 1.0;
 uniform sampler2D lay : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -229,6 +247,8 @@ void fragment() {
 	// Usure au centre du pré, là où les armées piétinent.
 	if (village) dirt = 0.0;
 	dirt = clamp(dirt + smoothstep(0.62, 0.78, mid * 0.55 + small * 0.45) * 0.7 * smoothstep(60.0, 20.0, length(p)), 0.0, 1.0);
+	float bank = ford ? abs(p.y - sin(p.x * 0.045) * 6.0 + sin(p.x * 0.11) * 1.5) / 7.0 : 9.0;
+	dirt = max(dirt, smoothstep(1.55, 1.15, bank + (mid - 0.5) * 0.4));
 	dirt = smoothstep(0.35, 0.75, dirt + (small - 0.5) * 0.5);
 	vec3 mud = texture(dirt_c, p / 2.6).rgb;
 	mud = mix(texture(mud_c, p / 2.2).rgb, texture(mud_c, p.yx / 5.1 + 0.3).rgb, 0.4) * vec3(0.95, 0.86, 0.74);
@@ -237,6 +257,10 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = mix(0.95, texture(dirt_r, p / 2.6).g, dirt);
 	SPECULAR = 0.3;
+	// La berge : boue sombre et luisante au ras de l'eau.
+	float soak = smoothstep(1.35, 0.98, bank + (small - 0.5) * 0.12);
+	ALBEDO *= mix(1.0, 0.42, soak);
+	ROUGHNESS = mix(ROUGHNESS, 0.32, soak);
 	if (wetness > 0.0) {
 		// Sous la pluie : terre sombre, flaques dans les ornières.
 		float pool = wetness * dirt * smoothstep(0.52, 0.60, mid * 0.5 + (1.0 - small) * 0.5);
@@ -291,6 +315,7 @@ void fragment() {
 	m.set_shader_parameter("bare", _bare)
 	m.set_shader_parameter("wetness", _wet)
 	m.set_shader_parameter("heath", heath)
+	m.set_shader_parameter("ford", place == "gue" and lay == null)
 	m.set_shader_parameter("mud_c", Mats.texture("boue_couleur"))
 	m.set_shader_parameter("mud_n", Mats.texture("boue_relief"))
 	var node := MeshInstance3D.new()
@@ -340,6 +365,8 @@ func _grass(rng: RandomNumberGenerator) -> void:
 				var x: float = (cx + rng.randf()) * CHUNK
 				var z: float = (cz + rng.randf()) * CHUNK
 				var off: float = absf(x - path_x(z))
+				if place == "gue" and lay == null and shore(x, z) < rng.randf_range(1.05, 1.5):
+					continue
 				if lay != null and maxf(absf(x), absf(z)) < 23.5:
 					if mud_at(x, z) > rng.randf_range(0.30, 0.55):
 						continue
@@ -385,6 +412,8 @@ func _wide_grass(rng: RandomNumberGenerator) -> void:
 				var s: float = rng.randf_range(0.18, 0.38)
 				if absf(absf(x - path_x(z)) - 1.05) < 0.9:
 					s = 0.02
+				if place == "gue" and shore(x, z) < 1.35:
+					s = 0.001
 				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, s, 1.0)), Vector3(x, height(x, z) - 0.02, z)))
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = mm
@@ -407,7 +436,7 @@ func _flowers(rng: RandomNumberGenerator) -> void:
 			var mid: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (_radius + 15.0) * sqrt(rng.randf())
 			for i in rng.randi_range(8, 30):
 				var at: Vector2 = mid + Vector2(rng.randfn(), rng.randfn()) * 1.8
-				if absf(at.x - path_x(at.y)) > 2.2:
+				if absf(at.x - path_x(at.y)) > 2.2 and not _taken(at):
 					spots.append(Vector3(at.x, height(at.x, at.y), at.y))
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -459,6 +488,8 @@ const FORT := Vector2(4.9, 66.0)     ## milieu de la porte
 
 ## Rien ne pousse dans le fort ni devant sa porte.
 func _taken(at: Vector2) -> bool:
+	if place == "gue" and lay == null:
+		return shore(at.x, at.y) < 1.5
 	return place == "fort" and lay == null and absf(at.x - FORT.x) < 54.0 and at.y > 50.0 and at.y < 122.0
 
 
@@ -482,6 +513,113 @@ func _fort() -> void:
 		add_child(l)
 	for p: Array in [["foin", -12.0, 0.4], ["charrette_vide", 11.0, 2.4], ["tonneau", 8.2, 0.0], ["tonneau", 9.0, 1.0], ["caisse", 8.6, 0.6], ["bois", -9.0, 1.5]]:
 		_put(p[0], Vector2(FORT.x + p[1], FORT.y - 3.6), p[2])
+
+
+## La rivière du gué : nappe peu profonde, galets, roseaux sur les berges, pont rompu en amont.
+func _river(rng: RandomNumberGenerator) -> void:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for i in 241:
+		var x: float = (i - 120) * 1.8
+		for s: float in [-1.15, 1.15]:
+			v.append(Vector3(x, 0.07, river_z(x) + s * SHORE))
+			uv.append(Vector2(x, s))
+		if i > 0:
+			var q: int = i * 2
+			idx.append_array(PackedInt32Array([q - 2, q, q + 1, q - 2, q + 1, q - 1]))
+	var out: Array = []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform float rain;
+varying vec3 w;
+void vertex() { w = VERTEX; NORMAL = vec3(0.0, 1.0, 0.0); }
+float wave(vec2 p) {
+	return texture(grain, p * vec2(0.10, 0.21) + vec2(-TIME * 0.060, 0.0)).r + 0.6 * texture(grain, p * vec2(0.23, 0.41) + vec2(-TIME * 0.11, TIME * 0.012)).r
+		+ rain * 0.5 * texture(grain, p * 1.7 + vec2(TIME * 0.9, -TIME * 0.7)).r;
+}
+void fragment() {
+	vec2 p = w.xz;
+	float e = 0.10;
+	float h = wave(p);
+	float far = smoothstep(60.0, 8.0, length(VERTEX));
+	vec3 n = normalize(vec3(h - wave(p + vec2(e, 0.0)), 2.4 - 1.1 * far, h - wave(p + vec2(0.0, e))));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	float side = abs(UV.y) + (texture(grain, p * 0.16).r - 0.5) * 0.22;
+	float deep = smoothstep(1.02, 0.45, side);
+	// Écume par filets, au milieu du courant et contre les berges.
+	float lace = texture(grain, p * vec2(0.55, 0.9) + vec2(-TIME * 0.16, 0.0)).r;
+	float foam = smoothstep(0.50, 0.80, lace * 0.6 + 0.30 * smoothstep(0.80, 1.0, side) + (h - 0.8) * 0.5) * 0.6;
+	ALBEDO = mix(mix(vec3(0.055, 0.050, 0.030), vec3(0.020, 0.034, 0.028), deep), vec3(0.55, 0.58, 0.58), foam * 0.6);
+	ROUGHNESS = mix(0.06, 0.35, foam);
+	SPECULAR = 0.55;
+	ALPHA = smoothstep(1.06, 0.94, side) * mix(0.55, 0.90, deep);
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("grain", Mats.texture("boue_hauteur"))
+	m.render_priority = -1    # les gerbes se dessinent par-dessus
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	# Galets dans le lit et sur les berges.
+	var bed: Callable = func() -> Vector2:
+		var x: float = rng.randf_range(-75.0, 75.0)
+		return Vector2(x, river_z(x) + rng.randf_range(-1.25, 1.25) * SHORE)
+	for name: String in ["rocher", "rocher_b"]:
+		_strew(Nature.model(name), 16, bed, 0.25, 0.5, rng)
+	var pebble := SphereMesh.new()
+	pebble.radius = 1.0
+	pebble.height = 1.1
+	pebble.radial_segments = 9
+	pebble.rings = 4
+	pebble.material = Nature.photo("granit", 0.7, Color(0.95, 0.90, 0.82), true)
+	_strew(pebble, 900, bed, 0.03, 0.13, rng)
+	# Joncs : touffes hautes au ras de l'eau, par bouquets, jamais sur le chemin.
+	var clump: Vector2 = Vector2.ZERO
+	var reeds: Array[Vector2] = []
+	while reeds.size() < 900:
+		if reeds.size() % 30 == 0 or clump == Vector2.ZERO:
+			var x: float = rng.randf_range(-95.0, 95.0)
+			clump = Vector2(x, river_z(x) + (1.0 if rng.randf() < 0.5 else -1.0) * SHORE * rng.randf_range(1.0, 1.2))
+			if absf(clump.x - path_x(clump.y)) < 6.0:
+				clump = Vector2.ZERO
+				continue
+		reeds.append(clump + Vector2(rng.randfn() * 1.6, rng.randfn() * 0.5))
+	var k: Array[int] = [0]
+	_strew(Nature.tuft(rng, 14, 0.30), reeds.size(), func() -> Vector2:
+		k[0] += 1
+		return reeds[k[0] - 1], 0.85, 1.35, rng)
+	# Pont emporté par une crue, en amont.
+	var z: float = river_z(-50.0)
+	_put("pont", Vector2(-50.0, z - SHORE * 0.9), PI / 2.0).rotation.x = 0.0
+	for x: float in [-30.0, 0.0, 30.0]:
+		Sfx.spot(self, "stream", Vector3(x, 0.3, river_z(x)), -6.0, 34.0, true)
+
+
+func _strew(mesh: Mesh, count: int, where: Callable, low: float, high: float, rng: RandomNumberGenerator) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = count
+	for i in count:
+		var at: Vector2 = where.call()
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(low, high)), Vector3(at.x, height(at.x, at.y) - 0.02, at.y)))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
 
 
 ## Hameau au bord du champ : les maisons du village, leurs clos et leurs arbres.

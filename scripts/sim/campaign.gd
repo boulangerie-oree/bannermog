@@ -416,6 +416,8 @@ func site() -> Dictionary:
 	for p: Dictionary in rules["places"]:
 		if pos.distance_to(Vector2(p["at"][0], p["at"][1])) < 190.0:
 			place_ = "champs"
+	if absf(pos.y - river(pos.x)) < 75.0:
+		place_ = "gue"
 	if meet >= 0 and band_rules(meet).get("boss", false):
 		place_ = "fort"
 	var hour_: String = ["matin", "jour", "jour", "soir"][int(fposmod(day, 1.0) * 4.0)]
@@ -424,6 +426,11 @@ func site() -> Dictionary:
 	if place_ == "fort":
 		hour_ = "soir"    # le dernier combat se joue au couchant
 	return {"place": place_, "hour": hour_}
+
+
+## Tracé de la rivière sur la carte.
+static func river(x: float) -> float:
+	return 420.0 + sin(x * 0.006) * 130.0 + sin(x * 0.017) * 30.0
 
 
 static var _woods: FastNoiseLite

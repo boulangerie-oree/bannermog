@@ -93,3 +93,34 @@ void fragment() {
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-500, -50, -500), Vector3(1000, 200, 1000))
 	add_child(node)
+
+
+static var _drop: QuadMesh
+
+
+## Gouttelette des gerbes d'eau au gué.
+static func drop_mesh() -> QuadMesh:
+	if _drop == null:
+		_drop = QuadMesh.new()
+		_drop.size = Vector2(0.38, 0.38)
+		var m := StandardMaterial3D.new()
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		# Une giclée : une vingtaine de gouttes de tailles diverses sur la même image.
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4
+		var img := Image.create(64, 64, true, Image.FORMAT_RGBA8)
+		img.fill(Color(0.86, 0.91, 0.95, 0.0))
+		for k in 60:
+			var at: Vector2 = Vector2(32, 32) + Vector2.from_angle(rng.randf() * TAU) * 27.0 * rng.randf()
+			var r: float = 0.5 + 1.5 * pow(rng.randf(), 3.0)
+			for y in range(maxi(0, int(at.y - r)), mini(64, int(at.y + r) + 2)):
+				for x in range(maxi(0, int(at.x - r)), mini(64, int(at.x + r) + 2)):
+					var soft: float = clampf(r + 0.5 - Vector2(x, y).distance_to(at), 0.0, 1.0)
+					img.set_pixel(x, y, Color(0.86, 0.91, 0.95, maxf(img.get_pixel(x, y).a, soft * 0.6)))
+		img.generate_mipmaps()
+		m.albedo_texture = ImageTexture.create_from_image(img)
+		_drop.material = m
+	return _drop

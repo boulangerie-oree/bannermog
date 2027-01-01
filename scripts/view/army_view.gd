@@ -38,7 +38,7 @@ func update_army(dt: float, eye: Vector3) -> void:
 		_late[u.index] += dt
 		if (_tick + u.index) % every != 0:
 			# Position toujours exacte, seule la pose attend.
-			v.position = Vector3(u.pos.x, 0, u.pos.y)
+			v.settle()
 			continue
 		v.set_shadow(distance < FAR)
 		v.update_view(_late[u.index])

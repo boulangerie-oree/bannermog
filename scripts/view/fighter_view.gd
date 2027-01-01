@@ -262,10 +262,16 @@ func rest() -> void:
 		shield.visible = false
 
 
+## Posé là où la simulation le place ; au gué, il enfonce jusqu'aux mollets.
+func settle() -> void:
+	var at: Vector2 = fighter.pos
+	position = Vector3(at.x, -0.24 * smoothstep(1.0, 0.6, Battlefield.shore(at.x, at.y)) if Battlefield.ford else 0.0, at.y)
+
+
 func update_view(dt: float) -> void:
 	var f: Fighter = fighter
 	_t += dt
-	position = Vector3(f.pos.x, 0, f.pos.y)
+	settle()
 	rotation.y = f.yaw
 	_flash = maxf(0.0, _flash - dt)
 	# Le sang apparaît avec les blessures et reste (les soignés gardent leurs taches).
@@ -274,6 +280,8 @@ func update_view(dt: float) -> void:
 		_gore = hurt
 		_mesh.set_instance_shader_parameter("gore", _gore)
 	if f.state == Fighter.State.DEAD:
+		if _spray != null:
+			_spray.emitting = false
 		_fall(dt)
 		return
 	if _dead:
@@ -281,6 +289,7 @@ func update_view(dt: float) -> void:
 		_dead = false
 		_player.speed_scale = 1.0
 		_clip = ""
+	_wade(f)
 	var grip := Vector3(-0.30, 1.08, 0.30)
 	var blade := Vector3(0.18, 0.85, 0.5)
 	var shield_pos := Vector3(0.30, 1.16, 0.34)
@@ -432,6 +441,40 @@ func update_view(dt: float) -> void:
 	_pose()
 	if _trail_node != null:
 		_update_trail(swinging)
+
+
+var _spray: CPUParticles3D
+
+
+## Au gué : gerbes d'eau sous les pas.
+func _wade(f: Fighter) -> void:
+	if not Battlefield.ford:
+		return
+	var wet: bool = f.velocity.length() > 0.8 and Battlefield.shore(f.pos.x, f.pos.y) < 0.95
+	if wet and _spray == null:
+		_spray = CPUParticles3D.new()
+		_spray.amount = 16
+		_spray.lifetime = 0.45
+		_spray.local_coords = false
+		_spray.direction = Vector3.UP
+		_spray.spread = 42.0
+		_spray.initial_velocity_min = 0.8
+		_spray.initial_velocity_max = 3.2
+		_spray.gravity = Vector3(0, -8.5, 0)
+		_spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_spray.emission_box_extents = Vector3(0.22, 0.01, 0.30)
+		_spray.scale_amount_min = 0.3
+		_spray.scale_amount_max = 1.4
+		_spray.angle_max = 360.0
+		var fade := Gradient.new()
+		fade.colors = PackedColorArray([Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+		_spray.color_ramp = fade
+		_spray.mesh = Rain.drop_mesh()
+		_spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_spray.position.y = 0.30
+		add_child(_spray)
+	if _spray != null and _spray.emitting != wet:
+		_spray.emitting = wet
 
 
 ## Choisit l'allure, et tourne le bassin dans le sens de la marche (pas chassés, recul).
