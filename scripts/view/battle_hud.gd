@@ -178,4 +178,4 @@ func _result(w: float, h: float) -> void:
 	_text(Vector2(w * 0.5, h * 0.24 + 76), "VICTOIRE" if result["won"] else "DÉFAITE", 58, UiStyle.PALE if result["won"] else Color("ff7a66"), 0.5, true)
 	_text(Vector2(w * 0.5, h * 0.24 + 130), "Ennemis abattus de ta main : %d" % result["kills"], 22, INK, 0.5)
 	_text(Vector2(w * 0.5, h * 0.24 + 164), "Pertes : %d sur %d   ·   Durée : %d min %02d s" % [result["lost"], result["total"], int(result["time"]) / 60, int(result["time"]) % 60], 22, INK, 0.5)
-	_text(Vector2(w * 0.5, h * 0.24 + 222), "R : nouvelle bataille   ·   Échap puis M : menu" if game.puppet == null else "L'hôte peut relancer une bataille   ·   Échap puis M : quitter", 20, Color("9fb4d8"), 0.5)
+	_text(Vector2(w * 0.5, h * 0.24 + 222), ("Entrée : retour à la carte" if game.puppet == null else "L'hôte ramène la troupe sur la carte") if game.host.campaign != null else "R : nouvelle bataille   ·   Échap puis M : menu" if game.puppet == null else "L'hôte peut relancer une bataille   ·   Échap puis M : quitter", 20, Color("9fb4d8"), 0.5)

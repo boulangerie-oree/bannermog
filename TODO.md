@@ -29,5 +29,13 @@ L'ordre compte : prendre la première ligne non cochée. Les retours de Paul pas
 - [ ] Choisir son personnage à plusieurs
 - [ ] Duel entre amis
 
-## Plus tard, seulement si ce noyau plaît à Paul
-- Carte de Valbrume, village, recrutement, progression ; autres régions ; Marée Blême et dragons
+## Campagne (demande de Paul, 2027-01-01 : priorité)
+Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun peut diriger (dernier clic).
+- [x] v0.11 : carte, villages, recrutement, solde, bandes errantes, fort, sauvegarde, carte partagée
+- [ ] Personnage qui progresse (chaque joueur : expérience, équipement, choix d'arme)
+- [ ] Vétérans : les soldats survivants deviennent meilleurs
+- [ ] Marcher dans les villages à la troisième personne, quêtes
+- [ ] Carte plus riche (3D ou illustrée), plus de lieux et de rencontres
+
+## Plus tard
+- Autres régions ; Marée Blême et dragons

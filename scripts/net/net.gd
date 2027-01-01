@@ -7,6 +7,9 @@ signal started(setups: Array, seed_value: int, mine: int, names: Dictionary)
 signal stopped                     ## l'hôte ramène tout le monde au salon
 signal lost(reason: String)
 signal finished(winner: int)
+signal map_state(data: Dictionary)    ## chez un invité : la carte de l'hôte
+signal map_closed
+signal map_wished(kind: String, a: int, b: int)   ## chez l'hôte : un ami dirige
 
 const PORT: int = 24565
 const MAX_PLAYERS: int = 3
@@ -344,6 +347,40 @@ func _wish(round_: int, kind: String, a: int, b: int) -> void:
 		wished.emit(_seats[id], kind, a, b)
 
 signal wished(unit: int, kind: String, a: int, b: int)
+
+
+# --- Carte partagée ------------------------------------------------------------
+
+func send_map(data: Dictionary) -> void:
+	for id: int in names:
+		if id != 1:
+			_map.rpc_id(id, data)
+
+
+func close_map() -> void:
+	for id: int in names:
+		if id != 1:
+			_map_off.rpc_id(id)
+
+
+func wish_map(kind: String, a: int = 0, b: int = 0) -> void:
+	_later(func() -> void: _map_wish.rpc_id(1, kind, a, b))
+
+
+@rpc("authority", "call_remote", "reliable")
+func _map(data: Dictionary) -> void:
+	map_state.emit(data)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _map_off() -> void:
+	map_closed.emit()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _map_wish(kind: String, a: int, b: int) -> void:
+	if hosting and names.has(multiplayer.get_remote_sender_id()):
+		map_wished.emit(kind, a, b)
 
 
 # --- Invité --------------------------------------------------------------------

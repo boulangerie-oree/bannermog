@@ -14,6 +14,15 @@ func _ready() -> void:
 
 func _run(a: PackedStringArray) -> void:
 	await get_tree().process_frame
+	if a[0] == "carte":
+		var c := Campaign.new("valbrume", 3)
+		c.travel(Vector2(600, 520))
+		for i in int(float(a[2]) * 60.0):
+			c.step(1.0 / 60.0)
+		main.open_campaign(c)
+		main.set_physics_process(false)
+		await _save(a[3])
+		return
 	if a[0] == "menu":
 		# Deuxième valeur : onglet. Le troisième ouvre aussi un salon.
 		var tabs: TabContainer = main.menu.find_children("*", "TabContainer", true, false)[0]

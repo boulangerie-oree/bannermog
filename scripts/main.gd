@@ -39,6 +39,9 @@ var army_color: String = ""
 var quality: Quality
 var showcase: Showcase
 var net: Net
+var campaign: Campaign          ## nul hors campagne
+var map_view: MapView
+var _map_wait: float = 0.0
 var net_demo: bool = false      ## tests : l'ordinateur joue à la place des joueurs
 var _duel_marks: Impacts
 var _music_level: float = 0.6
@@ -98,6 +101,12 @@ func _ready() -> void:
 	net.lost.connect(func(_reason: String) -> void:
 		if battle_game != null and battle_game.net != null:
 			show_menu())
+	net.map_state.connect(_on_map_state)
+	net.map_closed.connect(show_menu)
+	net.map_wished.connect(_on_map_wish)
+	net.lost.connect(func(_reason: String) -> void:
+		if map_view != null and campaign != null and not net.hosting and battle_game == null:
+			show_menu())
 	_load_settings()
 	quality.refresh()
 	_build_menu()
@@ -115,6 +124,8 @@ func _ready() -> void:
 			add_child(load("res://tests/net_player.gd").new())
 		elif a.begins_with("--net-life"):
 			add_child(load("res://tests/net_life.gd").new())
+		elif a.begins_with("--net-map"):
+			add_child(load("res://tests/net_map.gd").new())
 
 
 func _build_menu() -> void:
@@ -140,6 +151,7 @@ func _build_menu() -> void:
 	tabs.tab_alignment = TabBar.ALIGNMENT_CENTER
 	tabs.add_theme_font_size_override("font_size", 22)
 	box.add_child(tabs)
+	tabs.add_child(_campaign_tab())
 	tabs.add_child(_battle_tab())
 	tabs.add_child(_duel_tab())
 	var lobby := Lobby.new()
@@ -175,6 +187,153 @@ func _tab(title: String) -> VBoxContainer:
 	box.name = title
 	box.add_theme_constant_override("separation", 5)
 	return box
+
+
+func _campaign_tab() -> VBoxContainer:
+	var box: VBoxContainer = _tab("Campagne")
+	box.add_child(_label("Une troupe, une carte. Marche, recrute, paie la solde,\net prends le fort du Percepteur.", 17, Color.WHITE))
+	var resume := Button.new()
+	resume.text = "CONTINUER"
+	resume.add_theme_font_size_override("font_size", 28)
+	resume.visible = Campaign.has_save()
+	resume.pressed.connect(func() -> void: open_campaign(Campaign.restore()))
+	box.add_child(resume)
+	box.visibility_changed.connect(func() -> void: resume.visible = Campaign.has_save())
+	var fresh := Button.new()
+	fresh.text = "NOUVELLE CAMPAGNE"
+	fresh.add_theme_font_size_override("font_size", 24)
+	fresh.pressed.connect(func() -> void: open_campaign(Campaign.new(army, randi())))
+	box.add_child(fresh)
+	box.add_child(_label("Ton armée se choisit dans l'onglet Bataille.\nÀ plusieurs : héberge d'abord, puis reviens ici.", 15, Color("9fb4d8")))
+	return box
+
+
+# --- Campagne ----------------------------------------------------------------
+
+## Affiche la carte. Chez un invité, `c` est la copie reçue de l'hôte.
+func open_campaign(c: Campaign) -> void:
+	if c == null:
+		return
+	campaign = c
+	_close_battle()
+	_show_map()
+
+
+func _show_map() -> void:
+	_close_map()
+	sfx.music("menu")
+	_playing = false
+	menu.visible = false
+	hud.duel = null
+	get_tree().paused = false
+	pause_label.visible = false
+	Engine.time_scale = 1.0
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	map_view = MapView.new()
+	map_view.campaign = campaign
+	map_view.shared = net.active
+	map_view.go_to.connect(func(at: Vector2) -> void: _steer("goto", roundi(at.x), roundi(at.y)))
+	map_view.action.connect(_on_map_button)
+	ui.add_child(map_view)
+
+
+func _close_map() -> void:
+	if map_view != null:
+		ui.remove_child(map_view)
+		map_view.queue_free()
+		map_view = null
+
+
+func _guest() -> bool:
+	return net.active and not net.hosting
+
+
+## Un ordre du joueur de cet ordinateur : appliqué ici, ou demandé à l'hôte.
+func _steer(kind: String, a: int = 0, b: int = 0) -> void:
+	if _guest():
+		net.wish_map(kind, a, b)
+	else:
+		_on_map_wish(kind, a, b)
+
+
+func _on_map_button(id: String) -> void:
+	if id == "leave":
+		if net.hosting:
+			net.close_map()
+		elif net.active:
+			net.close()
+			net.changed.emit()
+		show_menu()
+	else:
+		_steer(id)
+
+
+func _on_map_wish(kind: String, a: int, b: int) -> void:
+	if campaign == null or battle_game != null:
+		return
+	match kind:
+		"goto":
+			campaign.travel(Vector2(a, b))
+		"melee", "ranged":
+			campaign.recruit(kind)
+			campaign.save()
+		"flee":
+			campaign.flee()
+			campaign.save()
+		"fight":
+			if campaign.meet >= 0:
+				_fight()
+
+
+func _fight() -> void:
+	campaign.save()
+	var setups: Array = campaign.setups()
+	var friends: int = net.guests().size() if net.hosting else 0
+	_close_map()
+	if friends > 0:
+		setups[0]["captains"] = friends
+		net.launch(setups, randi())
+	else:
+		_open_battle(setups, net_demo, 0)
+
+
+## Fin d'une bataille de campagne : pertes et butin, puis retour à la carte.
+func end_campaign_battle() -> void:
+	if campaign == null or battle_game == null or _guest():
+		return
+	var b: Battle = battle_game.battle
+	var left: Dictionary = {"melee": 0, "ranged": 0, "hero": 0}
+	for u in b.units:
+		if u.team == 0 and u.alive():
+			left[u.group] += 1
+	campaign.settle(b.winner() == 0, left["melee"], left["ranged"])
+	campaign.save()
+	if net.hosting:
+		net.back_to_lobby()
+	_close_battle()
+	_show_map()
+
+
+func _on_map_state(data: Dictionary) -> void:
+	if not _guest() or battle_game != null:
+		return
+	if campaign == null or map_view == null:
+		campaign = Campaign.new(data["army"])
+		campaign.from_dict(data)
+		_show_map()
+	else:
+		campaign.from_dict(data)
+
+
+func _process_map(delta: float) -> void:
+	if campaign == null or battle_game != null or _guest():
+		return
+	if map_view != null:
+		campaign.step(delta)
+		_map_wait -= delta
+		if net.hosting and _map_wait <= 0.0:
+			_map_wait = 0.15
+			net.send_map(campaign.to_dict())
 
 
 func _battle_tab() -> VBoxContainer:
@@ -249,6 +408,7 @@ func _open_battle_net(setups: Array, seed_value: int, mine: int, names: Dictiona
 
 
 func _open_battle(setups: Array, demo: bool, seed_value: int, mine: int = -1, session: Net = null, names: Dictionary = {}) -> void:
+	_close_map()
 	sfx.music("battle")
 	showcase.visible = false
 	camera.fov = 68.0
@@ -404,6 +564,11 @@ func _frame_menu() -> void:
 
 
 func show_menu() -> void:
+	# Quitter en pleine bataille de campagne : la troupe sera retrouvée comme avant le combat.
+	if campaign != null and not _guest():
+		campaign.save()
+	campaign = null
+	_close_map()
 	sfx.music("menu")
 	_playing = false
 	_close_battle()
@@ -447,6 +612,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F11:
 			var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		KEY_ENTER, KEY_KP_ENTER:
+			if battle_game != null and campaign != null and battle_game.ended:
+				end_campaign_battle()
 		KEY_ESCAPE:
 			if _playing or battle_game != null:
 				_set_paused(not pause_label.visible)
@@ -455,7 +623,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				start_duel()
 			elif battle_game != null and battle_game.puppet == null:
 				# À plusieurs, seul l'hôte relance, et seulement une fois la bataille finie.
-				if battle_game.net == null or battle_game.ended:
+				if campaign != null:
+					if battle_game.ended:
+						end_campaign_battle()
+				elif battle_game.net == null or battle_game.ended:
 					start_battle()
 		_:
 			if (_playing or battle_game != null) and pause_label.visible and event.keycode == KEY_M:
@@ -469,6 +640,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_process_map(delta)
 	if not _playing or get_tree().paused or _freeze > 0.0:
 		return
 	var first: Fighter = duel.fighters[0]

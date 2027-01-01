@@ -23,3 +23,6 @@ Tous les chiffres sont dans `data/balance.json`.
 
 ## Direction visuelle
 Réaliste et lumineux, fin de journée après l'orage, lune brisée visible en plein ciel. Valbrume : acier, bleu nuit mi-parti de gris, couronne fendue d'or. Fer-Serment : fer noirci, laiton, rouge sombre, anneau aux chevrons. Bandits : cuir et toile, pièce percée.
+
+## Coopération (Paul, 2027-01-01)
+Les 2-3 joueurs forment **une seule troupe** sur la carte, chacun avec son personnage dans cette troupe. Chacun peut la diriger.

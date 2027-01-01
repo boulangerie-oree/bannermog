@@ -24,7 +24,7 @@ static func load_rules() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json"))
 
 
-## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int}.
+## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int, ranged?: int}.
 func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> void:
 	rng.seed = seed_value
 	balance = Duel.load_balance()
@@ -64,7 +64,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	t.bearer = t.leader
 	t.guides = {"melee": t.leader, "ranged": t.leader}
 	var count: int = setup["count"]
-	var ranged: int = roundi(count * float(rules["battle"]["ranged_share"]))
+	var ranged: int = setup.get("ranged", roundi(count * float(rules["battle"]["ranged_share"])))
 	for n in count:
 		_spawn(army["ranged"] if n < ranged else army["melee"], i, start, facing)
 	t.start_count = count + 1 + captains

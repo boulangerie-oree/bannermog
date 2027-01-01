@@ -1,0 +1,23 @@
+{
+	"map": [1600, 900],
+	"speed": 70,
+	"day_seconds": 5,
+	"start": {"at": [225, 672], "melee": 13, "ranged": 7, "gold": 120},
+	"wage_per_soldier": 0.6,
+	"max_soldiers": 60,
+	"recruit": {"melee": {"count": 5, "price": 60}, "ranged": {"count": 3, "price": 50}},
+	"places": [
+		{"name": "Orée", "kind": "village", "at": [210, 690]},
+		{"name": "Pont-aux-Saules", "kind": "village", "at": [620, 520]},
+		{"name": "Clairval", "kind": "village", "at": [560, 150]},
+		{"name": "Haute-Borne", "kind": "village", "at": [1250, 730]},
+		{"name": "Fort du Percepteur", "kind": "fort", "at": [1390, 190]}
+	],
+	"bands": [
+		{"name": "Maraudeurs", "army": "bandits", "at": [520, 720], "count": 10, "gold": 60, "roam": 90},
+		{"name": "Coupe-jarrets", "army": "bandits", "at": [430, 340], "count": 14, "gold": 80, "roam": 100},
+		{"name": "Écorcheurs", "army": "bandits", "at": [900, 330], "count": 22, "gold": 130, "roam": 110},
+		{"name": "Patrouille du Fer-Serment", "army": "fer_serment", "at": [1000, 680], "count": 26, "gold": 200, "roam": 170},
+		{"name": "Garde du Percepteur", "army": "bandits", "at": [1390, 190], "count": 40, "gold": 400, "roam": 0, "boss": true}
+	]
+}

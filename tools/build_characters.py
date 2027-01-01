@@ -705,22 +705,24 @@ def knight():
     m.write("chevalier")
 
 
-def man_at_arms():
+def man_at_arms(name="homme_armes", hat=True):
     m = Maker("human"); b = m.b
     hauberk(m, sleeve_to=.98)
     waist = surcoat(m, low=b.p("shin.L")[1] + .12, trim=None, second="cloth2", emblem="couronne", grow=.026, flare=.08)
     m.skirt(waist - .05, b.p("shin.L")[1] + .06, .013, "mail", depth=.008, flare=.06, folds=5)
     m.belt(waist - .012, .033)
-    face(m, beard=.5); hood(m, "mail", point=False); kettle_hat(m)
+    face(m, beard=.5 if hat else .85); hood(m, "mail", point=False)
+    if hat:
+        kettle_hat(m)
     for s in "LR":
         m.add(m.sleeve(s, -.05, .9, .012, "mail", src=("forearm", "hand"), n=12, soft=(2, 1)).solid(.004), W=m.arm[s])
         m.boots(s, tall=.35)
     hands(m, "leather", .003)
     trousers(m, "padding")
-    m.write("homme_armes")
+    m.write(name)
 
 
-def crossbowman():
+def crossbowman(name="arbaletrier", hat=True):
     m = Maker("human"); b = m.b
     waist = b.p("spine.001")[1] - .01
     polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
@@ -731,15 +733,17 @@ def crossbowman():
     m.skirt(waist, b.p("shin.L")[1] + .16, .026, "padding", depth=.007, folds=12, flare=.05)
     sleeves(m, "padding", fore="padding", grow=.016)
     m.belt(waist - .012, .032)
-    face(m, beard=.75); hood(m, "cloth", point=False); kettle_hat(m, "iron")
+    face(m, beard=.75 if hat else .3); hood(m, "cloth", point=not hat)
+    if hat:
+        kettle_hat(m, "iron")
     hands(m, "skin"); trousers(m, "cloth"); quiver(m)
     bracers(m, "leather", "leather_dark", .3, .9, .016)
     for s in "LR":
         m.boots(s, "leather", tall=.5)
-    m.write("arbaletrier")
+    m.write(name)
 
 
-def bandit(name, captain=False, archer=False):
+def bandit(name, captain=False, archer=False, bare=False):
     m = Maker("human"); b = m.b
     waist = b.p("spine.001")[1] - .01
     if captain:
@@ -762,7 +766,8 @@ def bandit(name, captain=False, archer=False):
             m.pauldron(s, lames=3, mat="iron", trim="brass")
         greaves(m, "iron", "brass")
     else:
-        hood(m)
+        if not bare:
+            hood(m)
         if archer:
             quiver(m)
         else:
@@ -787,7 +792,7 @@ def legion_helm_human(m):
         m.add(ball((0, c[1] + .055 * k, c[2]) + R(1, a) * np.array([math.sin(a), 0, math.cos(a)]), (.015, .015, .015), "brass", n=5, m=8), head=1)
 
 
-def orc(name, captain=False, light=False):
+def orc(name, captain=False, light=False, bare=False):
     m = Maker("orc"); b, k = m.b, m.k
     waist = b.p("spine.001")[1] - .01
     face(m, "orc_skin", beard=1.0, brow=.45); tusks(m)
@@ -817,7 +822,8 @@ def orc(name, captain=False, light=False):
             m.add(q)
         for s in "LR":
             m.pauldron(s, lames=5, mat="iron", trim="brass", r=.112, wide=1.15)
-        legion_helm(m, high=1.25 if captain else .7)
+        if not bare:
+            legion_helm(m, high=1.25 if captain else .7)
         greaves(m, "iron", "brass")
         if captain:
             cape(m)
@@ -922,7 +928,10 @@ def weapons():
 
 ALL = {"chevalier": knight, "homme_armes": man_at_arms, "arbaletrier": crossbowman, "centurion": lambda: orc("centurion", captain=True), "legionnaire": lambda: orc("legionnaire"),
        "lanceur": lambda: orc("lanceur", light=True), "percepteur": lambda: bandit("percepteur", captain=True), "brigand": lambda: bandit("brigand"),
-       "braconnier": lambda: bandit("braconnier", archer=True), "armes": weapons}
+       "braconnier": lambda: bandit("braconnier", archer=True), "armes": weapons,
+       # Variantes tête différente : un soldat sur deux (voir FighterView.setup).
+       "homme_armes_b": lambda: man_at_arms("homme_armes_b", hat=False), "arbaletrier_b": lambda: crossbowman("arbaletrier_b", hat=False),
+       "legionnaire_b": lambda: orc("legionnaire_b", bare=True), "brigand_b": lambda: bandit("brigand_b", bare=True)}
 if __name__ == "__main__":
     os.makedirs(OUT + "../weapons", exist_ok=True)
     for n in sys.argv[1:] or ALL:

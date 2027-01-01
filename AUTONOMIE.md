@@ -11,7 +11,7 @@ Donc : apparence et animations d'abord. Bannerlord sert de référence de ressen
 ## À chaque passage
 1. `git pull`, lire TODO.md, lire les retours de Paul (ils passent avant tout).
 2. Prendre la première tâche non cochée. Petites étapes. `git commit` puis `git push` après chacune : le quota peut couper à tout moment.
-3. Tests : `tests/run.sh` (parallèle, environ 15 s). Réseau : `tests/net.sh 24 3 60 0.05` (3 joueurs, 60 ms, 5 % de pertes) et `tests/net_life.sh` (salon), 25 s chacun, pas en même temps (même port). Images : voir « Captures ».
+3. Tests : `tests/run.sh` (parallèle, environ 15 s). Réseau : `tests/net.sh 24 3 60 0.05` (3 joueurs, 60 ms, 5 % de pertes) et `tests/net_life.sh` (salon), `tests/net_map.sh` (campagne), 25 s chacun, pas en même temps (même port). Images : voir « Captures ».
 4. Toujours une version jouable sur `main`. Une refonte longue se fait sur une branche.
 5. Deux échecs sur le même bug : le noter dans TODO.md, passer à la suite.
 6. Écrire à Paul seulement pour une version qui vaut un essai (une fois par jour au plus), un blocage, une vraie question.

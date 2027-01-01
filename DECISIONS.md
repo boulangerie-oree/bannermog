@@ -18,3 +18,8 @@
 - Les amis sont des capitaines de la même armée : chacun peut crier un ordre, « suivez-moi » fait suivre celui qui l'a crié, et un ami peut reprendre l'étendard planté.
 - Pas de pause, de ralenti ni d'arrêt sur image à plusieurs.
 - Moral : la mort du chef (-15) et la chute de l'étendard (-20) ne font plus fuir toute l'armée d'un coup. Avant (-22 et -30), mourir en portant l'étendard perdait la bataille à l'instant.
+
+## Campagne (v0.11)
+- Paul : « contrairement à Bannerlord, je préférerais qu'on joue tous la même troupe qui se déplace sur une map avec chacun notre personnage de cette troupe ». Puis, sur la direction : « Chacun peut diriger ».
+- Une seule bourse, une seule troupe. Le temps ne passe que quand la troupe marche. Les personnages des joueurs ne meurent pas définitivement.
+- La carte est tenue par l'hôte ; les invités envoient leurs clics.

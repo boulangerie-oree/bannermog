@@ -103,6 +103,37 @@ func _rules() -> void:
 	for ip: String in ["192.168.1.24", "0.0.0.1", "255.255.255.255", "82.64.10.7"]:
 		check(Wire.address_of(Wire.code_of(ip).to_lower()) == ip and Wire.code_of(ip).length() == 7, "code d'invitation " + ip)
 	check(Wire.address_of("bonjour") == "" and Wire.address_of("ZZZZZZZ") == "", "mauvais code refusé")
+	# La troupe sur la carte.
+	var k := Campaign.new("valbrume", 5)
+	check(k.soldiers() == 20 and k.place_here().get("name", "") == "Orée", "départ à Orée avec vingt hommes")
+	k.recruit("melee")
+	check(k.soldiers() == 25 and k.gold == 60, "recrutement au village")
+	k.travel(Vector2(520, 720))
+	for i in 1200:
+		k.step(1.0 / 60.0)
+		if k.meet >= 0:
+			break
+	check(k.meet == 0 and k.day > 1.3, "la marche prend du temps et mène à une rencontre")
+	var purse: int = k.gold
+	k._pay()
+	check(k.gold == purse - ceili(25 * 0.6), "la solde est payée chaque jour")
+	var setups: Array = k.setups()
+	var fight := Battle.new(setups, 2)
+	var shooters: int = 0
+	for u in fight.units:
+		if u.team == 0 and u.group == "ranged":
+			shooters += 1
+	check(shooters == k.ranged and fight.units.size() == k.soldiers() + 1 + 10 + 1, "la bataille reprend la troupe telle quelle")
+	var before_gold: int = k.gold
+	k.settle(true, 15, 6)
+	check(k.soldiers() == 21 and k.gold == before_gold + 60 and k.bands[0]["beaten"] and k.meet < 0, "victoire : pertes et butin")
+	k.save("user://essai.sav")
+	var back: Campaign = Campaign.restore("user://essai.sav")
+	check(back != null and back.soldiers() == 21 and back.bands[0]["beaten"] and back.pos == k.pos, "sauvegarde relue")
+	DirAccess.remove_absolute("user://essai.sav")
+	k.meet = 4
+	k.settle(true, 99, 99)
+	check(k.won and k.soldiers() == 21, "le fort pris, la campagne est gagnée")
 	# Reproductible : utile pour rejouer un bug et pour le réseau.
 	var x := make(10)
 	var y := make(10)
