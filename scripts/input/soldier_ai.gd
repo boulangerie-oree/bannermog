@@ -11,6 +11,11 @@ func _init(level: Dictionary, seed_value: int) -> void:
 	_look = (seed_value % 50) * 0.01
 
 
+## Tout vient de changer autour de lui : il cherche un adversaire sans attendre.
+func wake() -> void:
+	_look = 0.0
+
+
 func think(me: Unit, battle: Battle, dt: float) -> Command:
 	if me.routed:
 		return _run_away(me, battle)

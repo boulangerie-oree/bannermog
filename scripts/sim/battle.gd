@@ -537,6 +537,8 @@ func _strike_gate(u: Unit) -> void:
 	_emit("gate", u.index, -1, damage)
 	if not fort.shut():
 		_emit("gate_down", u.index)
+		for o in units:
+			o.brain.wake()
 
 
 func _swing(u: Unit) -> void:

@@ -19,7 +19,8 @@ func step(battle: Battle, team: Team, dt: float) -> void:
 		return
 	if battle.fort != null:
 		# Assaut : les uns foncent à la porte, les autres l'attendent de pied ferme.
-		if team.index == 0 or not battle.fort.shut():
+		# Porte ouverte, la garnison garde sa ligne dans la cour jusqu'à ce que le gros des assaillants soit entré.
+		if team.index == 0 or (not battle.fort.shut() and battle.units.filter(func(u: Unit) -> bool: return u.team == 0 and u.active() and u.within and not battle.fort.in_pass(u.pos)).size() >= mini(8, battle.active_count(0) / 2)):
 			for g: String in team.orders:
 				if team.orders[g] != Team.Order.CHARGE:
 					battle.give_order(team.index, [g], Team.Order.CHARGE)
