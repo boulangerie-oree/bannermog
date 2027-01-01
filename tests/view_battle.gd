@@ -97,16 +97,17 @@ func _run(a: PackedStringArray) -> void:
 	print("affichage côté processeur : %.2f ms par image ; appels de dessin %d ; triangles %d ; restants %d / %d" % [us / 1000.0 / maxi(n, 1),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		g.battle.active_count(0), g.battle.active_count(1)])
-	get_tree().quit()
+	OS.kill(OS.get_process_id())
 
 
 func _save(path: String, leave: bool = true) -> void:
 	RenderingServer.render_loop_enabled = true
 	for i in 3:
 		await get_tree().process_frame
-	get_viewport().get_texture().get_image().save_png(path)
+	if DisplayServer.get_name() != "headless":
+		get_viewport().get_texture().get_image().save_png(path)
 	if leave:
-		get_tree().quit()
+		OS.kill(OS.get_process_id())
 
 
 ## Caméra de reportage : au plus près de la mêlée, sans interface ni chiffres.

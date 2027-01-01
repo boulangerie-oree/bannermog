@@ -54,6 +54,7 @@ const PAUSE_TEXT: String = "PAUSE\n\nÉchap : reprendre\nR : recommencer\nM : me
 
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	balance = Duel.load_balance()
 	world = Node3D.new()
@@ -176,7 +177,7 @@ func _build_menu() -> void:
 	box.add_child(look)
 	var quit := Button.new()
 	quit.text = "Quitter"
-	quit.pressed.connect(func() -> void: get_tree().quit())
+	quit.pressed.connect(leave_game)
 	box.add_child(quit)
 
 
@@ -692,7 +693,18 @@ func show_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
+## Fermer le jeu : on prévient les autres joueurs et on range, puis le processus s'arrête net.
+## (Le nettoyage de Godot peut attendre sans fin une tâche du moteur graphique, et le jeu resterait ouvert en arrière-plan.)
+func leave_game() -> void:
+	net.close()
+	get_window().hide()
+	await get_tree().create_timer(0.15, true, false, true).timeout
+	OS.kill(OS.get_process_id())
+
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		leave_game()
 	# Pause automatique si on change de fenêtre.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and ((_playing and not _ended) or (battle_game != null and not battle_game.ended)):
 		_set_paused(true)

@@ -53,7 +53,7 @@ const PLANS: Dictionary = {
 		"people": [Vector2(4.0, 10.2), Vector2(5.2, -0.6), Vector2(-3.3, 9.6), Vector2(-5.6, 0.9)],
 		"life": [
 			[Vector2(-1.3, 5.4), Vector2(.5, 4.2)], [Vector2(5.0, 6.8), Vector2(2.6, 2.4), Vector2(3.0, -2.0), Vector2(2.6, 2.4)],
-			[Vector2(-4.6, 10.2), Vector2(-3.3, 9.6)], [Vector2(-2.4, 12.5), Vector2(-3.2, 5.5), Vector2(-4.4, -2.6), Vector2(-3.2, 5.5)],
+			[Vector2(-4.35, 10.4), Vector2(-3.3, 9.6)], [Vector2(-2.4, 12.5), Vector2(-3.2, 5.5), Vector2(-4.4, -2.6), Vector2(-3.2, 5.5)],
 		],
 		"hens": [Vector2(3.4, -5.6), Vector2(-7.0, 7.6)],
 		"sheep": [],
@@ -83,7 +83,7 @@ const PLANS: Dictionary = {
 		"people": [Vector2(1.5, 10.8), Vector2(5.05, -6.2), Vector2(-4.1, 9.2), Vector2(-6.4, 2.7)],
 		"life": [
 			[Vector2(-2.6, -3.7), Vector2(-4.2, -2.6)], [Vector2(.4, 9.6), Vector2(-.9, 3.0), Vector2(-.6, -5.0), Vector2(-.9, 3.0)],
-			[Vector2(-5.4, 10.4), Vector2(-4.1, 9.2)], [Vector2(1.4, -12.0), Vector2(1.6, -5.0), Vector2(3.8, -2.6), Vector2(1.6, -5.0)],
+			[Vector2(-3.4, 10.6), Vector2(-4.1, 9.2)], [Vector2(1.4, -12.0), Vector2(1.6, -5.0), Vector2(3.8, -2.6), Vector2(1.6, -5.0)],
 		],
 		"hens": [Vector2(3.0, -11.0), Vector2(-6.0, -12.2)],
 		"sheep": [Vector2(9.8, 10.2)],
@@ -120,7 +120,7 @@ const PLANS: Dictionary = {
 static func of(village: String) -> Dictionary:
 	var v: Dictionary = VILLAGES.get(village, VILLAGES["Orée"])
 	var p: Dictionary = PLANS[v["plan"]].duplicate(true)
-	p.merge(v)
+	p.merge(v.duplicate(true))
 	var swap: Dictionary = v.get("swap", {})
 	for h: Array in p["houses"]:
 		h[0] = swap.get(h[0], h[0])
