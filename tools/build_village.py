@@ -667,6 +667,85 @@ def _tour(m, x, z, r, h, roof=False, tone=.88, slits=3):
                     fn=lambda t, y, i=i: (0, .75 + .35 * (np.sin(np.floor(t * 9 + i * .5) * 12.9) * .5 + .5)))
 
 
+def battant(m):
+    """Un vantail de la porte du fort : charnière en x=0, bas en y=0, ouverture vers +x."""
+    m.planks((0, 0, 0), (2.38, 0, 0), (0, 5.3, 0), 8, thick=.16, tone=.24, tint=(.86, .92, 1.0))
+    m.planks((2.38, 0, -.02), (-2.38, 0, 0), (0, 5.3, 0), 8, thick=.10, tone=.22, tint=(.86, .92, 1.0))
+    for y in (.55, 1.9, 3.25, 4.45):
+        m.beam(V3(.02, y, .11), V3(2.3, y, .11), .17, .05, "fer", tone=.55, bend=0, segs=1)
+        for x in np.linspace(.2, 1.95, 6):
+            m.block((x, y, .16), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), .07, .07, .05, "fer", .8)
+    m.beam(V3(.1, .5, -.16), V3(2.05, 4.3, -.16), .20, .12, tone=.45)
+    for y in (1.2, 2.9):
+        m.beam(V3(0, y, -.18), V3(2.15, y, -.18), .22, .14, tone=.5)
+
+
+def cour(m):
+    """Cour du fort, dans le repère du rempart : escaliers du chemin de ronde, mur du fond et sa poterne, appentis."""
+    H = 8.5
+    for s in (-1, 1):
+        # Escalier de pierre contre la courtine.
+        n = 32
+        w = 9.4 / n
+        for i in range(n):
+            x, y = 20.4 - w * (i + 1), H * (i + 1) / n
+            lo = min(s * x, s * (x + w))
+            m.wall("moellon", (lo + w, -.3, -4.38), (-w, 0, 0), (0, y + .3, 0), bulge=0, frame=0, dirt=.25, step=.8, tone=.66)
+            m.wall("dalles", (lo, y, -2.1), (w, 0, 0), (0, 0, -2.32), bulge=0, frame=0, dirt=0, step=1, tone=.72 + .06 * (i % 3))
+            e = s * (x + w)
+            m.wall("dalles", (e, y - H / n, -4.4) if s < 0 else (e, y - H / n, -2.1), (0, 0, 2.3) if s < 0 else (0, 0, -2.3), (0, H / n, 0), bulge=0, frame=0, dirt=0, step=1, tone=.55)
+        lo = min(s * 11.0, s * 9.4)
+        m.wall("moellon", (lo + 1.6, -.3, -4.38), (-1.6, 0, 0), (0, H + .3, 0), bulge=0, frame=0, dirt=.25, step=.8, tone=.66)
+        m.wall("dalles", (lo, H, -2.1), (1.6, 0, 0), (0, 0, -2.32), bulge=0, frame=0, dirt=0, step=1, tone=.8)
+        m.wall("moellon", (s * 9.4, -.3, -4.38) if s > 0 else (-9.4, -.3, -2.1), (0, 0, 2.28) if s > 0 else (0, 0, -2.28), (0, H + .3, 0), bulge=0, frame=0, dirt=.25, step=.8, tone=.6)
+        # Garde-corps de bois au bord du chemin de ronde.
+        for x in np.arange(12.2, 21, 2.1):
+            m.beam(V3(s * x, H, -2.1), V3(s * x, H + 1.05, -2.1), .12, tone=.45)
+        m.beam(V3(s * 12.2, H + 1.0, -2.1), V3(s * 20.6, H + 1.0, -2.1), .10, tone=.5)
+        # Appentis adossés aux côtés.
+        for z in (-14, -33):
+            with m.at((s * 44.6, 0, z), yaw=-s * np.pi / 2):
+                for x in (-4.6, -1.5, 1.5, 4.6):
+                    m.beam(V3(x, 0, 3.6), V3(x, 3.1, 3.6), .22, tone=.42)
+                    m.beam(V3(x, 3.1, 3.6), V3(x, 4.6, 0), .16, tone=.42)
+                m.beam(V3(-4.9, 3.1, 3.6), V3(4.9, 3.1, 3.6), .22, tone=.45)
+                m.shingles(10.6, 4.0, .42, 4.75, tone=.30, sides=(1,), moss=.8)
+    # Mur du fond, poterne et créneaux.
+    for a, b in ((-46, -9.2), (-6.8, 46)):
+        m.wall("moellon", (a, -1, -45), (b - a, 0, 0), (0, H + 1, 0), bulge=.06, frame=0, dirt=.35, step=1.5, tone=.6)
+    m.wall("moellon", (-9.2, 2.6, -45), (2.4, 0, 0), (0, H - 2.6, 0), bulge=.04, frame=0, dirt=0, step=.8, tone=.6)
+    m.wall("noir", (-9.3, -.2, -45.4), (2.6, 0, 0), (0, 3.0, 0), bulge=0, frame=0, dirt=0)
+    for x, w in ((-9.3, .5), (-6.7, .5)):
+        m.block((x, 1.3, -44.9), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), w, 2.8, .5, "dalles", .9)
+    m.block((-8.0, 2.85, -44.9), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 3.2, .55, .5, "dalles", .9)
+    _creneaux(m, (46, -45), (-46, -45), H)
+    # Revers des côtés (le rempart ne montre que l'extérieur).
+    for s in (-1, 1):
+        m.wall("moellon", (s * 45.6, -1, -45) if s > 0 else (s * 45.6, -1, 0), (0, 0, 45) if s > 0 else (0, 0, -45), (0, H + 1, 0), bulge=.06, frame=0, dirt=.35, step=1.5, tone=.6)
+        m.wall("dalles", (s * 45.6, H, 0) if s > 0 else (-47, H, 0), (1.4, 0, 0), (0, 0, -45), bulge=0, frame=0, dirt=0, step=3)
+    # Porte et marches du donjon, face à la cour.
+    m.block((9, 2.0, -19.0), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 2.9, 4.2, .5, "dalles", .85)
+    m.planks((7.9, 0, -18.72), (2.2, 0, 0), (0, 3.3, 0), 6, thick=.1, tone=.42)
+    for y in (.7, 2.5):
+        m.beam(V3(7.95, y, -18.58), V3(10.05, y, -18.58), .14, .05, "fer", tone=.5, bend=0, segs=1)
+    # Logis des hommes d'armes : soubassement, colombages, étage en encorbellement.
+    with m.at((-22, 0, -23.4)):
+        house(m, 18.0, 8.6, 2.7, .95, hip=1.5, hip_y=2.4, bays=9, side_bays=5, front={0: "fenetre", 2: "porte", 4: "fenetre", 6: "porte", 8: "fenetre"}, upper_front={1: "fenetre", 3: "fenetre", 5: "fenetre", 7: "fenetre"},
+              back={2: "fenetre", 6: "fenetre"}, left={2: "fenetre"}, right={2: "porte"}, jetty=.35, upper=2.2, chimney=(4.0, -1.2, 11.2), moss=.8, tint=(1.0, .92, .78), tone=.34, base=.7)
+    # Revers du châtelet au-dessus du passage.
+    m.wall("moellon", (3.0, 5.0, -2.3), (-6.0, 0, 0), (0, 6.4, 0), bulge=.05, frame=0, dirt=0, step=.8, tone=.62)
+    m.wall("noir", (.5, 7.0, -2.42), (-1.0, 0, 0), (0, 1.9, 0), bulge=0, frame=0, dirt=0)
+    m.block((0, 9.1, -2.4), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 1.9, .4, .4, "dalles", .9)
+    for s in (-1, 1):
+        m.block((s * .7, 7.9, -2.4), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), .36, 2.2, .4, "dalles", .8)
+        m.wall("moellon", (3.15, -.5, -2) if s > 0 else (-3.15, -.5, -6.1), (0, 0, -4.1) if s > 0 else (0, 0, 4.1), (0, 5.95, 0), bulge=.04, frame=0, dirt=.35, step=1, tone=.62)
+        m.wall("moellon", (s * 3.15 if s > 0 else -2.25, -.5, -6.1), (-.9, 0, 0), (0, 5.95, 0), bulge=.03, frame=0, dirt=.35, step=.5, tone=.66)
+    for i in range(13):
+        a = np.pi * i / 12
+        d = V3(np.cos(a), np.sin(a), 0)
+        m.block(V3(0, 3.0, -6.1) + d * 2.45, V3(-d[1], d[0], 0), d, V3(0, 0, 1), .66, .55, .42, "dalles", .9)
+    m.wall("moellon", (2.3, 5.2, -6.05), (-4.6, 0, 0), (0, .6, 0), bulge=.02, frame=0, dirt=0, step=.5, tone=.62)
+
 def rempart(m):
     """Front du fort du Percepteur, grandeur nature, tourné vers +z : courtines, sept tours, châtelet à herse, hourds, donjon."""
     H = 8.5
@@ -701,15 +780,14 @@ def rempart(m):
         m.beam(V3(-2.2, y, 1.12), V3(2.2, y, 1.12), .11, .09, "fer", tone=.5, bend=0, segs=1)
     for s in (-1, 1):
         m.wall("moellon", (s * 2.3, -.2, 1.5) if s < 0 else (s * 2.3, -.2, -6), (0, 0, -7.5) if s < 0 else (0, 0, 7.5), (0, 5.4, 0), frame=0, dirt=.3, step=1.5, tone=.5)
-        m.planks((s * 2.2, 0, -5.4), (-s * 2.1, 0, .0), (0, 4.9, 0), 6, thick=.14, tone=.42)
-    m.wall("noir", (-2.6, -.1, -5.9), (5.2, 0, 0), (0, 5.6, 0), bulge=0, frame=0, dirt=0)
+    m.planks((-2.3, 5.3, 1.4), (4.6, 0, 0), (0, 0, -7.4), 14, thick=.10, tone=.34)
     m.planks((-3.0, 9.0, 3.1), (6.0, 0, 0), (0, 2.6, 0), 22, thick=.07, tone=.55)
     m.planks((-3.0, 9.0, 1.4), (6.0, 0, 0), (0, 0, 1.7), 22, thick=.07, tone=.4)
     for x in np.linspace(-2.8, 2.8, 5):
         m.beam(V3(x, 7.7, 1.6), V3(x, 9.0, 3.0), .2, tone=.45)
         m.beam(V3(x, 8.95, 3.12), V3(x, 11.7, 3.12), .18, tone=.5)
     with m.at((0, 11.6, 1.6)):
-        m.shingles(6.8, 2.0, .75, 0, tone=.6, sides=(1,))
+        m.shingles(6.8, 2.0, .75, 0, tone=.32, sides=(1,), moss=.7)
     m.wall("noir", (-2.0, 10.3, 3.16), (1.0, 0, 0), (0, .45, 0), bulge=0, frame=0, dirt=0)
     m.wall("noir", (1.0, 10.3, 3.16), (1.0, 0, 0), (0, .45, 0), bulge=0, frame=0, dirt=0)
     # Donjon carré à contreforts, et sa tourelle.
@@ -720,7 +798,9 @@ def rempart(m):
             X, Y = np.meshgrid(us, hs, indexing="ij")
             m.grid("moellon", np.stack([X, Y, w + .06 * np.sin(X * 1.3 + Y * .7)], 2), np.stack([X, -Y], 2), .78 + .07 * np.sin(X * .8 + Y * .4) - .2 * np.clip(np.sin(X * 2.1) - .6, 0, 1))
             for x in (-w, -2.5, 2.5, w):
-                m.block((x, h / 2 - .5, w + .25), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 1.5, h, .9, "moellon", .8)
+                for o, u in (((x - .75, -1, w + .7), (1.5, 0, 0)), ((x - .75, -1, w - .2), (0, 0, .9)), ((x + .75, -1, w + .7), (0, 0, -.9))):
+                    m.wall("moellon", o, u, (0, h - .6, 0), bulge=.03, frame=0, dirt=.2, step=.9, tone=.66)
+                m.wall("dalles", (x - .78, h - 1.6, w + .74), (1.56, 0, 0), (0, 1.0, -.7), bulge=0, frame=0, dirt=0, step=.6, tone=.8)
             for x in (-5, 0, 5):
                 for y in (9, 15, 20.5):
                     m.wall("noir", (x - .35, y, w + .14), (.7, 0, 0), (0, 1.9, 0), bulge=0, frame=0, dirt=0)
@@ -730,10 +810,6 @@ def rempart(m):
             _creneaux(m, (-w - .3, w + .3), (w + .3, w + .3), h)
     m.wall("dalles", (cx - w, h, cz + w), (2 * w, 0, 0), (0, 0, -2 * w), bulge=0, frame=0, dirt=0, step=3)
     _tour(m, cx - w, cz + w, 2.3, 30.0, roof=True, slits=1)
-    # Logis couvert de bardeaux derrière la courtine.
-    with m.at((-22, 0, -22)):
-        m.wall("torchis", (-9, 0, 4), (18, 0, 0), (0, 9, 0), step=1.2, tone=.8)
-        m.shingles(20, 6.5, .95, 9, w=.5, rows=14, tone=.6)
     for x, z, y in [(cx, cz, h), (-24, -.6, 12), (24, -.6, 12)]:
         m.log((x, y, z), (x, y + 7.5, z), .09, tone=.5)
     # Vieille pierre : grisée, coulures sombres sous les créneaux, mousse au pied.
@@ -853,7 +929,7 @@ def brasero(m):
         m.blob("braise" if i % 4 else "noir", (np.cos(a) * q * .25, 1.03 + .09 * (1 - q), np.sin(a) * q * .25), m.rng.uniform(.035, .06), 1.0, (1, 1, 1), .8, .3, 6)
 
 
-NAMES = [brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+NAMES = [brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
          "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ var _wet: float = 0.0
 
 const PLACES: Array[String] = ["champs", "foret", "landes", "gue"]
 const SHORE := 7.0             ## demi-largeur de la rivière au gué
+static var walls: Fort = null  ## le fort en cours d'assaut : hauteur des remparts
 static var ford: bool = false  ## le combat en cours se livre dans l'eau
 
 
@@ -89,6 +90,7 @@ func _ruins(radius: float, rng: RandomNumberGenerator) -> void:
 func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) -> void:
 	_wet = 1.0 if hour == "pluie" else 0.0
 	ford = place == "gue" and lay == null
+	walls = null
 	RenderingServer.global_shader_parameter_set("rain", _wet)
 	_radius = radius
 	_bare = bare
@@ -133,7 +135,7 @@ func height(x: float, z: float) -> float:
 	# Bosses minuscules sur le pré (purement visuelles), collines autour.
 	if place == "fort" and lay == null:
 		# Le fort est bâti sur un replat.
-		d *= 1.0 - smoothstep(66.0, 54.0, absf(x - FORT.x)) * smoothstep(38.0, 52.0, z)
+		d *= 1.0 - smoothstep(72.0, 56.0, absf(x - FORT.x)) * smoothstep(-22.0, -4.0, z) * smoothstep(82.0, 70.0, z)
 	if place == "gue" and lay == null:
 		d *= smoothstep(1.5, 5.0, shore(x, z))
 	return smoothstep(0.0, 45.0, d) * (_relief.get_noise_2d(x, z) * 16.0 + 5.0 + d * 0.03)
@@ -186,6 +188,7 @@ uniform float wetness = 0.0;
 uniform float heath = 0.0;
 uniform bool village;
 uniform bool ford = false;
+uniform bool yard = false;
 uniform float lift;
 uniform float mirror = 1.0;
 uniform sampler2D lay : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -249,6 +252,13 @@ void fragment() {
 	dirt = clamp(dirt + smoothstep(0.62, 0.78, mid * 0.55 + small * 0.45) * 0.7 * smoothstep(60.0, 20.0, length(p)), 0.0, 1.0);
 	float bank = ford ? abs(p.y - sin(p.x * 0.045) * 6.0 + sin(p.x * 0.11) * 1.5) / 7.0 : 9.0;
 	dirt = max(dirt, smoothstep(1.55, 1.15, bank + (mid - 0.5) * 0.4));
+	if (yard) {
+		// Cour battue, et terre piétinée devant la porte du fort.
+		vec2 c = p - vec2(4.9, 14.0);
+		float court = smoothstep(-1.0, 1.5, c.y) * smoothstep(46.5, 45.5, max(abs(c.x), abs(c.y - 0.5)));
+		court = max(court * 0.92, smoothstep(13.0, 5.0, length(c * vec2(0.75, 1.0) + vec2(0.0, 3.0))));
+		dirt = max(dirt, court);
+	}
 	dirt = smoothstep(0.35, 0.75, dirt + (small - 0.5) * 0.5);
 	vec3 mud = texture(dirt_c, p / 2.6).rgb;
 	mud = mix(texture(mud_c, p / 2.2).rgb, texture(mud_c, p.yx / 5.1 + 0.3).rgb, 0.4) * vec3(0.95, 0.86, 0.74);
@@ -315,6 +325,7 @@ void fragment() {
 	m.set_shader_parameter("bare", _bare)
 	m.set_shader_parameter("wetness", _wet)
 	m.set_shader_parameter("heath", heath)
+	m.set_shader_parameter("yard", place == "fort" and lay == null)
 	m.set_shader_parameter("ford", place == "gue" and lay == null)
 	m.set_shader_parameter("mud_c", Mats.texture("boue_couleur"))
 	m.set_shader_parameter("mud_n", Mats.texture("boue_relief"))
@@ -367,6 +378,8 @@ func _grass(rng: RandomNumberGenerator) -> void:
 				var off: float = absf(x - path_x(z))
 				if place == "gue" and lay == null and shore(x, z) < rng.randf_range(1.05, 1.5):
 					continue
+				if _trodden(x, z) > rng.randf_range(0.15, 1.1):
+					continue
 				if lay != null and maxf(absf(x), absf(z)) < 23.5:
 					if mud_at(x, z) > rng.randf_range(0.30, 0.55):
 						continue
@@ -412,7 +425,7 @@ func _wide_grass(rng: RandomNumberGenerator) -> void:
 				var s: float = rng.randf_range(0.18, 0.38)
 				if absf(absf(x - path_x(z)) - 1.05) < 0.9:
 					s = 0.02
-				if place == "gue" and shore(x, z) < 1.35:
+				if place == "gue" and shore(x, z) < 1.35 or _trodden(x, z) > 0.5:
 					s = 0.001
 				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, s, 1.0)), Vector3(x, height(x, z) - 0.02, z)))
 			var node := MultiMeshInstance3D.new()
@@ -483,14 +496,26 @@ func _fence(radius: float, rng: RandomNumberGenerator) -> void:
 			MeshKit.cyl(self, 0.032, 0.045, 4.0, wood, at + Vector3(0, y + rng.randf_range(-0.05, 0.05), 0), Vector3(0, -a, 0) + Vector3(PI / 2.0 + rng.randf_range(-0.03, 0.03), 0, 0), 6)
 
 
-const FORT := Vector2(4.9, 66.0)     ## milieu de la porte
+const FORT := Vector2(4.9, 14.0)     ## milieu de la porte (data/units.json, « fort »)
 
 
 ## Rien ne pousse dans le fort ni devant sa porte.
 func _taken(at: Vector2) -> bool:
 	if place == "gue" and lay == null:
 		return shore(at.x, at.y) < 1.5
-	return place == "fort" and lay == null and absf(at.x - FORT.x) < 54.0 and at.y > 50.0 and at.y < 122.0
+	return place == "fort" and lay == null and absf(at.x - FORT.x) < 54.0 and at.y > FORT.y - 7.0 and at.y < FORT.y + 50.0
+
+
+## Terre battue du fort, de 0 (pré) à 1 : la cour, et l'abord de la porte. Même tracé que dans le sol.
+func _trodden(x: float, z: float) -> float:
+	if place != "fort" or lay != null:
+		return 0.0
+	var c: Vector2 = Vector2(x, z) - FORT
+	if absf(c.x) > 46.5 or c.y > 46.5:
+		return 0.0
+	# Contre les murs, l'herbe tient encore.
+	var court: float = smoothstep(-1.0, 1.5, c.y) * (1.0 if absf(c.x) < 43.5 and c.y < 42.0 else 0.6)
+	return maxf(court, smoothstep(13.0, 5.0, Vector2(c.x * 0.75, c.y + 3.0).length()))
 
 
 ## Le fort du Percepteur, derrière l'ennemi : remparts, étendards aux murs, feux de part et d'autre de la porte.
@@ -511,8 +536,56 @@ func _fort() -> void:
 		l.light_energy = 4.0
 		l.omni_range = 11.0
 		add_child(l)
-	for p: Array in [["foin", -12.0, 0.4], ["charrette_vide", 11.0, 2.4], ["tonneau", 8.2, 0.0], ["tonneau", 9.0, 1.0], ["caisse", 8.6, 0.6], ["bois", -9.0, 1.5]]:
-		_put(p[0], Vector2(FORT.x + p[1], FORT.y - 3.6), p[2])
+	for p: Array in [["foin", -13.0, 0.4], ["charrette_vide", 14.0, 2.4], ["tonneau", 10.2, 0.0], ["tonneau", 11.0, 1.0], ["caisse", 10.6, 0.6], ["bois", -10.5, 1.5]]:
+		_put(p[0], Vector2(FORT.x + p[1], FORT.y - 2.9), p[2])
+	_put("cour", FORT, PI).position.y = 0.0
+	# Vie de la cour, rangée contre les murs : rien au milieu, on s'y bat.
+	for p: Array in [["foin", 42.5, 13.0, 0.3], ["foin", 42.8, 16.5, 1.9], ["bois", -43.5, 12.0, 1.57], ["forge", -41.5, 33.0, 1.57], ["charrette", 41.5, 32.0, 2.0], ["tonneau", 23.4, 5.0, 0.2], ["tonneau", 24.2, 5.1, 1.2], ["tonneau", 23.8, 5.8, 2.1], ["caisse", 25.3, 5.0, 0.3], ["caisse", -23.4, 5.0, 0.1], ["sac", -24.2, 5.2, 1.0], ["sac", -24.7, 4.9, 2.0], ["cible", -38.0, 5.6, 0.0], ["cible", -35.5, 5.5, 0.0], ["banc", 18.0, 16.6, 0.0], ["tonneau", 30.3, 16.7, 0.0], ["echelle", -28.0, 3.2, PI], ["puits", -27.0, 24.0, 0.4]]:
+		_put(p[0], FORT + Vector2(p[1], p[2]), p[3])
+	for p: Vector2 in [Vector2(-7.5, 8.0), Vector2(7.5, 8.0), Vector2(-12.0, 17.0)]:
+		_put("brasero", FORT + p, 0.0)
+		var fire := OmniLight3D.new()
+		fire.position = Vector3(FORT.x + p.x, 1.9, FORT.y + p.y)
+		fire.light_color = Color("ff9a48")
+		fire.light_energy = 3.0
+		fire.omni_range = 12.0
+		add_child(fire)
+	for s: float in [-1.0, 1.0]:
+		var leaf: MeshInstance3D = _put("battant", FORT + Vector2(s * 2.38, Fort.DOOR), 0.0)
+		leaf.position.y = 0.02
+		leaf.basis = Basis(Vector3.UP, PI).scaled(Vector3(s, 1, 1))
+		_leaves.append(leaf)
+
+
+var _leaves: Array[MeshInstance3D] = []
+var _jolt: float = 0.0
+var _falling: float = -1.0
+
+
+func gate_hit() -> void:
+	_jolt = minf(1.0, _jolt + 0.5)
+
+
+func gate_fall() -> void:
+	_falling = maxf(_falling, 0.0)
+
+
+## Les vantaux tremblent sous les coups, puis basculent vers la cour.
+func _gate(dt: float) -> void:
+	_jolt = maxf(0.0, _jolt - dt * 4.0)
+	if _falling >= 0.0:
+		_falling += dt
+	for i in _leaves.size():
+		var s: float = -1.0 if i == 0 else 1.0
+		var tilt: float = _jolt * 0.035 * absf(sin(Time.get_ticks_msec() * 0.05 + i))
+		if _falling >= 0.0:
+			var t: float = maxf(0.0, _falling - i * 0.18)
+			tilt = minf(PI / 2.0 - 0.02, 2.2 * t * t)
+			var after: float = t - sqrt((PI / 2.0 - 0.02) / 2.2)
+			if after > 0.0:
+				tilt -= 0.10 * exp(-after * 6.0) * absf(sin(after * 11.0))
+		_leaves[i].basis = Basis(Vector3.RIGHT, tilt) * Basis(Vector3.UP, PI).scaled(Vector3(s, 1, 1))
+		_leaves[i].position.y = 0.02 + 0.16 * sin(tilt)
 
 
 ## La rivière du gué : nappe peu profonde, galets, roseaux sur les berges, pont rompu en amont.
@@ -719,5 +792,7 @@ func _mill(at: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _leaves.is_empty():
+		_gate(delta)
 	if _sails != null:
 		_sails.rotation.z += delta * 0.5

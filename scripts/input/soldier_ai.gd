@@ -22,21 +22,32 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 	# On ne change pas de cible au milieu d'un coup.
 	if lost or (_look <= 0.0 and me.state == Fighter.State.IDLE):
 		_look = 0.5
-		foe = battle.nearest_enemy(me.team, me.pos, INF, true)
+		foe = null
+		if battle.fort != null and not me.ranged_stats.is_empty():
+			foe = battle.nearest_enemy(me.team, me.pos, INF, true, true)
+		if foe == null:
+			foe = battle.nearest_enemy(me.team, me.pos, INF, true)
 		me.target = foe.index if foe != null else -1
+	if battle.fort != null and battle.fort.shut():
+		if me.team == 1 and me.group == "hero":
+			return _wait(me, PI)
+		if me.team == 0 and (foe == null or me.ranged_stats.is_empty()) and order == Team.Order.CHARGE and (foe == null or battle.apart(me, foe) > 30.0):
+			return _ram(me, battle)
 	if foe == null:
-		return _to_slot(me, battle, team) if me.group != "hero" else Command.new()
-	var distance: float = me.pos.distance_to(foe.pos)
+		return _to_slot(me, battle, team) if me.group != "hero" else _wait(me, me.yaw)
+	var distance: float = battle.apart(me, foe)
+	if battle.fort != null and not me.ranged_stats.is_empty() and battle.fort.sees(me.pos, foe.pos) and me.pos.distance_to(foe.pos) > 3.8:
+		distance = me.pos.distance_to(foe.pos)
 
 	if not me.ranged_stats.is_empty():
-		me.use_ranged(distance > 3.8)
+		me.use_ranged(distance > 3.8 and (battle.fort == null or battle.fort.sees(me.pos, foe.pos)))
 		if me.shooting:
 			return _archery(me, foe, distance, order, battle, team)
 
 	if me.group == "hero":
 		if team.commander != null and team.orders["melee"] != Team.Order.CHARGE and distance > 6.0:
 			return team.commander.walk(me, team)
-		return fencing.command(me, foe, dt) if distance <= 4.5 else _advance(me, foe.pos, distance > 9.0 and me.stamina > 60.0)
+		return fencing.command(me, foe, dt) if distance <= 4.5 else _advance(me, battle.way(me.pos, foe.pos), distance > 9.0 and me.stamina > 60.0)
 	var slot: Vector2 = battle.slot_of(me)
 	if order != Team.Order.CHARGE:
 		# En formation, on n'engage que ce qui arrive à portée de sa place.
@@ -44,7 +55,7 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 		if distance > 3.2 and foe.pos.distance_to(slot) > leash:
 			return _to_slot(me, battle, team)
 	if distance > 4.5:
-		var run: Command = _advance(me, foe.pos, distance > 9.0 and me.stamina > 45.0)
+		var run: Command = _advance(me, battle.way(me.pos, foe.pos), distance > 9.0 and me.stamina > 45.0)
 		if distance < 7.0 and battle.ally_ahead(me, foe.pos):
 			run.move = (run.move + run.move.orthogonal() * (0.8 if me.index % 2 == 0 else -0.8)).normalized()
 		return run
@@ -62,6 +73,40 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 	return cmd
 
 
+func _wait(me: Unit, face: float) -> Command:
+	var cmd := Command.new()
+	cmd.face = face
+	return cmd
+
+
+## À la porte : six hommes cognent, les autres attendent derrière, bouclier levé.
+func _ram(me: Unit, battle: Battle) -> Command:
+	me.use_ranged(false)
+	var fort: Fort = battle.fort
+	var here: bool = fort.in_pass(me.pos)
+	if not here and fort.crew >= 6:
+		var place: Vector2 = fort.at + Vector2((me.index % 7 - 3) * 1.5, -7.5 - (me.index % 3) * 1.4)
+		var wait: Command = _advance(me, place, me.pos.distance_to(place) > 8.0 and me.stamina > 45.0)
+		if me.pos.distance_to(place) < 0.8:
+			wait.move = Vector2.ZERO
+			wait.face = 0.0
+			wait.block_held = me.stats["shield"]
+			wait.dir = Fighter.Dir.THRUST
+		return wait
+	var spot: Vector2 = fort.at + Vector2((me.index % 3 - 1) * 1.3, Fort.DOOR - 0.9)
+	var cmd: Command = _advance(me, fort.way(me.pos, spot), me.pos.distance_to(spot) > 9.0 and me.stamina > 45.0)
+	if here:
+		cmd.face = 0.0
+		if me.pos.distance_to(spot) < 1.2:
+			cmd.move = Vector2.ZERO
+		cmd.dir = ((me.index + int(battle.time * 0.5)) % 3) as Fighter.Dir
+		if me.state == Fighter.State.IDLE:
+			cmd.attack_held = cos(me.yaw) > 0.9 and me.stamina > 22.0
+		elif me.state == Fighter.State.WINDUP:
+			cmd.attack_held = me.state_time < float(me.stats["windup"]) * 0.9
+	return cmd
+
+
 func _advance(me: Unit, goal: Vector2, run: bool) -> Command:
 	var cmd := Command.new()
 	var way: Vector2 = goal - me.pos
@@ -72,7 +117,7 @@ func _advance(me: Unit, goal: Vector2, run: bool) -> Command:
 
 
 func _to_slot(me: Unit, battle: Battle, team: Team) -> Command:
-	var way: Vector2 = battle.slot_of(me) - me.pos
+	var way: Vector2 = battle.way(me.pos, battle.slot_of(me)) - me.pos
 	var distance: float = way.length()
 	var cmd := Command.new()
 	if distance > 0.35:
@@ -92,7 +137,7 @@ func _archery(me: Unit, foe: Unit, distance: float, order: int, battle: Battle, 
 	var reach: float = me.ranged_stats["range"]
 	if distance > reach * 0.9 and me.state == Fighter.State.IDLE:
 		if order == Team.Order.CHARGE:
-			return _advance(me, foe.pos, distance > reach * 1.3)
+			return _advance(me, battle.way(me.pos, foe.pos), distance > reach * 1.3)
 		return _to_slot(me, battle, team)
 	if order != Team.Order.CHARGE and me.state == Fighter.State.IDLE and me.pos.distance_to(battle.slot_of(me)) > 5.0:
 		return _to_slot(me, battle, team)
@@ -113,4 +158,10 @@ func _run_away(me: Unit, battle: Battle) -> Command:
 	var way := Vector2(0, -1.0 if me.team == 0 else 1.0)
 	if foe != null:
 		way += (me.pos - foe.pos).normalized()
+	if battle.fort != null and battle.fort.inside(me.pos):
+		# Du fort, on sort par la poterne ou par la porte.
+		var exit: Vector2 = battle.fort.at + (Fort.POSTERN if me.team == 1 else Vector2(0, -40))
+		return _advance(me, battle.fort.way(me.pos, exit), true)
+	if battle.fort != null and me.team == 1:
+		way = Vector2(1.0 if me.pos.x > battle.fort.at.x else -1.0, -0.15)
 	return _advance(me, me.pos + way, true)

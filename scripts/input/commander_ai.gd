@@ -17,6 +17,13 @@ func step(battle: Battle, team: Team, dt: float) -> void:
 		for g: String in team.orders:
 			team.orders[g] = Team.Order.CHARGE
 		return
+	if battle.fort != null:
+		# Assaut : les uns foncent à la porte, les autres l'attendent de pied ferme.
+		if team.index == 0 or not battle.fort.shut():
+			for g: String in team.orders:
+				if team.orders[g] != Team.Order.CHARGE:
+					battle.give_order(team.index, [g], Team.Order.CHARGE)
+		return
 	var foe: Unit = battle.nearest_enemy(team.index, chief.pos)
 	if foe == null:
 		return

@@ -2,10 +2,10 @@
 # Partie en réseau sur cette machine. Usage : tests/net.sh [secondes] [joueurs] [retard ms] [perte 0-1]
 cd "$(dirname "$0")/.."
 G=${GODOT:-$HOME/godot/godot}; S=${1:-15}; N=${2:-2}; LAG=${3:-0}; LOSS=${4:-0}
-timeout ${LIMIT:-50} "$G" --headless -- --net-test=host,$S,$N > /tmp/net-host.log 2>&1 &
-for i in $(seq 2 "$N"); do timeout ${LIMIT:-50} "$G" --headless -- --net-test=join,$S,$N --net-lag=$LAG --net-loss=$LOSS > /tmp/net-join$i.log 2>&1 & done
+timeout ${LIMIT:-50} "$G" --headless -- --net-test=host,$S,$N ${SITE:+--site=$SITE} > /tmp/net-host.log 2>&1 &
+for i in $(seq 2 "$N"); do timeout ${LIMIT:-50} "$G" --headless -- --net-test=join,$S,$N --net-lag=$LAG --net-loss=$LOSS ${SITE:+--site=$SITE} > /tmp/net-join$i.log 2>&1 & done
 wait
-grep -hE "BILAN|SCRIPT ERROR|ERROR:.*(rpc|RPC|peer)" -A1 /tmp/net-host.log /tmp/net-join*.log | grep -vE "^--|Pages in use"
+grep -hE "BILAN|SCRIPT ERROR|ERROR:.*(rpc|RPC|peer)" -A1 /tmp/net-host.log /tmp/net-join*.log | grep -vE "^--|Pages in use" | head -30
 python3 - /tmp/net-host.log /tmp/net-join*.log <<'P'
 import sys
 def read(f):

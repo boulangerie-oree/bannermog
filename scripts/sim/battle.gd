@@ -17,6 +17,7 @@ var rng := RandomNumberGenerator.new()
 var pressure: PackedInt32Array = []   ## nombre d'ennemis en train de frapper chaque unité
 var _grid: Dictionary = {}
 var _arrow_id: int = 0
+var fort: Fort = null                 ## nul en rase campagne
 var puppet: bool = false              ## copie chez un invité : l'état vient de l'hôte
 
 
@@ -34,8 +35,12 @@ func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> v
 		merged.merge(rules["units"][key], true)
 		balance["fighters"][key] = merged
 	(balance["ai"] as Dictionary).merge(rules["ai"])
+	if setups[0].get("site", {}).get("place", "") == "fort":
+		fort = Fort.new(rules["fort"])
 	for i in setups.size():
 		_deploy(i, setups[i])
+	if fort != null:
+		_garrison(teams[1])
 	pressure.resize(units.size())
 	_rank()
 
@@ -94,6 +99,36 @@ func _deploy(i: int, setup: Dictionary) -> void:
 			u.pos = slot_of(u)
 
 
+## La garnison : les tireurs sur le chemin de ronde, les autres en rang derrière la porte.
+func _garrison(t: Team) -> void:
+	var n: int = 0
+	t.anchors = {"melee": fort.at + Vector2(0, 11), "ranged": fort.at + Vector2(0, 10)}
+	for g: String in t.orders:
+		t.orders[g] = Team.Order.HOLD
+	for u in units:
+		if u.team != t.index:
+			continue
+		if u.group == "ranged":
+			u.post = fort.post(n)
+			n += 1
+		if u.group == "hero":
+			u.pos = fort.at + Vector2((u.index - t.leader) * 2.0, 10.0)
+		else:
+			u.pos = slot_of(u)
+	for u in units:
+		u.was = u.pos
+
+
+## Distance à parcourir entre deux combattants, murs compris.
+func apart(a: Unit, b: Unit) -> float:
+	return a.pos.distance_to(b.pos) if fort == null else fort.gap(a.pos, b.pos)
+
+
+## Prochain pas vers un but, portes et escaliers compris.
+func way(from: Vector2, goal: Vector2) -> Vector2:
+	return goal if fort == null else fort.way(from, goal)
+
+
 func _spawn(unit_id: String, team: int, at: Vector2, facing: float) -> void:
 	var u := Unit.new(unit_id, balance)
 	u.index = units.size()
@@ -133,6 +168,8 @@ func guide_of(t: Team, g: String) -> Unit:
 
 ## Place attribuée à une unité dans sa formation.
 func slot_of(u: Unit) -> Vector2:
+	if u.post != Vector2.INF:
+		return u.post
 	var t: Team = teams[u.team]
 	var f: Dictionary = rules["formations"][t.formation]
 	var anchor: Vector2 = t.anchors[u.group]
@@ -329,6 +366,8 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 			u.cmd = u.brain.think(u, self, dt * 3.0)
 		u.step(u.cmd, dt, balance)
 	_separate()
+	if fort != null:
+		_walls()
 	for u in units:
 		if u.state == Fighter.State.RELEASE and not u.has_hit and u.progress() >= 0.5:
 			u.has_hit = true
@@ -371,13 +410,15 @@ func average_morale(team: int) -> float:
 	return sum / n if n > 0 else 0.0
 
 
-func nearest_enemy(of_team: int, at: Vector2, limit: float = INF, spread: bool = false) -> Unit:
+func nearest_enemy(of_team: int, at: Vector2, limit: float = INF, spread: bool = false, shoot: bool = false) -> Unit:
 	var best: Unit = null
 	var best_score: float = limit
 	for u in units:
 		if u.team == of_team or not u.present():
 			continue
 		var score: float = u.pos.distance_to(at)
+		if fort != null:
+			score = (score if fort.sees(at, u.pos) else INF) if shoot else fort.gap(at, u.pos)
 		if score >= best_score:
 			continue
 		if u.routed:
@@ -456,11 +497,42 @@ func _separate() -> void:
 				u.pos = u.pos.limit_length(radius)
 
 
+## Personne ne traverse un mur ; les fuyards du fort s'échappent par la poterne.
+func _walls() -> void:
+	fort.crew = 0
+	for u in units:
+		if not u.present():
+			continue
+		u.pos = fort.confine(u.was, u.pos)
+		u.was = u.pos
+		if u.team == 0 and fort.in_pass(u.pos):
+			fort.crew += 1
+		if u.routed and u.team == 1 and u.pos.distance_to(fort.at + Fort.POSTERN) < 2.0:
+			u.fled = true
+			_emit("fled", u.index)
+
+
+## Un coup donné dans la porte, faute d'ennemi à portée.
+func hits_gate(u: Unit) -> bool:
+	return fort != null and fort.shut() and u.team == 0 and not fort.inside(u.pos) and fort.in_pass(u.pos) and cos(u.yaw) > 0.5
+
+
+func _strike_gate(u: Unit) -> void:
+	var damage: float = float(u.stats["damage"]) * u.damage_bonus
+	fort.gate = maxf(0.0, fort.gate - damage)
+	_emit("gate", u.index, -1, damage)
+	if not fort.shut():
+		_emit("gate_down", u.index)
+
+
 func _swing(u: Unit) -> void:
 	var candidates: Array[Unit] = []
 	for other in units:
-		if other.team != u.team and other.present() and absf(other.pos.x - u.pos.x) < 3.2 and Combat.in_reach(u, other, balance):
+		if other.team != u.team and other.present() and absf(other.pos.x - u.pos.x) < 3.2 and Combat.in_reach(u, other, balance) and (fort == null or (fort.above(u.pos) == fort.above(other.pos) and apart(u, other) < 50.0)):
 			candidates.append(other)
+	if candidates.is_empty() and hits_gate(u):
+		_strike_gate(u)
+		return
 	if candidates.is_empty():
 		_emit("miss", u.index)
 		return
@@ -487,10 +559,11 @@ func _shoot(u: Unit) -> void:
 	var flat: Vector2 = aim - u.pos
 	var flight: float = maxf(flat.length() / speed, 0.05)
 	flat = flat.rotated(rng.randfn(0.0, r["spread"])) / flight
-	var from := Vector3(u.pos.x, 1.5, u.pos.y)
-	var rise: float = -0.35 / flight + 0.5 * GRAVITY * flight + rng.randfn(0.0, float(r["spread"]) * speed * 0.5)
+	var low: float = fort.height(u.pos) if fort != null else 0.0
+	var from := Vector3(u.pos.x, 1.5 + low, u.pos.y)
+	var rise: float = (-0.35 - low + (fort.height(t.pos) if fort != null else 0.0)) / flight + 0.5 * GRAVITY * flight + rng.randfn(0.0, float(r["spread"]) * speed * 0.5)
 	_arrow_id += 1
-	arrows.append({"id": _arrow_id, "pos": from, "vel": Vector3(flat.x, rise, flat.y), "team": u.team, "from": u.index, "damage": float(r["damage"]) * u.damage_bonus, "kind": u.stats["look"]["weapon"], "stuck": -1.0})
+	arrows.append({"id": _arrow_id, "pos": from, "vel": Vector3(flat.x, rise, flat.y), "team": u.team, "from": u.index, "damage": float(r["damage"]) * u.damage_bonus, "kind": u.stats["look"]["weapon"], "stuck": -1.0, "high": low > 1.5, "cover": low < 1.5 and fort != null and rng.randf() < float(rules["fort"]["cover"])})
 	_emit("shot", u.index, -1, 0.0, _arrow_id)
 
 
@@ -509,13 +582,12 @@ func _step_arrows(dt: float) -> void:
 		for s in 2:
 			a["vel"] += Vector3(0, -GRAVITY * dt * 0.5, 0)
 			a["pos"] += a["vel"] * dt * 0.5
-			var hit: Unit = _arrow_target(a["pos"], a["team"])
+			var hit: Unit = _arrow_target(a)
 			if hit != null:
 				_arrow_hit(a, hit)
 				arrows.remove_at(i)
 				break
-			if a["pos"].y <= 0.0:
-				a["pos"] = Vector3(a["pos"].x, 0.05, a["pos"].z)
+			if _lands(a):
 				a["stuck"] = 0.0
 				break
 
@@ -524,13 +596,31 @@ func _step_arrows(dt: float) -> void:
 func _fly(a: Dictionary, dt: float) -> void:
 	a["vel"] += Vector3(0, -GRAVITY * dt, 0)
 	a["pos"] += a["vel"] * dt
-	if a["pos"].y <= 0.0:
-		a["pos"] = Vector3(a["pos"].x, 0.05, a["pos"].z)
+	if _lands(a):
 		a["stuck"] = 0.0
 
 
-func _arrow_target(p: Vector3, team: int) -> Unit:
-	if p.y > 1.9:
+## Le trait se plante : au sol, ou dans un mur.
+func _lands(a: Dictionary) -> bool:
+	var p: Vector3 = a["pos"]
+	if fort == null:
+		if p.y > 0.0:
+			return false
+		a["pos"] = Vector3(p.x, 0.05, p.z)
+		return true
+	# Un tireur du rempart décoche par-dessus les merlons.
+	var flat := Vector2(p.x, p.z)
+	return p.y <= (fort.height(flat) if a["high"] and not fort.above(flat) else 0.0 if a["high"] else fort.solid(flat)) + 0.02
+
+
+func _arrow_target(a: Dictionary) -> Unit:
+	var p: Vector3 = a["pos"]
+	var team: int = a["team"]
+	var low: float = fort.height(Vector2(p.x, p.z)) if fort != null else 0.0
+	# Sous le châtelet, on est à l'abri des archers du rempart.
+	if fort != null and a["high"] and fort.in_pass(Vector2(p.x, p.z)):
+		return null
+	if p.y > low + 1.9 or (low > 1.5 and a["cover"]):
 		return null
 	var flat := Vector2(p.x, p.z)
 	var c: Vector2i = _cell(flat)

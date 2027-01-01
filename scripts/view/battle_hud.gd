@@ -22,6 +22,10 @@ func _text(at: Vector2, text: String, px: int, color: Color, align: float = 0.0,
 	UiStyle.write(self, font, p, text, px, color)
 
 
+func _over(at: Vector2, high: float) -> Vector3:
+	return Vector3(at.x, high + (game.battle.fort.height(at) if game.battle.fort != null else 0.0), at.y)
+
+
 func _project(at: Vector3) -> Vector2:
 	if camera.is_position_behind(at):
 		return Vector2.INF
@@ -39,6 +43,11 @@ func _draw() -> void:
 		UiStyle.wound(self, _hurt * 1.2)
 	_armies(b, w)
 	_markers(b, mine)
+	if b.fort != null and b.fort.shut():
+		var k: float = b.fort.gate / b.fort.gate_max
+		UiStyle.frame(self, Rect2(w * 0.5 - 135, 100, 270, 24))
+		draw_rect(Rect2(w * 0.5 - 130, 104, 260 * k, 16), Color("8a6a44"))
+		_text(Vector2(w * 0.5, 118), "Porte du fort", 15, UiStyle.PALE, 0.5)
 	if mine.alive():
 		_bars(Vector2(40, h - 86), 420.0, mine, ThemeDB.fallback_font)
 		_orders(b.teams[0], h)
@@ -125,11 +134,11 @@ func _markers(b: Battle, mine: Unit) -> void:
 		if friend == mine:
 			continue
 		if not friend.alive():
-			var down: Vector2 = _project(Vector3(friend.pos.x, 0.9, friend.pos.y))
+			var down: Vector2 = _project(_over(friend.pos, 0.9))
 			if down != Vector2.INF and friend.revives > 0:
 				_text(down, "%s à terre" % game.names[i], 17, Color("ff9a80"), 0.5)
 			continue
-		var at: Vector2 = _project(Vector3(friend.pos.x, 2.5, friend.pos.y))
+		var at: Vector2 = _project(_over(friend.pos, 2.5))
 		if at != Vector2.INF:
 			var share: float = friend.health / float(friend.stats["health"])
 			_text(at, game.names[i], 17, UiStyle.PALE, 0.5)
@@ -138,14 +147,14 @@ func _markers(b: Battle, mine: Unit) -> void:
 	for u in b.units:
 		if u.team != 0 or u == mine or not u.active() or game.names.has(u.index) or u.pos.distance_to(mine.pos) > 30.0:
 			continue
-		var p: Vector2 = _project(Vector3(u.pos.x, 2.25, u.pos.y))
+		var p: Vector2 = _project(_over(u.pos, 2.25))
 		if p != Vector2.INF:
 			draw_circle(p, 3.5, Color(0, 0, 0, 0.5))
 			draw_circle(p, 2.5, Color("8fd0ff"))
 	for t in b.teams:
 		if t.banner == Team.Banner.CARRIED and t.index == 0:
 			continue
-		var p: Vector2 = _project(Vector3(t.banner_pos.x, 4.9, t.banner_pos.y))
+		var p: Vector2 = _project(_over(t.banner_pos, 4.9))
 		if p == Vector2.INF:
 			continue
 		p = p.clamp(Vector2(30, 130), size - Vector2(30, 130))
@@ -162,7 +171,7 @@ func _threats(b: Battle, mine: Unit) -> void:
 		if u.pos.distance_to(mine.pos) > 4.5:
 			continue
 		var need: int = Combat.block_needed(u.dir)
-		var screen: Vector2 = _project(Vector3(u.pos.x, 2.25, u.pos.y))
+		var screen: Vector2 = _project(_over(u.pos, 2.25))
 		if screen == Vector2.INF or not Rect2(Vector2.ZERO, size).has_point(screen):
 			# Menace hors champ : rappel au bord, du bon côté.
 			var side: float = signf(mine.forward().angle_to(u.pos - mine.pos))

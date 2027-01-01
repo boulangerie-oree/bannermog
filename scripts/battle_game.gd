@@ -27,6 +27,7 @@ var _freeze: float = 0.0
 var _slow: float = 0.0
 var _shake: float = 0.0
 var _previous: int = 0
+var field: Battlefield
 var _step_timer: float = 0.0
 var _end_timer: float = 0.0
 var _heard: int = 0
@@ -38,6 +39,11 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	net = session
 	names = players
 	var battle_seed: int = seed_value if seed_value != 0 else randi()
+	if not setups[0].has("site"):
+		setups[0]["site"] = Battlefield.any_site(battle_seed)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--site="):    # captures et essais
+			setups[0]["site"] = {"place": a.trim_prefix("--site=").split(",")[0], "hour": a.split(",")[1]}
 	battle = Battle.new(setups, battle_seed)
 	me = battle.units[mine if mine >= 0 else battle.teams[0].leader]
 	if net != null:
@@ -48,9 +54,10 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 			puppet.me_peer = multiplayer.get_unique_id()
 			net.puppet = puppet
 			net.finished.connect(_finish)
-	var field := Battlefield.new()
+	field = Battlefield.new()
 	add_child(field)
-	field.build(battle.rules["battle"]["radius"], setups[0].get("site", Battlefield.any_site(battle_seed)))
+	field.build(battle.rules["battle"]["radius"], setups[0]["site"])
+	Battlefield.walls = battle.fort
 	host.sfx.weather(field.hour, field.place == "landes")
 	var leaders: Array = []
 	for t in battle.teams:
@@ -81,7 +88,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	hud.game = self
 	host.ui.add_child(hud)
 	host.ui.move_child(hud, 0)
-	hud.say("Aux armes !", 2.0)
+	hud.say("Aux armes !" if battle.fort == null else "Enfoncez la porte ! [3] Charger", 2.0 if battle.fort == null else 4.0)
 	host.player.cam_yaw = 0.0
 	host.player.lock_on = false
 	host.sfx.play("horn", 1.0, -4.0)
@@ -306,7 +313,8 @@ func _on_event(e: Dictionary) -> void:
 	var mine: bool = from == me
 	var on_me: bool = to == me and e["target"] >= 0
 	var at2: Vector2 = to.pos.lerp(from.pos, 0.3) if from.pos.distance_to(to.pos) < 4.0 else to.pos
-	var at := Vector3(at2.x, 1.35, at2.y)
+	var low: float = battle.fort.height(to.pos) if battle.fort != null else 0.0
+	var at := Vector3(at2.x, 1.35 + low, at2.y)
 	var close: bool = at2.distance_to(me.pos) < 25.0
 	match e["kind"]:
 		"hit", "kill", "glance", "arrow_hit":
@@ -322,9 +330,9 @@ func _on_event(e: Dictionary) -> void:
 			# Un coup venu de loin est un projectile.
 			if e["kind"] == "arrow_hit" or (e["kind"] == "kill" and from.pos.distance_to(to.pos) > 4.0):
 				_stick(view, from, to, false)
-			if e["kind"] != "glance" and randf() < (1.0 if e["kind"] == "kill" else 0.4):
+			if low < 0.1 and e["kind"] != "glance" and randf() < (1.0 if e["kind"] == "kill" else 0.4):
 				_impacts.stain(to.pos, randf_range(1.2, 1.9) if e["kind"] == "kill" else randf_range(0.5, 0.9))
-			if e["kind"] == "kill":
+			if low < 0.1 and e["kind"] == "kill":
 				_impacts.dust(to.pos)
 			if mine or on_me:
 				host._damage_number(at, int(e["damage"]), on_me)
@@ -351,6 +359,24 @@ func _on_event(e: Dictionary) -> void:
 				host._burst(at, Color("ffd27a"), 8)
 			if mine or on_me:
 				_shake = maxf(_shake, 0.07)
+		"gate":
+			var hit: Vector2 = Vector2(from.pos.x, battle.fort.at.y + Fort.DOOR - 0.2)
+			_sound("wood", hit, randf_range(0.5, 0.7), 2.0)
+			field.gate_hit()
+			if close:
+				host._burst(Vector3(hit.x, 1.4, hit.y), Color("8a6a44"), 7)
+			if mine:
+				host._damage_number(Vector3(hit.x, 1.6, hit.y), int(e["damage"]), false)
+				_shake = maxf(_shake, 0.12)
+		"gate_down":
+			field.gate_fall()
+			hud.say("La porte cède ! À l'assaut !", 2.5)
+			_cheer(0, 1.0)
+			_shake = 0.3
+			host.sfx.play("thud", 0.45, 2.0)
+			host.sfx.play("horn", 1.1, -4.0)
+			for k in 5:
+				_impacts.dust(battle.fort.at + Vector2((k - 2) * 0.9, randf_range(0.5, 4.0)))
 		"parry":
 			_sound("parry", at2)
 			if close:
@@ -462,10 +488,20 @@ func _move_camera(delta: float) -> void:
 		player.cam_yaw = lerp_angle(player.cam_yaw, me.yaw, minf(1.0, 3.0 * delta))
 	var forward := Vector3(sin(player.cam_yaw), 0, cos(player.cam_yaw))
 	var right := Vector3(-forward.z, 0, forward.x)
-	var pivot := Vector3(at.x, 2.25, at.y) + right * 0.9
+	var low: float = battle.fort.height(at) if battle.fort != null else 0.0
+	var pivot := Vector3(at.x, 2.25 + low, at.y) + right * 0.9
 	var back: float = 4.6
 	var wanted: Vector3 = pivot - forward * back * cos(player.cam_pitch) + Vector3(0, -sin(player.cam_pitch) * back + 0.3, 0)
-	wanted.y = maxf(wanted.y, 0.4)
+	wanted.y = maxf(wanted.y, 0.4 + low)
+	if battle.fort != null:
+		# La caméra ne passe pas au travers des murs.
+		var chest := Vector3(at.x, 1.9 + low, at.y)
+		if battle.fort.blind(pivot):
+			pivot = chest
+		for k in 12:
+			if battle.fort.blind(chest.lerp(wanted, (k + 1) / 12.0)):
+				wanted = chest.lerp(wanted, k / 12.0)
+				break
 	camera.position = camera.position.lerp(wanted, 1.0 - exp(-18.0 * delta))
 	camera.look_at(pivot + forward * 3.0 + Vector3(0, sin(player.cam_pitch) * 3.0, 0))
 	_shake = maxf(0.0, _shake - delta * 0.9)

@@ -271,7 +271,8 @@ func head_at() -> Vector3:
 ## Posé là où la simulation le place ; au gué, il enfonce jusqu'aux mollets.
 func settle() -> void:
 	var at: Vector2 = fighter.pos
-	position = Vector3(at.x, -0.24 * smoothstep(1.0, 0.6, Battlefield.shore(at.x, at.y)) if Battlefield.ford else 0.0, at.y)
+	var low: float = Battlefield.walls.height(at) if Battlefield.walls != null else 0.0
+	position = Vector3(at.x, low - 0.24 * smoothstep(1.0, 0.6, Battlefield.shore(at.x, at.y)) if Battlefield.ford else low, at.y)
 
 
 func update_view(dt: float) -> void:

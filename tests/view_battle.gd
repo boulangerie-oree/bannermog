@@ -102,10 +102,17 @@ func _run(a: PackedStringArray) -> void:
 		g._physics_process(1.0 / 60.0)
 		var t: int = Time.get_ticks_usec()
 		g._process(1.0 / 60.0)
+		g.field._process(1.0 / 60.0)
 		us += Time.get_ticks_usec() - t
 		n += 1
 	if a.size() > 5:
 		_film(g, float(a[5]))
+	if OS.has_environment("OEIL"):
+		# OEIL=x,y,z,x,y,z : caméra libre, d'où elle regarde et vers quoi.
+		_film(g, 0.0)
+		var o: PackedFloat64Array = OS.get_environment("OEIL").split_floats(",")
+		main.camera.position = Vector3(o[0], o[1], o[2])
+		main.camera.look_at(Vector3(o[3], o[4], o[5]))
 	await _save(a[3], false)
 	print("affichage côté processeur : %.2f ms par image ; appels de dessin %d ; triangles %d ; restants %d / %d" % [us / 1000.0 / maxi(n, 1),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),

@@ -132,7 +132,8 @@ func update_banner(dt: float, chief: Unit) -> void:
 	_mog.rotation.y += dt
 	_light.visible = team.banner == Team.Banner.PLANTED
 	_ring.visible = _light.visible
-	var ground := Vector3(team.banner_pos.x, 0, team.banner_pos.y)
+	var low: float = Battlefield.walls.height(team.banner_pos) if Battlefield.walls != null else 0.0
+	var ground := Vector3(team.banner_pos.x, low, team.banner_pos.y)
 	# Porté, il est replié en fanion pour ne pas boucher la vue.
 	var carried: bool = team.banner == Team.Banner.CARRIED and team.planting <= 0.0
 	_flag.scale = Vector3(0.6, 0.48, 1.0) if carried else Vector3.ONE
@@ -142,7 +143,7 @@ func update_banner(dt: float, chief: Unit) -> void:
 			var back: Vector2 = chief.forward() * (-0.44 if team.planting <= 0.0 else 0.7)
 			if team.planting <= 0.0:
 				back += chief.forward().orthogonal() * -0.28
-			position = Vector3(chief.pos.x + back.x, 0.35 if team.planting <= 0.0 else team.planting * 1.2, chief.pos.y + back.y)
+			position = Vector3(chief.pos.x + back.x, low + (0.35 if team.planting <= 0.0 else team.planting * 1.2), chief.pos.y + back.y)
 			rotation = Vector3(-0.12, chief.yaw, 0) if team.planting <= 0.0 else Vector3(0, chief.yaw, 0)
 			scale = Vector3.ONE * 0.85
 		Team.Banner.PLANTED:

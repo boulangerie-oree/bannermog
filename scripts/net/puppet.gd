@@ -43,11 +43,11 @@ func add_part(tick: int, part: int, parts: int, bytes: PackedByteArray) -> void:
 	for old: int in _pending.keys():
 		if old <= tick:
 			_pending.erase(old)
-	if not head is Array or (head as Array).size() != 4 or body.size() != battle.units.size() * Wire.UNIT_BYTES:
+	if not head is Array or (head as Array).size() != 5 or body.size() != battle.units.size() * Wire.UNIT_BYTES:
 		return
 	received += 1
 	_since = 0.0
-	_snaps.append({"time": float(head[0]), "stamina": head[2], "teams": head[3], "units": body})
+	_snaps.append({"time": float(head[0]), "stamina": head[2], "teams": head[3], "gate": float(head[4]), "units": body})
 	if _snaps.size() > 12:
 		_snaps.pop_front()
 	_recall(head[1].get(me_peer, 0), _snaps[-1])
@@ -91,6 +91,8 @@ func _show(dt: float) -> void:
 	var span: float = b["time"] - a["time"]
 	var k: float = clampf((_clock - a["time"]) / span, 0.0, 1.0) if span > 0.0 else 0.0
 	Wire.read_teams(battle, a["teams"])
+	if battle.fort != null:
+		battle.fort.gate = a["gate"]
 	var from: PackedByteArray = a["units"]
 	var to: PackedByteArray = b["units"]
 	for u in battle.units:
@@ -130,6 +132,7 @@ func _read(u: Unit, b: PackedByteArray, state_time: float) -> void:
 # --- Le personnage de l'invité ------------------------------------------------
 
 func _predict(cmd: Command, dt: float) -> void:
+	var was: Vector2 = me.pos
 	me.step(cmd, dt, battle.balance)
 	for o in battle.units:
 		if o == me or not o.present():
@@ -140,6 +143,8 @@ func _predict(cmd: Command, dt: float) -> void:
 		if d < room and d > 0.001:
 			me.pos += away / d * (room - d) * 0.35
 	me.pos = me.pos.limit_length(battle.rules["battle"]["radius"])
+	if battle.fort != null:
+		me.pos = battle.fort.confine(was, me.pos)
 	_past[_seq] = [me.pos, me.state]
 	_past.erase(_seq - HISTORY)
 
@@ -202,7 +207,7 @@ func _play_events() -> void:
 			later.append(e)
 			continue
 		if e["kind"] == "shot":
-			battle.arrows.append({"id": e["arrow"], "pos": e["pos"], "vel": e["vel"], "team": battle.units[e["attacker"]].team, "from": e["attacker"], "kind": battle.units[e["attacker"]].melee_stats["look"]["weapon"], "stuck": -1.0})
+			battle.arrows.append({"id": e["arrow"], "pos": e["pos"], "vel": e["vel"], "team": battle.units[e["attacker"]].team, "from": e["attacker"], "kind": battle.units[e["attacker"]].melee_stats["look"]["weapon"], "stuck": -1.0, "high": battle.fort != null and battle.fort.above(battle.units[e["attacker"]].pos)})
 		elif e["arrow"] > 0:
 			for i in battle.arrows.size():
 				if battle.arrows[i]["id"] == e["arrow"]:

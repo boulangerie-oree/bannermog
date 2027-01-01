@@ -192,6 +192,30 @@ func _rules() -> void:
 	k.meet = 4
 	k.settle(true, {"melee": [99, 99, 99], "ranged": [99, 99, 99]})
 	check(k.won and k.soldiers() == 17, "le fort pris, la campagne est gagnée")
+	# Assaut du fort : la porte retient tout le monde, puis cède ; personne ne traverse les murs.
+	var siege := Battle.new([{"army": "valbrume", "count": 24, "site": {"place": "fort"}}, {"army": "bandits", "count": 14}], 2)
+	check(siege.units.filter(func(u: Unit) -> bool: return siege.fort.above(u.pos)).size() == 5, "les tireurs du fort sont sur le rempart")
+	var held: bool = true
+	var lost: int = 0
+	while siege.winner() < 0 and siege.time < 200.0:
+		siege.step({}, DT)
+		for u in siege.units:
+			if u.present():
+				held = held and (not siege.fort.shut() or siege.fort.inside(u.pos) == (u.team == 1))
+				lost += int(Fort.area(u.pos - siege.fort.at) == Fort.Area.NONE)
+	check(held and not siege.fort.shut(), "la porte tient, puis cède (%.0f s)" % siege.time)
+	check(lost == 0 and siege.winner() >= 0, "personne dans les murs (%d), le siège se termine" % lost)
+	var maze: int = 0
+	for from: Vector2 in [Vector2(20, -20), Vector2(0, 12), Vector2(-15, 1.2), Vector2(0, 41), Vector2(40, 30)]:
+		for goal: Vector2 in [Vector2(-20, -20), Vector2(30, 40), Vector2(15, 1.2), Vector2(-30, 12)]:
+			siege.fort.gate = 0.0
+			var p: Vector2 = siege.fort.at + from
+			for i in 2400:
+				p = siege.fort.confine(p, p.move_toward(siege.fort.way(p, siege.fort.at + goal), 0.08))
+			if p.distance_to(siege.fort.at + goal) > 0.5:
+				maze += 1
+				print("  bloqué : ", from, " vers ", goal, " en ", p - siege.fort.at)
+	check(maze == 0, "on va partout dans le fort, escaliers compris")
 	var arms := Battle.new([{"army": "valbrume", "count": 2, "captains": 2, "loadouts": ["longue", "bouclier", "hache"]}, {"army": "bandits", "count": 2}], 2)
 	check(not arms.units[0].stats["shield"] and arms.units[1].stats["shield"] and arms.units[2].stats["look"]["item"] == "hache", "chacun son arme")
 	check(float(arms.units[2].stats["damage"]) > float(arms.units[0].stats["damage"]) and float(arms.units[1].stats["damage"]) < float(arms.units[0].stats["damage"]), "la hache frappe fort, le bouclier moins")
