@@ -23,4 +23,5 @@
 - Paul : « contrairement à Bannerlord, je préférerais qu'on joue tous la même troupe qui se déplace sur une map avec chacun notre personnage de cette troupe ». Puis, sur la direction : « Chacun peut diriger ».
 - Une seule bourse, une seule troupe. Le temps ne passe que quand la troupe marche. Les personnages des joueurs ne meurent pas définitivement.
 - La carte est tenue par l'hôte ; les invités envoient leurs clics.
+- Village à pied : chaque joueur visite de son côté (les amis ne s'y voient pas encore) ; la visite se ferme si la troupe repart.
 - Paul : « Calque toi sur bannerlord pour ce genre de mécaniques ». On imite les mécaniques (progression par usage, points d'attribut, grades de troupe, vivres et solde, commandement qui fixe la taille), jamais les noms, textes ni l'interface.

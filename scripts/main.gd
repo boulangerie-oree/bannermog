@@ -43,6 +43,7 @@ const WEAPONS: Array = [["longue", "Épée longue"], ["bouclier", "Épée et bou
 var _weapon_rows: Array[HBoxContainer] = []
 var campaign: Campaign          ## nul hors campagne
 var map_view: MapView
+var village: VillageVisit
 var _map_wait: float = 0.0
 var net_demo: bool = false      ## tests : l'ordinateur joue à la place des joueurs
 var _duel_marks: Impacts
@@ -242,10 +243,45 @@ func _show_map() -> void:
 
 
 func _close_map() -> void:
+	_end_visit()
 	if map_view != null:
 		ui.remove_child(map_view)
 		map_view.queue_free()
 		map_view = null
+
+
+## Visite à pied du village où se trouve la troupe. La carte reste en place, cachée.
+func visit_village() -> void:
+	if village != null or campaign == null or campaign.meet >= 0 or campaign.place_here().get("kind", "") != "village":
+		return
+	map_view.visible = false
+	showcase.visible = false
+	if arena.get_parent() != null:
+		world.remove_child(arena)
+	village = VillageVisit.new()
+	village.host = self
+	world.add_child(village)
+	village.start(campaign, map_view.me)
+	camera.fov = 68.0
+	quality.refresh()
+
+
+func leave_village() -> void:
+	_end_visit()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if map_view != null:
+		map_view.visible = true
+
+
+func _end_visit() -> void:
+	if village == null:
+		return
+	world.remove_child(village)
+	village.queue_free()
+	village = null
+	if arena.get_parent() == null:
+		world.add_child(arena)
+		quality.refresh()
 
 
 func _guest() -> bool:
@@ -261,7 +297,9 @@ func _steer(kind: String, a: int = 0, b: int = 0) -> void:
 
 
 func _on_map_button(id: String) -> void:
-	if id == "leave":
+	if id == "visit":
+		visit_village()
+	elif id == "leave":
 		if net.hosting:
 			net.close_map()
 		elif net.active:
@@ -365,6 +403,9 @@ func _on_map_state(data: Dictionary) -> void:
 
 
 func _process_map(delta: float) -> void:
+	# La troupe repart (un ami la dirige) : la visite se termine.
+	if village != null and (campaign.meet >= 0 or campaign.place_here().get("kind", "") != "village"):
+		leave_village()
 	if campaign == null or battle_game != null or _guest():
 		return
 	if map_view != null:

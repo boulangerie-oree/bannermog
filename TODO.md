@@ -37,7 +37,8 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 - [x] v0.14 : à la Bannerlord : points de personnage, adresse à l'arme, grades des soldats, vivres, arme et armure au village
 - [x] v0.15 : prisonniers, renommée, moral de troupe
 - [x] v0.12 : la troupe devient vétérane, les recrues diluent
-- [ ] Marcher dans les villages à la troisième personne, quêtes
+- [x] v0.16 : villages à pied (recruteur, marchande, forgeron)
+- [ ] Quêtes données par les villageois
 - [ ] Carte plus riche (3D ou illustrée), plus de lieux et de rencontres
 
 ## Plus tard

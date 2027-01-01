@@ -36,6 +36,7 @@ var _lean := Vector3.ZERO
 var _legs_yaw: float = 0.0
 var _flash: float = 0.0
 var _t: float = 0.0
+var at_ease: bool = false      ## hors combat
 var _dead: bool = false
 var _weapon_in_hand := Transform3D.IDENTITY
 var _shield_in_hand := Transform3D.IDENTITY
@@ -247,6 +248,14 @@ func _ranged_pose(u: Unit, grip: Vector3, blade: Vector3) -> Array:
 	return [Vector3(-0.20, 1.10, 0.28), Vector3(0.45, 0.45, 0.6)] if _weapon_kind == "crossbow" else [Vector3(0.30, 1.05, 0.30), Vector3(-0.25, 1.0, 0.25)]
 
 
+## Au village : armes rangées, bras le long du corps.
+func rest() -> void:
+	at_ease = true
+	weapon.visible = false
+	if shield != null:
+		shield.visible = false
+
+
 func update_view(dt: float) -> void:
 	var f: Fighter = fighter
 	_t += dt
@@ -268,6 +277,11 @@ func update_view(dt: float) -> void:
 	var lean := Vector3(0.05, -0.18, 0)      ## x : penché en avant, y : buste tourné
 	var sharp: float = 14.0
 	var swinging: bool = false
+	if at_ease:
+		grip = Vector3(-0.27, 0.86, 0.04)
+		blade = Vector3(0.05, -0.9, 0.35)
+		shield_pos = Vector3(0.27, 0.86, 0.04)
+		lean = Vector3(0.02, 0, 0)
 
 	match f.state:
 		Fighter.State.WINDUP:
@@ -390,7 +404,7 @@ func _legs(f: Fighter, dt: float) -> void:
 	var yaw: float = 0.0
 	var rate: float = 1.0
 	if speed < 0.35:
-		_play("Idle" if f is Unit and not f.ranged_stats.is_empty() else "Sword_Idle", 0.25)
+		_play("Idle" if at_ease or (f is Unit and not f.ranged_stats.is_empty()) else "Sword_Idle", 0.25)
 	else:
 		var local: Vector2 = f.velocity.rotated(f.yaw)
 		yaw = atan2(local.x, local.y)

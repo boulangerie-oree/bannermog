@@ -51,7 +51,7 @@ func _ready() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
-	_add_buttons(row, ["fight", "flee", "melee", "ranged", "food", "ransom", "enlist"])
+	_add_buttons(row, ["visit", "fight", "flee", "melee", "ranged", "food", "ransom", "enlist"])
 	var ranks := HBoxContainer.new()
 	ranks.alignment = BoxContainer.ALIGNMENT_CENTER
 	ranks.add_theme_constant_override("separation", 12)
@@ -107,6 +107,7 @@ func _refresh() -> void:
 		where = "  (%s)" % here["name"]
 	_news.text = c.news + where
 	var village: bool = c.meet < 0 and here.get("kind", "") == "village"
+	_show("visit", village, true, "ENTRER DANS LE VILLAGE")
 	_show("fight", c.meet >= 0, true, "LIVRER BATAILLE")
 	_show("flee", c.meet >= 0, true, "Rompre (25 pièces)")
 	for kind: String in ["melee", "ranged"]:

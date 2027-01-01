@@ -32,6 +32,21 @@ func _run(a: PackedStringArray) -> void:
 		main.set_physics_process(false)
 		await _save(a[3])
 		return
+	if a[0] == "village":
+		# Deuxième valeur : à qui l'on parle (-1 : personne).
+		var c := Campaign.new("valbrume", 3)
+		c.gold = 400
+		c.prisoners = 3
+		main.open_campaign(c)
+		main.visit_village()
+		main.village.talk(int(a[1]))
+		# Sans dessiner pendant l'attente (avec --fixed-fps) : bien plus rapide sans carte graphique.
+		RenderingServer.render_loop_enabled = false
+		for i in int(float(a[2]) * 60.0):
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+		await _save(a[3])
+		return
 	if a[0] == "menu":
 		# Deuxième valeur : onglet. Le troisième ouvre aussi un salon.
 		var tabs: TabContainer = main.menu.find_children("*", "TabContainer", true, false)[0]
