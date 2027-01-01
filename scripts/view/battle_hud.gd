@@ -1,0 +1,150 @@
+class_name BattleHud
+extends Hud
+## Interface de bataille : troupes, moral, ordres, étendard, menaces et résultat.
+
+var game: BattleGame
+var result: Dictionary = {}
+var _feed: Array[Dictionary] = []
+
+const INK := Color("f0ead8")
+
+
+func feed(text: String, color: Color) -> void:
+	_feed.append({"text": text, "color": color, "until": Time.get_ticks_msec() + 5000})
+	if _feed.size() > 6:
+		_feed.pop_front()
+
+
+func _text(at: Vector2, text: String, px: int, color: Color, align: float = 0.0) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var p: Vector2 = at - Vector2(w * align, 0)
+	draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(5, px / 4), Color(0, 0, 0, 0.8))
+	draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+
+
+func _project(at: Vector3) -> Vector2:
+	if camera.is_position_behind(at):
+		return Vector2.INF
+	return camera.unproject_position(at) * (size / get_viewport_rect().size)
+
+
+func _draw() -> void:
+	if game == null or game.battle == null:
+		return
+	var b: Battle = game.battle
+	var mine: Unit = game.me
+	var w: float = size.x
+	var h: float = size.y
+	if _hurt > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.7, 0.05, 0.05, _hurt * 0.6), false, 60.0)
+	_armies(b, w)
+	_markers(b, mine)
+	if mine.alive():
+		_bars(Vector2(40, h - 86), 420.0, mine, ThemeDB.fallback_font)
+		_orders(b.teams[0], h)
+		var center := Vector2(w * 0.5, h * 0.56)
+		var active_dir: int = mine.dir if mine.state in [Fighter.State.WINDUP, Fighter.State.RELEASE] else input.dir
+		var color := Color("ffcc55") if mine.state != Fighter.State.BLOCK else Color("6fd0ff")
+		for d in 4:
+			_arrow(center, d, 54.0, color if d == active_dir else Color(1, 1, 1, 0.22), 13.0 if d == active_dir else 8.0)
+		_threats(b, mine)
+		if game.foe != null:
+			_bars(Vector2(w * 0.5 - 200, 118), 400.0, game.foe, ThemeDB.fallback_font)
+	var now: int = Time.get_ticks_msec()
+	var y: float = 150.0
+	for f in _feed:
+		var left: float = (f["until"] - now) / 1000.0
+		if left > 0.0:
+			_text(Vector2(w - 30, y), f["text"], 18, Color(f["color"], minf(1.0, left)), 1.0)
+			y += 26.0
+	if not result.is_empty():
+		_result(w, h)
+	elif message_time > 0.0:
+		_text(Vector2(w * 0.5, h * 0.3), message, 42, Color("ffe9b0"), 0.5)
+
+
+func _armies(b: Battle, w: float) -> void:
+	for i in 2:
+		var t: Team = b.teams[i]
+		var side: float = -1.0 if i == 0 else 1.0
+		var width: float = 330.0
+		var x: float = w * 0.5 + (14.0 if i else -14.0 - width)
+		var alive: int = b.active_count(i)
+		draw_rect(Rect2(x - 3, 27, width + 6, 34), Color(0, 0, 0, 0.55))
+		var fill: float = width * alive / float(t.start_count)
+		draw_rect(Rect2(x + (width - fill if i == 0 else 0.0), 30, fill, 18), t.color.lightened(0.15))
+		var morale: float = width * b.average_morale(i) / 100.0
+		draw_rect(Rect2(x + (width - morale if i == 0 else 0.0), 51, morale, 7), Color("e0b94a"))
+		_text(Vector2(w * 0.5 + side * (width + 14), 22), t.name, 17, INK, 1.0 if i else 0.0)
+		_text(Vector2(w * 0.5 + side * 24, 46), str(alive), 18, Color.WHITE, 0.0 if i else 1.0)
+		var state: String = ["porté", "planté  %d %%" % ceili(t.banner_health), "à terre"][t.banner]
+		_text(Vector2(w * 0.5 + side * (width + 14), 82), "Étendard %s" % state, 15, [INK, Color("9fe8ff"), Color("ff7a66")][t.banner], 1.0 if i else 0.0)
+	_text(Vector2(w * 0.5, 82), "moral", 14, Color("e0b94a"), 0.5)
+
+
+func _orders(t: Team, h: float) -> void:
+	var lines: Array = []
+	for g: Array in BattleGame.GROUPS:
+		lines.append(g[0])
+	var x: float = 40.0
+	var y: float = h - 250.0
+	_text(Vector2(x, y), "[5] %s" % lines[game.group_choice], 20, Color("ffe9b0"))
+	var order: int = t.orders[BattleGame.GROUPS[game.group_choice][1][0]]
+	var names: Array[String] = ["[1] Suivre", "[2] Tenir", "[3] Charger"]
+	for i in 3:
+		_text(Vector2(x + i * 128, y + 30), names[i], 18, Color("ffcc55") if order == i else Color(1, 1, 1, 0.65))
+	_text(Vector2(x, y + 58), "[4] %s" % game.battle.rules["formations"][t.formation]["name"], 18, INK)
+	var action: String = {Team.Banner.CARRIED: "[G] Planter l'étendard", Team.Banner.PLANTED: "[G] Reprendre l'étendard (de près)", Team.Banner.FALLEN: "Étendard perdu"}[t.banner]
+	_text(Vector2(x, y + 86), action, 18, Color("9fe8ff") if t.banner != Team.Banner.FALLEN else Color("ff7a66"))
+	if t.planting > 0.0:
+		var k: float = 1.0 - t.planting / float(game.battle.rules["banner"]["plant_time"])
+		draw_rect(Rect2(size.x * 0.5 - 120, h * 0.68, 240, 12), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(size.x * 0.5 - 118, h * 0.68 + 2, 236 * k, 8), Color("9fe8ff"))
+	_text(Vector2(size.x - 24, h - 14), "ZQSD bouger · Maj courir · Espace esquiver · Clic gauche frapper · Clic droit parer · Tab verrouiller · Échap pause", 15, Color(1, 1, 1, 0.7), 1.0)
+
+
+func _markers(b: Battle, mine: Unit) -> void:
+	for u in b.units:
+		if u.team != 0 or u == mine or not u.active() or u.pos.distance_to(mine.pos) > 30.0:
+			continue
+		var p: Vector2 = _project(Vector3(u.pos.x, 2.25, u.pos.y))
+		if p != Vector2.INF:
+			draw_circle(p, 3.5, Color(0, 0, 0, 0.5))
+			draw_circle(p, 2.5, Color("8fd0ff"))
+	for t in b.teams:
+		if t.banner == Team.Banner.CARRIED and t.index == 0:
+			continue
+		var p: Vector2 = _project(Vector3(t.banner_pos.x, 4.9, t.banner_pos.y))
+		if p == Vector2.INF:
+			continue
+		p = p.clamp(Vector2(30, 130), size - Vector2(30, 130))
+		var c: Color = Color("8fd0ff") if t.index == 0 else Color("ff8a70")
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -11), p + Vector2(8, 0), p + Vector2(0, 11), p + Vector2(-8, 0)]), c if t.banner != Team.Banner.FALLEN else Color(0.5, 0.5, 0.5, 0.7))
+		_text(p + Vector2(0, 28), "%d m" % int(t.banner_pos.distance_to(mine.pos)), 14, c, 0.5)
+
+
+## Chaque coup dirigé vers le joueur montre où parer.
+func _threats(b: Battle, mine: Unit) -> void:
+	for u in b.units:
+		if u.target != mine.index or u.team == 0 or u.shooting or not u.state in [Fighter.State.WINDUP, Fighter.State.RELEASE]:
+			continue
+		if u.pos.distance_to(mine.pos) > 4.5:
+			continue
+		var need: int = Combat.block_needed(u.dir)
+		var screen: Vector2 = _project(Vector3(u.pos.x, 2.25, u.pos.y))
+		if screen == Vector2.INF or not Rect2(Vector2.ZERO, size).has_point(screen):
+			# Menace hors champ : rappel au bord, du bon côté.
+			var side: float = signf(mine.forward().angle_to(u.pos - mine.pos))
+			screen = Vector2(size.x * 0.5 + side * size.x * 0.3, size.y * 0.5)
+		screen.y = maxf(screen.y, 190.0)
+		draw_circle(screen, 28.0, Color(0, 0, 0, 0.4))
+		_arrow(screen - ARROWS[need] * 12.0, need, 22.0, Color("ff5a48"), 14.0)
+
+
+func _result(w: float, h: float) -> void:
+	draw_rect(Rect2(w * 0.5 - 330, h * 0.24, 660, 270), Color(0.06, 0.08, 0.14, 0.88))
+	_text(Vector2(w * 0.5, h * 0.24 + 76), "VICTOIRE" if result["won"] else "DÉFAITE", 62, Color("ffe9b0") if result["won"] else Color("ff7a66"), 0.5)
+	_text(Vector2(w * 0.5, h * 0.24 + 130), "Ennemis abattus de ta main : %d" % result["kills"], 22, INK, 0.5)
+	_text(Vector2(w * 0.5, h * 0.24 + 164), "Pertes : %d sur %d   ·   Durée : %d min %02d s" % [result["lost"], result["total"], int(result["time"]) / 60, int(result["time"]) % 60], 22, INK, 0.5)
+	_text(Vector2(w * 0.5, h * 0.24 + 222), "R : nouvelle bataille   ·   Échap puis M : menu", 20, Color("9fb4d8"), 0.5)

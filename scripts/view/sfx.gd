@@ -17,7 +17,14 @@ func _ready() -> void:
 	_sounds["parry"] = _make(0.6, func(t: float, _n: float) -> float: return (sin(TAU * 1560 * t) * 0.5 + sin(TAU * 2340 * t) * 0.35) * exp(-t * 6.0), rng, 1.0)
 	_sounds["thud"] = _make(0.25, func(t: float, n: float) -> float: return (sin(TAU * (110 - 200 * t) * t) * 0.9 + n * 0.5) * exp(-t * 18.0), rng, 0.35)
 	_sounds["step"] = _make(0.09, func(t: float, n: float) -> float: return n * exp(-t * 45.0) * 0.5, rng, 0.25)
-	for i in 10:
+	_sounds["twang"] = _make(0.18, func(t: float, n: float) -> float: return (sin(TAU * (240 - 500 * t) * t) * 0.6 + n * 0.4) * exp(-t * 24.0), rng, 0.6)
+	_sounds["cry"] = _make(0.4, func(t: float, n: float) -> float:
+		var f: float = 210.0 - 190.0 * t
+		return (sin(TAU * f * t) * 0.5 + sin(TAU * f * 2.0 * t) * 0.3 + sin(TAU * f * 3.0 * t) * 0.15 + n * 0.3) * sin(PI * minf(1.0, t * 12.0) * 0.5) * exp(-t * 7.0), rng, 0.5)
+	_sounds["horn"] = _make(1.1, func(t: float, _n: float) -> float:
+		var env: float = minf(1.0, t * 9.0) * minf(1.0, (1.1 - t) * 3.5)
+		return (sin(TAU * 196.0 * t + sin(TAU * 5.0 * t) * 0.15) * 0.45 + sin(TAU * 392.0 * t) * 0.25 + sin(TAU * 588.0 * t) * 0.14 + sin(TAU * 784.0 * t) * 0.07) * env, rng, 1.0)
+	for i in 18:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)

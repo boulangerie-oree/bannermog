@@ -29,6 +29,13 @@ var _parries: int = 0
 var _tries: int = 0
 var fps_label: Label
 var wind: AudioStreamPlayer
+var arena: Arena
+var battle_game: BattleGame
+var army: String = "valbrume"
+var enemy: String = "bandits"
+var army_size: int = 20
+var boon: String = "fer"
+var army_color: String = ""
 
 
 func _ready() -> void:
@@ -37,7 +44,7 @@ func _ready() -> void:
 	world = Node3D.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
-	var arena := Arena.new()
+	arena = Arena.new()
 	world.add_child(arena)
 	arena.build(balance["arena_radius"])
 	camera = Camera3D.new()
@@ -77,6 +84,8 @@ func _ready() -> void:
 	wind = sfx.ambience()
 	if "--shots" in OS.get_cmdline_user_args():
 		add_child(load("res://tests/screenshots.gd").new())
+	if "--battle-shots" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/battle_shots.gd").new())
 
 
 func _build_menu() -> void:
@@ -95,6 +104,57 @@ func _build_menu() -> void:
 	panel.add_child(box)
 	box.add_child(_label("BANNERMOG", 56, Color("ffe9b0")))
 	box.add_child(_label("Le duel sous la lune brisée", 20, Color("9fb4d8")))
+	var tabs := TabContainer.new()
+	tabs.tab_alignment = TabBar.ALIGNMENT_CENTER
+	tabs.add_theme_font_size_override("font_size", 20)
+	box.add_child(tabs)
+	tabs.add_child(_battle_tab())
+	tabs.add_child(_duel_tab())
+	box.add_child(_slider("Sensibilité de la souris", 0.3, 2.5, player.sensitivity_scale, func(v: float) -> void:
+		player.sensitivity_scale = v
+		_save_settings()))
+	box.add_child(_slider("Volume", 0.0, 1.0, db_to_linear(AudioServer.get_bus_volume_db(0)), func(v: float) -> void:
+		_set_volume(v)
+		_save_settings()))
+	var quit := Button.new()
+	quit.text = "Quitter"
+	quit.pressed.connect(func() -> void: get_tree().quit())
+	box.add_child(quit)
+
+
+func _tab(title: String) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = title
+	box.add_theme_constant_override("separation", 10)
+	return box
+
+
+func _battle_tab() -> VBoxContainer:
+	var box: VBoxContainer = _tab("Bataille")
+	box.add_child(_label("Ton armée", 18, Color.WHITE))
+	box.add_child(_choice([["valbrume", "Valbrume : lances et arbalètes"], ["fer_serment", "Fer-Serment : orcs lourds, javelots"]], army, func(v: String) -> void: army = v))
+	box.add_child(_label("Adversaire", 18, Color.WHITE))
+	box.add_child(_choice([["bandits", "Bandits du Percepteur"], ["rival", "L'autre peuple de la Couronne"]], enemy, func(v: String) -> void: enemy = v))
+	box.add_child(_label("Éclat de ton étendard", 18, Color.WHITE))
+	box.add_child(_choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v))
+	box.add_child(_label("Couleurs", 18, Color.WHITE))
+	box.add_child(_choice([["", "D'origine"], ["6b2f6e", "Pourpre"], ["2f6b4a", "Émeraude"], ["b8862d", "Or"], ["c9c4b4", "Ivoire"]], army_color, func(v: String) -> void: army_color = v))
+	box.add_child(_label("Soldats par camp et difficulté", 18, Color.WHITE))
+	var row: HBoxContainer = _choice([[20, "20"], [40, "40"], [74, "74"]], army_size, func(v: int) -> void: army_size = v)
+	row.add_child(VSeparator.new())
+	row.add_child(_choice([["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"]], level, func(v: String) -> void: level = v))
+	box.add_child(row)
+	var go := Button.new()
+	go.text = "EN BATAILLE"
+	go.add_theme_font_size_override("font_size", 28)
+	go.pressed.connect(func() -> void: start_battle())
+	box.add_child(go)
+	box.add_child(_label("Plante ton étendard près du combat (G) : tes hommes y sont plus forts.\nS'il tombe, leur moral s'effondre.", 15, Color("9fb4d8")))
+	return box
+
+
+func _duel_tab() -> VBoxContainer:
+	var box: VBoxContainer = _tab("Duel")
 	box.add_child(_label("Ton combattant", 18, Color.WHITE))
 	box.add_child(_choice([["knight", "Chevalier : rapide, épée longue"], ["orc", "Orc : lourd, bouclier"]], chosen, func(v: String) -> void: chosen = v))
 	box.add_child(_label("Adversaire", 18, Color.WHITE))
@@ -104,12 +164,6 @@ func _build_menu() -> void:
 	mode.button_pressed = training
 	mode.toggled.connect(func(on: bool) -> void: training = on)
 	box.add_child(mode)
-	box.add_child(_slider("Sensibilité de la souris", 0.3, 2.5, player.sensitivity_scale, func(v: float) -> void:
-		player.sensitivity_scale = v
-		_save_settings()))
-	box.add_child(_slider("Volume", 0.0, 1.0, db_to_linear(AudioServer.get_bus_volume_db(0)), func(v: float) -> void:
-		_set_volume(v)
-		_save_settings()))
 	var start := Button.new()
 	start.text = "COMBATTRE"
 	start.add_theme_font_size_override("font_size", 28)
@@ -117,11 +171,44 @@ func _build_menu() -> void:
 		score = [0, 0]
 		start_duel())
 	box.add_child(start)
-	var quit := Button.new()
-	quit.text = "Quitter"
-	quit.pressed.connect(func() -> void: get_tree().quit())
-	box.add_child(quit)
 	box.add_child(_label("La flèche rouge au-dessus de l'ennemi montre où parer.\nParer au dernier moment l'étourdit.", 15, Color("9fb4d8")))
+	return box
+
+
+## Lance une bataille. La difficulté change le nombre d'ennemis.
+func start_battle(demo: bool = false, seed_value: int = 0) -> void:
+	_close_battle()
+	_playing = false
+	hud.duel = null
+	for v in views:
+		v.queue_free()
+	views.clear()
+	if arena.get_parent() != null:
+		world.remove_child(arena)
+	var foe: String = enemy
+	if foe == "rival":
+		foe = "fer_serment" if army == "valbrume" else "valbrume"
+	var mine: Dictionary = {"army": army, "count": army_size, "boon": boon, "human": not demo}
+	if army_color != "":
+		mine["color"] = army_color
+	var theirs: int = roundi(army_size * {"facile": 0.75, "normal": 1.0, "difficile": 1.3}[level])
+	battle_game = BattleGame.new()
+	battle_game.host = self
+	world.add_child(battle_game)
+	battle_game.start([mine, {"army": foe, "count": theirs, "boon": ["fer", "braise", "vigie"].pick_random()}], demo, seed_value)
+	menu.visible = false
+	_set_paused(false)
+
+
+func _close_battle() -> void:
+	if battle_game == null:
+		return
+	world.remove_child(battle_game)
+	battle_game.queue_free()
+	battle_game = null
+	player.free_look = false
+	if arena.get_parent() == null:
+		world.add_child(arena)
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:
@@ -133,7 +220,7 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 	return l
 
 
-func _choice(options: Array, current: String, picked: Callable) -> HBoxContainer:
+func _choice(options: Array, current: Variant, picked: Callable) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var group := ButtonGroup.new()
@@ -185,6 +272,7 @@ func _save_settings() -> void:
 
 
 func start_duel() -> void:
+	_close_battle()
 	for v in views:
 		v.queue_free()
 	views.clear()
@@ -217,6 +305,7 @@ func start_duel() -> void:
 
 func show_menu() -> void:
 	_playing = false
+	_close_battle()
 	menu.visible = true
 	hud.duel = null
 	get_tree().paused = false
@@ -227,7 +316,7 @@ func show_menu() -> void:
 
 func _notification(what: int) -> void:
 	# Pause automatique si on change de fenêtre.
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _playing and not _ended:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and ((_playing and not _ended) or (battle_game != null and not battle_game.ended)):
 		_set_paused(true)
 
 
@@ -249,13 +338,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		KEY_ESCAPE:
-			if _playing:
+			if _playing or battle_game != null:
 				_set_paused(not get_tree().paused)
 		KEY_R:
 			if _playing:
 				start_duel()
+			elif battle_game != null:
+				start_battle()
 		_:
-			if _playing and get_tree().paused and event.keycode == KEY_M:
+			if (_playing or battle_game != null) and get_tree().paused and event.keycode == KEY_M:
 				show_menu()
 
 

@@ -1,0 +1,313 @@
+class_name BattleGame
+extends Node3D
+## Une bataille jouable : relie les règles (Battle), le joueur, la caméra et l'affichage.
+
+const ORDER_TEXT: Array[String] = ["SUIVEZ-MOI !", "TENEZ LA POSITION !", "CHARGEZ !"]
+const GROUPS: Array = [["Toute la troupe", ["melee", "ranged"]], ["Mêlée", ["melee"]], ["Tireurs", ["ranged"]]]
+
+var host: Node                ## main.gd : caméra, sons, effets, menu
+var battle: Battle
+var me: Unit
+var foe: Unit                 ## cible verrouillée
+var hud: BattleHud
+var group_choice: int = 0
+var ended: bool = false
+var demo: bool = false
+var _army: ArmyView
+var _heroes: Dictionary = {}
+var _banners: Array[BannerView] = []
+var _arrows: Dictionary = {}
+var _freeze: float = 0.0
+var _slow: float = 0.0
+var _shake: float = 0.0
+var _previous: int = 0
+var _step_timer: float = 0.0
+var _end_timer: float = 0.0
+var _heard: int = 0
+
+
+func start(setups: Array, demo_mode: bool = false, seed_value: int = 0) -> void:
+	demo = demo_mode
+	battle = Battle.new(setups, seed_value if seed_value != 0 else randi())
+	me = battle.units[battle.teams[0].leader]
+	var field := Battlefield.new()
+	add_child(field)
+	field.build(battle.rules["battle"]["radius"])
+	var leaders: Array = []
+	for t in battle.teams:
+		leaders.append(t.leader)
+		var v := FighterView.new()
+		add_child(v)
+		v.setup(battle.units[t.leader], t.color)
+		_heroes[t.leader] = v
+		var b := BannerView.new()
+		add_child(b)
+		b.setup(t)
+		_banners.append(b)
+	_army = ArmyView.new()
+	add_child(_army)
+	_army.build(battle, leaders)
+	for kind: String in ["crossbow", "bow", "spear"]:
+		_arrows[kind] = _arrow_pool(kind)
+	hud = BattleHud.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.input = host.player
+	hud.camera = host.camera
+	hud.game = self
+	host.ui.add_child(hud)
+	host.ui.move_child(hud, 0)
+	hud.say("Aux armes !", 2.0)
+	host.player.cam_yaw = 0.0
+	host.player.lock_on = false
+	host.sfx.play("horn", 1.0, -4.0)
+	_move_camera(1.0)
+
+
+func _exit_tree() -> void:
+	if hud != null:
+		hud.queue_free()
+	Engine.time_scale = 1.0
+
+
+func _arrow_pool(kind: String) -> MultiMesh:
+	var model := Node3D.new()
+	var thick: float = 2.0 if kind == "spear" else 1.0
+	var length: float = {"crossbow": 0.5, "bow": 0.75, "spear": 1.5}[kind]
+	MeshKit.cyl(model, 0.012 * thick, 0.012 * thick, length, MeshKit.mat(Color("7a5534")), Vector3.ZERO, Vector3(PI / 2.0, 0, 0), 4)
+	MeshKit.cyl(model, 0.0, 0.03 * thick, 0.1 * thick, MeshKit.mat(Color("9aa0a8"), 0.7, 0.35), Vector3(0, 0, length * 0.5), Vector3(PI / 2.0, 0, 0), 4)
+	if kind != "spear":
+		MeshKit.box(model, Vector3(0.07, 0.01, 0.12), MeshKit.mat(Color("efe6cf")), Vector3(0, 0, -length * 0.42))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = MeshKit.bake(model)
+	mm.instance_count = 200
+	mm.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.custom_aabb = AABB(Vector3(-80, -2, -80), Vector3(160, 40, 160))
+	add_child(node)
+	model.free()
+	return mm
+
+
+# --- Commandes du joueur ----------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo) or not me.alive() or ended:
+		return
+	var t: Team = battle.teams[0]
+	match event.physical_keycode:
+		KEY_1, KEY_2, KEY_3:
+			var order: int = event.physical_keycode - KEY_1
+			battle.give_order(0, GROUPS[group_choice][1], order as Team.Order)
+			hud.say("%s : %s" % [GROUPS[group_choice][0], ORDER_TEXT[order]] if group_choice > 0 else ORDER_TEXT[order], 1.1)
+			host.sfx.play("horn", [1.15, 0.85, 1.35][order], -8.0)
+		KEY_4:
+			var keys: Array = battle.rules["formations"].keys()
+			t.formation = keys[(keys.find(t.formation) + 1) % keys.size()]
+			hud.say("Formation : %s" % battle.rules["formations"][t.formation]["name"], 1.1)
+			host.sfx.play("horn", 1.0, -12.0)
+		KEY_5:
+			group_choice = (group_choice + 1) % GROUPS.size()
+		KEY_G:
+			if not battle.use_banner(0) and t.banner == Team.Banner.PLANTED:
+				hud.say("Approche-toi de l'étendard pour le reprendre", 1.2)
+
+
+## Ennemi le plus proche du centre de l'écran, à portée de regard.
+func _pick_foe() -> Unit:
+	var best: Unit = null
+	var best_score: float = INF
+	var look := Vector2(sin(host.player.cam_yaw), cos(host.player.cam_yaw))
+	for u in battle.units:
+		if u.team == me.team or not u.present():
+			continue
+		var way: Vector2 = u.pos - me.pos
+		var distance: float = way.length()
+		if distance > 14.0:
+			continue
+		var score: float = distance + absf(look.angle_to(way)) * 5.0 + (8.0 if u.routed else 0.0)
+		if score < best_score:
+			best_score = score
+			best = u
+	return best
+
+
+func _physics_process(delta: float) -> void:
+	if _freeze > 0.0:
+		return
+	var cmds: Dictionary = {}
+	if not demo and me.alive():
+		if host.player.lock_on:
+			if foe == null or not foe.present() or foe.pos.distance_to(me.pos) > 16.0:
+				foe = _pick_foe()
+		else:
+			foe = null
+		host.player.free_look = foe == null
+		var cmd: Command = host.player.command(me, foe, delta)
+		if battle.teams[0].planting > 0.0:
+			cmd.move *= 0.15
+			cmd.attack_held = false
+		cmds[me.index] = cmd
+	battle.step(cmds, delta)
+	if me.state == Fighter.State.RELEASE and _previous != Fighter.State.RELEASE:
+		host.sfx.play("whoosh", 1.0)
+	_previous = me.state
+	_heard = 0
+	for e in battle.events:
+		_on_event(e)
+	if not ended and battle.winner() >= 0:
+		_finish(battle.winner())
+
+
+func _finish(w: int) -> void:
+	ended = true
+	_slow = 1.2
+	host.sfx.play("horn", 0.7 if w else 1.2)
+	var lost: int = 0
+	for u in battle.units:
+		if u.team == 0 and not u.alive():
+			lost += 1
+	hud.result = {"won": w == 0, "kills": me.kills, "lost": lost, "total": battle.teams[0].start_count, "time": battle.time}
+
+
+## Son placé dans l'espace : plus faible au loin, et jamais plus de quatre par image.
+func _sound(name_: String, at: Vector2, pitch: float = 1.0, volume: float = 0.0) -> void:
+	var distance: float = at.distance_to(me.pos)
+	if _heard >= 4 or distance > 45.0:
+		return
+	_heard += 1
+	host.sfx.play(name_, pitch, volume - distance * 0.55)
+
+
+func _on_event(e: Dictionary) -> void:
+	var from: Unit = battle.units[e["attacker"]]
+	var to: Unit = battle.units[e["target"]] if e["target"] >= 0 else from
+	var mine: bool = from == me
+	var on_me: bool = to == me and e["target"] >= 0
+	var at2: Vector2 = to.pos.lerp(from.pos, 0.3) if from.pos.distance_to(to.pos) < 4.0 else to.pos
+	var at := Vector3(at2.x, 1.35, at2.y)
+	var close: bool = at2.distance_to(me.pos) < 25.0
+	match e["kind"]:
+		"hit", "kill", "glance", "arrow_hit":
+			_sound("thud", at2)
+			if close:
+				host._burst(at, Color("c0271f") if e["kind"] != "glance" else Color("ffd27a"), 14 if mine or on_me else 7)
+			var view: FighterView = _heroes[to.index] if _heroes.has(to.index) else _army.views[to.index]
+			view.flash()
+			if mine or on_me:
+				host._damage_number(at, int(e["damage"]), on_me)
+				_freeze = 0.05
+				_shake = 0.2 if on_me else 0.1
+			if on_me:
+				hud.hurt()
+			if e["kind"] == "kill":
+				_sound("cry", at2, randf_range(0.8, 1.25), -5.0)
+				if mine:
+					hud.feed("%s abattu" % to.stats["name"], Color("ffe9b0"))
+					_slow = maxf(_slow, 0.16)
+				if on_me:
+					_fallen()
+		"block", "arrow_block":
+			_sound("clang", at2, 1.0 if e["kind"] == "block" else 1.4, 0.0 if e["kind"] == "block" else -6.0)
+			if close:
+				host._burst(at, Color("ffd27a"), 8)
+			if mine or on_me:
+				_shake = maxf(_shake, 0.07)
+		"parry":
+			_sound("parry", at2)
+			if close:
+				host._burst(at, Color("9fe8ff"), 18)
+			if on_me:
+				hud.say("Parade parfaite !")
+				_freeze = 0.08
+		"guard_break":
+			_sound("clang", at2, 0.55)
+			if on_me or mine:
+				hud.say("Garde brisée !")
+				_shake = 0.22
+		"shot":
+			_sound("twang", from.pos, 0.75 if from.stats["look"]["weapon"] == "spear" else 1.0, -4.0)
+		"banner_planted":
+			host.sfx.play("parry", 0.5)
+			host._burst(Vector3(battle.teams[from.team].banner_pos.x, 1.0, battle.teams[from.team].banner_pos.y), BannerView.GLOW[battle.teams[from.team].boon], 40)
+			hud.feed("Ton étendard est planté" if from.team == 0 else "L'ennemi plante son étendard", Color("9fe8ff") if from.team == 0 else Color("ff9a80"))
+		"banner_cancel":
+			if from == me:
+				hud.say("Interrompu !")
+		"banner_fallen":
+			host.sfx.play("thud", 0.5)
+			hud.say("NOTRE ÉTENDARD EST TOMBÉ !" if from.team == 0 else "L'étendard ennemi est tombé !", 2.0)
+			hud.feed("Le moral de nos troupes s'effondre" if from.team == 0 else "Leur moral s'effondre", Color("ff9a80") if from.team == 0 else Color("9fe8ff"))
+		"rout":
+			hud.feed("%s : en fuite" % from.stats["name"], Color("ff9a80") if from.team == 0 else Color("b9e6a0"))
+		"rally":
+			hud.feed("%s : de retour au combat" % from.stats["name"], Color("b9e6a0") if from.team == 0 else Color("ff9a80"))
+		"leader_dead":
+			if from != me:
+				hud.say("Leur chef est tombé !", 1.8)
+
+
+## Le joueur est à terre : ses hommes continuent seuls.
+func _fallen() -> void:
+	hud.say("Tu es à terre. Tes hommes continuent !", 3.0)
+	_slow = 1.0
+	battle.teams[0].commander = CommanderAi.new()
+
+
+func _process(delta: float) -> void:
+	var real: float = delta / maxf(Engine.time_scale, 0.05)
+	_freeze -= real
+	_slow -= real
+	Engine.time_scale = 0.35 if _slow > 0.0 else 1.0
+	var visual: float = 0.0 if _freeze > 0.0 else delta
+	for v: FighterView in _heroes.values():
+		v.update_view(visual)
+	_army.update_army(visual, host.camera.position)
+	for i in 2:
+		_banners[i].update_banner(visual, battle.units[battle.teams[i].leader])
+	_draw_arrows()
+	_step_timer -= visual * me.velocity.length()
+	if _step_timer <= 0.0 and me.velocity.length() > 1.0:
+		host.sfx.play("step", 1.0, -10.0)
+		_step_timer = 1.25
+	_move_camera(real)
+
+
+func _draw_arrows() -> void:
+	var used: Dictionary = {"crossbow": 0, "bow": 0, "spear": 0}
+	for a in battle.arrows:
+		var n: int = used[a["kind"]]
+		if n >= 200:
+			continue
+		var way: Vector3 = a["vel"]
+		(_arrows[a["kind"]] as MultiMesh).set_instance_transform(n, Transform3D(Basis.looking_at(way, Vector3.UP, true), a["pos"]))
+		used[a["kind"]] = n + 1
+	for kind: String in used:
+		(_arrows[kind] as MultiMesh).visible_instance_count = used[kind]
+
+
+func _move_camera(delta: float) -> void:
+	var player: PlayerInput = host.player
+	var camera: Camera3D = host.camera
+	var at: Vector2 = me.pos
+	if not me.alive() and me.state_time > 2.5:
+		# Spectateur : on suit un des nôtres.
+		for u in battle.units:
+			if u.team == 0 and u.active():
+				at = u.pos
+				break
+	if demo:
+		player.cam_yaw = lerp_angle(player.cam_yaw, me.yaw, minf(1.0, 3.0 * delta))
+	var forward := Vector3(sin(player.cam_yaw), 0, cos(player.cam_yaw))
+	var right := Vector3(-forward.z, 0, forward.x)
+	var pivot := Vector3(at.x, 2.25, at.y) + right * 0.9
+	var back: float = 4.6
+	var wanted: Vector3 = pivot - forward * back * cos(player.cam_pitch) + Vector3(0, -sin(player.cam_pitch) * back + 0.3, 0)
+	wanted.y = maxf(wanted.y, 0.4)
+	camera.position = camera.position.lerp(wanted, 1.0 - exp(-18.0 * delta))
+	camera.look_at(pivot + forward * 3.0 + Vector3(0, sin(player.cam_pitch) * 3.0, 0))
+	_shake = maxf(0.0, _shake - delta * 0.9)
+	camera.h_offset = randf_range(-1, 1) * _shake * 0.25
+	camera.v_offset = randf_range(-1, 1) * _shake * 0.25

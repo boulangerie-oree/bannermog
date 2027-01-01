@@ -6,9 +6,8 @@ var _shard: Node3D
 var _t: float = 0.0
 
 
-func build(radius: float) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
+## Ciel du soir, soleil et lune brisée, communs à tous les décors.
+static func add_sky(parent: Node3D, rng: RandomNumberGenerator, shadow_distance: float, fog: float) -> void:
 	var env := Environment.new()
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sky_top_color = Color("1d2a52")
@@ -24,18 +23,33 @@ func build(radius: float) -> void:
 	env.ambient_light_energy = 0.55
 	env.fog_enabled = true
 	env.fog_light_color = Color("b98a72")
-	env.fog_density = 0.006
+	env.fog_density = fog
 	env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = env
-	add_child(world)
+	parent.add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(-0.75, 2.4, 0)
 	sun.light_color = Color("ffe0b8")
 	sun.light_energy = 0.95
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 45.0
-	add_child(sun)
+	sun.directional_shadow_max_distance = shadow_distance
+	parent.add_child(sun)
+
+	# La lune brisée et ses éclats.
+	var moon := MeshKit.mat(Color("e8edf5"), 0.0, 1.0, 0.9)
+	var chunks: Array = [[Vector3(-14, 21, 70), 5.5], [Vector3(-7, 24, 71), 2.6], [Vector3(-6, 18, 69), 1.5], [Vector3(-2, 22, 72), 0.9], [Vector3(1, 17, 70), 0.5], [Vector3(-20, 29, 72), 0.8]]
+	for c: Array in chunks:
+		var node := MeshKit.ball(parent, c[1], moon, c[0], 6)
+		node.rotation = Vector3(rng.randf(), rng.randf(), rng.randf())
+		node.scale.y = rng.randf_range(0.7, 1.0)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func build(radius: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	add_sky(self, rng, 45.0, 0.006)
 
 	MeshKit.cyl(self, radius + 14.0, radius + 14.0, 0.4, MeshKit.mat(Color("5d6b3f")), Vector3(0, -0.25, 0), Vector3.ZERO, 24)
 	MeshKit.cyl(self, radius, radius, 0.4, MeshKit.mat(Color("8f7656")), Vector3(0, -0.2, 0), Vector3.ZERO, 32)
@@ -70,14 +84,6 @@ func build(radius: float) -> void:
 		MeshKit.cyl(self, 0.15, 0.2, 1.0, MeshKit.mat(Color("4a3424")), at + Vector3(0, 0.5, 0))
 		MeshKit.cyl(self, 0.0, h * 0.35, h, MeshKit.mat(Color("3d5a3a") if i % 3 else Color("566b35")), at + Vector3(0, 1.0 + h * 0.5, 0))
 
-	# La lune brisée et ses éclats.
-	var moon := MeshKit.mat(Color("e8edf5"), 0.0, 1.0, 0.9)
-	var chunks: Array = [[Vector3(-14, 21, 70), 5.5], [Vector3(-7, 24, 71), 2.6], [Vector3(-6, 18, 69), 1.5], [Vector3(-2, 22, 72), 0.9], [Vector3(1, 17, 70), 0.5], [Vector3(-20, 29, 72), 0.8]]
-	for c: Array in chunks:
-		var node := MeshKit.ball(self, c[1], moon, c[0], 6)
-		node.rotation = Vector3(rng.randf(), rng.randf(), rng.randf())
-		node.scale.y = rng.randf_range(0.7, 1.0)
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shard = Node3D.new()
 	_shard.position = Vector3(0, 2.6, radius + 1.2)
 	add_child(_shard)
