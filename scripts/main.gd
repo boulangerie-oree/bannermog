@@ -1,0 +1,412 @@
+extends Node
+## Menu, boucle de jeu et lien entre les règles, les commandes et l'affichage.
+
+var balance: Dictionary
+var duel: Duel
+var views: Array[FighterView] = []
+var player: PlayerInput
+var ai: AiInput
+var demo_ai: AiInput          ## IA qui remplace le joueur (captures automatiques)
+var camera: Camera3D
+var hud: Hud
+var sfx: Sfx
+var world: Node3D
+var ui: CanvasLayer
+var menu: Control
+var pause_label: Label
+var chosen: String = "knight"
+var level: String = "normal"
+var score: Array[int] = [0, 0]
+var _freeze: float = 0.0
+var _slow: float = 0.0
+var _shake: float = 0.0
+var _step_timer: float = 0.0
+var _ended: bool = false
+var _playing: bool = false
+var _previous: Array[int] = [0, 0]
+var training: bool = false
+var _parries: int = 0
+var _tries: int = 0
+var fps_label: Label
+var wind: AudioStreamPlayer
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	balance = Duel.load_balance()
+	world = Node3D.new()
+	world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(world)
+	var arena := Arena.new()
+	world.add_child(arena)
+	arena.build(balance["arena_radius"])
+	camera = Camera3D.new()
+	camera.fov = 68.0
+	add_child(camera)
+	camera.position = Vector3(5, 3.2, -8)
+	camera.look_at(Vector3(0, 1.2, 0))
+	sfx = Sfx.new()
+	add_child(sfx)
+	player = PlayerInput.new()
+	add_child(player)
+	ui = CanvasLayer.new()
+	add_child(ui)
+	hud = Hud.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.input = player
+	hud.camera = camera
+	ui.add_child(hud)
+	pause_label = Label.new()
+	pause_label.text = "PAUSE\n\nÉchap : reprendre\nR : recommencer\nM : menu\nF11 : plein écran\nF3 : images par seconde"
+	pause_label.add_theme_font_size_override("font_size", 34)
+	pause_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	pause_label.add_theme_constant_override("outline_size", 10)
+	pause_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	pause_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pause_label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	pause_label.visible = false
+	ui.add_child(pause_label)
+	fps_label = _label("", 16, Color.WHITE)
+	fps_label.position = Vector2(12, 8)
+	fps_label.visible = false
+	ui.add_child(fps_label)
+	_load_settings()
+	_build_menu()
+	wind = sfx.ambience()
+	if "--shots" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/screenshots.gd").new())
+
+
+func _build_menu() -> void:
+	menu = CenterContainer.new()
+	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(menu)
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.1, 0.17, 0.9)
+	style.set_corner_radius_all(12)
+	style.set_content_margin_all(30)
+	panel.add_theme_stylebox_override("panel", style)
+	menu.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(box)
+	box.add_child(_label("BANNERMOG", 56, Color("ffe9b0")))
+	box.add_child(_label("Le duel sous la lune brisée", 20, Color("9fb4d8")))
+	box.add_child(_label("Ton combattant", 18, Color.WHITE))
+	box.add_child(_choice([["knight", "Chevalier : rapide, épée longue"], ["orc", "Orc : lourd, bouclier"]], chosen, func(v: String) -> void: chosen = v))
+	box.add_child(_label("Adversaire", 18, Color.WHITE))
+	box.add_child(_choice([["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"]], level, func(v: String) -> void: level = v))
+	var mode := CheckBox.new()
+	mode.text = "Entraînement à la parade (personne ne meurt, l'adversaire attaque sans cesse)"
+	mode.button_pressed = training
+	mode.toggled.connect(func(on: bool) -> void: training = on)
+	box.add_child(mode)
+	box.add_child(_slider("Sensibilité de la souris", 0.3, 2.5, player.sensitivity_scale, func(v: float) -> void:
+		player.sensitivity_scale = v
+		_save_settings()))
+	box.add_child(_slider("Volume", 0.0, 1.0, db_to_linear(AudioServer.get_bus_volume_db(0)), func(v: float) -> void:
+		_set_volume(v)
+		_save_settings()))
+	var start := Button.new()
+	start.text = "COMBATTRE"
+	start.add_theme_font_size_override("font_size", 28)
+	start.pressed.connect(func() -> void:
+		score = [0, 0]
+		start_duel())
+	box.add_child(start)
+	var quit := Button.new()
+	quit.text = "Quitter"
+	quit.pressed.connect(func() -> void: get_tree().quit())
+	box.add_child(quit)
+	box.add_child(_label("La flèche rouge au-dessus de l'ennemi montre où parer.\nParer au dernier moment l'étourdit.", 15, Color("9fb4d8")))
+
+
+func _label(text: String, font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+func _choice(options: Array, current: String, picked: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var group := ButtonGroup.new()
+	for o: Array in options:
+		var b := Button.new()
+		b.text = o[1]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = o[0] == current
+		b.pressed.connect(picked.bind(o[0]))
+		row.add_child(b)
+	return row
+
+
+func _slider(text: String, low: float, high: float, value: float, changed: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var l := _label(text, 16, Color.WHITE)
+	l.custom_minimum_size.x = 220
+	row.add_child(l)
+	var s := HSlider.new()
+	s.min_value = low
+	s.max_value = high
+	s.step = 0.05
+	s.value = value
+	s.custom_minimum_size.x = 260
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.value_changed.connect(changed)
+	row.add_child(s)
+	return row
+
+
+func _set_volume(v: float) -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001)))
+
+
+func _load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load("user://reglages.cfg") != OK:
+		return
+	player.sensitivity_scale = config.get_value("jeu", "sensibilite", 1.0)
+	_set_volume(config.get_value("jeu", "volume", 1.0))
+
+
+func _save_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("jeu", "sensibilite", player.sensitivity_scale)
+	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
+	config.save("user://reglages.cfg")
+
+
+func start_duel() -> void:
+	for v in views:
+		v.queue_free()
+	views.clear()
+	duel = Duel.new(chosen, "orc" if chosen == "knight" else "knight", balance)
+	for f in duel.fighters:
+		var v := FighterView.new()
+		world.add_child(v)
+		v.setup(f)
+		v.update_view(1.0)
+		views.append(v)
+	var ai_level: Dictionary = balance["ai"][level].duplicate()
+	if training:
+		# Attaques fréquentes, aucune défense : on travaille la parade.
+		ai_level.merge({"attack_every": 1.0, "block_chance": 0.0, "dodge_chance": 0.0}, true)
+	ai = AiInput.new(ai_level)
+	_parries = 0
+	_tries = 0
+	hud.duel = duel
+	hud.training_text = "Entraînement : pare les coups" if training else ""
+	hud.say("En garde !", 1.4)
+	player.cam_yaw = 0.0
+	player.lock_on = true
+	_ended = false
+	_freeze = 0.0
+	_slow = 0.0
+	_playing = true
+	menu.visible = false
+	_set_paused(false)
+
+
+func show_menu() -> void:
+	_playing = false
+	menu.visible = true
+	hud.duel = null
+	get_tree().paused = false
+	pause_label.visible = false
+	Engine.time_scale = 1.0
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _notification(what: int) -> void:
+	# Pause automatique si on change de fenêtre.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _playing and not _ended:
+		_set_paused(true)
+
+
+func _set_paused(paused: bool) -> void:
+	# Une touche pressée pendant la pause ne doit pas déclencher d'esquive à la reprise.
+	player.clear()
+	get_tree().paused = paused
+	pause_label.visible = paused
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	match event.physical_keycode:
+		KEY_F3:
+			fps_label.visible = not fps_label.visible
+		KEY_F11:
+			var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		KEY_ESCAPE:
+			if _playing:
+				_set_paused(not get_tree().paused)
+		KEY_R:
+			if _playing:
+				start_duel()
+		_:
+			if _playing and get_tree().paused and event.keycode == KEY_M:
+				show_menu()
+
+
+func _physics_process(delta: float) -> void:
+	if not _playing or get_tree().paused or _freeze > 0.0:
+		return
+	var first: Fighter = duel.fighters[0]
+	var second: Fighter = duel.fighters[1]
+	var mine: Command = demo_ai.command(first, second, delta) if demo_ai != null else player.command(first, second, delta)
+	var commands: Array[Command] = [mine, ai.command(second, first, delta)]
+	duel.step(commands, delta)
+	if training:
+		_train_tick()
+	for i in 2:
+		var f: Fighter = duel.fighters[i]
+		if f.state == Fighter.State.RELEASE and _previous[i] != Fighter.State.RELEASE:
+			sfx.play("whoosh", 0.8 if f.id == "orc" else 1.1)
+		_previous[i] = f.state
+	for e in duel.events:
+		_on_event(e)
+
+
+## En entraînement, la vie et l'endurance remontent et les parades sont comptées.
+func _train_tick() -> void:
+	for f in duel.fighters:
+		f.stamina = float(f.stats["stamina"])
+		f.health = float(f.stats["health"])
+	for e in duel.events:
+		if e["target"] == 0 and e["kind"] in ["hit", "glance", "block", "parry"]:
+			_tries += 1
+			if e["kind"] in ["block", "parry"]:
+				_parries += 1
+			hud.training_text = "Entraînement : %d parades sur %d coups" % [_parries, _tries]
+
+
+func _on_event(e: Dictionary) -> void:
+	var target: Fighter = duel.fighters[e["target"]]
+	var attacker: Fighter = duel.fighters[e["attacker"]]
+	var between: Vector2 = target.pos.lerp(attacker.pos, 0.3)
+	var at := Vector3(between.x, 1.35, between.y)
+	var on_me: bool = e["target"] == 0
+	match e["kind"]:
+		"hit", "kill", "glance":
+			sfx.play("thud")
+			if e["kind"] == "glance":
+				sfx.play("clang", 0.7, -6.0)
+			views[e["target"]].flash()
+			_burst(at, Color("c0271f") if e["kind"] != "glance" else Color("ffd27a"), 18)
+			_freeze = 0.07
+			_shake = 0.22 if on_me else 0.12
+			_damage_number(at, int(e["damage"]), on_me)
+			# Bref ralenti sur les gros coups (chargés, avec élan, à la tête ou dans le dos).
+			if int(e["damage"]) >= int(balance["big_hit"]):
+				_slow = maxf(_slow, 0.28)
+				_shake += 0.08
+			if on_me:
+				hud.hurt()
+		"block":
+			sfx.play("clang")
+			_burst(at, Color("ffd27a"), 12)
+			_freeze = 0.05
+			_shake = 0.08
+		"parry":
+			sfx.play("parry")
+			_burst(at, Color("9fe8ff"), 28)
+			_freeze = 0.1
+			hud.say("Parade parfaite !" if on_me else "Il a paré !")
+		"guard_break":
+			sfx.play("clang", 0.55)
+			sfx.play("thud", 0.8)
+			_burst(at, Color("ffb050"), 30)
+			_shake = 0.25
+			hud.say("Garde brisée !")
+		"dodged":
+			hud.say("Esquive !", 0.6)
+	if e["kind"] == "kill":
+		_ended = true
+		_slow = 1.4
+		score[e["attacker"]] += 1
+		var result: String = "VICTOIRE" if e["attacker"] == 0 else "DÉFAITE"
+		hud.say("%s  %d - %d   ·   R : revanche" % [result, score[0], score[1]], 9999.0)
+
+
+func _burst(at: Vector3, color: Color, amount: int) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = amount
+	p.lifetime = 0.45
+	p.direction = Vector3.UP
+	p.spread = 80.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 5.0
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3.ONE * 0.05
+	p.mesh = mesh
+	p.material_override = MeshKit.mat(color, 0.0, 0.5, 1.2)
+	world.add_child(p)
+	p.position = at
+	p.emitting = true
+	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
+
+
+func _damage_number(at: Vector3, value: int, on_me: bool) -> void:
+	var l := Label3D.new()
+	l.text = str(value)
+	l.font_size = 52
+	l.outline_size = 18
+	l.pixel_size = 0.005
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.modulate = Color("ff6a55") if on_me else Color("ffe9b0")
+	world.add_child(l)
+	l.position = at + Vector3(0, 0.45, 0)
+	var tween: Tween = l.create_tween()
+	tween.tween_property(l, "position:y", l.position.y + 0.8, 0.7)
+	tween.tween_callback(l.queue_free)
+
+
+func _process(delta: float) -> void:
+	if fps_label.visible:
+		fps_label.text = "%d images/s" % Engine.get_frames_per_second()
+	if not _playing or get_tree().paused:
+		return
+	var real: float = delta / maxf(Engine.time_scale, 0.05)
+	_freeze -= real
+	_slow -= real
+	Engine.time_scale = 0.35 if _slow > 0.0 else 1.0
+	var visual: float = 0.0 if _freeze > 0.0 else delta
+	for v in views:
+		v.update_view(visual)
+	_footsteps(visual)
+	_move_camera(real)
+
+
+func _footsteps(delta: float) -> void:
+	var f: Fighter = duel.fighters[0]
+	_step_timer -= delta * f.velocity.length()
+	if _step_timer <= 0.0 and f.velocity.length() > 1.0:
+		sfx.play("step", 1.0, -10.0)
+		_step_timer = 1.25
+
+
+func _move_camera(delta: float) -> void:
+	var f: Fighter = duel.fighters[0]
+	var forward := Vector3(sin(player.cam_yaw), 0, cos(player.cam_yaw))
+	var right := Vector3(-forward.z, 0, forward.x)
+	var pivot := Vector3(f.pos.x, 2.05, f.pos.y) + right * 1.15
+	var wanted: Vector3 = pivot - forward * 3.1 * cos(player.cam_pitch) + Vector3(0, -sin(player.cam_pitch) * 3.1 + 0.25, 0)
+	camera.position = camera.position.lerp(wanted, 1.0 - exp(-18.0 * delta))
+	camera.look_at(pivot + forward * 2.0 + Vector3(0, sin(player.cam_pitch) * 2.0, 0))
+	_shake = maxf(0.0, _shake - delta * 0.9)
+	camera.h_offset = randf_range(-1, 1) * _shake * 0.25
+	camera.v_offset = randf_range(-1, 1) * _shake * 0.25

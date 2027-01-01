@@ -1,0 +1,464 @@
+class_name Battle
+extends RefCounted
+## Arbitre d'une bataille rangée : coups, tirs, moral, ordres, étendards. Aucun affichage (serveur possible).
+
+const CELL: float = 2.0
+const GRAVITY: float = 9.8
+
+var balance: Dictionary
+var rules: Dictionary
+var units: Array[Unit] = []
+var teams: Array[Team] = []
+var arrows: Array[Dictionary] = []
+var events: Array[Dictionary] = []
+var time: float = 0.0
+var tick: int = 0
+var rng := RandomNumberGenerator.new()
+var pressure: PackedInt32Array = []   ## nombre d'ennemis en train de frapper chaque unité
+var _grid: Dictionary = {}
+
+
+static func load_rules() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json"))
+
+
+## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool}.
+func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> void:
+	rng.seed = seed_value
+	balance = Duel.load_balance()
+	rules = rules_data if not rules_data.is_empty() else load_rules()
+	for key: String in rules["units"]:
+		var merged: Dictionary = (balance["fighters"][rules["units"][key]["base"]] as Dictionary).duplicate()
+		merged.merge(rules["units"][key], true)
+		balance["fighters"][key] = merged
+	(balance["ai"] as Dictionary).merge(rules["ai"])
+	for i in setups.size():
+		_deploy(i, setups[i])
+	pressure.resize(units.size())
+	_rank()
+
+
+func _deploy(i: int, setup: Dictionary) -> void:
+	var army: Dictionary = rules["armies"][setup["army"]]
+	var t := Team.new()
+	t.index = i
+	t.army = setup["army"]
+	t.name = army["name"]
+	t.color = Color(str(setup.get("color", army["color"])))
+	t.boon = setup.get("boon", "fer")
+	t.banner_health = rules["banner"]["health"]
+	t.aura_radius = float(rules["banner"]["radius"]) + float(rules["boons"][t.boon].get("radius", 0.0))
+	teams.append(t)
+	var facing: float = 0.0 if i == 0 else PI
+	var forward := Vector2(sin(facing), cos(facing))
+	var start: Vector2 = -forward * float(rules["battle"]["start_distance"])
+	t.leader = units.size()
+	_spawn(army["captain"], i, start + forward * 2.0, facing)
+	var count: int = setup["count"]
+	var ranged: int = roundi(count * float(rules["battle"]["ranged_share"]))
+	for n in count:
+		_spawn(army["ranged"] if n < ranged else army["melee"], i, start, facing)
+	t.start_count = count + 1
+	for g: String in ["melee", "ranged"]:
+		t.anchors[g] = start
+		t.facings[g] = facing
+	if not setup.get("human", false):
+		t.commander = CommanderAi.new()
+	_rank()
+	for u in units:
+		if u.team == i and u.group != "hero":
+			u.pos = slot_of(u)
+
+
+func _spawn(unit_id: String, team: int, at: Vector2, facing: float) -> void:
+	var u := Unit.new(unit_id, balance)
+	u.index = units.size()
+	u.team = team
+	u.pos = at
+	u.yaw = facing
+	u.morale = rules["morale"]["start"]
+	u.brain = SoldierAi.new(balance["ai"][u.stats["ai"]], 1 + rng.randi() % 1000000)
+	units.append(u)
+
+
+# --- Ordres -----------------------------------------------------------------
+
+func give_order(team: int, groups: Array, order: Team.Order) -> void:
+	var t: Team = teams[team]
+	var chief: Unit = units[t.leader]
+	for g: String in groups:
+		t.orders[g] = order
+		if order == Team.Order.HOLD:
+			t.anchors[g] = chief.pos
+			t.facings[g] = chief.yaw
+	_emit("order", t.leader)
+
+
+## Place attribuée à une unité dans sa formation.
+func slot_of(u: Unit) -> Vector2:
+	var t: Team = teams[u.team]
+	var f: Dictionary = rules["formations"][t.formation]
+	var anchor: Vector2 = t.anchors[u.group]
+	var facing: float = t.facings[u.group]
+	var back: float = 1.8 if u.group == "melee" else 6.5
+	if t.orders[u.group] == Team.Order.FOLLOW:
+		anchor = units[t.leader].pos
+	var columns: int = f["columns"]
+	var spacing: float = f["spacing"]
+	var row: int = floori(float(u.slot) / columns)
+	var in_row: int = mini(columns, int(t.counts[u.group]) - row * columns)
+	var col: float = u.slot % columns - (in_row - 1) * 0.5
+	var forward := Vector2(sin(facing), cos(facing))
+	var right := Vector2(-forward.y, forward.x)
+	return anchor + right * col * spacing - forward * (back + row * spacing * 1.15)
+
+
+## Redistribue les places : les morts et les fuyards libèrent la leur.
+func _rank() -> void:
+	for t in teams:
+		t.counts = {"melee": 0, "ranged": 0}
+	for u in units:
+		if u.group != "hero" and u.active():
+			u.slot = teams[u.team].counts[u.group]
+			teams[u.team].counts[u.group] += 1
+
+
+# --- Étendard ---------------------------------------------------------------
+
+## Planter si porté, reprendre si planté et proche. Renvoie faux si impossible.
+func use_banner(team: int) -> bool:
+	var t: Team = teams[team]
+	var chief: Unit = units[t.leader]
+	if not chief.active():
+		return false
+	if t.banner == Team.Banner.CARRIED and t.planting <= 0.0:
+		t.planting = rules["banner"]["plant_time"]
+		return true
+	if t.banner == Team.Banner.PLANTED and chief.pos.distance_to(t.banner_pos) <= float(rules["banner"]["pickup_range"]):
+		t.banner = Team.Banner.CARRIED
+		_emit("banner_up", t.leader)
+		return true
+	return false
+
+
+func in_aura(u: Unit) -> bool:
+	var t: Team = teams[u.team]
+	return t.banner == Team.Banner.PLANTED and u.pos.distance_to(t.banner_pos) <= t.aura_radius
+
+
+func _step_banner(t: Team, dt: float) -> void:
+	var b: Dictionary = rules["banner"]
+	var chief: Unit = units[t.leader]
+	if t.banner == Team.Banner.CARRIED:
+		t.banner_pos = chief.pos
+		if not chief.present():
+			_drop_banner(t)
+		elif t.planting > 0.0:
+			if chief.state in [Fighter.State.STAGGER, Fighter.State.DODGE]:
+				t.planting = 0.0
+				_emit("banner_cancel", t.leader)
+				return
+			t.planting -= dt
+			if t.planting <= 0.0:
+				t.banner = Team.Banner.PLANTED
+				t.banner_pos = chief.pos + chief.forward() * 0.9
+				_emit("banner_planted", t.leader)
+	elif t.banner == Team.Banner.PLANTED:
+		# L'étendard cède quand les ennemis sont plus nombreux que les défenseurs autour de lui.
+		var surplus: int = 0
+		for u in units:
+			if u.active() and u.pos.distance_to(t.banner_pos) <= float(b["drain_range"]):
+				surplus += -1 if u.team == t.index else 1
+		if surplus > 0:
+			t.banner_health -= float(b["drain"]) * surplus * dt
+			if t.banner_health <= 0.0:
+				_drop_banner(t)
+
+
+func _drop_banner(t: Team) -> void:
+	t.banner = Team.Banner.FALLEN
+	t.planting = 0.0
+	for u in units:
+		if u.team == t.index:
+			u.morale += float(rules["morale"]["banner_fall"])
+	_emit("banner_fallen", t.leader)
+
+
+func _auras(dt: float) -> void:
+	var b: Dictionary = rules["banner"]
+	var m: Dictionary = rules["morale"]
+	for u in units:
+		if not u.present():
+			continue
+		var t: Team = teams[u.team]
+		u.damage_bonus = 1.0
+		u.armor_bonus = 0.0
+		if in_aura(u):
+			var boon: Dictionary = rules["boons"][t.boon]
+			u.damage_bonus = float(b["damage"]) * float(boon.get("damage", 1.0))
+			u.armor_bonus = float(b["armor"]) + float(boon.get("armor", 0.0))
+			u.morale += float(b["morale"]) * float(boon.get("morale", 1.0)) * dt
+			u.stamina = minf(u.stats["stamina"], u.stamina + float(b["stamina"]) * dt)
+		elif u.morale < float(m["start"]) and not u.routed:
+			u.morale += float(m["recover"]) * dt
+		if t.formation == "wall" and u.stats["shield"] and t.orders.get(u.group, Team.Order.CHARGE) != Team.Order.CHARGE:
+			u.armor_bonus += float(rules["battle"]["wall_armor"])
+		u.morale = clampf(u.morale, 0.0, 100.0)
+		if u.group == "hero":
+			continue
+		if not u.routed and u.morale < float(m["rout_below"]):
+			u.routed = true
+			_emit("rout", u.index)
+		elif u.routed and u.morale > float(m["rally_above"]):
+			u.routed = false
+			_emit("rally", u.index)
+
+
+# --- Boucle -----------------------------------------------------------------
+
+## `player_cmds` : index d'unité -> Command, pour les unités jouées par un humain.
+func step(player_cmds: Dictionary, dt: float) -> void:
+	events.clear()
+	time += dt
+	tick += 1
+	if tick % 30 == 0:
+		_rank()
+	_count_pressure()
+	for t in teams:
+		for g: String in t.orders:
+			if t.orders[g] == Team.Order.FOLLOW:
+				# La formation pivote doucement derrière son chef.
+				t.facings[g] = rotate_toward(t.facings[g], units[t.leader].yaw, 1.2 * dt)
+		if t.commander != null:
+			t.commander.step(self, t, dt)
+	for u in units:
+		if u.fled:
+			continue
+		if not u.alive():
+			u.state_time += dt
+			continue
+		if player_cmds.has(u.index):
+			u.cmd = player_cmds[u.index]
+		elif (tick + u.index) % 3 == 0:
+			# Les soldats réfléchissent 20 fois par seconde, à tour de rôle.
+			u.cmd = u.brain.think(u, self, dt * 3.0)
+		u.step(u.cmd, dt, balance)
+	_separate()
+	for u in units:
+		if u.state == Fighter.State.RELEASE and not u.has_hit and u.progress() >= 0.5:
+			u.has_hit = true
+			if u.shooting:
+				_shoot(u)
+			else:
+				_swing(u)
+	_step_arrows(dt)
+	for t in teams:
+		_step_banner(t, dt)
+	if tick % 6 == 0:
+		_auras(dt * 6.0)
+
+
+## -1 tant que la bataille continue, sinon l'équipe gagnante.
+func winner() -> int:
+	if active_count(1) == 0:
+		return 0
+	if active_count(0) == 0:
+		return 1
+	return -1
+
+
+func active_count(team: int) -> int:
+	var n: int = 0
+	for u in units:
+		if u.team == team and u.active():
+			n += 1
+	return n
+
+
+func average_morale(team: int) -> float:
+	var n: int = 0
+	var sum: float = 0.0
+	for u in units:
+		if u.team == team and u.active():
+			n += 1
+			sum += u.morale
+	return sum / n if n > 0 else 0.0
+
+
+func nearest_enemy(of_team: int, at: Vector2, limit: float = INF, spread: bool = false) -> Unit:
+	var best: Unit = null
+	var best_score: float = limit
+	for u in units:
+		if u.team == of_team or not u.present():
+			continue
+		var score: float = u.pos.distance_to(at)
+		if score >= best_score:
+			continue
+		if u.routed:
+			score += 12.0
+		if spread:
+			# Évite que toute la ligne se jette sur le même ennemi.
+			score += pressure[u.index] * 1.5
+		if score < best_score:
+			best_score = score
+			best = u
+	return best
+
+
+func _count_pressure() -> void:
+	pressure.fill(0)
+	for u in units:
+		if u.target >= 0 and not u.shooting and (u.state == Fighter.State.WINDUP or u.state == Fighter.State.RELEASE):
+			pressure[u.target] += 1
+
+
+func _cell(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+
+
+func _separate() -> void:
+	_grid.clear()
+	for u in units:
+		if u.present():
+			var c: Vector2i = _cell(u.pos)
+			if not _grid.has(c):
+				_grid[c] = []
+			_grid[c].append(u)
+	for c: Vector2i in _grid:
+		var here: Array = _grid[c]
+		for offset: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
+			if not _grid.has(c + offset):
+				continue
+			var other: Array = _grid[c + offset]
+			for i in here.size():
+				for j in range(i + 1 if offset == Vector2i.ZERO else 0, other.size()):
+					var a: Unit = here[i]
+					var b: Unit = other[j]
+					var delta: Vector2 = b.pos - a.pos
+					var d: float = delta.length()
+					if d < 0.85:
+						var push: Vector2 = (delta / d if d > 0.001 else Vector2.RIGHT) * (0.85 - d) * 0.5
+						a.pos -= push
+						b.pos += push
+	var radius: float = rules["battle"]["radius"]
+	for u in units:
+		if u.present() and u.pos.length() > radius:
+			if u.routed:
+				u.fled = true
+				_emit("fled", u.index)
+			else:
+				u.pos = u.pos.limit_length(radius)
+
+
+func _swing(u: Unit) -> void:
+	var candidates: Array[Unit] = []
+	for other in units:
+		if other.team != u.team and other.present() and absf(other.pos.x - u.pos.x) < 3.2 and Combat.in_reach(u, other, balance):
+			candidates.append(other)
+	if candidates.is_empty():
+		_emit("miss", u.index)
+		return
+	candidates.sort_custom(func(a: Unit, b: Unit) -> bool: return a.pos.distance_squared_to(u.pos) < b.pos.distance_squared_to(u.pos))
+	# Les coups larges peuvent toucher une deuxième cible.
+	var wide: bool = u.dir == Fighter.Dir.LEFT or u.dir == Fighter.Dir.RIGHT
+	for i in mini(2 if wide else 1, candidates.size()):
+		var victim: Unit = candidates[i]
+		var result: Dictionary = Combat.strike(u, victim, balance, 1.0 if i == 0 else float(rules["battle"]["cleave"]))
+		_emit(result["kind"], u.index, victim.index, result["damage"])
+		if result["kind"] == "kill":
+			_on_death(victim, u)
+		elif result["kind"] in ["block", "parry", "guard_break"]:
+			break
+
+
+func _shoot(u: Unit) -> void:
+	if u.target < 0:
+		return
+	var t: Unit = units[u.target]
+	var r: Dictionary = u.ranged_stats
+	var speed: float = r["speed"]
+	var aim: Vector2 = t.pos + t.velocity * (u.pos.distance_to(t.pos) / speed) * 0.8
+	var flat: Vector2 = aim - u.pos
+	var flight: float = maxf(flat.length() / speed, 0.05)
+	flat = flat.rotated(rng.randfn(0.0, r["spread"])) / flight
+	var from := Vector3(u.pos.x, 1.5, u.pos.y)
+	var rise: float = -0.35 / flight + 0.5 * GRAVITY * flight + rng.randfn(0.0, float(r["spread"]) * speed * 0.5)
+	arrows.append({"pos": from, "vel": Vector3(flat.x, rise, flat.y), "team": u.team, "from": u.index, "damage": float(r["damage"]) * u.damage_bonus, "kind": u.stats["look"]["weapon"], "stuck": -1.0})
+	_emit("shot", u.index)
+
+
+func _step_arrows(dt: float) -> void:
+	for i in range(arrows.size() - 1, -1, -1):
+		var a: Dictionary = arrows[i]
+		if a["stuck"] >= 0.0:
+			a["stuck"] += dt
+			if a["stuck"] > 12.0:
+				arrows.remove_at(i)
+			continue
+		# Deux sous-étapes : une flèche rapide ne traverse pas sa cible.
+		for s in 2:
+			a["vel"] += Vector3(0, -GRAVITY * dt * 0.5, 0)
+			a["pos"] += a["vel"] * dt * 0.5
+			var hit: Unit = _arrow_target(a["pos"], a["team"])
+			if hit != null:
+				_arrow_hit(a, hit)
+				arrows.remove_at(i)
+				break
+			if a["pos"].y <= 0.0:
+				a["pos"] = Vector3(a["pos"].x, 0.05, a["pos"].z)
+				a["stuck"] = 0.0
+				break
+
+
+func _arrow_target(p: Vector3, team: int) -> Unit:
+	if p.y > 1.9:
+		return null
+	var flat := Vector2(p.x, p.z)
+	var c: Vector2i = _cell(flat)
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			if not _grid.has(c + Vector2i(x, y)):
+				continue
+			for u: Unit in _grid[c + Vector2i(x, y)]:
+				if u.team != team and u.present() and u.pos.distance_squared_to(flat) < 0.2:
+					return u
+	return null
+
+
+func _arrow_hit(a: Dictionary, u: Unit) -> void:
+	if u.invulnerable > 0.0:
+		return
+	var incoming := Vector2(a["vel"].x, a["vel"].z)
+	if u.stats["shield"] and absf(u.forward().angle_to(-incoming)) < deg_to_rad(70):
+		var chance: float = rules["battle"]["shield_arrow_chance"]
+		if u.state == Fighter.State.BLOCK:
+			chance = 1.0
+		elif teams[u.team].formation == "wall":
+			chance = rules["battle"]["wall_arrow_chance"]
+		if rng.randf() < chance:
+			_emit("arrow_block", a["from"], u.index)
+			return
+	var damage: float = Combat.wound(u, a["damage"])
+	_emit("arrow_hit" if u.alive() else "kill", a["from"], u.index, damage)
+	if not u.alive():
+		_on_death(u, units[a["from"]])
+
+
+func _on_death(victim: Unit, killer: Unit) -> void:
+	killer.kills += 1
+	var m: Dictionary = rules["morale"]
+	var chief: bool = teams[victim.team].leader == victim.index
+	for u in units:
+		if not u.present():
+			continue
+		var near: bool = u.pos.distance_to(victim.pos) < float(m["near"])
+		if u.team == victim.team:
+			u.morale += float(m["team_death"]) + (float(m["ally_death"]) if near else 0.0) + (float(m["leader_death"]) if chief else 0.0)
+		elif near:
+			u.morale += float(m["enemy_death"])
+	if chief:
+		_emit("leader_dead", victim.index)
+
+
+func _emit(kind: String, from: int, to: int = -1, damage: float = 0.0) -> void:
+	events.append({"kind": kind, "attacker": from, "target": to, "damage": damage})
