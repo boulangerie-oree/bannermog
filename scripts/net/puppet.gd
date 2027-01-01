@@ -153,6 +153,13 @@ func _recall(ack: int, snap: Dictionary) -> void:
 	var length: float = b.decode_u16(o + 10) * 0.001
 	var truth: Vector2 = Wire.pos(b, me.index)
 	if not me.alive():
+		# Un ami nous a relevé.
+		if state != Fighter.State.DEAD:
+			me.pos = truth
+			me.health = b.decode_u16(o + 12) * 0.01
+			me.set_state(state as Fighter.State, length)
+			me.state_time = state_time
+			_past.clear()
 		return
 	me.health = b.decode_u16(o + 12) * 0.01
 	if state == Fighter.State.DEAD:

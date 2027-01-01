@@ -169,6 +169,53 @@ func in_aura(u: Unit) -> bool:
 	return t.banner == Team.Banner.PLANTED and u.pos.distance_to(t.banner_pos) <= t.aura_radius
 
 
+# --- Relever un ami ----------------------------------------------------------
+
+## Le capitaine à terre le plus proche que `by` peut relever, ou nul.
+func fallen_near(by: int) -> Unit:
+	var helper: Unit = units[by]
+	var best: Unit = null
+	var reach: float = rules["battle"]["revive"]["range"]
+	for i in teams[helper.team].heroes:
+		var u: Unit = units[i]
+		if not u.alive() and u.revives > 0 and u.pos.distance_to(helper.pos) <= reach:
+			reach = u.pos.distance_to(helper.pos)
+			best = u
+	return best
+
+
+func use_revive(by: int) -> bool:
+	var helper: Unit = units[by]
+	var t: Team = teams[helper.team]
+	var victim: Unit = fallen_near(by)
+	if victim == null or not helper.active() or not t.revive.is_empty():
+		return false
+	t.revive = [victim.index, by, float(rules["battle"]["revive"]["time"])]
+	return true
+
+
+## Il faut rester près de lui sans être bousculé.
+func _step_revive(t: Team, dt: float) -> void:
+	if t.revive.is_empty():
+		return
+	var victim: Unit = units[t.revive[0]]
+	var helper: Unit = units[t.revive[1]]
+	if not helper.active() or helper.state in [Fighter.State.STAGGER, Fighter.State.DODGE] or helper.pos.distance_to(victim.pos) > float(rules["battle"]["revive"]["range"]) + 0.3:
+		t.revive = []
+		return
+	t.revive[2] -= dt
+	if t.revive[2] > 0.0:
+		return
+	t.revive = []
+	victim.revives -= 1
+	victim.health = float(victim.stats["health"]) * float(rules["battle"]["revive"]["health"])
+	victim.stamina = victim.stats["stamina"]
+	victim.invulnerable = 1.5
+	victim.velocity = Vector2.ZERO
+	victim.set_state(Fighter.State.IDLE)
+	_emit("revived", helper.index, victim.index)
+
+
 func _step_banner(t: Team, dt: float) -> void:
 	var b: Dictionary = rules["banner"]
 	var chief: Unit = units[t.bearer]
@@ -277,6 +324,7 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 	_step_arrows(dt)
 	for t in teams:
 		_step_banner(t, dt)
+		_step_revive(t, dt)
 	if tick % 6 == 0:
 		_auras(dt * 6.0)
 

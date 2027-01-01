@@ -12,6 +12,7 @@ var slot: int = 0
 var target: int = -1
 var shooting: bool = false     ## le geste en cours est un tir
 var kills: int = 0
+var revives: int = 2          ## fois où un ami peut encore le relever
 var brain: SoldierAi
 var cmd := Command.new()
 var melee_stats: Dictionary

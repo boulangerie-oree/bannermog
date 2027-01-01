@@ -133,6 +133,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			group_choice = (group_choice + 1) % GROUPS.size()
 		KEY_G:
 			_ask("banner")
+		KEY_E:
+			_ask("revive")
 
 
 ## Ordre du joueur : appliqué ici, ou demandé à l'hôte.
@@ -169,6 +171,8 @@ func _on_wish(unit: int, kind: String, a: int, b: int) -> void:
 			var keys: Array = battle.rules["formations"].keys()
 			t.formation = keys[(keys.find(t.formation) + 1) % keys.size()]
 			hud.say("Formation : %s" % battle.rules["formations"][t.formation]["name"], 1.1)
+		"revive":
+			battle.use_revive(unit)
 		"banner":
 			if not battle.use_banner(0, unit) and u == me:
 				_banner_hint(u)
@@ -209,7 +213,8 @@ func _physics_process(delta: float) -> void:
 		if mine != null:
 			cmds[me.index] = mine
 		for i: int in cmds:
-			if battle.teams[0].planting > 0.0 and battle.teams[0].bearer == i:
+			var busy: bool = not battle.teams[0].revive.is_empty() and battle.teams[0].revive[1] == i
+			if busy or (battle.teams[0].planting > 0.0 and battle.teams[0].bearer == i):
 				cmds[i].move *= 0.15
 				cmds[i].attack_held = false
 		battle.step(cmds, delta)
@@ -373,6 +378,13 @@ func _on_event(e: Dictionary) -> void:
 			hud.feed("%s : en fuite" % from.stats["name"], Color("ff9a80") if from.team == 0 else Color("b9e6a0"))
 		"rally":
 			hud.feed("%s : de retour au combat" % from.stats["name"], Color("b9e6a0") if from.team == 0 else Color("ff9a80"))
+		"revived":
+			host.sfx.play("horn", 1.4, -12.0)
+			if to == me:
+				hud.say("Debout !", 1.5)
+				_slow = 0.0
+			else:
+				hud.feed("%s est relevé" % names.get(to.index, "Un capitaine"), Color("b9e6a0"))
 		"leader_dead":
 			if from.team == 1:
 				hud.say("Leur chef est tombé !", 1.8)

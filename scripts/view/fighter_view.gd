@@ -252,7 +252,11 @@ func update_view(dt: float) -> void:
 	if f.state == Fighter.State.DEAD:
 		_fall(dt)
 		return
-	_dead = false
+	if _dead:
+		# Relevé par un ami : on quitte la pose de mort.
+		_dead = false
+		_player.speed_scale = 1.0
+		_clip = ""
 	var grip := Vector3(-0.30, 1.08, 0.30)
 	var blade := Vector3(0.18, 0.85, 0.5)
 	var shield_pos := Vector3(0.30, 1.16, 0.34)

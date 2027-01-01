@@ -51,6 +51,7 @@ func _draw() -> void:
 		_threats(b, mine)
 		if game.foe != null:
 			_bars(Vector2(w * 0.5 - 200, 118), 400.0, game.foe, ThemeDB.fallback_font)
+	_revive(b, mine, w, h)
 	var now: int = Time.get_ticks_msec()
 	var y: float = 150.0
 	for f in _feed:
@@ -62,6 +63,18 @@ func _draw() -> void:
 		_result(w, h)
 	elif message_time > 0.0:
 		_text(Vector2(w * 0.5, h * 0.25), message, 36, UiStyle.PALE, 0.5, true)
+
+
+## Proposition de relever, puis jauge pendant le geste.
+func _revive(b: Battle, mine: Unit, w: float, h: float) -> void:
+	var going: Array = b.teams[0].revive
+	if not going.is_empty() and (going[0] == mine.index or going[1] == mine.index):
+		var k: float = 1.0 - going[2] / float(b.rules["battle"]["revive"]["time"])
+		draw_rect(Rect2(w * 0.5 - 120, h * 0.72, 240, 12), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(w * 0.5 - 118, h * 0.72 + 2, 236 * k, 8), Color("b9e6a0"))
+		_text(Vector2(w * 0.5, h * 0.72 - 8), "On te relève…" if going[0] == mine.index else "Tu le relèves…", 18, Color("b9e6a0"), 0.5)
+	elif mine.alive() and b.fallen_near(mine.index) != null:
+		_text(Vector2(w * 0.5, h * 0.72), "[E] Relever %s" % game.names.get(b.fallen_near(mine.index).index, "ton capitaine"), 22, Color("b9e6a0"), 0.5)
 
 
 func _armies(b: Battle, w: float) -> void:
@@ -104,13 +117,18 @@ func _orders(t: Team, h: float) -> void:
 		var k: float = 1.0 - t.planting / float(game.battle.rules["banner"]["plant_time"])
 		draw_rect(Rect2(size.x * 0.5 - 120, h * 0.68, 240, 12), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(size.x * 0.5 - 118, h * 0.68 + 2, 236 * k, 8), Color("9fe8ff"))
-	_text(Vector2(size.x - 24, h - 14), "ZQSD bouger · Maj courir · Espace esquiver · Clic gauche frapper · Clic droit parer · Tab verrouiller · Échap pause", 15, Color(1, 1, 1, 0.7), 1.0)
+	_text(Vector2(size.x - 24, h - 14), "ZQSD bouger · Maj courir · Espace esquiver · Clic gauche frapper · Clic droit parer · Tab verrouiller · E relever · Échap pause", 15, Color(1, 1, 1, 0.7), 1.0)
 
 
 func _markers(b: Battle, mine: Unit) -> void:
 	for i: int in game.names:
 		var friend: Unit = b.units[i]
-		if friend == mine or not friend.alive():
+		if friend == mine:
+			continue
+		if not friend.alive():
+			var down: Vector2 = _project(Vector3(friend.pos.x, 0.9, friend.pos.y))
+			if down != Vector2.INF and friend.revives > 0:
+				_text(down, "%s à terre" % game.names[i], 17, Color("ff9a80"), 0.5)
 			continue
 		var at: Vector2 = _project(Vector3(friend.pos.x, 2.5, friend.pos.y))
 		if at != Vector2.INF:

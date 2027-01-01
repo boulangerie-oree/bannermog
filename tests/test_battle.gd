@@ -86,6 +86,20 @@ func _rules() -> void:
 		m.step({1: idle, 2: idle}, DT)
 	check(m.guide_of(m.teams[0], "melee") == m.units[1], "le chef mort, la troupe suit un capitaine")
 	check(m.active_count(0) == 22, "la mort du chef ne fait pas fuir toute l'armée")
+	# Relever un ami.
+	m.units[0].pos = m.units[1].pos + Vector2(1.0, 0)
+	check(m.fallen_near(1) == m.units[0] and m.use_revive(1), "un capitaine voisin peut relever le chef")
+	for i in 240:
+		m.units[0].pos = m.units[1].pos + Vector2(1.0, 0)
+		m.step({1: idle, 2: idle}, DT)
+		if m.units[0].alive():
+			break
+	check(m.units[0].alive() and m.units[0].health > 0.0 and m.units[0].revives == 1, "relevé après trois secondes")
+	m.units[0].set_state(Fighter.State.DEAD)
+	m.use_revive(1)
+	m.units[1].set_state(Fighter.State.STAGGER, 0.5)
+	m.step({}, DT)
+	check(m.teams[0].revive.is_empty() and not m.units[0].alive(), "un coup reçu interrompt le relevage")
 	for ip: String in ["192.168.1.24", "0.0.0.1", "255.255.255.255", "82.64.10.7"]:
 		check(Wire.address_of(Wire.code_of(ip).to_lower()) == ip and Wire.code_of(ip).length() == 7, "code d'invitation " + ip)
 	check(Wire.address_of("bonjour") == "" and Wire.address_of("ZZZZZZZ") == "", "mauvais code refusé")

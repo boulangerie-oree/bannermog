@@ -21,7 +21,7 @@
     "soldat": {"reaction": 0.40, "block_chance": 0.52, "right_dir": 0.68, "attack_every": 2.5, "feint_chance": 0.03, "parry_chance": 0.03, "dodge_chance": 0.02}
   },
   "battle": {
-    "radius": 62, "start_distance": 27, "ranged_share": 0.35,
+    "radius": 62, "start_distance": 27, "revive": {"range": 2.0, "time": 3.0, "health": 0.4}, "ranged_share": 0.35,
     "max_attackers_on_hero": 2, "cleave": 0.55, "shield_arrow_chance": 0.40, "wall_arrow_chance": 0.85, "wall_armor": 0.10
   },
   "formations": {
