@@ -1,0 +1,84 @@
+class_name Hud
+extends Control
+## Barres de vie et d'endurance, flèches de direction, messages.
+
+const ARROWS: Array = [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
+
+var duel: Duel
+var me: int = 0
+var input: PlayerInput
+var camera: Camera3D
+var message: String = ""
+var message_time: float = 0.0
+var _hurt: float = 0.0
+
+
+func say(text: String, seconds: float = 0.9) -> void:
+	message = text
+	message_time = seconds
+
+
+func hurt() -> void:
+	_hurt = 0.35
+
+
+func _process(delta: float) -> void:
+	message_time -= delta
+	_hurt = maxf(0.0, _hurt - delta)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if duel == null:
+		return
+	var font: Font = ThemeDB.fallback_font
+	var w: float = size.x
+	var h: float = size.y
+	if _hurt > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.7, 0.05, 0.05, _hurt * 0.6), false, 60.0)
+	var mine: Fighter = duel.fighters[me]
+	var foe: Fighter = duel.fighters[1 - me]
+	_bars(Vector2(40, h - 86), 420.0, mine, font)
+	_bars(Vector2(w * 0.5 - 260, 44), 520.0, foe, font)
+
+	# Direction choisie (moi) au centre de l'écran.
+	var center := Vector2(w * 0.5, h * 0.56)
+	var active_dir: int = mine.dir if mine.state in [Fighter.State.WINDUP, Fighter.State.RELEASE] else input.dir
+	var color := Color("ffcc55") if mine.state != Fighter.State.BLOCK else Color("6fd0ff")
+	for d in 4:
+		_arrow(center, d, 54.0, color if d == active_dir else Color(1, 1, 1, 0.22), 13.0 if d == active_dir else 8.0)
+
+	# Coup adverse annoncé au-dessus de sa tête : la flèche montre OÙ placer la parade.
+	if foe.state == Fighter.State.WINDUP or foe.state == Fighter.State.RELEASE:
+		var at := Vector3(foe.pos.x, 2.25, foe.pos.y)
+		if not camera.is_position_behind(at):
+			var screen: Vector2 = camera.unproject_position(at) * (size / get_viewport_rect().size)
+			screen.y = maxf(screen.y, 150.0)
+			var need: int = Duel.block_needed(foe.dir)
+			draw_circle(screen, 30.0, Color(0, 0, 0, 0.4))
+			_arrow(screen - ARROWS[need] * 12.0, need, 24.0, Color("ff5a48"), 15.0)
+
+	if message_time > 0.0:
+		var ts: Vector2 = font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 44)
+		var pos := Vector2((w - ts.x) * 0.5, h * 0.3)
+		draw_string_outline(font, pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, 10, Color(0, 0, 0, 0.8))
+		draw_string(font, pos, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color("ffe9b0"))
+	var help: String = "ZQSD bouger · Maj courir · Espace esquiver · Clic gauche frapper · Clic droit parer · Souris : direction · Tab caméra libre · Échap pause"
+	var hs: Vector2 = font.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
+	draw_string(font, Vector2(w - hs.x - 24, h - 14), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.7))
+
+
+func _arrow(center: Vector2, d: int, distance: float, color: Color, s: float) -> void:
+	var out: Vector2 = ARROWS[d]
+	var side: Vector2 = out.orthogonal()
+	var tip: Vector2 = center + out * (distance + s)
+	var base: Vector2 = center + out * (distance - s * 0.4)
+	draw_colored_polygon(PackedVector2Array([tip, base + side * s, base - side * s]), color)
+
+
+func _bars(at: Vector2, width: float, f: Fighter, font: Font) -> void:
+	draw_string_outline(font, at + Vector2(0, -8), f.stats["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0, 0, 0, 0.8))
+	draw_string(font, at + Vector2(0, -8), f.stats["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("f0ead8"))
+	draw_rect(Rect2(at - Vector2(3, 3), Vector2(width + 6, 36)), Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(at, Vector2(width * f.health / float(f.stats["health"]), 20)), Color("c8453c"))
+	draw_rect(Rect2(at + Vector2(0, 23), Vector2(width * f.stamina / float(f.stats["stamina"]), 7)), Color("e0b94a"))

@@ -1,0 +1,160 @@
+class_name Fighter
+extends RefCounted
+## Règles d'un combattant : aucun affichage ici (utilisable par un serveur).
+
+enum Dir { UP, RIGHT, THRUST, LEFT }
+enum State { IDLE, WINDUP, RELEASE, RECOVERY, BLOCK, STAGGER, DODGE, DEAD }
+const DIR_KEYS: Array[String] = ["up", "right", "thrust", "left"]
+
+var id: String
+var stats: Dictionary
+var pos: Vector2 = Vector2.ZERO
+var yaw: float = 0.0
+var velocity: Vector2 = Vector2.ZERO
+var health: float
+var stamina: float
+var state: State = State.IDLE
+var state_time: float = 0.0
+var state_length: float = 0.0
+var dir: int = Dir.RIGHT
+var charge: float = 0.0
+var has_hit: bool = false
+var invulnerable: float = 0.0
+var block_age: float = 0.0
+var dodge_dir: Vector2 = Vector2.ZERO
+var _attack_was_held: bool = false
+var _queued_attack: float = 0.0
+
+
+func _init(fighter_id: String, balance: Dictionary) -> void:
+	id = fighter_id
+	stats = balance["fighters"][fighter_id]
+	health = stats["health"]
+	stamina = stats["stamina"]
+
+
+func forward() -> Vector2:
+	return Vector2(sin(yaw), cos(yaw))
+
+
+func alive() -> bool:
+	return state != State.DEAD
+
+
+func set_state(s: State, length: float = 0.0) -> void:
+	state = s
+	state_time = 0.0
+	state_length = length
+
+
+func progress() -> float:
+	return clampf(state_time / state_length, 0.0, 1.0) if state_length > 0.0 else 1.0
+
+
+func step(cmd: Command, dt: float, balance: Dictionary) -> void:
+	if state == State.DEAD:
+		state_time += dt
+		velocity = Vector2.ZERO
+		return
+	state_time += dt
+	invulnerable = maxf(0.0, invulnerable - dt)
+	_queued_attack = maxf(0.0, _queued_attack - dt)
+	var pressed: bool = cmd.attack_held and not _attack_was_held
+	_attack_was_held = cmd.attack_held
+	if pressed:
+		_queued_attack = 0.25
+	var costs: Dictionary = balance["costs"]
+	var speed: float = stats["walk_speed"]
+	var turn: float = 9.0
+
+	match state:
+		State.IDLE:
+			if not _try_dodge(cmd, balance):
+				if cmd.block_held:
+					dir = cmd.dir
+					block_age = 0.0
+					set_state(State.BLOCK)
+				elif _queued_attack > 0.0 and stamina >= 1.0:
+					_start_attack(cmd.dir, costs)
+		State.BLOCK:
+			speed *= 0.55
+			block_age += dt
+			if cmd.dir != dir:
+				dir = cmd.dir
+				block_age = 0.0
+			if not cmd.block_held:
+				set_state(State.IDLE)
+			else:
+				_try_dodge(cmd, balance)
+		State.WINDUP:
+			speed *= 0.65
+			turn = 6.0
+			var windup: float = stats["windup"]
+			if cmd.block_held and stamina >= float(costs["feint"]):
+				stamina -= costs["feint"]
+				dir = cmd.dir
+				block_age = 0.0
+				_queued_attack = 0.0
+				set_state(State.BLOCK)
+			elif state_time >= windup:
+				charge = clampf((state_time - windup) / float(balance["charge"]["time"]), 0.0, 1.0)
+				if not cmd.attack_held or state_time >= windup + float(balance["charge"]["max_hold"]):
+					has_hit = false
+					set_state(State.RELEASE, stats["release"])
+		State.RELEASE:
+			speed *= 0.5
+			turn = 2.5
+			if state_time >= state_length:
+				set_state(State.RECOVERY, stats["recovery"])
+		State.RECOVERY:
+			speed *= 0.6
+			turn = 4.0
+			if state_time >= state_length:
+				set_state(State.IDLE)
+		State.STAGGER:
+			speed *= 0.2
+			turn = 2.0
+			if state_time >= state_length:
+				set_state(State.IDLE)
+		State.DODGE:
+			turn = 0.0
+			if state_time >= state_length:
+				set_state(State.RECOVERY, balance["dodge"]["recovery"])
+
+	var move: Vector2 = cmd.move.limit_length(1.0)
+	var sprinting: bool = cmd.sprint and state == State.IDLE and move.length() > 0.1 and stamina > 1.0
+	if sprinting:
+		speed = stats["sprint_speed"]
+		stamina -= float(costs["sprint_per_s"]) * dt
+	if state == State.DODGE:
+		velocity = dodge_dir * float(stats["dodge_speed"]) * (1.0 - 0.5 * progress())
+	else:
+		velocity = velocity.move_toward(move * speed, 22.0 * dt)
+	pos += velocity * dt
+	yaw = rotate_toward(yaw, cmd.face, turn * dt)
+
+	if (state == State.IDLE or state == State.BLOCK or state == State.RECOVERY) and not sprinting:
+		var regen: float = stats["stamina_regen"]
+		if state == State.BLOCK:
+			regen *= 0.35
+		stamina = minf(stats["stamina"], stamina + regen * dt)
+	stamina = maxf(0.0, stamina)
+
+
+func _start_attack(d: int, costs: Dictionary) -> void:
+	dir = d
+	charge = 0.0
+	_queued_attack = 0.0
+	stamina = maxf(0.0, stamina - float(costs["attack"]))
+	set_state(State.WINDUP, stats["windup"])
+
+
+func _try_dodge(cmd: Command, balance: Dictionary) -> bool:
+	var cost: float = balance["costs"]["dodge"]
+	if not cmd.dodge or stamina < cost:
+		return false
+	stamina -= cost
+	dodge_dir = cmd.move.normalized() if cmd.move.length() > 0.1 else -forward()
+	invulnerable = balance["dodge"]["invulnerable"]
+	set_state(State.DODGE, balance["dodge"]["time"])
+	return true

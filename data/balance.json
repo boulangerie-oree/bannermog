@@ -1,0 +1,34 @@
+{
+  "arena_radius": 12.0,
+  "fighters": {
+    "knight": {
+      "name": "Chevalier de Valbrume", "health": 100, "stamina": 100, "stamina_regen": 18,
+      "walk_speed": 3.2, "sprint_speed": 5.2, "armor": 0.10, "shield": false,
+      "damage": 20, "reach": 2.35, "windup": 0.42, "release": 0.30, "recovery": 0.38, "dodge_speed": 7.5
+    },
+    "orc": {
+      "name": "Orc de Fer-Serment", "health": 120, "stamina": 110, "stamina_regen": 15,
+      "walk_speed": 2.8, "sprint_speed": 4.5, "armor": 0.18, "shield": true,
+      "damage": 24, "reach": 2.15, "windup": 0.48, "release": 0.32, "recovery": 0.46, "dodge_speed": 6.2
+    }
+  },
+  "directions": {
+    "up":     {"damage": 1.25, "reach": 1.00, "arc_deg": 60},
+    "left":   {"damage": 1.00, "reach": 1.00, "arc_deg": 130},
+    "right":  {"damage": 1.00, "reach": 1.00, "arc_deg": 130},
+    "thrust": {"damage": 0.90, "reach": 1.18, "arc_deg": 40}
+  },
+  "charge": {"time": 0.8, "bonus": 0.30, "max_hold": 2.5},
+  "momentum": {"per_mps": 0.08, "min": 0.75, "max": 1.40},
+  "backstab_bonus": 1.35,
+  "block": {"stamina_cost": 12, "raise_time": 0.12, "parry_window": 0.22, "parry_stagger": 0.85, "recoil": 0.42, "shield_side_factor": 0.45},
+  "guard_break_stagger": 1.1,
+  "hit_stagger": 0.34,
+  "costs": {"attack": 11, "feint": 8, "dodge": 22, "sprint_per_s": 12},
+  "dodge": {"time": 0.34, "invulnerable": 0.22, "recovery": 0.16},
+  "ai": {
+    "facile":    {"reaction": 0.46, "block_chance": 0.35, "right_dir": 0.60, "attack_every": 3.4, "feint_chance": 0.00, "parry_chance": 0.00, "dodge_chance": 0.05},
+    "normal":    {"reaction": 0.30, "block_chance": 0.65, "right_dir": 0.80, "attack_every": 2.6, "feint_chance": 0.12, "parry_chance": 0.20, "dodge_chance": 0.10},
+    "difficile": {"reaction": 0.20, "block_chance": 0.85, "right_dir": 0.93, "attack_every": 1.8, "feint_chance": 0.28, "parry_chance": 0.45, "dodge_chance": 0.15}
+  }
+}
