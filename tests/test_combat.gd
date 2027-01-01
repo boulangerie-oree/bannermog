@@ -10,6 +10,7 @@ func _init() -> void:
 	_test_hit()
 	_test_block_and_parry()
 	_test_dodge_and_range()
+	_test_controls()
 	_test_stats()
 	print("ECHECS: %d" % failures)
 	quit(1 if failures > 0 else 0)
@@ -75,6 +76,22 @@ func _test_dodge_and_range() -> void:
 	check(dodged.size() == 1 and dodged[0]["kind"] in ["dodged", "miss"], "esquive au bon moment")
 
 
+func _test_controls() -> void:
+	# Frapper en gardant le clic droit enfoncé lance bien le coup (pas de feinte involontaire).
+	var duel := close_duel()
+	var ev: Array[Dictionary] = []
+	for i in 80:
+		var a := Command.new()
+		a.block_held = true
+		a.attack_held = i >= 20 and i < 23
+		var b := Command.new()
+		b.face = PI
+		duel.step([a, b], 1.0 / 60.0)
+		ev.append_array(duel.events)
+	check(ev.size() == 1 and ev[0]["kind"] == "hit", "attaque depuis la garde")
+	check(duel.fighters[1].pos.y > 1.6, "un coup net fait reculer")
+
+
 ## Duels IA contre IA : durée et équilibre.
 func _test_stats() -> void:
 	for level_name: String in data["ai"]:
@@ -82,7 +99,7 @@ func _test_stats() -> void:
 		var total_hits: int = 0
 		var wins: Array[int] = [0, 0]
 		var unfinished: int = 0
-		for n in 60:
+		for n in 200:
 			var duel := Duel.new("knight", "orc", data)
 			var ais: Array[AiInput] = [AiInput.new(data["ai"][level_name], n * 2 + 1), AiInput.new(data["ai"][level_name], n * 2 + 2)]
 			while duel.winner() < 0 and duel.time < 240.0:
@@ -98,5 +115,5 @@ func _test_stats() -> void:
 				wins[duel.winner()] += 1
 			else:
 				unfinished += 1
-		print("%s : durée moyenne %.0f s, coups nets %.1f, chevalier %d / orc %d, inachevés %d" % [level_name, total_time / 60, total_hits / 60.0, wins[0], wins[1], unfinished])
+		print("%s : durée moyenne %.0f s, coups nets %.1f, chevalier %d / orc %d, inachevés %d" % [level_name, total_time / 200, total_hits / 200.0, wins[0], wins[1], unfinished])
 		check(unfinished == 0, "les duels IA se terminent (%s)" % level_name)

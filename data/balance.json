@@ -24,6 +24,7 @@
   "block": {"stamina_cost": 12, "raise_time": 0.12, "parry_window": 0.22, "parry_stagger": 0.85, "recoil": 0.42, "shield_side_factor": 0.45},
   "guard_break_stagger": 1.1,
   "hit_stagger": 0.34,
+  "knockback": 3.0,
   "costs": {"attack": 11, "feint": 8, "dodge": 22, "sprint_per_s": 12},
   "dodge": {"time": 0.34, "invulnerable": 0.22, "recovery": 0.16},
   "ai": {

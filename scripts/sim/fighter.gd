@@ -24,6 +24,8 @@ var block_age: float = 0.0
 var dodge_dir: Vector2 = Vector2.ZERO
 var _attack_was_held: bool = false
 var _queued_attack: float = 0.0
+var _block_was_held: bool = false
+var _queued_dodge: float = 0.0
 
 
 func _init(fighter_id: String, balance: Dictionary) -> void:
@@ -63,6 +65,10 @@ func step(cmd: Command, dt: float, balance: Dictionary) -> void:
 	_attack_was_held = cmd.attack_held
 	if pressed:
 		_queued_attack = 0.25
+	var block_pressed: bool = cmd.block_held and not _block_was_held
+	_block_was_held = cmd.block_held
+	# Une esquive demandée un peu tôt est gardée en mémoire.
+	_queued_dodge = 0.2 if cmd.dodge else maxf(0.0, _queued_dodge - dt)
 	var costs: Dictionary = balance["costs"]
 	var speed: float = stats["walk_speed"]
 	var turn: float = 9.0
@@ -82,7 +88,9 @@ func step(cmd: Command, dt: float, balance: Dictionary) -> void:
 			if cmd.dir != dir:
 				dir = cmd.dir
 				block_age = 0.0
-			if not cmd.block_held:
+			if pressed and stamina >= 1.0:
+				_start_attack(cmd.dir, costs)
+			elif not cmd.block_held:
 				set_state(State.IDLE)
 			else:
 				_try_dodge(cmd, balance)
@@ -90,7 +98,7 @@ func step(cmd: Command, dt: float, balance: Dictionary) -> void:
 			speed *= 0.65
 			turn = 6.0
 			var windup: float = stats["windup"]
-			if cmd.block_held and stamina >= float(costs["feint"]):
+			if block_pressed and stamina >= float(costs["feint"]):
 				stamina -= costs["feint"]
 				dir = cmd.dir
 				block_age = 0.0
@@ -151,9 +159,10 @@ func _start_attack(d: int, costs: Dictionary) -> void:
 
 func _try_dodge(cmd: Command, balance: Dictionary) -> bool:
 	var cost: float = balance["costs"]["dodge"]
-	if not cmd.dodge or stamina < cost:
+	if _queued_dodge <= 0.0 or stamina < cost:
 		return false
 	stamina -= cost
+	_queued_dodge = 0.0
 	dodge_dir = cmd.move.normalized() if cmd.move.length() > 0.1 else -forward()
 	invulnerable = balance["dodge"]["invulnerable"]
 	set_state(State.DODGE, balance["dodge"]["time"])

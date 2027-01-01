@@ -101,6 +101,8 @@ func _resolve(attacker: Fighter, target: Fighter) -> void:
 		damage *= float(balance["backstab_bonus"])
 	damage = roundf(damage * (1.0 - float(target.stats["armor"])))
 	target.health = maxf(0.0, target.health - damage)
+	# Recul à l'impact.
+	target.velocity = to_target.normalized() * float(balance["knockback"]) * factor
 	if target.health <= 0.0:
 		target.set_state(Fighter.State.DEAD)
 		_emit("kill", attacker, target, damage)
