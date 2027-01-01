@@ -232,7 +232,7 @@ func _draw() -> void:
 		var color: Color = Color("6e1f18") if r["army"] == "bandits" else Color("2f3a22")
 		draw_circle(at, 17.0, color)
 		draw_arc(at, 17.0, 0, TAU, 32, Color("1a120c"), 3.0, true)
-		_label(at + Vector2(0, 7), str(int(r["count"]) + 1), 20, Color("f3e7c4"))
+		_label(at + Vector2(0, 7), str(c.band_size(b["id"]) + 1), 20, Color("f3e7c4"))
 		_label(at + Vector2(0, -24), r["name"], 18, color)
 	if c.moving():
 		draw_dashed_line(c.pos, c.goal, Color("1f2f5c"), 3.0, 10.0)

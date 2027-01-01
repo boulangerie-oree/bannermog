@@ -127,15 +127,24 @@ func _rules() -> void:
 	for u in fight.units:
 		if u.team == 0 and u.group == "ranged":
 			shooters += 1
-	check(shooters == k.count_of("ranged") and fight.units.size() == k.soldiers() + 1 + 10 + 1, "la bataille reprend la troupe telle quelle")
+	check(shooters == k.count_of("ranged") and fight.units.size() == k.soldiers() + 1 + k.band_size(0) + 1, "la bataille reprend la troupe telle quelle")
 	k.reward([12], ["two"], true)
 	check(k.level_of("Joueur") == 2 and k.free_points("Joueur") == 1 and k.hero("Joueur")["two"] == 12, "expérience et adresse du joueur")
 	var before_gold: int = k.gold
+	var k2 := Campaign.new("valbrume", 5)
+	k2.meet = 0
+	k2.settle(false, {"melee": [3, 0, 0], "ranged": [2, 0, 0]}, 2)
+	check(k2.soldiers() == 18 and k2.gold >= 100 and k2.band_size(0) < 14, "défaite : de quoi repartir, et la bande affaiblie")
+	k2.meet = 0
+	k2.settle(true, {"melee": [0, 0, 0], "ranged": [0, 0, 0]})
+	check(k2.soldiers() == 9, "la moitié des hommes à terre ne sont que blessés")
+	k.rules = k.rules.duplicate(true)
+	k.rules["wounded"] = {"victory": 0.0, "defeat": 0.0}
 	var spirits: float = k.morale
 	check(spirits < 60.0, "la faim pèse sur le moral")
 	k.settle(true, {"melee": [12, 0, 0], "ranged": [5, 0, 0]})
 	check(k.soldiers() == 17 and k.gold == before_gold + 60 and k.bands[0]["beaten"] and k.meet < 0, "victoire : pertes et butin")
-	check(k.prisoners == 2 and k.renown == 10 and k.morale > spirits, "prisonniers, renommée et moral après la victoire")
+	check(k.prisoners == 2 and k.renown == 14 and k.morale > spirits, "prisonniers, renommée et moral après la victoire")
 	var coins: int = k.gold
 	k.pos = Vector2(225, 672)
 	k.ransom()
@@ -164,7 +173,7 @@ func _rules() -> void:
 	k.renown = fame
 	k.spend("Joueur", "cmd")
 	k.spend("Joueur", "vig")
-	check(k.max_soldiers() == 38 and k.free_points("Joueur") == 0, "le commandement agrandit la troupe")
+	check(k.max_soldiers() == 39 and k.free_points("Joueur") == 0, "le commandement agrandit la troupe")
 	k.pos = Vector2(225, 672)
 	k.buy_gear("Joueur", "weapon")
 	check(k.hero("Joueur")["weapon"] == 1, "meilleure arme achetée au village")

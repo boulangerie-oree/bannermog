@@ -41,7 +41,7 @@ func _init(army_id: String = "valbrume", seed_value: int = 1) -> void:
 	food = s["food"]
 	for i in rules["bands"].size():
 		var at: Vector2 = _point(rules["bands"][i]["at"])
-		bands.append({"id": i, "at": at, "to": at, "beaten": false, "back": 0.0})
+		bands.append({"id": i, "at": at, "to": at, "beaten": false, "back": 0.0, "more": 0})
 	news = "Le Percepteur rançonne la vallée. Rassemble des hommes, puis prends son fort."
 
 
@@ -108,7 +108,7 @@ func step(dt: float) -> void:
 		var roam: float = r["roam"]
 		if roam > 0.0:
 			# Une bande assez forte prend la troupe en chasse, sans trop quitter son coin.
-			if b["at"].distance_to(pos) < 140.0 and int(r["count"]) * 10 >= soldiers() * 7 and home.distance_to(pos) < roam * 2.2 and b["id"] != away_from:
+			if b["at"].distance_to(pos) < 140.0 and band_size(b["id"]) * 10 >= soldiers() * 7 and home.distance_to(pos) < roam * 2.2 and b["id"] != away_from:
 				b["to"] = pos
 			elif b["at"].distance_to(b["to"]) < 2.0:
 				b["to"] = home + Vector2.from_angle(rng.randf() * TAU) * roam * sqrt(rng.randf())
@@ -116,8 +116,13 @@ func step(dt: float) -> void:
 		if b["id"] != away_from and (b["at"] as Vector2).distance_to(pos) < 30.0:
 			meet = b["id"]
 			goal = pos
-			news = "%s : %d hommes vous barrent la route." % [r["name"], r["count"] + 1]
+			news = "%s : %d hommes vous barrent la route." % [r["name"], band_size(b["id"]) + 1]
 			return
+
+
+## Effectif d'une bande : elle grossit à chaque fois qu'elle se reforme.
+func band_size(i: int) -> int:
+	return int(rules["bands"][i]["count"]) + int(bands[i].get("more", 0))
 
 
 ## Une bande vaincue se reforme loin de la troupe, sauf la garde du fort
@@ -128,6 +133,7 @@ func _come_back(b: Dictionary, r: Dictionary) -> void:
 	if quest >= 0 and rules["quests"][quest]["kind"] == "band" and int(rules["quests"][quest]["target"]) == b["id"]:
 		return
 	b["beaten"] = false
+	b["more"] = mini(8, int(b.get("more", 0)) + 2)
 	b["at"] = _point(r["at"])
 	b["to"] = b["at"]
 	news = "%s : on les signale de nouveau." % r["name"]
@@ -401,39 +407,62 @@ func setups() -> Array:
 				tiers.append(tier)
 	var sheets: Array = party.map(func(player: String) -> Dictionary: return hero(player).duplicate())
 	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets, "morale": (morale - 60.0) * 0.4},
-		{"army": foe, "count": int(r["count"]), "boon": ["fer", "braise", "vigie"][meet % 3]}]
+		{"army": foe, "count": band_size(meet), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0)))}]
+
+
+## Les bandes aguerries : tous leurs hommes ont un grade.
+func _foe_tiers(count: int, tier: int) -> Array:
+	var out: Array = []
+	out.resize(count)
+	out.fill(tier)
+	return out
 
 
 ## `left` : soldats encore debout ou en fuite, par troupe et par grade.
-func settle(victory: bool, left: Dictionary) -> void:
+func settle(victory: bool, left: Dictionary, foes_left: int = -1) -> void:
 	if meet < 0:
 		return
 	var r: Dictionary = band_rules(meet)
 	var before: int = soldiers()
-	for kind: String in troops:
-		for tier in 3:
-			troops[kind][tier] = mini(int(troops[kind][tier]), int(left[kind][tier]))
+	var fallen: Array = []   ## [troupe, grade] de chaque soldat tombé, les plus gradés d'abord
+	for tier: int in [2, 1, 0]:
+		for kind: String in troops:
+			var kept: int = mini(int(troops[kind][tier]), int(left[kind][tier]))
+			for i in int(troops[kind][tier]) - kept:
+				fallen.append([kind, tier])
+			troops[kind][tier] = kept
+	# Tous les hommes à terre ne sont pas morts : une partie n'est que blessée et revient.
+	var healed: int = int(fallen.size() * float(rules["wounded"]["victory" if victory else "defeat"]))
+	for i in healed:
+		troops[fallen[i][0]][fallen[i][1]] += 1
 	var dead: int = before - soldiers()
 	if victory:
 		bands[meet]["beaten"] = true
 		bands[meet]["back"] = day + float(rules["band_back_days"])
 		gold += int(r["gold"])
-		food += int(r["count"]) / 2
+		food += band_size(meet) / 2
 		morale = minf(100.0, morale + 10.0)
-		renown += int(r["count"])
-		prisoners += maxi(2, int(r["count"]) / int(rules["prisoners"]["one_in"]))
+		renown += band_size(meet)
+		prisoners += maxi(2, band_size(meet) / int(rules["prisoners"]["one_in"]))
 		won = r.get("boss", false)
 		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts dans vos rangs." % [r["name"], r["gold"], dead]
 	else:
-		gold /= 2
-		morale = maxf(0.0, morale - 20.0)
+		# La bande aussi a souffert : la revanche est plus abordable.
+		var foes: int = band_size(meet)
+		if foes_left >= 0:
+			var lost_by_them: int = (foes - foes_left) / 2
+			bands[meet]["more"] = int(bands[meet].get("more", 0)) - mini(lost_by_them, foes / 3)
+		# Un revers coûte cher, mais laisse de quoi repartir.
+		var floor_: Dictionary = rules["after_defeat"]
+		gold = maxi(gold / 2, int(floor_["gold"]))
+		morale = maxf(float(floor_["morale"]), morale - 20.0)
 		prisoners = 0
 		# Défaite : la troupe se replie au village de départ avec les rescapés.
 		pos = _point(rules["start"]["at"])
 		goal = pos
-		if soldiers() < 8:
-			troops["melee"][0] += 8 - soldiers()
-		food = maxf(food, 10.0)
+		if soldiers() < int(floor_["soldiers"]):
+			troops["melee"][0] += int(floor_["soldiers"]) - soldiers()
+		food = maxf(food, float(floor_["food"]))
 		news = "Défaite. Vous vous repliez à Orée avec %d hommes." % soldiers()
 	meet = -1
 	away_from = -1

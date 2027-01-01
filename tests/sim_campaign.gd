@@ -1,0 +1,102 @@
+extends SceneTree
+## Campagnes entières jouées par un automate (les deux camps par l'IA).
+## godot --headless -s tests/sim_campaign.gd -- <graine>
+
+const DT: float = 1.0 / 60.0
+
+
+func _init() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var seed_value: int = int(args[0]) if args.size() > 0 else 1
+	var c := Campaign.new("valbrume", seed_value)
+	var battles: int = 0
+	var lost: int = 0
+	var turns: int = 0
+	while not c.won and battles < 30 and c.day < 200.0 and turns < 400:
+		turns += 1
+		if turns == 400:
+			print("  ! l'automate tourne en rond : jour %d pos %s but %s, troupe %d/%d, or %d, vivres %d, bandes %s" % [int(c.day), c.pos, c.goal, c.soldiers(), c.max_soldiers(), c.gold, int(c.food), c.bands.map(func(b: Dictionary) -> String: return "x" if b["beaten"] else str(c.band_size(b["id"])))])
+		_shop(c)
+		if c.meet < 0:
+			_march(c)
+		if c.meet >= 0:
+			battles += 1
+			var r: Dictionary = c.band_rules(c.meet)
+			var before: int = c.soldiers()
+			var size: int = c.band_size(c.meet)
+			var out: Array = _fight(c, seed_value * 100 + battles)
+			if not out[0]:
+				lost += 1
+			print("j%3d %-26s %2d contre %2d -> %s, reste %2d, or %d, vivres %d, moral %d (%.0f s)" % [int(c.day), r["name"], before, size + 1, "victoire" if out[0] else "DEFAITE", c.soldiers(), c.gold, int(c.food), int(c.morale), out[1]])
+	print("FIN graine %d : %s en %d jours, %d batailles dont %d perdues, troupe %d, or %d, niveau %d" % [seed_value, "GAGNEE" if c.won else "pas finie", int(c.day), battles, lost, c.soldiers(), c.gold, c.level_of("Joueur")])
+	quit()
+
+
+func _shop(c: Campaign) -> void:
+	for a: String in ["cmd", "vig", "end"]:
+		c.spend("Joueur", a)
+	if c.place_here().get("kind", "") != "village" or c.meet >= 0:
+		return
+	c.ransom()
+	if c.can_finish_quest():
+		c.finish_quest()
+	c.take_quest()
+	while c.food < c.soldiers() * 0.05 * 12.0 and c.can_buy_food():
+		c.buy_food()
+	var reserve: int = c.soldiers() * 4
+	while c.gold > reserve and (c.can_recruit("melee") or c.can_recruit("ranged")):
+		var want: String = "melee" if c.count_of("melee") < c.count_of("ranged") * 2 else "ranged"
+		c.recruit(want if c.can_recruit(want) else ("ranged" if want == "melee" else "melee"))
+	for kind: String in ["melee", "ranged"]:
+		while c.gold > reserve and c.can_upgrade(kind):
+			c.upgrade(kind)
+	for slot: String in ["weapon", "armor"]:
+		if c.gold > reserve + 150:
+			c.buy_gear("Joueur", slot)
+
+
+## Vers la bande la plus faible encore debout, ou vers un village quand la troupe est trop maigre.
+func _march(c: Campaign) -> void:
+	var best: int = -1
+	for b in c.bands:
+		if not b["beaten"] and (best < 0 or c.band_size(b["id"]) < c.band_size(best)):
+			best = b["id"]
+	var need_men: bool = best < 0 or c.soldiers() < c.band_size(best) * 1.2
+	var to: Vector2 = c.bands[best]["at"] if best >= 0 else c.pos
+	if (need_men and c.gold >= 40 and c.soldiers() < c.max_soldiers()) or c.food < 3.0 and c.gold >= 25:
+		var near: float = INF
+		for p: Dictionary in c.rules["places"]:
+			var at := Vector2(p["at"][0], p["at"][1])
+			if p["kind"] == "village" and at.distance_to(c.pos) < near:
+				near = at.distance_to(c.pos)
+				to = at
+		if near < 30.0:
+			_shop(c)
+			if best >= 0:
+				to = c.bands[best]["at"]
+	c.travel(to)
+	for i in 120:
+		c.step(1.0 / 10.0 / 2.0)
+		if c.meet >= 0:
+			return
+
+
+func _fight(c: Campaign, seed_value: int) -> Array:
+	var setups: Array = c.setups()
+	setups[0]["human"] = false
+	var b := Battle.new(setups, seed_value)
+	var t: float = 0.0
+	while b.winner() < 0 and t < 400.0:
+		b.step({}, DT)
+		t += DT
+	if b.winner() < 0:
+		print("  ! bataille sans fin : %d contre %d encore debout" % [b.active_count(0), b.active_count(1)])
+	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0]}
+	for u in b.units:
+		if u.team == 0 and u.alive() and u.group != "hero":
+			left[u.group][u.tier] += 1
+	var hero: Unit = b.units[b.teams[0].heroes[0]]
+	var victory: bool = b.winner() == 0
+	c.reward([hero.kills], ["one" if hero.melee_stats["shield"] else "two"], victory)
+	c.settle(victory, left, b.units.filter(func(u: Unit) -> bool: return u.team == 1 and u.alive() and u.group != "hero").size())
+	return [victory, t]

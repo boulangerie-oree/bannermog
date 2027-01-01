@@ -3,6 +3,8 @@ Paul (2027-01-01) : développement entièrement autonome, tous les jours, enviro
 Reprise planifiée toutes les heures (à :17), pour qu'un arrêt ne dure jamais des heures. Ne pas attendre ce passage : après chaque version livrée ou chaque réponse à Paul, enchaîner sur la tâche suivante dans le même tour.
 Garder à Paul ses 10 % d'utilisation pour Orée ; si une limite est atteinte, le passage suivant reprend.
 
+Paul (2027-01-01) : « travaille sur ce projet sans arrêt, sauf pour raison de token ». Avant de finir un tour, programmer avec send_later un rappel à 2 minutes (un seul en attente) pour reprendre la première tâche ouverte de TODO.md. Livrer une version n'est pas une fin de tour. TODO.md doit toujours avoir plusieurs heures de tâches. Arrêter les rappels seulement si Paul le demande.
+
 ## Cap (accepté par Paul le 2027-01-01)
 Un petit jeu complet et amusant à 2-3 : Valbrume, batailles à 20 contre 20, étendard. Autres régions et dragons seulement si ce noyau plaît.
 Retour de Paul sur la v0.4 : « très rudimentaire », « pas du tout comme Bannerlord, on dirait juste Minecraft ».

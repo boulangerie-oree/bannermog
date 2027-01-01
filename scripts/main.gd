@@ -389,7 +389,7 @@ func end_campaign_battle() -> void:
 		kills.append(b.units[i].kills)
 		skills.append("one" if b.units[i].melee_stats["shield"] else "two")
 	campaign.reward(kills, skills, b.winner() == 0)
-	campaign.settle(b.winner() == 0, left)
+	campaign.settle(b.winner() == 0, left, b.units.filter(func(u: Unit) -> bool: return u.team == 1 and u.alive() and u.group != "hero").size())
 	campaign.save()
 	if net.hosting:
 		net.back_to_lobby()

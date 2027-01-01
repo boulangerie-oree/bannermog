@@ -33,11 +33,13 @@
 	],
 	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 5], [5, 3], [0, 6], [6, 2]],
 	"band_back_days": 10,
+	"wounded": {"victory": 0.5, "defeat": 0.2},
+	"after_defeat": {"gold": 100, "morale": 45, "soldiers": 18, "food": 20},
 	"bands": [
-		{"name": "Maraudeurs", "army": "bandits", "at": [520, 720], "count": 10, "gold": 60, "roam": 90},
-		{"name": "Coupe-jarrets", "army": "bandits", "at": [430, 340], "count": 14, "gold": 80, "roam": 100},
-		{"name": "Écorcheurs", "army": "bandits", "at": [900, 330], "count": 22, "gold": 130, "roam": 110},
-		{"name": "Patrouille du Fer-Serment", "army": "fer_serment", "at": [1000, 680], "count": 26, "gold": 200, "roam": 170},
-		{"name": "Garde du Percepteur", "army": "bandits", "at": [1390, 190], "count": 40, "gold": 400, "roam": 0, "boss": true}
+		{"name": "Maraudeurs", "army": "bandits", "at": [520, 720], "count": 14, "gold": 60, "roam": 90},
+		{"name": "Coupe-jarrets", "army": "bandits", "at": [430, 340], "count": 22, "gold": 90, "roam": 100},
+		{"name": "Écorcheurs", "army": "bandits", "at": [900, 330], "count": 34, "gold": 140, "roam": 110, "tier": 1},
+		{"name": "Patrouille du Fer-Serment", "army": "fer_serment", "at": [1000, 680], "count": 44, "gold": 220, "roam": 170, "tier": 1},
+		{"name": "Garde du Percepteur", "army": "bandits", "at": [1390, 190], "count": 60, "gold": 500, "roam": 0, "boss": true, "tier": 2}
 	]
 }
