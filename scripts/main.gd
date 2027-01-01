@@ -238,6 +238,7 @@ func _close_battle() -> void:
 	if _duel_marks != null:
 		_duel_marks.queue_free()
 		_duel_marks = null
+	Trample.reset()
 	if battle_game == null:
 		return
 	world.remove_child(battle_game)

@@ -15,6 +15,7 @@ var ended: bool = false
 var demo: bool = false
 var _army: ArmyView
 var _impacts: Impacts
+var _trample: Trample
 var _heroes: Dictionary = {}
 var _banners: Array[BannerView] = []
 var _arrows: Dictionary = {}
@@ -50,6 +51,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0) -> void:
 	_army.build(battle, leaders)
 	_impacts = Impacts.new()
 	add_child(_impacts)
+	_trample = Trample.new()
 	for kind: String in ["crossbow", "bow", "spear"]:
 		_arrows[kind] = _arrow_pool(kind)
 	hud = BattleHud.new()
@@ -309,6 +311,7 @@ func _process(delta: float) -> void:
 	_army.update_army(visual, host.camera.position)
 	for i in 2:
 		_banners[i].update_banner(visual, battle.units[battle.teams[i].leader])
+	_trample.update(visual, battle.units)
 	_draw_arrows()
 	_step_timer -= visual * me.velocity.length()
 	if _step_timer <= 0.0 and me.velocity.length() > 1.0:

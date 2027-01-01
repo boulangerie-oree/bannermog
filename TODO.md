@@ -12,12 +12,14 @@ L'ordre compte : prendre la première ligne non cochée. Les retours de Paul pas
 - [x] v0.8 : musique (menu, bataille)
 - [x] v0.7 : interface à la hauteur du rendu : police, barres, indicateur de direction discret, écran d'accueil avec l'armée en scène
 - [x] v0.7 : flèches plantées, sang au sol, poussière
-- [ ] Sang et entailles sur les armures ; impacts aussi en duel
+- [x] Impacts aussi en duel
+- [ ] Sang et entailles sur les armures
 - [x] v0.7 : mêlée plus aérée
 - [x] v0.8 : réactions (acclamations, fuite, recul)
 - [x] v0.8 : esquive et coup chargé lisibles, variété des teints et tenues, fumée, étendard porté moins encombrant
 - [ ] Variété : casques et visages différents (modèles à reconstruire)
-- [ ] Herbe couchée sous les pas, chemin qui s'use
+- [x] Herbe couchée sous les pas (après la v0.8)
+- [ ] Chemin qui s'use
 - [ ] Objectif 150 combattants à 60 images/s : attendre la mesure F3 de Paul. Mesuré ici (74 contre 74) : 7,6 M de triangles, dont 4,2 M d'ombres ; le processeur tient (3 à 4 ms). Des maillages lointains décimés n'apportaient que 5 % (les niveaux de détail de Godot font déjà le travail) : essayer plutôt les ombres.
 
 ## Étape 3 : coopération à 2 ou 3 en réseau
