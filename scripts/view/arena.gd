@@ -11,8 +11,8 @@ var _t: float = 0.0
 
 ## Ambiance du soir doré : soleil bas devant le visiteur, brume dans la vallée.
 const GOLDEN: Dictionary = {
-	"from": Vector3(-0.42, 0.25, 0.87), "sky": "soir_dore", "azimuth": 2.538, "gain": Vector3(0.62, 0.50, 0.42), "clip": 3.5,
-	"color": Color("ff9f4e"), "energy": 3.2, "ambient": 1.15, "exposure": 0.95, "fog": Color("b98a62"), "mist": 0.006, "moon": false,
+	"from": Vector3(-0.26, 0.36, 0.90), "sky": "soir_dore", "azimuth": 2.538, "gain": Vector3(0.80, 0.60, 0.44), "clip": 2.6,
+	"color": Color("ff9f4e"), "energy": 3.2, "ambient": 1.2, "exposure": 0.86, "fog": Color("b98a62"), "mist": 0.006, "moon": false,
 }
 const STORM: Dictionary = {
 	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.5, 2.35, 2.2), "clip": 14.0,

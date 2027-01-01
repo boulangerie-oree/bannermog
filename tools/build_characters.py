@@ -18,6 +18,11 @@ BODIES = {
                    "nose/nose-width3-incr": 1, "nose/nose-nostrils-width-incr": .8, "forehead/forehead-trans-forward": .9, "forehead/forehead-scale-vert-decr": .5,
                    "mouth/mouth-scale-horiz-incr": .9, "mouth/mouth-lowerlip-volume-incr": .8, "mouth/mouth-angles-down": .8, "ears/l-ear-shape-pointed": 1, "ears/r-ear-shape-pointed": 1,
                    "ears/l-ear-scale-incr": .6, "ears/r-ear-scale-incr": .6}),
+    "woman": (1.68, {M + "caucasian-female-young": 1, M + "universal-female-young-averagemuscle-averageweight": 1, "head/head-age-incr": .25}),
+    "woman_old": (1.60, {M + "caucasian-female-old": 1, M + "universal-female-old-averagemuscle-averageweight": 1, "head/head-age-incr": .8}),
+    "man_old": (1.72, {M + "caucasian-male-old": 1, M + "universal-male-old-averagemuscle-averageweight": 1, "nose/nose-hump-incr": .6}),
+    "man_strong": (1.84, {M + "caucasian-male-young": .75, M + "caucasian-male-old": .25, M + "universal-male-young-maxmuscle-averageweight": .45, M + "universal-male-young-maxmuscle-maxweight": .55,
+                          "chin/chin-width-incr": .8, "neck/neck-scale-horiz-incr": .5, "nose/nose-width2-incr": .5}),
 }
 
 
@@ -211,7 +216,7 @@ class Maker:
         # Le tissu suit les cuisses, puis un peu les genoux.
         y_h, W = b.p("thigh.L")[1], np.zeros((len(p.V), len(rig.names)))
         for i, v in enumerate(p.V):
-            t = np.clip((y_h + .07 - v[1]) / .26, 0, 1) * .97
+            t = np.clip((y_h + .07 - v[1]) / .26, 0, 1) * (.97 if slits else .55)
             lr = np.clip(.5 + v[0] / .16, 0, 1)
             W[i, rig.index["DEF-hips"]] = 1 - t
             W[i, rig.index["DEF-thigh.L"]] = t * lr
@@ -834,6 +839,110 @@ def orc(name, captain=False, light=False, bare=False):
     m.write(name)
 
 
+# --- gens du village ------------------------------------------------------------
+
+def hair(m, mat="hair", grow=.013, low=-.055, bun=False, bald=False):
+    """Chevelure courte taillée dans le crâne, mèches marquées ; chignon éventuel."""
+    b, k = m.b, m.k
+    c, rx, rz, top = head_axes(m)
+    polys = b.region(lambda q: q.startswith(("head", "neck")))[1]
+    lock = lambda p, q: grow * (1 + .35 * math.sin(math.atan2(p[0], p[2] - c[2]) * 23 + p[1] * 40)) * (1 if p[1] > c[1] else .7)
+    planes = [((0, c[1] + .048 * k, c[2] + .045 * k), (0, .62, -.78)), ((0, c[1] + low * k, 0), (0, 1, .0))]
+    if bald:
+        planes.append(((0, c[1] + .055 * k, 0), (0, -1, 0)))
+    p = shell(b, polys, mat, lock, planes, level=1, smooth=2, angle=80)
+    p.ao = np.clip(.8 + .2 * np.sin(np.arctan2(p.V[:, 0], p.V[:, 2] - c[2]) * 23 + p.V[:, 1] * 40), .5, 1)
+    m.add(p, head=1)
+    if bun:
+        m.add(ball((0, c[1] + .03 * k, c[2] - rz - .03 * k), np.array([.042, .04, .036]) * k, mat, n=8, m=14), head=1)
+
+
+def apron(m, top, sk, mat, half=.15, bib=.0, lift=.006):
+    """Tablier : le devant du corsage et de la jupe, recopié et décollé, avec son cordon."""
+    zc = m.b.p("hips")[2]
+    for src, high in ((top, bib), (sk, 9)):
+        if src is None or high == 0:
+            continue
+        n = src.vertex_normals()
+        pick = []
+        for i, f in enumerate(src.F):
+            q = src.V[f].mean(0)
+            if abs(q[0]) < half and q[2] > zc + .03 and q[1] < high and n[f].mean(0)[2] > 0:
+                pick.append(i)
+        used = sorted({v for i in pick for v in src.F[i]})
+        back = {v: k for k, v in enumerate(used)}
+        W = src.W if src.W is not None else m.b.weights_at(src.V, None)
+        p = Part(src.V[used] + n[used] * lift, [[back[v] for v in src.F[i]] for i in pick], [src.UV[i] for i in pick], mat, W[used], src.ao[used] if src.ao is not None else None, angle=75)
+        m.parts.append(p.solid(.003))
+
+
+def shawl(m, mat="cloth"):
+    coif(m, mat, low=-.17, grow=.030, high=-.02)
+
+
+def cuffs(m, mat, grow=.015):
+    """Avant-bras de la tunique, et le poignet de la chemise qui dépasse."""
+    for s in "LR":
+        for t0, t1, g, q in ((-.08, .80, grow, mat), (.70, .97, grow - .007, "linen")):
+            p = m.sleeve(s, t0, t1, lambda t, a: g + .003 * math.sin(t * 30 + a), q, n=10, src=("forearm", "hand"), soft=(2, 1))
+            m.add(p.solid(.003), W=m.arm[s])
+
+
+def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, hat=None, grey=False, beard=.5, bald=False, rolled=False, hem=.02):
+    m = Maker(body); b = m.b
+    waist = b.p("spine.001")[1] - .01
+    main = "linen" if rolled else mat
+    top = hauberk(m, main, grow=.017)
+    top.ao = np.clip(.86 + .14 * np.sin(top.V[:, 1] * 55 + top.V[:, 0] * 25), .6, 1)
+    coif(m, "linen", low=-.012, grow=.012, high=-.088)
+    sk = m.skirt(waist, b.p("shin.L")[1] + hem, .024, mat, trim=None, flare=.07, depth=.014, folds=8)
+    if apron_:
+        apron(m, top, sk, apron_, .17, b.p("neck")[1] - .10)
+    m.belt(waist - .012, .034)
+    if rolled:
+        for s in "LR":
+            m.add(m.sleeve(s, .78, .98, lambda t, a: .024 + .006 * math.sin(t * 9 + a), "linen", n=5, soft=(2, 1)).solid(.004), W=m.arm[s])
+        m.flesh(lambda n: n.startswith(("upper_arm", "forearm", "hand", "f_", "thumb")), "skin")
+    else:
+        cuffs(m, mat)
+        hands(m)
+    face(m, beard=beard)
+    hair(m, "hair_grey" if grey else "hair", bald=bald)
+    if hat == "capuche":
+        hood(m, "cloth2")
+    elif hat == "bonnet":
+        c, rx, rz, top_ = head_axes(m)
+        h = b.region(lambda q: q.startswith("head"))[1]
+        m.add(shell(b, h, "cloth2", lambda p, q: .018 + .03 * max(0, (p[1] - c[1] - .05) / .08) * (1 if p[2] < c[2] else .5), [((0, c[1] + .042, c[2]), (0, 1, -.25))], smooth=4).solid(.004), head=1)
+    trousers(m, legs)
+    for s in "LR":
+        m.boots(s, "leather", tall=.55)
+    m.write(name)
+
+
+def woman(name, body="woman", mat="cloth", apron_="linen", scarf="linen", grey=False, shawl_=False, bun=True):
+    m = Maker(body); b = m.b
+    waist = b.p("spine.002")[1] - .03
+    top = hauberk(m, mat, grow=.013)
+    coif(m, "linen", low=-.030, grow=.010, high=-.080)
+    sk = m.skirt(waist, b.p("foot.L")[1] - .02, .020, mat, trim=None, flare=.06, depth=.022, folds=11, slits=False, n=22)
+    if apron_:
+        apron(m, top, sk, apron_, .16, 0)
+    c = [(0, waist + d, b.p("hips")[2]) for d in (-.018, 0, .018)]
+    m.add(loft(c, Z, X, m.trunk[0], M=40, grow=.030, mat="leather", soft=(3, 1)).solid(.003), hips=.3, spine__001=.7)
+    cuffs(m, mat, .012)
+    hands(m)
+    face(m, beard=1.0, brow=.55)
+    hair(m, "hair_grey" if grey else "hair", bun=bun, grow=.011)
+    if scarf:
+        hood(m, scarf, point=False, grow=.014)
+    if shawl_:
+        shawl(m, "cloth2")
+    for s in "LR":
+        m.boots(s, "leather", tall=.7)
+    m.write(name)
+
+
 # --- armes et boucliers ---------------------------------------------------------
 
 def blade(profile, thick, mat, n=2):
@@ -929,6 +1038,9 @@ def weapons():
 ALL = {"chevalier": knight, "homme_armes": man_at_arms, "arbaletrier": crossbowman, "centurion": lambda: orc("centurion", captain=True), "legionnaire": lambda: orc("legionnaire"),
        "lanceur": lambda: orc("lanceur", light=True), "percepteur": lambda: bandit("percepteur", captain=True), "brigand": lambda: bandit("brigand"),
        "braconnier": lambda: bandit("braconnier", archer=True), "armes": weapons,
+       "marchande": lambda: woman("marchande"), "villageoise": lambda: woman("villageoise", scarf=None, apron_=None, shawl_=True), "ancienne": lambda: woman("ancienne", "woman_old", grey=True, scarf="cloth2", shawl_=True, apron_=None),
+       "forgeron": lambda: peasant("forgeron", "man_strong", "cloth", apron_="leather_dark", beard=.35, rolled=True), "paysan": lambda: peasant("paysan", hat="bonnet"),
+       "vieux": lambda: peasant("vieux", "man_old", grey=True, bald=True, beard=.8, hem=-.12), "voyageur": lambda: peasant("voyageur", hat="capuche", beard=.4),
        # Variantes tête différente : un soldat sur deux (voir FighterView.setup).
        "homme_armes_b": lambda: man_at_arms("homme_armes_b", hat=False), "arbaletrier_b": lambda: crossbowman("arbaletrier_b", hat=False),
        "legionnaire_b": lambda: orc("legionnaire_b", bare=True), "brigand_b": lambda: bandit("brigand_b", bare=True)}

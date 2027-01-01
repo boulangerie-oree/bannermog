@@ -37,7 +37,7 @@ func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) 
 	var edge: Callable = func() -> Vector2:
 		for k in 12:
 			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (radius + 7.0 + 75.0 * sqrt(rng.randf()))
-			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.25, 0.25) and absf(at.x - path_x(at.y)) > 5.0 and (lay == null or absf(at.x + 1.0) > 6.0 + at.y * 0.12 or at.y < 0.0):
+			if _relief.get_noise_2d(at.x * 2.4, at.y * 2.4) > rng.randf_range(-0.25, 0.25) and absf(at.x - path_x(at.y)) > 5.0 and (lay == null or absf(at.x + 0.28 * at.y) > 9.0 or at.y < 0.0):
 				return at
 		return Vector2.from_angle(rng.randf() * TAU) * (radius + 80.0)
 	for tree: Array in [["chene_a_loin", 75], ["chene_b_loin", 50], ["sapin_a_loin", 65], ["sapin_b_loin", 45]]:

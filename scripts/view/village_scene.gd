@@ -53,7 +53,7 @@ const FENCES: Array = [
 ]
 const TREES: Array = [
 	["chene_a", Vector2(15.5, 9.5), 1.25], ["chene_b", Vector2(19.5, 3.5), .95], ["chene_a", Vector2(-16.5, 12.0), 1.35], ["chene_b", Vector2(-20.5, 5.5), 1.0],
-	["chene_b", Vector2(14.5, 22.0), .9], ["chene_a", Vector2(-8.5, 22.5), 1.0], ["chene_a", Vector2(5.0, 26.5), .9], ["chene_b", Vector2(-17.0, -6.0), .9],
+	["chene_b", Vector2(14.5, 22.0), .9], ["chene_a", Vector2(-13.0, 24.5), 1.0], ["chene_a", Vector2(5.0, 26.5), .9], ["chene_b", Vector2(-17.0, -6.0), .9],
 	["chene_a", Vector2(18.5, -4.5), 1.1], ["sapin_a", Vector2(-15.0, 20.5), 1.0], ["sapin_b", Vector2(21.5, 15.5), 1.1], ["chene_a", Vector2(4.0, -23.0), 1.0],
 ]
 const BUSHES: Array = [
@@ -118,7 +118,7 @@ func _smokes() -> void:
 
 
 func _lights() -> void:
-	_fire = _glow(Vector3(-7.6, 1.25, 1.6) + Basis(Vector3.UP, deg_to_rad(138.0)) * Vector3(0, 0, -.15), Color("ff7a2a"), 2.2, 5.0)
+	_fire = _glow(Vector3(-7.6, 1.25, 1.6) + Basis(Vector3.UP, deg_to_rad(138.0)) * Vector3(0, 0, -.15), Color("ff9a48"), 1.5, 4.5)
 
 
 func _glow(at: Vector3, color: Color, energy: float, reach: float) -> OmniLight3D:
@@ -149,7 +149,7 @@ func _mist() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_fire.light_energy = 2.2 + sin(_t * 11.0) * 0.35 + sin(_t * 27.0 + 1.0) * 0.25
+	_fire.light_energy = 1.5 + sin(_t * 11.0) * 0.25 + sin(_t * 27.0 + 1.0) * 0.25
 
 
 ## Repousse un marcheur hors des obstacles.

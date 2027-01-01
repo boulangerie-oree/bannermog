@@ -20,6 +20,7 @@ const TABLE: Dictionary = {
 	"wood": ["bois", 0.6, Color(0.85, 0.78, 0.7), 0.0, 1.0, 1.0],
 	"blade": ["acier", 0.6, Color(0.95, 0.96, 1.0), 1.0, 0.75, 0.25],
 	"blade_dark": ["fer", 0.5, Color(1.25, 1.22, 1.2), 1.0, 0.8, 0.5],
+	"linen": ["toile", 0.25, Color(1.25, 1.18, 1.02), 0.0, 1.0, 1.0],
 	"padding": ["toile", 0.25, Color(0.62, 0.60, 0.56), 0.0, 1.0, 1.0],
 }
 
@@ -89,6 +90,9 @@ static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0) -
 			"eye":
 				m.albedo_color = Color("e9e4da")
 				m.roughness = 0.15
+			"hair_grey":
+				m.albedo_color = Color("8d8880")
+				m.roughness = 0.75
 			"hair":
 				m.albedo_color = Color("3a2618")
 				m.roughness = 0.7

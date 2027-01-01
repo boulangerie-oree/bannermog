@@ -59,7 +59,7 @@ func _shoot(a: PackedStringArray) -> void:
 			player.pause()
 	var cam := Camera3D.new()
 	world.add_child(cam)
-	cam.fov = 30
+	cam.fov = 30.0 if names.size() < 5 else 44.0
 	cam.position = Vector3(0, 1.25, 4.6)
 	cam.look_at(Vector3(0, 1.0, 0))
 	for i in 6:

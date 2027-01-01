@@ -93,7 +93,7 @@ static func model(name: String) -> Mesh:
 const MATTERS: Dictionary = {
 	"chene": ["chene", Color(1.0, 0.92, 0.84), 1.0, 1.6, 0.0],
 	"planche": ["planche", Color(1.3, 1.25, 1.2), 1.0, 1.0, 0.0],
-	"torchis": ["torchis", Color(0.80, 0.74, 0.64), 1.0, 1.6, 0.0],
+	"torchis": ["torchis", Color(0.90, 0.80, 0.72), 1.0, 1.6, 0.0],
 	"moellon": ["moellon", Color(0.95, 0.93, 0.90), 1.0, 1.3, 0.0],
 	"roseau": ["roseau", Color(0.95, 0.90, 0.80), 1.0, 1.8, 0.0],
 	"fer": ["fer", Color(0.9, 0.88, 0.88), 1.0, 0.8, 0.85],
