@@ -218,6 +218,34 @@ class Part:
             out[f] += n
         return norm(out)
 
+    def clip(self, co, no):
+        """Coupe nette par un plan : garde le côté de la normale, en calculant sommets, poids et UV sur la ligne de coupe."""
+        d = (self.V - np.array(co, float)) @ np.array(no, float)
+        V, W, ao, seen = list(self.V), None if self.W is None else list(self.W), list(self.ao), {}
+        F, UV = [], []
+        for f, uv in zip(self.F, self.UV):
+            g, h = [], []
+            for a, b, ua, ub in zip(f, f[1:] + f[:1], uv, uv[1:] + uv[:1]):
+                if d[a] >= 0:
+                    g.append(a); h.append(ua)
+                if (d[a] >= 0) != (d[b] >= 0):
+                    t = d[a] / (d[a] - d[b])
+                    key = (min(a, b), max(a, b))
+                    if key not in seen:
+                        seen[key] = len(V)
+                        V.append(self.V[a] + t * (self.V[b] - self.V[a]))
+                        ao.append(self.ao[a] + t * (self.ao[b] - self.ao[a]))
+                        if W is not None:
+                            W.append(self.W[a] + t * (self.W[b] - self.W[a]))
+                    g.append(seen[key]); h.append((ua[0] + t * (ub[0] - ua[0]), ua[1] + t * (ub[1] - ua[1])))
+            for i in range(1, len(g) - 1) if len(g) > 4 else ():
+                F.append([g[0], g[i], g[i + 1]]); UV.append([h[0], h[i], h[i + 1]])
+            if 3 <= len(g) <= 4:
+                F.append(g); UV.append(h)
+        used = sorted({i for f in F for i in f})
+        back = {v: k for k, v in enumerate(used)}
+        return Part(np.array(V)[used], [[back[i] for i in f] for f in F], UV, self.mat, None if W is None else np.array(W)[used], np.array(ao)[used], self.angle)
+
     def boundary(self):
         """Contours ouverts, sous forme de suites de sommets."""
         count = {}

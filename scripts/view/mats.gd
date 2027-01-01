@@ -12,16 +12,16 @@ const TABLE: Dictionary = {
 	"mail": ["mailles", 0.14, Color(0.8, 0.82, 0.86), 0.8, 1.0, 1.0],
 	"leather": ["cuir", 0.35, Color(0.50, 0.38, 0.30), 0.0, 1.5, 1.0],
 	"leather_dark": ["cuir", 0.35, Color(0.24, 0.19, 0.17), 0.0, 1.5, 1.0],
-	"cloth": ["lin", 0.28, Color(1, 1, 1), 0.0, 1.0, 1.0],
-	"cloth2": ["lin", 0.28, Color(1, 1, 1), 0.0, 1.0, 1.0],
+	"cloth": ["lin", 0.20, Color(1, 1, 1), 0.0, 1.0, 1.0],
+	"cloth2": ["lin", 0.20, Color(1, 1, 1), 0.0, 1.0, 1.0],
 	"skin": ["peau", 0.30, Color("c08a6b"), 0.0, 1.0, 0.5],
 	"orc_skin": ["peau", 0.30, Color("66703f"), 0.0, 1.0, 0.9],
-	"embroidery": ["lin", 0.28, Color("a98a48"), 0.0, 1.0, 1.0],
+	"embroidery": ["lin", 0.20, Color("a98a48"), 0.0, 1.0, 1.0],
 	"wood": ["bois", 0.6, Color(0.85, 0.78, 0.7), 0.0, 1.0, 1.0],
 	"blade": ["acier", 0.6, Color(0.95, 0.96, 1.0), 1.0, 0.75, 0.25],
 	"blade_dark": ["fer", 0.5, Color(1.25, 1.22, 1.2), 1.0, 0.8, 0.5],
-	"linen": ["toile", 0.25, Color(1.25, 1.18, 1.02), 0.0, 1.0, 1.0],
-	"padding": ["toile", 0.25, Color(0.62, 0.60, 0.56), 0.0, 1.0, 1.0],
+	"linen": ["lin", 0.20, Color(1.02, 0.92, 0.74), 0.0, 1.0, 1.0],
+	"padding": ["lin", 0.20, Color(0.58, 0.54, 0.46), 0.0, 1.0, 1.0],
 }
 
 
@@ -46,7 +46,41 @@ static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0) -
 	return _cache[key]
 
 
-static func _plain(name: String, v: int) -> StandardMaterial3D:
+const HAIR_CODE: String = """
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform sampler2D stain : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 tint;
+global uniform float rain;
+void fragment() {
+	// Mèches : le grain étiré de la racine à la pointe.
+	float lock = texture(stain, vec2(UV.x * 5.0, UV.y * 0.5)).r;
+	float strand = texture(stain, vec2(UV.x * 23.0, UV.y * 1.1 + 0.3)).r;
+	float v = smoothstep(0.25, 0.75, lock * 0.45 + strand * 0.55);
+	ALBEDO = tint * mix(0.28, 1.45, v) * COLOR.r * (1.0 - 0.35 * rain);
+	ROUGHNESS = mix(0.75, 0.48, v) * (1.0 - 0.4 * rain);
+	SPECULAR = 0.35;
+	AO = mix(0.5, 1.0, v) * COLOR.r;
+	AO_LIGHT_AFFECT = 0.4;
+}"""
+static var _hair_shader: Shader
+
+
+static func _hair(color: Color) -> ShaderMaterial:
+	if _hair_shader == null:
+		_hair_shader = Shader.new()
+		_hair_shader.code = HAIR_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _hair_shader
+	var c: Color = color.srgb_to_linear()
+	m.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
+	m.set_shader_parameter("stain", texture("boue_hauteur"))
+	return m
+
+
+static func _plain(name: String, v: int) -> Material:
+	if name.begins_with("hair"):
+		return _hair(Color("8d8880") if name == "hair_grey" else HAIRS[v])
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	if name.begins_with("emblem_"):
@@ -68,12 +102,6 @@ static func _plain(name: String, v: int) -> StandardMaterial3D:
 		"eye":
 			m.albedo_color = Color("e9e4da")
 			m.roughness = 0.15
-		"hair_grey":
-			m.albedo_color = Color("8d8880")
-			m.roughness = 0.75
-		"hair":
-			m.albedo_color = HAIRS[v]
-			m.roughness = 0.7
 		_:
 			m.albedo_color = Color.MAGENTA
 	return m
@@ -135,14 +163,16 @@ void fragment() {
 		r = clamp(r - edge * 0.2, 0.3, 1.0);
 	} else {
 		// Peau : sang sous la surface dans les creux, traces de terre.
-		col *= mix(vec3(1.0), vec3(0.80, 0.52, 0.44), hollow * 0.9);
-		col *= 1.0 - 0.28 * smoothstep(0.50, 0.66, big * 0.65 + fine * 0.35);
+		col *= mix(vec3(1.0), vec3(0.86, 0.64, 0.56), hollow * 0.7);
+		// La photo de peau est marbrée : on l'adoucit, et la crasse reste légère.
+		col = mix(col, tint * 0.62, 0.55);
+		col *= 1.0 - 0.14 * smoothstep(0.50, 0.70, big * 0.65 + fine * 0.35);
 		// Barbe, sourcils et lèvres : peints à la maille du modèle, le grain fin casse le contour.
 		float grain = texture(stain, UV * 19.0).r;
-		float hairy = smoothstep(0.25, 0.75, UV2.y + (grain - 0.5) * 0.9 * step(0.02, UV2.y)) * 0.85;
+		float hairy = smoothstep(0.25, 0.75, UV2.y + (grain - 0.5) * 0.45 * step(0.02, UV2.y)) * 0.85;
 		col = mix(col, beard * (0.6 + 0.8 * grain), hairy);
 		col = mix(col, col * vec3(0.95, 0.55, 0.52), clamp(-UV2.y, 0.0, 1.0) * 0.7);
-		r = clamp(r * (0.82 + 0.3 * fine), 0.3, 1.0);
+		r = clamp(r * (0.95 + 0.3 * fine) + 0.10, 0.42, 1.0);
 	}
 	vec3 dirt = vec3(0.050, 0.035, 0.022) * (0.7 + 0.6 * fine);
 	col = mix(col, dirt, mud);
@@ -181,14 +211,13 @@ static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
 	m.shader = _worn_shader[kind]
 	var color: Color = t[2]
 	var photo: String = t[0]
-	if name == "embroidery":
-		photo = "toile"
-		color = color * 1.3
+	if name == "embroidery" or name == "linen" or name == "padding":
+		photo = "drap"
 	if name.begins_with("cloth"):
 		# Le lin photographié est bleu : on garde sa trame et on applique la couleur de l'armée.
-		photo = "toile"
+		photo = "drap"
 		# cloth2 : seconde moitié du mi-parti, plus sombre et tirant vers l'acier.
-		color = (tint if name == "cloth" else tint.lerp(Color("50555f"), 0.55).darkened(0.25)) * 1.7
+		color = (tint if name == "cloth" else tint.lerp(Color("50555f"), 0.55).darkened(0.25)) * 1.25
 	if name == "skin":
 		color = SKINS[v]
 	elif name == "orc_skin":

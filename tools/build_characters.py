@@ -326,6 +326,13 @@ def coif(m, mat="mail", low=-.085, grow=.016, high=.05):
     r = np.linalg.norm(p.V - np.repeat(np.array(c), 44, 0), axis=1)
     lim = np.interp(np.repeat(np.linspace(0, 1, 14), 44), [0, .35, 1], [.10, .125, .235]) * k
     p.V = np.repeat(np.array(c), 44, 0) + (p.V - np.repeat(np.array(c), 44, 0)) * np.minimum(1, lim / r)[:, None]
+    # Le col repose sur les épaules : il ne passe jamais à travers le vêtement du dessous.
+    for i, v in enumerate(p.V):
+        co, no, _, far = b.bvh.find_nearest(Vector(v), .15)
+        if co is not None and i >= 44 * 4:
+            gap = (Vector(v) - co).dot(no)
+            if gap < grow + .011:
+                p.V[i] = np.array(co + no * (grow + .011))
     p.ao = np.repeat(np.linspace(.55, 1, 14), 44)
     m.add(p.solid(.005))
 
@@ -889,7 +896,7 @@ def hair(m, mat="hair", grow=.013, low=-.055, bun=False, bald=False):
     c, rx, rz, top = head_axes(m)
     polys = b.region(lambda q: q.startswith(("head", "neck")))[1]
     lock = lambda p, q: grow * (1 + .35 * math.sin(math.atan2(p[0], p[2] - c[2]) * 23 + p[1] * 40)) * (1 if p[1] > c[1] else .7)
-    planes = [((0, c[1] + .048 * k, c[2] + .045 * k), (0, .62, -.78)), ((0, c[1] + low * k, 0), (0, 1, .0))]
+    planes = [((0, c[1] + .036 * k, c[2] + .060 * k), (0, .62, -.78)), ((0, c[1] + low * k, 0), (0, 1, .0))]
     if bald:
         planes.append(((0, c[1] + .055 * k, 0), (0, -1, 0)))
     p = shell(b, polys, mat, lock, planes, level=1, smooth=2, angle=80)
@@ -909,12 +916,19 @@ def apron(m, top, sk, mat, half=.15, bib=.0, lift=.006):
         pick = []
         for i, f in enumerate(src.F):
             q = src.V[f].mean(0)
-            if abs(q[0]) < half and q[2] > zc + .03 and q[1] < high and n[f].mean(0)[2] > 0:
+            if abs(q[0]) < half + .08 and q[2] > zc + .03 and q[1] < high + .08 and n[f].mean(0)[2] > 0:
                 pick.append(i)
         used = sorted({v for i in pick for v in src.F[i]})
         back = {v: k for k, v in enumerate(used)}
         W = src.W if src.W is not None else m.b.weights_at(src.V, None)
         p = Part(src.V[used] + n[used] * lift, [[back[v] for v in src.F[i]] for i in pick], [src.UV[i] for i in pick], mat, W[used], src.ao[used] if src.ao is not None else None, angle=75)
+        # Bords coupés droit ; la bavette se resserre vers le haut.
+        lean = .22 if src is top else 0
+        y0 = m.b.p("spine.001")[1]
+        for s in (1, -1):
+            p = p.clip((s * half, y0, 0), norm(np.array([-s, -lean, 0.])))
+        if high < 5:
+            p = p.clip((0, high, 0), (0, -1, 0))
         m.parts.append(p.solid(.003))
 
 
@@ -950,8 +964,8 @@ def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, h
     m.belt(waist - .012, .034)
     if rolled:
         for s in "LR":
-            m.add(m.sleeve(s, .78, .98, lambda t, a: .024 + .006 * math.sin(t * 9 + a), "linen", n=5, soft=(2, 1)).solid(.004), W=m.arm[s])
-        m.flesh(lambda n: n.startswith(("upper_arm", "forearm", "hand", "f_", "thumb")), "skin")
+            m.add(m.sleeve(s, .74, 1.08, lambda t, a: .024 + .006 * math.sin(t * 9 + a), "linen", n=5, soft=(2, 1)).solid(.004), W=m.arm[s])
+        m.flesh(lambda n: n.startswith(("forearm", "hand", "f_", "thumb")), "skin")
     else:
         cuffs(m, mat)
         hands(m)

@@ -7,7 +7,7 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.19 : place du village (maisons, objets, sol, lumière, habitants), champ de bataille, trois modèles par troupe, carte en relief, interface allégée
 - [x] v0.20 : menu sur la place, cour du duel en ruines, six villages (trois plans, `scripts/view/village_plans.gd`), poules et moutons (`tools/build_animals.py`), batailles en forêt, landes ou champs à quatre heures (`Battlefield.build(radius, site)`), usure, boue et sang (`Mats.WORN_CODE`), visages variés (`BODIES`), nuages et oiseaux sur la carte
 - [x] v0.21 : sons d'ambiance, pluie au sol, fort du Percepteur grandeur nature (`rempart`, lieu `fort`), sept chutes (`scripts/view/falls.gd`, planche `tests/view_falls.gd`), cinq gardes, arbres lointains, fumées
-- [ ] Tissu des brigands vu de près : trame trop grosse (toile de jute), visages un peu lisses
+- [x] v0.22 en cours : drap de laine (`tools/build_cloth.py`), cheveux en mèches, peau adoucie, tabliers et collets coupés net (`Part.clip`)
 - [ ] Marche au pas en formation
 - [ ] Bataille au gué ; assaut du fort (porte à enfoncer, cour) : touche la simulation, donc le réseau
 - [ ] Sapins plus fournis
