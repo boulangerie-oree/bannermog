@@ -18,7 +18,7 @@ L'ordre compte : prendre la première ligne non cochée. Les retours de Paul pas
 - [x] v0.8 : esquive et coup chargé lisibles, variété des teints et tenues, fumée, étendard porté moins encombrant
 - [ ] Variété : casques et visages différents (modèles à reconstruire)
 - [ ] Herbe couchée sous les pas, chemin qui s'use
-- [ ] Objectif 150 combattants à 60 images/s : fusionner les matières des soldats lointains
+- [ ] Objectif 150 combattants à 60 images/s : attendre la mesure F3 de Paul. Mesuré ici (74 contre 74) : 7,6 M de triangles, dont 4,2 M d'ombres ; le processeur tient (3 à 4 ms). Des maillages lointains décimés n'apportaient que 5 % (les niveaux de détail de Godot font déjà le travail) : essayer plutôt les ombres.
 
 ## Étape 3 : coopération à 2 ou 3 en réseau
 - [ ] Hôte et invités, règles exécutées par l'hôte, affichage interpolé ; connexion par code ou adresse
