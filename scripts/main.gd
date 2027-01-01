@@ -38,6 +38,7 @@ var boon: String = "fer"
 var army_color: String = ""
 var quality: Quality
 var showcase: Showcase
+var _music_level: float = 0.6
 
 
 func _ready() -> void:
@@ -92,6 +93,8 @@ func _ready() -> void:
 	showcase.build()
 	_frame_menu()
 	wind = sfx.ambience()
+	sfx.set_music_level(_music_level)
+	sfx.music("menu")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--battle-view"):
 			add_child(load("res://tests/view_battle.gd").new())
@@ -125,6 +128,11 @@ func _build_menu() -> void:
 	box.add_child(_slider("Sensibilité de la souris", 0.3, 2.5, player.sensitivity_scale, func(v: float) -> void:
 		player.sensitivity_scale = v
 		_save_settings()))
+	box.add_child(_slider("Musique", 0.0, 1.0, _music_level, func(v: float) -> void:
+		_music_level = v
+		if sfx != null:
+			sfx.set_music_level(v)
+			_save_settings()))
 	box.add_child(_slider("Volume", 0.0, 1.0, db_to_linear(AudioServer.get_bus_volume_db(0)), func(v: float) -> void:
 		_set_volume(v)
 		_save_settings()))
@@ -197,6 +205,7 @@ func _duel_tab() -> VBoxContainer:
 
 ## Lance une bataille. La difficulté change le nombre d'ennemis.
 func start_battle(demo: bool = false, seed_value: int = 0) -> void:
+	sfx.music("battle")
 	showcase.visible = false
 	camera.fov = 68.0
 	_close_battle()
@@ -288,6 +297,7 @@ func _load_settings() -> void:
 		return
 	player.sensitivity_scale = config.get_value("jeu", "sensibilite", 1.0)
 	_set_volume(config.get_value("jeu", "volume", 1.0))
+	_music_level = config.get_value("jeu", "musique", 0.6)
 	quality.choice = config.get_value("jeu", "qualite", -1)
 	quality.level = 2 if quality.choice < 0 else quality.choice
 
@@ -295,12 +305,14 @@ func _load_settings() -> void:
 func _save_settings() -> void:
 	var config := ConfigFile.new()
 	config.set_value("jeu", "sensibilite", player.sensitivity_scale)
+	config.set_value("jeu", "musique", _music_level)
 	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
 	config.set_value("jeu", "qualite", quality.choice)
 	config.save("user://reglages.cfg")
 
 
 func start_duel() -> void:
+	sfx.music("battle")
 	showcase.visible = false
 	camera.fov = 68.0
 	_close_battle()
@@ -345,6 +357,7 @@ func _frame_menu() -> void:
 
 
 func show_menu() -> void:
+	sfx.music("menu")
 	_playing = false
 	_close_battle()
 	menu.visible = true

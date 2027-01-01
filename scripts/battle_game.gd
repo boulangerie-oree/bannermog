@@ -165,8 +165,17 @@ func _physics_process(delta: float) -> void:
 		_finish(battle.winner())
 
 
+## Les hommes debout d'un camp brandissent leurs armes.
+func _cheer(team: int, seconds: float) -> void:
+	for u in battle.units:
+		if u.team == team and u.active() and (u != me or ended):
+			var view: FighterView = _heroes[u.index] if _heroes.has(u.index) else _army.views[u.index]
+			view.cheer = seconds + randf() * 0.5
+
+
 func _finish(w: int) -> void:
 	ended = true
+	_cheer(w, 30.0)
 	_slow = 1.2
 	host.sfx.play("horn", 0.7 if w else 1.1)
 	if w == 0:
@@ -260,6 +269,7 @@ func _on_event(e: Dictionary) -> void:
 			if from == me:
 				hud.say("Interrompu !")
 		"banner_fallen":
+			_cheer(1 - from.team, 1.4)
 			host.sfx.play("thud", 0.5)
 			hud.say("NOTRE ÉTENDARD EST TOMBÉ !" if from.team == 0 else "L'étendard ennemi est tombé !", 2.0)
 			hud.feed("Le moral de nos troupes s'effondre" if from.team == 0 else "Leur moral s'effondre", Color("ff9a80") if from.team == 0 else Color("9fe8ff"))

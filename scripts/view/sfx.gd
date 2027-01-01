@@ -10,7 +10,16 @@ var _players: Array[AudioStreamPlayer] = []
 var _next: int = 0
 
 
+var _horn: AudioStreamPlayer      ## un seul cor à la fois
+
+
 func _ready() -> void:
+	# Beaucoup de sons à la fois en mêlée : un limiteur évite la saturation.
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.0
+	AudioServer.add_bus_effect(0, limiter)
+	_horn = AudioStreamPlayer.new()
+	add_child(_horn)
 	for sound in NAMES:
 		var list: Array[AudioStream] = []
 		var i: int = 1
@@ -44,10 +53,10 @@ func _make(length: float, wave: Callable, rng: RandomNumberGenerator, smooth: fl
 func ambience() -> AudioStreamPlayer:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	var length: float = 8.0
+	var length: float = 16.0
 	var stream: AudioStreamWAV = _make(length, func(t: float, n: float) -> float:
 		var fade: float = minf(1.0, minf(t, length - t) * 2.0)
-		return (n * (0.5 + 0.3 * sin(TAU * t / 8.0)) + sin(TAU * 55.0 * t) * 0.12 + sin(TAU * 82.5 * t) * 0.06) * fade, rng, 0.04)
+		return n * (0.5 + 0.3 * sin(TAU * t / 8.0)) * fade, rng, 0.04)
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	stream.loop_end = int(length * RATE)
 	var p := AudioStreamPlayer.new()
@@ -66,10 +75,46 @@ func ambience() -> AudioStreamPlayer:
 
 
 func play(sound: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
-	var p: AudioStreamPlayer = _players[_next]
-	_next = (_next + 1) % _players.size()
+	var p: AudioStreamPlayer = _horn
+	if sound != "horn":
+		p = _players[_next]
+		_next = (_next + 1) % _players.size()
 	var list: Array = _sounds[sound]
 	p.stream = list.pick_random()
 	p.pitch_scale = pitch * randf_range(0.93, 1.07)
-	p.volume_db = volume_db
+	p.volume_db = volume_db - 5.0
 	p.play()
+
+
+var _music: AudioStreamPlayer
+var _track: String = ""
+var music_level: float = 0.6
+
+
+## Musique en boucle (`menu` ou `battle`), fondue d'un morceau à l'autre.
+func music(track: String) -> void:
+	if track == _track:
+		return
+	_track = track
+	if _music != null:
+		var old: AudioStreamPlayer = _music
+		var out: Tween = create_tween()
+		out.tween_property(old, "volume_db", -50.0, 1.2)
+		out.tween_callback(old.queue_free)
+	var stream: AudioStreamOggVorbis = load("res://assets/music/%s.ogg" % track)
+	stream.loop = true
+	_music = AudioStreamPlayer.new()
+	_music.stream = stream
+	_music.volume_db = _music_db()
+	add_child(_music)
+	_music.play()
+
+
+func set_music_level(level: float) -> void:
+	music_level = level
+	if _music != null:
+		_music.volume_db = _music_db()
+
+
+func _music_db() -> float:
+	return linear_to_db(maxf(music_level * 0.55, 0.0001))

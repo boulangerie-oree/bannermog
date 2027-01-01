@@ -139,6 +139,8 @@ func set_shadow(on: bool) -> void:
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+var cheer: float = 0.0                       ## secondes d'acclamation restantes
+var _jolt: float = 0.0
 var _stuck: int = 0
 var _chest_mount: BoneAttachment3D
 
@@ -164,6 +166,7 @@ func stick(mesh: Mesh, way: Vector3, on_shield: bool) -> void:
 
 
 func flash() -> void:
+	_jolt = 1.0
 	_flash = 0.22
 
 
@@ -305,6 +308,24 @@ func update_view(dt: float) -> void:
 			lean = Vector3(0.0, -0.75, 0) if _weapon_kind == "bow" else Vector3(0.02, -0.35, 0)
 			if _weapon_kind == "spear":
 				lean = Vector3(-0.12, -0.6, 0) if f.state == Fighter.State.WINDUP else Vector3(0.3, 0.3, 0)
+
+	if f is Unit and f.routed:
+		# En fuite : arme basse, tête rentrée.
+		grip = Vector3(-0.42, 0.88, 0.10)
+		blade = Vector3(-0.35, -0.5, 0.75)
+		lean = Vector3(0.38, 0.0, 0)
+		shield_pos = Vector3(0.42, 0.90, 0.05)
+	elif cheer > 0.0 and f.state == Fighter.State.IDLE:
+		# Arme brandie, chacun à son rythme.
+		var pump: float = absf(sin(_t * 5.0))
+		grip = Vector3(-0.34, 1.55 + 0.32 * pump, 0.18)
+		blade = Vector3(-0.1, 1.0, 0.15)
+		lean = Vector3(-0.12, 0.0, 0)
+		sharp = 10.0
+	cheer = maxf(0.0, cheer - dt)
+	# Un coup reçu secoue le buste.
+	_jolt = maxf(0.0, _jolt - dt * 5.0)
+	lean.x -= 0.28 * _jolt
 
 	var blend: float = 1.0 - exp(-sharp * dt)
 	_grip = _grip.lerp(grip, blend)

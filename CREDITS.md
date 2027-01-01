@@ -16,3 +16,7 @@ Sons : OpenGameArt, licence CC0, via le miroir github.com/zuujis-cc0 (liste exac
 
 ## Polices (licence SIL OFL, textes dans `assets/fonts`)
 Cinzel (Natanael Gama) pour les titres, EB Garamond (Octavio Pardo) pour le texte.
+
+## Musique (CC0, OpenGameArt, miroir zuujis-cc0)
+- `assets/music/menu.ogg` : « Fantasy Orchestral Theme » (fiche `fantasy-orchestral-theme-emotional-piano-loop-joth-vs-extenz`)
+- `assets/music/battle.ogg` : « Raiders March » (fiche `raiders-march`)
