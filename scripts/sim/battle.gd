@@ -117,6 +117,8 @@ func _garrison(t: Team) -> void:
 			u.pos = slot_of(u)
 	for u in units:
 		u.was = u.pos
+		u.within = fort.inside(u.pos)
+		u.lofty = fort.above(u.pos)
 
 
 ## Distance à parcourir entre deux combattants, murs compris.
@@ -413,12 +415,22 @@ func average_morale(team: int) -> float:
 func nearest_enemy(of_team: int, at: Vector2, limit: float = INF, spread: bool = false, shoot: bool = false) -> Unit:
 	var best: Unit = null
 	var best_score: float = limit
+	var within: bool = fort != null and fort.inside(at)
+	var lofty: bool = fort != null and fort.above(at)
+	var shut: bool = fort != null and fort.shut()
 	for u in units:
 		if u.team == of_team or not u.present():
 			continue
 		var score: float = u.pos.distance_to(at)
 		if fort != null:
-			score = (score if fort.sees(at, u.pos) else INF) if shoot else fort.gap(at, u.pos)
+			# Même règle que Fort.sees et Fort.gap, avec ce que l'on sait déjà de chacun.
+			if u.within != within and not (shoot and (lofty or u.lofty)):
+				if shoot or shut:
+					continue
+				if not fort.in_pass(at) and not fort.in_pass(u.pos):
+					score += 6.0
+			elif u.lofty != lofty and not shoot:
+				score += 8.0
 		if score >= best_score:
 			continue
 		if u.routed:
@@ -505,6 +517,8 @@ func _walls() -> void:
 			continue
 		u.pos = fort.confine(u.was, u.pos)
 		u.was = u.pos
+		u.within = fort.inside(u.pos)
+		u.lofty = fort.above(u.pos)
 		if u.team == 0 and fort.in_pass(u.pos):
 			fort.crew += 1
 		if u.routed and u.team == 1 and u.pos.distance_to(fort.at + Fort.POSTERN) < 2.0:

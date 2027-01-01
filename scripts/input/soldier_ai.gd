@@ -20,7 +20,8 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 	var foe: Unit = battle.units[me.target] if me.target >= 0 else null
 	var lost: bool = foe == null or not foe.present()
 	# On ne change pas de cible au milieu d'un coup.
-	if lost or (_look <= 0.0 and me.state == Fighter.State.IDLE):
+	# Quand personne n'est à portée (porte fermée), inutile de chercher à chaque instant.
+	if (lost and (me.target >= 0 or _look <= 0.0)) or (_look <= 0.0 and me.state == Fighter.State.IDLE):
 		_look = 0.5
 		foe = null
 		if battle.fort != null and not me.ranged_stats.is_empty():
