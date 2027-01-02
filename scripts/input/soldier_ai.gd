@@ -47,6 +47,8 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 	if battle.fort != null and not me.ranged_stats.is_empty() and battle.fort.sees(me.pos, foe.pos) and me.pos.distance_to(foe.pos) > 3.8:
 		distance = me.pos.distance_to(foe.pos)
 
+	if battle.joust:
+		return _lists(me, foe, battle)
 	if me.mounted() and not (me.group == "hero" and team.commander != null and team.orders["melee"] != Team.Order.CHARGE and distance > 14.0):
 		if me.group == "hero" or order == Team.Order.CHARGE or distance < 9.0:
 			return _joust(me, foe, battle, dt)
@@ -183,6 +185,61 @@ func _joust(me: Unit, foe: Unit, battle: Battle, dt: float) -> Command:
 		cmd.dir = me.dir as Fighter.Dir
 		cmd.attack_held = d > reach * 0.85 + closing * float(me.stats["release"]) * 0.5
 	return cmd
+
+
+var _dice := RandomNumberGenerator.new()
+var _aim: float = 0.0    ## erreur de cette passe, en secondes
+var _cover: bool = false ## cette fois, il reste derrière son écu
+var _end: float = 0.0    ## bout de la lice vers lequel il galope, -1 ou 1
+
+
+## À la lice : il longe son côté de la barrière jusqu'au bout, tourne, attend son adversaire et repart.
+func _lists(me: Unit, foe: Unit, battle: Battle) -> Command:
+	var cmd := Command.new()
+	var way: Vector2 = foe.pos - me.pos
+	var d: float = way.length()
+	var side: float = -1.0 if me.team == 0 else 1.0
+	cmd.face = atan2(way.x, way.y)
+	if not me.mounted():
+		return cmd
+	if _end == 0.0:
+		_end = signf(foe.pos.y - me.pos.y)
+		_dice.seed = battle.rng.randi() + me.index
+		_choose(battle)
+	var far: float = Battle.RAIL + 3.0
+	if me.pos.y * _end > far:
+		_end = -_end
+		_choose(battle)
+	var goal := Vector2(Battle.LANE * side, _end * (far + 4.0))
+	var to: Vector2 = goal - me.pos
+	# Il rejoint son couloir en quelques foulées.
+	var line := Vector2(Battle.LANE * side, me.pos.y + signf(to.y) * 7.0) - me.pos
+	var ahead := Vector2(sin(me.course), cos(me.course))
+	if ahead.y * _end < 0.2:
+		# Au bout, il tourne vers le pré : il revient du même côté de la barrière.
+		line = Vector2(side * 9.0, _end * 2.0)
+	cmd.move = line.normalized()
+	var straight: bool = ahead.y * _end > 0.9
+	cmd.sprint = straight
+	# Aligné au bout de la lice, il laisse l'autre se préparer.
+	if straight and me.pos.y * _end < -Battle.RAIL + 2.0 and way.y * _end < 12.0:
+		cmd.move = Vector2.ZERO
+	var reach: float = float(me.stats["reach"]) + float(battle.balance["horse"]["reach"])
+	var closing: float = maxf(0.0, (me.velocity - foe.velocity).dot(way / maxf(d, 0.01)))
+	cmd.dir = Fighter.Dir.THRUST
+	if _cover:
+		cmd.block_held = way.dot(ahead) > 0.0 and d < 16.0
+		return cmd
+	if me.state == Fighter.State.IDLE:
+		cmd.attack_held = d < reach + closing * (float(me.stats["windup"]) + 0.35) and way.dot(ahead) > 0.0 and me.stamina > 12.0
+	elif me.state == Fighter.State.WINDUP:
+		cmd.attack_held = d > reach * 0.9 + closing * (float(me.stats["release"]) * 0.5 + _aim) and way.dot(ahead) > 0.0
+	return cmd
+
+
+func _choose(battle: Battle) -> void:
+	_aim = _dice.randf_range(-battle.nerve, battle.nerve)
+	_cover = _dice.randf() < 0.2
 
 
 func _wait(me: Unit, face: float) -> Command:

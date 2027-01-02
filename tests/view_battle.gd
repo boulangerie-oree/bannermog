@@ -119,6 +119,9 @@ func _run(a: PackedStringArray) -> void:
 	if a.size() == 5 and a[4] == "amis":
 		# Affichage d'une partie à trois, sans réseau.
 		main._open_battle([{"army": a[0], "count": 20, "captains": 2}, {"army": a[1], "count": 26}], true, 5, 1, null, {0: "Hôte", 1: "Moi", 2: "Ami"})
+	elif a[1] == "joute":
+		# valbrume,joute,<secondes>,<image>,0[,<angle>]
+		main.start_joust(true, int(OS.get_environment("GRAINE")) if OS.has_environment("GRAINE") else 2)
 	else:
 		main.start_battle(true, 5)
 	var g: BattleGame = main.battle_game

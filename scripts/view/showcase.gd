@@ -11,7 +11,7 @@ func build() -> void:
 	var scene := VillageScene.new()
 	add_child(scene)
 	scene.build(rng, "Orée", Arena.WELCOME)
-	var balance: Dictionary = Battle.new([{"army": "valbrume", "count": 1}, {"army": "fer_serment", "count": 1}], 1).balance
+	var balance: Dictionary = Battle.new([{"horses": false, "army": "valbrume", "count": 1}, {"horses": false, "army": "fer_serment", "count": 1}], 1).balance
 	var cast: Array = [["captain_valbrume", Vector2(-0.75, -8.0), PI, Fighter.State.IDLE], ["man_at_arms", Vector2(0.55, -6.9), PI - 0.2, Fighter.State.IDLE],
 		["crossbowman", Vector2(-2.2, -6.9), PI + 0.3, Fighter.State.IDLE]]
 	for c: Array in cast:
@@ -43,7 +43,7 @@ func build() -> void:
 
 ## Le capitaine prend l'arme et l'apparence choisies au menu.
 func dress(loadout: String) -> void:
-	var crowd := Battle.new([{"army": "valbrume", "count": 1, "loadouts": [loadout]}, {"army": "fer_serment", "count": 1}], 1)
+	var crowd := Battle.new([{"horses": false, "army": "valbrume", "count": 1, "loadouts": [loadout]}, {"horses": false, "army": "fer_serment", "count": 1}], 1)
 	var u: Unit = crowd.units[crowd.teams[0].heroes[0]]
 	u.pos = _views[0].fighter.pos
 	u.yaw = _views[0].fighter.yaw

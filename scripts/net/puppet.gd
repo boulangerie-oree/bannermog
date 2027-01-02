@@ -19,6 +19,7 @@ var _events: Array[Dictionary] = []
 var _seq: int = 0
 var _past: Dictionary = {}        ## numéro de commande -> [position, état]
 var _wrong: int = 0
+var _lag: float = 0.0             ## aller et retour jusqu'à l'hôte, en secondes, lissé
 
 
 func _init(b: Battle, mine: Unit) -> void:
@@ -114,6 +115,11 @@ func _show(dt: float) -> void:
 		var began: float = b["time"] - to.decode_u16(o + 8) * 0.001
 		var use: PackedByteArray = to if _clock >= began else from
 		var at: float = b["time"] if _clock >= began else a["time"]
+		if battle.joust and u.mounted():
+			# À vingt mètres par seconde d'approche, le retard fausserait le coup : on montre le cheval là où il sera
+			# quand notre geste arrivera chez l'hôte. À la joute, on galope droit : la prévision est sûre.
+			u.pos += u.velocity.limit_length(11.0) * (DELAY + _lag)
+			u.pos.y = clampf(u.pos.y, -Battle.RAIL - 9.0, Battle.RAIL + 9.0)
 		_read(u, use, maxf(0.0, _clock - at + use.decode_u16(o + 8) * 0.001))
 
 
@@ -164,6 +170,8 @@ func _predict(cmd: Command, dt: float) -> void:
 		if d < room and d > 0.001:
 			me.pos += away / d * (room - d) * 0.35
 	me.pos = me.pos.limit_length(battle.rules["battle"]["radius"])
+	if battle.joust and absf(me.pos.y) < Battle.RAIL + 0.6 and absf(me.pos.x) < 0.8:
+		me.pos.x = 0.8 * signf(me.pos.x)
 	if battle.grove != null:
 		me.pos = battle.grove.detour(me)
 	if battle.fort != null:
@@ -176,6 +184,7 @@ func _predict(cmd: Command, dt: float) -> void:
 
 ## Compare ce que l'hôte a calculé à ce que l'on avait prévu pour la même commande.
 func _recall(ack: int, snap: Dictionary) -> void:
+	_lag = lerpf(_lag, clampf((_seq - ack) / 60.0, 0.0, 0.4), 0.1)
 	var b: PackedByteArray = snap["units"]
 	var o: int = me.index * Wire.UNIT_BYTES
 	var state: int = b.decode_u8(o + 6) & 15

@@ -20,6 +20,7 @@ var _sol: Image
 var place: String = "champs"   ## champs, foret ou landes
 var hour: String = "jour"      ## clé de Arena.HOURS
 var _wet: float = 0.0
+var lists: bool = false        ## joute : pré dégagé, deux couloirs battus le long de la barrière
 
 const PLACES: Array[String] = ["champs", "foret", "landes", "gue"]
 const SHORE := 7.0             ## demi-largeur de la rivière au gué
@@ -51,6 +52,7 @@ func build(radius: float, site: Dictionary = {}) -> void:
 			place = a.trim_prefix("--site=").split(",")[0]
 			hour = a.trim_prefix("--site=").split(",")[1]
 	heath = 1.0 if place == "landes" else 0.0
+	lists = site.get("lists", false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21 + maxi(0, PLACES.find(place)) * 7
 	Arena.add_sky(self, rng, 75.0, 0.0030, Arena.HOURS[hour])
@@ -60,7 +62,8 @@ func build(radius: float, site: Dictionary = {}) -> void:
 	match place:
 		"champs":
 			_fence(radius, rng)
-			_obstacles()
+			if not lists:
+				_obstacles()
 			_farm(Vector3(radius * 0.72, 0, radius * 0.95))
 			_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
 		"landes":
@@ -161,7 +164,11 @@ func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) 
 	_relief.frequency = 0.011
 	_ground()
 	_grass(rng)
-	var field: Callable = func() -> Vector2: return Vector2.from_angle(rng.randf() * TAU) * (_bare + (radius + 8.0 - _bare) * sqrt(rng.randf()))
+	var field: Callable = func() -> Vector2:
+		var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (_bare + (radius + 8.0 - _bare) * sqrt(rng.randf()))
+		if lists and absf(at.x) < 12.0:
+			at.x = 12.0 + absf(at.x) * 2.0    # rien sous les sabots
+		return at
 	# La forêt se resserre avec la distance, avec des bosquets.
 	var edge: Callable = func() -> Vector2:
 		for k in 12:
@@ -252,6 +259,7 @@ uniform float heath = 0.0;
 uniform bool village;
 uniform bool ford = false;
 uniform bool yard = false;
+uniform bool lists;
 uniform bool woods = false;
 uniform sampler2D trample : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D litter_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -316,6 +324,7 @@ void fragment() {
 	col = mix(col, mix(mix(vec3(0.085, 0.110, 0.030), vec3(0.19, 0.17, 0.065), smoothstep(0.35, 0.75, big * 0.6 + mid * 0.4)) * (0.72 + 0.56 * small), land, away), far);
 	// Chemin de terre : deux ornières et une bande d'herbe au milieu.
 	float off = abs(p.x - sin(p.y * 0.04) * 9.0);
+	if (lists) off = abs(p.y) < 34.0 ? abs(abs(p.x) - 1.2) + 1.05 : 9.0;
 	float ruts = smoothstep(0.95, 0.35, abs(off - 1.05)) + smoothstep(2.6, 1.2, off) * 0.35;
 	float dirt = bare > 0.0 ? smoothstep(bare + 2.5, bare, length(p) + (small - 0.5) * 2.0) : ruts;
 	// Usure au centre du pré, là où les armées piétinent.
@@ -420,6 +429,7 @@ void fragment() {
 	m.set_shader_parameter("bare", _bare)
 	m.set_shader_parameter("wetness", _wet)
 	m.set_shader_parameter("heath", heath)
+	m.set_shader_parameter("lists", lists)
 	if place == "foret" and lay == null:
 		m.set_shader_parameter("woods", true)
 		m.set_shader_parameter("litter_c", Mats.texture("litiere_couleur"))
@@ -486,11 +496,13 @@ func _grass(rng: RandomNumberGenerator) -> void:
 				if lay != null and maxf(absf(x), absf(z)) < 23.5:
 					if mud_at(x, z) > rng.randf_range(0.30, 0.55):
 						continue
-				elif (_bare > 0.0 and Vector2(x, z).length() < _bare + 1.2) or (_bare == 0.0 and absf(off - 1.05) < 0.55):
+				elif (_bare > 0.0 and Vector2(x, z).length() < _bare + 1.2) or (_bare == 0.0 and not lists and absf(off - 1.05) < 0.55):
 					continue
 				if heath > 0.0 and lay == null and _heather(x, z) > rng.randf_range(0.0, 0.14):
 					continue
 				var s: float = rng.randf_range(0.16, 0.36) * (1.0 + 0.5 * _relief.get_noise_2d(x * 6.0, z * 6.0))
+				if lists and absf(x) < 8.4 and absf(z) < 32.0:
+					s *= 0.5    # fauché pour la fête
 				if off < 2.6 and _bare == 0.0 and lay == null:
 					s *= 0.6
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, s, 1.0))
@@ -614,6 +626,8 @@ func _taken(at: Vector2) -> bool:
 
 ## Terre battue du fort, de 0 (pré) à 1 : la cour, et l'abord de la porte. Même tracé que dans le sol.
 func _trodden(x: float, z: float) -> float:
+	if lists:
+		return smoothstep(1.5, 0.5, absf(absf(x) - 1.2)) if absf(z) < 34.0 else 0.0
 	if place != "fort" or lay != null:
 		return 0.0
 	var c: Vector2 = Vector2(x, z) - FORT

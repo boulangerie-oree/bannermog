@@ -13,6 +13,7 @@ const PEOPLE: Array = [
 	{"name": "La marchande", "model": "marchande", "tint": "7d3b26", "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
 	{"name": "L'ancienne", "model": "ancienne", "tint": "4c4a55", "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
 	{"name": "Le forgeron", "model": "forgeron", "tint": "5a4632", "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
+	{"name": "Le palefrenier", "model": "voyageur", "tint": "6a4a2c", "line": "Regardez les dents, regardez les pieds. Ici, pas de carne.", "ids": ["horse0", "horse1", "horse2"]},
 ]
 
 ## Ceux qui vivent là sans rien vendre : modèle, teinte, immobile ou non. Promenades : VillagePlans, "life".
@@ -62,7 +63,7 @@ func start(c: Campaign, who: String) -> void:
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
-	var crowd := Battle.new([{"army": c.army, "count": 3, "ranged": 1, "loadouts": [host.net.my_loadout()]}, {"army": "bandits", "count": 2}], 7)
+	var crowd := Battle.new([{"horses": false, "army": c.army, "count": 3, "ranged": 1, "loadouts": [host.net.my_loadout()]}, {"horses": false, "army": "bandits", "count": 2}], 7)
 	me = crowd.units[crowd.teams[0].heroes[0]]
 	me.pos = Vector2(0, -9)
 	me.yaw = 0.0
@@ -72,16 +73,24 @@ func start(c: Campaign, who: String) -> void:
 		if u.group != "hero":
 			cast.append(u)
 	for i in PEOPLE.size():
-		var u: Unit = cast[[1, 3, 0, 2][i] % cast.size()]
-		u.pos = scene.plan["people"][i]
+		var u: Unit
+		if i < 4:
+			u = cast[[1, 3, 0, 2][i] % cast.size()]
+			u.pos = scene.plan["people"][i]
+		else:
+			if scene.groom == Vector2.INF:
+				continue
+			u = Battle.new([{"horses": false, "army": "bandits", "count": 1}, {"horses": false, "army": "bandits", "count": 1}], 31).units[0]
+			u.pos = scene.groom
+			_show_horse(0)
 		u.yaw = atan2(-u.pos.x, -4.0 - u.pos.y)
 		_folk.append(u)
 		_folk_all.append(u)
 		if PEOPLE[i]["model"] != "":
-			_dress(u, PEOPLE[i]["model"], [1, 0, 3, 2][i])
+			_dress(u, PEOPLE[i]["model"], [1, 0, 3, 2, 1][i])
 		_add_view(u, Color(PEOPLE[i]["tint"]))
 	for i in LIFE.size():
-		var spare := Battle.new([{"army": "bandits", "count": 2}, {"army": "bandits", "count": 2}], 11 + i)
+		var spare := Battle.new([{"horses": false, "army": "bandits", "count": 2}, {"horses": false, "army": "bandits", "count": 2}], 11 + i)
 		var u: Unit = spare.units[0]
 		_dress(u, LIFE[i]["model"], [2, 0, 3, 1, 2, 0][i])
 		# Les enfants partent de l'autre bout du chemin.
@@ -161,8 +170,10 @@ func _build_ui() -> void:
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_line)
-	for id: String in ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor"]:
+	for id: String in ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "horse0", "horse1", "horse2"]:
 		var b := Button.new()
+		if id.begins_with("horse"):
+			b.mouse_entered.connect(_show_horse.bind(int(id.right(1))))
 		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(func() -> void: host._steer(id))
 		box.add_child(b)
@@ -206,6 +217,9 @@ func _refresh() -> void:
 			said = "Vous avez fait assez pour nous. Bonne route."
 		if c.quest >= 0:
 			last = c.quest_line()
+	if "horse0" in PEOPLE[talking]["ids"]:
+		var own: Dictionary = c.steed_of(player_name)
+		last = ("Votre cheval : %s. Je le reprends à moitié prix." % c.steed_name(own)) if not own.is_empty() else "Vous montez un cheval de la troupe, sans qualité ni défaut."
 	_line.text = "%s : « %s »\n%s" % [PEOPLE[talking]["name"], said, last]
 	var ids: Array = PEOPLE[talking]["ids"]
 	for id: String in _buttons:
@@ -235,6 +249,13 @@ static func offer(c: Campaign, who: String, id: String) -> Array:
 			return ["Rançonner les prisonniers (%d pièces)" % (c.prisoners * int(c.rules["prisoners"]["ransom"])) if c.prisoners > 0 else "", true]
 		"food":
 			return ["Acheter %d vivres (%d pièces)" % [c.rules["food"]["count"], c.rules["food"]["price"]], c.can_buy_food()]
+		"horse0", "horse1", "horse2":
+			var n: int = int(id.right(1))
+			var cost: int = c.horse_price(who, n)
+			if cost < 0:
+				return ["", false]
+			var h: Dictionary = c.horses_here()[n]
+			return ["%s\n%s (%d pièces)" % [c.steed_name(h), c.rules["stable"]["kinds"][h["kind"]]["say"], cost], c.can_buy_horse(who, n)]
 		"weapon", "armor":
 			var price: int = c.gear_price(who, id)
 			if price < 0:
@@ -255,10 +276,18 @@ static func offer(c: Campaign, who: String, id: String) -> Array:
 # --- Jeu ----------------------------------------------------------------------
 
 func nearest() -> int:
+	var best: int = -1
 	for i in _folk.size():
-		if me.pos.distance_to(_folk[i].pos) < TALK:
-			return i
-	return -1
+		if me.pos.distance_to(_folk[i].pos) < (TALK if best < 0 else me.pos.distance_to(_folk[best].pos)):
+			best = i
+	return best
+
+
+## Le palefrenier amène le cheval dont on parle.
+func _show_horse(i: int) -> void:
+	var all: Array = campaign.horses_here()
+	if i < all.size() and scene.for_sale != null:
+		scene.for_sale.recoat(all[i]["coat"])
 
 
 func talk(who: int) -> void:
@@ -344,10 +373,26 @@ func _face(delta: float) -> void:
 	var head: Vector3 = _views[talking + 1].head_at()
 	var side := Vector3(way.y, 0, -way.x)
 	var wanted: Vector3 = head + Vector3(way.x, 0, way.y) * 1.75 + side * 0.42 + Vector3(0, 0.0, 0)
+	var aim: Vector3 = head + Vector3(0, -0.22, 0)
+	var wide: float = 42.0
+	if talking == 4 and scene.for_sale != null:
+		# Chez le palefrenier, c'est le cheval qu'on regarde : vu de trois quarts, l'homme devant.
+		var horse: Vector3 = scene.for_sale.position
+		var out: Vector2 = (u.pos - Vector2(horse.x, horse.z)).normalized()
+		var best: float = INF
+		for k: float in [0.5, -0.5, 0.15, -0.15, 0.9, -0.9]:
+			var p: Vector2 = u.pos + out.rotated(k) * 2.6
+			var off: float = scene.slide(p, 0.5).distance_to(p) * 10.0 + absf(k)
+			if off < best:
+				best = off
+				wanted = Vector3(p.x, head.y + 0.1, p.y)
+		aim = head.lerp(horse + Vector3(0, 1.45, 0), 0.55) + Vector3(0, -0.15, 0)
+		wide = 52.0
+		u.yaw = lerp_angle(u.yaw, atan2(wanted.x - u.pos.x, wanted.z - u.pos.y), minf(1.0, 9.0 * delta))
 	var camera: Camera3D = host.camera
 	camera.position = camera.position.lerp(wanted, 1.0 - exp(-7.0 * delta))
-	camera.look_at(head + Vector3(0, -0.22, 0))
-	camera.fov = lerpf(camera.fov, 42.0, 1.0 - exp(-7.0 * delta))
+	camera.look_at(aim)
+	camera.fov = lerpf(camera.fov, wide, 1.0 - exp(-7.0 * delta))
 	camera.h_offset = -0.36    # la personne au tiers droit de l'image
 	camera.v_offset = 0.0
 

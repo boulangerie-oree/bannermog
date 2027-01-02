@@ -249,6 +249,7 @@ func _show_map() -> void:
 	map_view.campaign = campaign
 	map_view.me = net.names.get(multiplayer.get_unique_id(), net.my_name) if net.active else net.my_name
 	map_view.shared = net.active
+	MapScene.coat = int(campaign.steed_of(map_view.me).get("coat", 0))
 	map_view.go_to.connect(func(at: Vector2) -> void: _steer("goto", roundi(at.x), roundi(at.y)))
 	map_view.action.connect(_on_map_button)
 	ui.add_child(map_view)
@@ -365,6 +366,9 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 			campaign.save()
 		"weapon", "armor":
 			campaign.buy_gear(player, kind)
+			campaign.save()
+		"horse0", "horse1", "horse2":
+			campaign.buy_horse(player, int(kind.right(1)))
 			campaign.save()
 		"choose":
 			campaign.choose(a)
@@ -523,6 +527,11 @@ func _duel_tab() -> VBoxContainer:
 		score = [0, 0]
 		start_duel())
 	box.add_child(start)
+	var tilt := Button.new()
+	tilt.text = "JOUTE À CHEVAL : le premier désarçonné a perdu"
+	tilt.add_theme_font_size_override("font_size", 20)
+	tilt.pressed.connect(func() -> void: start_joust())
+	box.add_child(tilt)
 	box.add_child(_label("La flèche rouge au-dessus de l'ennemi montre où parer.\nParer au dernier moment l'étourdit.", 15, Color("9fb4d8")))
 	return box
 
@@ -553,14 +562,24 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 
 
 ## Duel entre deux joueurs : une bataille sans troupe, chacun chef de son camp.
-func start_friend_duel(seed_value: int = 0) -> void:
+func start_friend_duel(seed_value: int = 0, joust: bool = false) -> void:
 	if not net.hosting or net.guests().size() != 1:
 		return
 	var mine: Dictionary = {"army": army, "count": 0, "human": true, "duel": true}
 	if army_color != "":
 		mine["color"] = army_color
 	mine["site"] = {"place": ["champs", "landes"].pick_random() if terrain in ["", "fort", "foret", "gue"] else terrain, "hour": ["soir", "matin", "jour"].pick_random()}
+	if joust:
+		mine["joust"] = true
+		mine["site"] = {"place": "champs", "hour": ["soir", "matin", "jour"].pick_random(), "lists": true}
 	net.launch([mine, {"army": army, "count": 0, "human": true, "color": "8a2f26"}], seed_value if seed_value != 0 else randi())
+
+
+## Joute contre l'ordinateur : deux lances, deux chevaux, une barrière. La difficulté pèse sur sa lance.
+func start_joust(demo: bool = false, seed_value: int = 0) -> void:
+	var site: Dictionary = {"place": "champs", "hour": ["soir", "matin", "jour"].pick_random(), "lists": true}
+	var mine: Dictionary = {"army": "valbrume" if chosen == "knight" else "fer_serment", "count": 0, "human": not demo, "duel": true, "joust": true, "site": site, "color": "2c437c", "loadouts": [net.my_loadout()]}
+	_open_battle([mine, {"army": "valbrume", "count": 0, "color": "8a2f26", "nerve": {"facile": 0.3, "normal": 0.17, "difficile": 0.08}[level], "heroes": [{"vig": {"facile": -2, "normal": 0, "difficile": 2}[level]}]}], demo, seed_value)
 
 
 func _open_battle_net(setups: Array, seed_value: int, mine: int, names: Dictionary) -> void:
@@ -828,7 +847,10 @@ func _unhandled_input(event: InputEvent) -> void:
 						end_campaign_battle()
 				elif battle_game.battle.duel:
 					if battle_game.ended:
-						start_friend_duel()
+						if battle_game.net == null:
+							start_joust()
+						else:
+							start_friend_duel(0, battle_game.battle.joust)
 				elif battle_game.net == null or battle_game.ended:
 					start_battle()
 		_:

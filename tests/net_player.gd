@@ -41,7 +41,7 @@ func _physics_process(dt: float) -> void:
 		_launched = true
 		main.enemy = "rival"
 		if OS.has_environment("DUEL"):
-			main.start_friend_duel(5)
+			main.start_friend_duel(5, OS.get_environment("DUEL") == "joute")
 		else:
 			main.start_battle(false, 5)
 	var g: BattleGame = main.battle_game

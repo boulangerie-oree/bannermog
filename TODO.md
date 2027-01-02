@@ -44,11 +44,15 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.34 : lance de cavalerie (arme, charge lance baissée), choisie aussi par les joueurs
 - [x] v0.34 : bruit des sabots selon l'allure et hennissement (son libre ou calculé), chevaux qui s'enfuient quand le cavalier tombe
 - [x] v0.34 : ombre simplifiée et détail réduit des chevaux lointains, mesure des triangles avec 12 cavaliers
-- [ ] v0.35 : pas de foule sur la charge : les cavaliers contournent leur propre ligne au lieu de la traverser
-- [ ] v0.35 : galop vu par le joueur (secousse légère, champ de vision qui s'ouvre, poussière et mottes sous les sabots)
-- [ ] v0.35 : écurie dans un village (acheter et nommer son cheval, robes au choix, plus rapide ou plus solide)
-- [ ] v0.35 : joute amicale à cheval (menu À plusieurs et Duel)
-- [ ] v0.34 : forme de cavalerie à l'aile visible au déploiement, chemin dégagé devant elle
+- [x] v0.35 : pas de foule sur la charge : les cavaliers contournent leur propre ligne au lieu de la traverser
+- [x] v0.35 : galop vu par le joueur (secousse légère, champ de vision qui s'ouvre, poussière et mottes sous les sabots)
+- [x] v0.35 : écurie dans un village (acheter et nommer son cheval, robes au choix, plus rapide ou plus solide)
+- [x] v0.35 : joute amicale à cheval (menu À plusieurs et Duel)
+- [ ] v0.36 : tournoi en campagne : de temps en temps un village dresse la lice, trois joutes de suite, or et renommée
+- [ ] v0.36 : badauds plus nombreux et plus vivants à la lice (chapeaux, fanions agités, enfants sur la clôture), dame ou seigneur en tribune
+- [ ] v0.36 : la lance se brise sur un beau coup (éclats, bruit de bois), écuyer qui en tend une neuve au bout de la lice
+- [ ] v0.36 : cheval acheté visible au village, attaché à l'entrée ; conséquence de sa mort au combat (boiterie, soins)
+- [ ] v0.36 : forme de cavalerie à l'aile visible au déploiement, chemin dégagé devant elle
 - [x] v0.34 : difficulté de la campagne : automate 2 à 3 victoires sur 4 en 30 batailles (Patrouille et fort trop durs depuis les cavaliers)
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt

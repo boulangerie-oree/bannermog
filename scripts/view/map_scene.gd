@@ -7,6 +7,7 @@ const K: float = 0.1
 const EDGE: float = 46.0                ## terrain visible au-delà des bords
 const MAN: float = 1.65
 
+static var coat: int = 0               ## robe du cheval du joueur
 static var loadout: String = ""         ## arme et apparence du joueur, pour son pion
 var camera: Camera3D
 var campaign: Campaign
@@ -491,7 +492,7 @@ func _pawn(army: String, mine: bool, boss: bool = false, strength: int = 12) -> 
 	var node := Node3D.new()
 	node.scale = Vector3.ONE * (MAN * (1.25 if boss else 1.0))
 	add_child(node)
-	var crowd := Battle.new([{"army": army, "count": 8, "loadouts": [loadout] if mine else []}, {"army": army, "count": 2}], 5)
+	var crowd := Battle.new([{"horses": false, "army": army, "count": 8, "loadouts": [loadout] if mine else []}, {"horses": false, "army": army, "count": 2}], 5)
 	var folk: Array = []
 	var places: Array = [Vector2.ZERO, Vector2(-0.95, -0.9), Vector2(1.0, -1.1), Vector2(0.1, -2.0), Vector2(-1.25, -2.1), Vector2(1.35, -2.3), Vector2(-0.4, -3.0)]
 	var tint := Color("2c437c") if mine else crowd.teams[0].color
@@ -503,7 +504,7 @@ func _pawn(army: String, mine: bool, boss: bool = false, strength: int = 12) -> 
 		v.rest(i == 0)
 		if i == 0:
 			# Le chef va à cheval, ses hommes suivent à pied.
-			v.ride(0 if mine else (2 if boss else 1 + army.length() % 4), tint)
+			v.ride(coat if mine else (2 if boss else 1 + army.length() % 4), tint)
 		u.pos = places[i]
 		u.yaw = 0.0
 		folk.append([u, v])

@@ -6,6 +6,16 @@
 	"food": {"per_man_day": 0.05, "count": 20, "price": 25},
 	"tiers": {"melee": ["Recrue", "Homme d'armes", "Vétéran"], "ranged": ["Milicien", "Arbalétrier", "Tireur d'élite"], "riders": ["Écuyer", "Cavalier", "Chevalier"]},
 	"upgrade": {"count": 5, "xp": 4, "price": 40},
+	"stable": {
+		"kinds": [
+			{"name": "coursier", "say": "rapide, mais fragile", "price": 140, "gallop": 1.14, "accel": 1.15, "health": 0.85},
+			{"name": "destrier", "say": "puissant, encaisse les coups", "price": 160, "gallop": 0.96, "accel": 0.9, "health": 1.45},
+			{"name": "genet", "say": "vif, tourne court", "price": 110, "trot": 1.1, "turn_slow": 1.2, "turn_fast": 1.35, "accel": 1.25}
+		],
+		"coats": ["bai", "alezan", "noir", "gris", "isabelle"],
+		"names": ["Bruyère", "Tison", "Sans-Souci", "Givre", "Corneille", "Brandon", "Mirabelle", "Vif-Argent", "Ardoise", "Tonnerre", "Noisette", "Gué-Hardi", "Belle-Aube", "Ronce", "Charbon", "Farine", "Galopin", "Orage"],
+		"stay": 12, "resale": 0.5
+	},
 	"gear": {"weapon": [0, 90, 220], "armor": [0, 110, 260]},
 	"base_soldiers": 30, "per_command": 6, "renown_per_place": 4,
 	"quests": [

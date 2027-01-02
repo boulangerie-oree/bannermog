@@ -48,6 +48,14 @@ func setup(tint: Color, coat: int = 0, tacked: bool = true, seed_value: float = 
 	pose(0.0)
 
 
+## Change de robe sans refaire le cheval.
+func recoat(coat: int) -> void:
+	for i in _mesh.mesh.get_surface_count():
+		var name_: String = _mesh.mesh.surface_get_material(i).resource_name
+		if name_ in ["bete", "crin"]:
+			_mesh.set_surface_override_material(i, _fur(coat % COATS.size(), 0 if name_ == "bete" else 1))
+
+
 var _shade: MeshInstance3D
 
 

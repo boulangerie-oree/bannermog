@@ -100,13 +100,32 @@ func _plant(rng: RandomNumberGenerator) -> void:
 
 
 var _horses: Array[HorseView] = []
+var for_sale: HorseView          ## celui que montre le palefrenier
+var groom := Vector2.INF         ## place du palefrenier, à la tête du cheval
+
+
+## Place libre à côté de l'encolure, à l'écart des gens et des promenades.
+func _beside(at: Vector2, way: Vector2) -> Vector2:
+	for side: float in [1.0, -1.0]:
+		for along: float in [0.9, 0.5, 1.4]:
+			var p: Vector2 = at + way * along + way.orthogonal() * side * 1.15
+			var free: bool = slide(p, 0.45).distance_to(p) < 0.02
+			for who: Vector2 in plan["people"]:
+				free = free and who.distance_to(p) > 2.6
+			for walk: Array in plan["life"]:
+				for i in walk.size():
+					if walk[i] is Vector2 and walk[(i + 1) % walk.size()] is Vector2:
+						free = free and Geometry2D.get_closest_point_to_segment(p, walk[i], walk[(i + 1) % walk.size()]).distance_to(p) > 0.9
+			if free:
+				return p
+	return Vector2.INF
 
 
 ## Chevaux au bord de la place, en vue de l'arrivée : l'un broute, l'autre attend son cavalier.
 func _stable(rng: RandomNumberGenerator) -> void:
 	for k in 2:
-		for tries in 120:
-			var at: Vector2 = [Vector2(-3.0, 2.0), Vector2(3.4, 4.0)][k] + Vector2.from_angle(rng.randf() * TAU) * rng.randf() * (0.5 + tries * 0.07)
+		for tries in 400:
+			var at: Vector2 = [Vector2(-3.0, 2.0), Vector2(3.4, 4.0)][k] + Vector2.from_angle(rng.randf() * TAU) * rng.randf() * (0.5 + tries * 0.022)
 			var yaw: float = rng.randf() * TAU
 			var way := Vector2(sin(yaw), cos(yaw))
 			# Il faut de la place du nez à la croupe.
@@ -122,12 +141,17 @@ func _stable(rng: RandomNumberGenerator) -> void:
 						var on: Vector2 = at + way * step
 						if walk[i] is Vector2 and walk[(i + 1) % walk.size()] is Vector2:
 							free = free and Geometry2D.get_closest_point_to_segment(on, walk[i], walk[(i + 1) % walk.size()]).distance_to(on) > 1.0
+			if free and k == 0:
+				groom = _beside(at, way)
+				free = groom != Vector2.INF
 			if not free:
 				continue
 			var h := HorseView.new()
 			add_child(h)
 			h.setup(Color("2c437c"), rng.randi() % 5, k == 0, rng.randf())
 			h.graze = float(k)
+			if k == 0:
+				for_sale = h
 			h.position = Vector3(at.x, 0, at.y)
 			h.rotation.y = yaw
 			_horses.append(h)

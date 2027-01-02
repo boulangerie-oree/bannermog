@@ -29,10 +29,17 @@ static func load_rules() -> Dictionary:
 ## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int, ranged?: int, loadouts?: Array, tiers?: Array, heroes?: Array, morale?: float}.
 var duel: bool = false          ## deux joueurs face à face, sans troupe ni étendard
 
+const RAIL: float = 24.0        ## demi-longueur de la barrière de la lice
+const LANE: float = 1.15        ## chaque jouteur longe son côté de la barrière
+var nerve: float = 0.17         ## joute : hésitation de l'ordinateur, en secondes
+var joust: bool = false         ## duel à cheval et à la lance : le premier désarçonné a perdu
+
 
 func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> void:
 	rng.seed = seed_value
 	duel = setups[0].get("duel", false)
+	joust = setups[0].get("joust", false)
+	nerve = setups[1].get("nerve", 0.17)
 	balance = Duel.load_balance()
 	rules = rules_data if not rules_data.is_empty() else load_rules()
 	for key: String in rules["units"]:
@@ -42,7 +49,7 @@ func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> v
 	(balance["ai"] as Dictionary).merge(rules["ai"])
 	if setups[0].get("site", {}).get("place", "") == "fort":
 		fort = Fort.new(rules["fort"])
-	elif Grove.PLACES.has(setups[0].get("site", {}).get("place", "")):
+	elif not joust and Grove.PLACES.has(setups[0].get("site", {}).get("place", "")):
 		grove = Grove.new(seed_value, rules["battle"]["radius"], setups[0]["site"]["place"])
 	for i in setups.size():
 		_deploy(i, setups[i])
@@ -65,7 +72,9 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	teams.append(t)
 	var facing: float = 0.0 if i == 0 else PI
 	var forward := Vector2(sin(facing), cos(facing))
-	var start: Vector2 = -forward * (7.0 if duel else float(rules["battle"]["start_distance"]))
+	var start: Vector2 = -forward * (float(balance["horse"]["joust_distance"]) if joust else 7.0 if duel else float(rules["battle"]["start_distance"]))
+	if joust:
+		start.x = -LANE if i == 0 else LANE
 	t.leader = units.size()
 	var captains: int = setup.get("captains", 0)
 	for n in 1 + captains:
@@ -74,7 +83,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 		var aside: float = 0.0 if n == 0 else (2.2 if n % 2 == 1 else -2.2)
 		_spawn(army["captain"], i, start + forward * 2.0 + Vector2(-forward.y, forward.x) * aside, facing)
 	# Les chefs se battent à cheval, sauf à l'assaut d'un fort et en duel.
-	if setup.get("horses", true) and not duel and fort == null:
+	if setup.get("horses", true) and (not duel or joust) and fort == null:
 		for h in t.heroes:
 			units[h].climb(balance)
 			units[h].pos += Vector2(-forward.y, forward.x) * (units[h].pos - start).dot(Vector2(-forward.y, forward.x)) * 0.4
@@ -90,6 +99,10 @@ func _deploy(i: int, setup: Dictionary) -> void:
 			units[-1].climb(balance)
 	t.start_count = count + 1 + captains
 	var loadouts: Array = setup.get("loadouts", [])
+	if joust:
+		# Chacun garde son visage, mais tous prennent la lance et l'écu.
+		var figure: PackedStringArray = str(loadouts[0] if not loadouts.is_empty() else "").split(":")
+		loadouts = ["lance" + (":" + figure[1] if figure.size() > 1 else "")]
 	for n in t.heroes.size():
 		if n >= loadouts.size():
 			break
@@ -426,6 +439,12 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 
 ## -1 tant que la bataille continue, sinon l'équipe gagnante.
 func winner() -> int:
+	if joust:
+		for t in teams:
+			var u: Unit = units[t.leader]
+			if not u.alive() or u.steed != Fighter.Steed.RIDDEN:
+				return 1 - t.index
+		return -1
 	if active_count(1) == 0:
 		return 0
 	if active_count(0) == 0:
@@ -548,6 +567,10 @@ func _separate() -> void:
 						if (not firm or b.haul < 0) and (not b.mounted() or a.mounted()):
 							b.pos += push
 	var radius: float = rules["battle"]["radius"]
+	if joust:
+		for u in units:
+			if absf(u.pos.y) < RAIL + 0.6 and absf(u.pos.x) < 0.8:
+				u.pos.x = 0.8 * (signf(u.pos.x) if u.pos.x != 0.0 else 1.0)
 	for u in units:
 		if u.present() and u.pos.length() > radius:
 			if u.routed:
@@ -668,13 +691,32 @@ func _swing(u: Unit) -> void:
 	var wide: bool = u.dir == Fighter.Dir.LEFT or u.dir == Fighter.Dir.RIGHT
 	for i in mini(2 if wide else 1, candidates.size()):
 		var victim: Unit = candidates[i]
+		if joust:
+			victim.health += 1000.0
 		var result: Dictionary = Combat.strike(u, victim, balance, 1.0 if i == 0 else float(rules["battle"]["cleave"]))
 		_emit(result["kind"], u.index, victim.index, result["damage"])
+		if joust:
+			victim.health -= 1000.0
+			_tilt(victim, u, result["damage"])
 		_check_steed(victim, u)
 		if result["kind"] == "kill":
 			_on_death(victim, u)
 		elif result["kind"] in ["block", "parry", "guard_break"]:
 			break
+
+
+## À la joute, un grand coup de lance vide les étriers ; un cavalier déjà éprouvé tombe plus vite. Personne ne meurt.
+func _tilt(u: Unit, by: Unit, damage: float) -> void:
+	var h: Dictionary = balance["horse"]
+	u.health = maxf(1.0, u.health)
+	if not u.mounted() or (damage < float(h["joust_fall"]) and u.health > float(u.stats["health"]) * float(h["joust_tired"])):
+		return
+	u.unseat()
+	# Il roule du côté du pré, pas dans la barrière.
+	u.pos.x = u.steed_pos.x + 1.1 * signf(u.steed_pos.x)
+	u.velocity = by.velocity * 0.45
+	u.set_state(Fighter.State.STAGGER, 1.6)
+	_emit("unhorsed", by.index, u.index, damage)
 
 
 ## Le cheval lancé bouscule ceux qu'il rencontre ; une lance tenue face à lui l'arrête.
@@ -730,10 +772,10 @@ func use_horse(by: int) -> bool:
 	if not u.active() or u.state != Fighter.State.IDLE:
 		return false
 	if u.mounted():
-		if u.velocity.length() > 3.0:
+		if joust or u.velocity.length() > 3.0:
 			return false
 		u.unseat()
-	elif u.steed == Fighter.Steed.WAITING and u.pos.distance_to(u.steed_pos) < float(balance["horse"]["near"]):
+	elif not joust and u.steed == Fighter.Steed.WAITING and u.pos.distance_to(u.steed_pos) < float(balance["horse"]["near"]):
 		u.climb(balance)
 	else:
 		return false

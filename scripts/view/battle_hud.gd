@@ -55,7 +55,7 @@ func _draw() -> void:
 	if mine.alive():
 		_bars(Vector2(40, h - 86), 420.0, mine, ThemeDB.fallback_font)
 		if mine.mounted():
-			var left: float = clampf(mine.steed_health / float(b.balance["horse"]["health"]), 0.0, 1.0)
+			var left: float = clampf(mine.steed_health / mine.steed_max, 0.0, 1.0)
 			_text(Vector2(318, h - 94), "Cheval", 15, UiStyle.PALE, 1.0)
 			draw_rect(Rect2(326, h - 104, 134, 9), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(327, h - 103, 132 * left, 7), Color("9c7c50"))

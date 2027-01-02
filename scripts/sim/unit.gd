@@ -69,6 +69,12 @@ func develop(sheet: Dictionary) -> void:
 	stats = melee_stats
 	health = melee_stats["health"]
 	stamina = melee_stats["stamina"]
+	var own: Dictionary = sheet.get("steed", {})
+	if not own.is_empty():
+		breed = own["breed"]
+		coat = own["coat"]
+		steed_max *= float(breed.get("health", 1.0))
+		steed_health *= float(breed.get("health", 1.0))
 
 
 ## Arme choisie par un joueur : multiplie dégâts, allonge et durées, change ce qu'on voit.

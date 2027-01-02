@@ -200,10 +200,19 @@ func _rules() -> void:
 	k.pos = Vector2(225, 672)
 	k.buy_gear("Joueur", "weapon")
 	check(k.hero("Joueur")["weapon"] == 1, "meilleure arme achetée au village")
+	k.gold = 500
+	k.buy_horse("Joueur", 1)
+	check(k.steed_of("Joueur").get("kind", -1) == 1 and k.gold == 340 and k.horse_price("Joueur", 1) == -1 and k.horse_price("Joueur", 0) == 60, "cheval acheté, l'ancien repris à moitié prix")
+	var tilt := Battle.new([{"army": "valbrume", "count": 0, "duel": true, "joust": true}, {"army": "valbrume", "count": 0}], 3)
+	while tilt.winner() < 0 and tilt.time < 240.0:
+		tilt.step({}, 1.0 / 60.0)
+	var fallen: Unit = tilt.units[tilt.teams[1 - tilt.winner()].leader] if tilt.winner() >= 0 else null
+	check(fallen != null and fallen.alive() and not fallen.mounted(), "joute : le perdant est désarçonné, pas tué")
 	k.meet = 1
 	var plain := Battle.new([{"army": "valbrume", "count": 17}, {"army": "bandits", "count": 14}], 2)
 	var trained := Battle.new(k.setups(), 2)
 	check(trained.units[0].damage_bonus > 1.1 and trained.units[trained.teams[0].heroes[0] + 6 + 7].damage_bonus > plain.units[0].damage_bonus, "arme et grades se sentent au combat")
+	check(trained.units[0].steed_max > plain.units[0].steed_max * 1.3 and trained.units[0].coat >= 0, "le destrier acheté se retrouve en bataille")
 	for i in 12:
 		trained.step({}, DT)
 	check(trained.units[0].damage_bonus > 1.1, "l'aura ne l'efface pas")

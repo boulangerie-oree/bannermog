@@ -59,7 +59,7 @@ func start(c: Campaign) -> void:
 	host.sfx.weather(field.hour, place == "landes")
 	position = Vector3.ZERO
 	for i in rule["cast"].size():
-		var crowd := Battle.new([{"army": "bandits", "count": 2}, {"army": "bandits", "count": 2}], 21 + i)
+		var crowd := Battle.new([{"horses": false, "army": "bandits", "count": 2}, {"horses": false, "army": "bandits", "count": 2}], 21 + i)
 		var u: Unit = crowd.units[0]
 		u.stats = u.stats.duplicate()
 		u.stats["look"] = {"model": rule["cast"][i], "weapon": "axe" if (rule["cast"][i] as String).begins_with("brigand") else "sword", "item": "hache" if (rule["cast"][i] as String).begins_with("brigand") else "epee", "shield": "", "variant": (c.met + i * 2 + 2) % 4}

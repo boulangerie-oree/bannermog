@@ -18,6 +18,7 @@ var _lan: Label
 var _people: Label
 var _go: Button
 var _duel: Button
+var _joust: Button
 
 
 func build(from: Node) -> void:
@@ -72,6 +73,8 @@ func build(from: Node) -> void:
 	_room.add_child(_go)
 	_duel = _button("DUEL", 22, func() -> void: main.start_friend_duel())
 	_room.add_child(_duel)
+	_joust = _button("JOUTE À CHEVAL", 20, func() -> void: main.start_friend_duel(0, true))
+	_room.add_child(_joust)
 	_room.add_child(_button("Quitter la partie", 17, func() -> void:
 		net.close()
 		refresh()))
@@ -121,6 +124,7 @@ func refresh() -> void:
 		return
 	_go.visible = net.hosting
 	_duel.visible = net.hosting and net.names.size() == 2
+	_joust.visible = _duel.visible
 	_web.visible = net.hosting
 	_lan.visible = net.hosting
 	_web_copy.visible = net.hosting and net.web_code != ""

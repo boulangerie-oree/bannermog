@@ -459,6 +459,57 @@ func buy_gear(player: String, slot: String) -> void:
 	news = "%s s'équipe : %s de qualité %d." % [player, "arme" if slot == "weapon" else "armure", int(hero(player)[slot]) + 1]
 
 
+## Les trois chevaux à vendre dans ce village : {name, kind, coat, price}. D'autres arrivent au bout de quelques jours.
+func horses_here() -> Array:
+	if not _at_village():
+		return []
+	var r: Dictionary = rules["stable"]
+	var rng_ := RandomNumberGenerator.new()
+	rng_.seed = hash("%s %d" % [place_here()["name"], int(day / float(r["stay"]))])
+	var first: int = rng_.randi() % (r["names"] as Array).size()
+	var out: Array = []
+	for i in 3:
+		var kind: int = i % (r["kinds"] as Array).size()
+		out.append({"name": r["names"][(first + i * 5) % (r["names"] as Array).size()], "kind": kind, "coat": (first + i * 2) % (r["coats"] as Array).size(), "price": int(r["kinds"][kind]["price"])})
+	return out
+
+
+## Cheval du joueur, vide tant qu'il monte celui de la troupe.
+func steed_of(player: String) -> Dictionary:
+	return hero(player).get("steed", {})
+
+
+## « Bruyère, coursier alezan ».
+func steed_name(steed: Dictionary) -> String:
+	return "%s, %s %s" % [steed["name"], rules["stable"]["kinds"][int(steed["kind"])]["name"], rules["stable"]["coats"][int(steed["coat"])]]
+
+
+## Ce qu'il reste à payer : le palefrenier reprend l'ancien cheval. -1 : il n'est pas à vendre.
+func horse_price(player: String, i: int) -> int:
+	var all: Array = horses_here()
+	if i < 0 or i >= all.size():
+		return -1
+	for h: Dictionary in heroes.values():
+		if h.get("steed", {}).get("name", "") == all[i]["name"]:
+			return -1
+	var old: int = int(float(steed_of(player).get("price", 0)) * float(rules["stable"]["resale"]))
+	return maxi(0, int(all[i]["price"]) - old)
+
+
+func can_buy_horse(player: String, i: int) -> bool:
+	var price: int = horse_price(player, i)
+	return price >= 0 and gold >= price
+
+
+func buy_horse(player: String, i: int) -> void:
+	if not can_buy_horse(player, i):
+		return
+	gold -= horse_price(player, i)
+	var h: Dictionary = horses_here()[i]
+	hero(player)["steed"] = h
+	news = "%s monte désormais %s." % [player, steed_name(h)]
+
+
 ## Après une bataille : chaque joueur gagne ses ennemis abattus (et de l'adresse avec son arme),
 ## les soldats gagnent de quoi monter en grade.
 func reward(kills: Array, skills: Array, victory: bool) -> void:
@@ -499,9 +550,16 @@ func setups() -> Array:
 		for tier in 3:
 			for i in int(troops[kind][tier]):
 				tiers.append(tier)
-	var sheets: Array = party.map(func(player: String) -> Dictionary: return hero(player).duplicate())
+	var sheets: Array = party.map(func(player: String) -> Dictionary: return _sheet(player))
 	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets, "morale": (morale - 60.0) * 0.4, "site": site()},
 		{"army": foe, "count": band_size(meet), "riders": mini(int(r.get("riders", 0)), band_size(meet) / 6), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0)))}]
+
+
+func _sheet(player: String) -> Dictionary:
+	var s: Dictionary = hero(player).duplicate(true)
+	if s.has("steed"):
+		s["steed"]["breed"] = rules["stable"]["kinds"][int(s["steed"]["kind"])]
+	return s
 
 
 ## Décor de la bataille : ce qui entoure la troupe sur la carte, à l'heure qu'il est.

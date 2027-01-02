@@ -28,6 +28,7 @@ var _slow: float = 0.0
 var _shake: float = 0.0
 var _previous: int = 0
 var field: Battlefield
+var _lists: Lists            ## décor de la joute, nul autrement
 var _step_timer: float = 0.0
 var _end_timer: float = 0.0
 var _heard: int = 0
@@ -58,6 +59,10 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	field = Battlefield.new()
 	add_child(field)
 	field.build(battle.rules["battle"]["radius"], setups[0]["site"])
+	if battle.joust:
+		_lists = Lists.new()
+		add_child(_lists)
+		_lists.build(field, [battle.teams[0].color, battle.teams[1].color])
 	Battlefield.walls = battle.fort
 	host.sfx.weather(field.hour, field.place == "landes")
 	var leaders: Array = []
@@ -90,9 +95,12 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	hud.game = self
 	host.ui.add_child(hud)
 	host.ui.move_child(hud, 0)
-	hud.say("En garde !" if battle.duel else "Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
+	hud.say("Lance au galop, clic relâché au bon moment !" if battle.joust else "En garde !" if battle.duel else "Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
 	host.player.cam_yaw = me.yaw
-	host.player.lock_on = battle.duel
+	host.player.lock_on = battle.duel and not battle.joust
+	if battle.joust:
+		host.player.cam_pitch = -0.10
+		host.player.cam_yaw = me.yaw
 	host.sfx.play("horn", 1.0, -4.0)
 	_move_camera(1.0)
 	if puppet != null:
@@ -456,6 +464,15 @@ func _on_event(e: Dictionary) -> void:
 			if to == me:
 				hud.say("Arrêté par une lance !", 1.2)
 				_shake = 0.25
+		"unhorsed":
+			_sound("thud", at2, 0.5, 3.0)
+			_sound("neigh", at2, 1.05, -8.0)
+			_impacts.dust(to.pos)
+			hud.say("Désarçonné !" if on_me else "Il vide les étriers !", 2.5)
+			_shake = 0.35
+			if _lists != null:
+				_lists.cheer(6.0)
+				host.sfx.play("cheer", 1.05, -4.0)
 		"horse_down":
 			_sound("neigh", at2, randf_range(0.8, 0.95), -5.0)
 			_sound("thud", at2, 0.45, 2.0)
@@ -559,6 +576,8 @@ var _beats: Dictionary = {}      ## index d'unité -> battues déjà entendues
 
 ## Sabots : chaque pied posé s'entend, le sien d'abord, puis les deux chevaux les plus proches.
 func _hooves() -> void:
+	if _lists != null:
+		_lists.watch([battle.units[battle.teams[0].leader], battle.units[battle.teams[1].leader]], get_process_delta_time())
 	var near: Array = []
 	for u in battle.units:
 		if u.steed == Fighter.Steed.NONE or u.steed == Fighter.Steed.DEAD:
@@ -617,7 +636,9 @@ func _move_camera(delta: float) -> void:
 	_high = move_toward(_high, 1.0 if me.mounted() and me.alive() else 0.0, delta * 2.0)
 	var rise: float = smoothstep(0.0, 1.0, _high)
 	var pivot := Vector3(at.x, 2.25 + low + 0.85 * rise, at.y) + right * (0.9 + 0.2 * rise)
-	var back: float = 4.6 + rise * (1.6 + clampf(me.velocity.length() / 9.5, 0.0, 1.0) * 0.9)
+	if battle.joust:
+		pivot.y -= 0.35 * rise    # au ras de la barrière : on voit venir la lance
+	var back: float = 4.6 + rise * (0.3 if battle.joust else 1.0) * (1.6 + clampf(me.velocity.length() / 9.5, 0.0, 1.0) * 0.9)
 	var wanted: Vector3 = pivot - forward * back * cos(player.cam_pitch) + Vector3(0, -sin(player.cam_pitch) * back + 0.3, 0)
 	wanted.y = maxf(wanted.y, 0.4 + low)
 	if battle.fort != null:

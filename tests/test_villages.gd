@@ -9,6 +9,11 @@ func _init() -> void:
 		rng.seed = hash(village)
 		s.build(rng, village)
 		var spots: Array = s.plan["people"].duplicate()
+		if s.groom == Vector2.INF:
+			print("%s : pas de palefrenier" % village)
+			bad += 1
+		else:
+			spots.append(s.groom)
 		for walk: Array in s.plan["life"]:
 			spots.append(walk[0])
 			if walk.size() > 2:
@@ -34,7 +39,7 @@ func _init() -> void:
 			if s.slide(p, 0.25) != p:
 				print("%s : quelqu'un dans un mur en %s" % [village, p])
 				bad += 1
-		for p: Vector2 in s.plan["people"]:
+		for p: Vector2 in s.plan["people"] + ([s.groom] if s.groom != Vector2.INF else []):
 			var near: bool = false
 			for c: Vector2i in seen:
 				near = near or (Vector2(c) * 0.4).distance_to(p) < 2.0

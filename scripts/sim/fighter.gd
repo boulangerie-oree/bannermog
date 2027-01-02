@@ -28,6 +28,9 @@ var armor_bonus: float = 0.0
 var steed: int = Steed.NONE
 var course: float = 0.0        ## où va le cheval ; `yaw` reste la direction du regard et des coups
 var steed_health: float = 0.0
+var steed_max: float = 1.0
+var breed: Dictionary = {}      ## ce que son cheval a de particulier : multiplie les réglages « horse »
+var coat: int = -1              ## robe choisie, -1 : celle du camp
 var steed_pos: Vector2 = Vector2.ZERO   ## où le cheval attend, ou gît
 var _attack_was_held: bool = false
 var _queued_attack: float = 0.0
@@ -52,7 +55,8 @@ func mounted() -> bool:
 
 func climb(balance: Dictionary) -> void:
 	if steed == Steed.NONE:
-		steed_health = balance["horse"]["health"]
+		steed_max = float(balance["horse"]["health"]) * float(breed.get("health", 1.0))
+		steed_health = steed_max
 		course = yaw
 	else:
 		pos = steed_pos
@@ -191,11 +195,15 @@ func _ride(move: Vector2, gallop: bool, dt: float, h: Dictionary) -> void:
 	if move.length() > 0.1:
 		var way: float = atan2(move.x, move.y)
 		var off: float = absf(angle_difference(course, way))
-		course = wrapf(rotate_toward(course, way, lerpf(h["turn_slow"], h["turn_fast"], clampf(v / float(h["gallop"]), 0.0, 1.0)) * dt), -PI, PI)
-		goal = float(h["gallop"] if gallop else h["trot"]) * move.length() * clampf(1.25 - off * 0.55, 0.0, 1.0)
+		course = wrapf(rotate_toward(course, way, lerpf(_bred(h, "turn_slow"), _bred(h, "turn_fast"), clampf(v / float(h["gallop"]), 0.0, 1.0)) * dt), -PI, PI)
+		goal = _bred(h, "gallop" if gallop else "trot") * move.length() * clampf(1.25 - off * 0.55, 0.0, 1.0)
 		goal = maxf(goal, 1.2 * move.length())
-	v = move_toward(v, goal, float(h["accel"] if goal > v else h["brake"]) * dt)
+	v = move_toward(v, goal, (_bred(h, "accel") if goal > v else float(h["brake"])) * dt)
 	velocity = Vector2(sin(course), cos(course)) * v
+
+
+func _bred(h: Dictionary, key: String) -> float:
+	return float(h[key]) * float(breed.get(key, 1.0))
 
 
 func lancer() -> bool:
