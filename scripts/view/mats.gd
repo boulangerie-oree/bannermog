@@ -14,7 +14,7 @@ const TABLE: Dictionary = {
 	"leather_dark": ["cuir", 0.35, Color(0.24, 0.19, 0.17), 0.0, 1.5, 1.0],
 	"cloth": ["lin", 0.20, Color(1, 1, 1), 0.0, 1.0, 1.0],
 	"cloth2": ["lin", 0.20, Color(1, 1, 1), 0.0, 1.0, 1.0],
-	"skin": ["peau", 0.30, Color("c99c86"), 0.0, 1.0, 0.5],
+	"skin": ["peau", 0.30, Color("c2947d"), 0.0, 1.0, 0.5],
 	"orc_skin": ["peau", 0.30, Color("66703f"), 0.0, 1.0, 0.9],
 	"embroidery": ["lin", 0.20, Color("a98a48"), 0.0, 1.0, 1.0],
 	"wood": ["bois", 0.6, Color(0.85, 0.78, 0.7), 0.0, 1.0, 1.0],
@@ -30,7 +30,7 @@ static func texture(name: String) -> Texture2D:
 
 
 ## Variantes d'un soldat à l'autre : teint, cheveux, drap délavé, métal plus ou moins terni.
-const SKINS: Array[Color] = [Color("c99c86"), Color("bb8d77"), Color("d8b09a"), Color("936d57")]
+const SKINS: Array[Color] = [Color("c2947d"), Color("bb8d77"), Color("cfa58e"), Color("936d57")]
 const ORC_SKINS: Array[Color] = [Color("6a6a4a"), Color("5a6044"), Color("756c4c"), Color("5c5c50")]
 const HAIRS: Array[Color] = [Color("3a2618"), Color("15100c"), Color("9a7440"), Color("6a4a30")]
 const FADE: Array[float] = [0.0, 0.12, -0.14, -0.06]

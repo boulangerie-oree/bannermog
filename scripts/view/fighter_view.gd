@@ -307,6 +307,11 @@ func head_at() -> Vector3:
 	return _skeleton.global_transform * (_skeleton.get_bone_global_pose(_b["head"]).origin + Vector3(0, 0.09, 0))
 
 
+## Creux du poing, dans le monde.
+func hand_at(side: String) -> Vector3:
+	return _skeleton.global_transform * (_skeleton.get_bone_global_pose(_b["hand_" + side]) * Vector3(0, 0.08, 0))
+
+
 ## Posé là où la simulation le place ; au gué, il enfonce jusqu'aux mollets.
 func settle() -> void:
 	var at: Vector2 = fighter.pos

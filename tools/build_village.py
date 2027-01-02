@@ -1069,9 +1069,28 @@ def brasero(m):
         m.blob("braise" if i % 4 else "noir", (np.cos(a) * q * .25, 1.03 + .09 * (1 - q), np.sin(a) * q * .25), m.rng.uniform(.035, .06), 1.0, (1, 1, 1), .8, .3, 6)
 
 
+def baton(m):
+    """Bâton de pèlerin : tige noueuse, poignée de cuir, gourde et cordon."""
+    m.log((0, 0, 0), (.02, .85, .01), .017, "chene", tone=.38, tint=(.9, .82, .75), bend=.012, taper=1.0)
+    m.log((.02, .84, .01), (-.01, 1.62, 0), .018, "chene", tone=.42, tint=(.9, .82, .75), bend=.02, taper=1.15)
+    m.blob("chene", (-.01, 1.64, 0), .030, .45, (.9, .82, .75), .8, .25, 8)
+    m.lathe("toile", [(.021, 1.14), (.024, 1.15), (.024, 1.28), (.021, 1.29)], sides=10, tone=.45, tint=(.8, .55, .35))
+    for y, r in [(1.35, .042), (1.42, .024)]:
+        m.blob("toile", (.055, y, .03), r, .6, (.95, .72, .48), .9, .06, 10)
+    m.beam((.055, 1.45, .03), (0, 1.53, 0), .005, .005, "chene", segs=1)
+
+
+def balluchon(m):
+    """Couverture roulée et nouée, avec sa besace."""
+    for i, (y, z, r) in enumerate([(.13, 0, .13), (.11, .25, .11)]):
+        m.log((-.34 + .05 * i, y, z), (.34 - .04 * i, y, z + .03), r, "toile", tone=.9 - .2 * i, sides=18, tint=[(.50, .47, .42), (.40, .46, .58)][i], ends=.6, taper=1.0)
+        for x in (-.18, .17):
+            m.log((x - .012, y, z), (x + .012, y, z + .001), r * 1.05, "chene", tone=.5, sides=18, ends=.5, taper=1.0, bend=0)
+
+
 NAMES = [menhir, bloc, muret, brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, belier, belier_tronc, belier_roue, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
-         "essai_pain": lambda m: [miche(m, (x * .34, 0, 0), .13, x % 2 == 1) for x in range(3)] + [chou(m, (x * .34, 0, .42), .13) for x in range(3)], "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
+         "essai_pain": lambda m: [miche(m, (x * .34, 0, 0), .13, x % 2 == 1) for x in range(3)] + [chou(m, (x * .34, 0, .42), .13) for x in range(3)], "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False), "baton": baton, "balluchon": balluchon}
 if __name__ == "__main__":
     todo = {f.__name__: f for f in NAMES} | EXTRA
     for i, (name, f) in enumerate(todo.items()):

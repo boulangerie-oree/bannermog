@@ -16,6 +16,18 @@ var _fov: float = 70.0
 const TINTS: Array[String] = ["5a4632", "4c4a55", "6b5a34"]
 const SPOTS: Array[Vector2] = [Vector2(0, 0), Vector2(-1.25, 0.95), Vector2(1.05, 1.35)]
 
+## Ce que chacun a avec lui : [modèle, à droite, derrière, angle]. Dans l'ordre des rencontres (data/campaign.json).
+const THINGS: Array[Array] = [
+	[["charrette_vide", 1.9, 3.3, 1.15], ["sac", -0.75, 0.55, 0.4], ["sac", -1.15, 0.85, 1.9], ["panier_pommes", -0.62, 0.05, 0.0], ["tonneau", -1.6, 1.5, 0.0]],
+	[["balluchon", -0.7, 0.4, 0.5]],
+	[["balluchon", 0.85, 0.15, 0.3], ["panier", -0.62, 0.35, 0.0]],
+	[["balluchon", -0.8, 0.5, 0.7]],
+	[["muret", -1.6, 2.6, 0.5], ["caisse", 1.5, 2.6, 0.5], ["tonneau", 2.3, 2.9, 0.0]],
+	[["panier", -0.6, 0.25, 0.0]],
+]
+const STAFF: Array[int] = [2]        ## rencontres où la première personne s'appuie sur un bâton
+var _staff: Node3D
+
 
 func start(c: Campaign) -> void:
 	campaign = c
@@ -53,6 +65,15 @@ func start(c: Campaign) -> void:
 		v.rest((rule["cast"][i] as String).begins_with("brigand") or (rule["cast"][i] as String).begins_with("homme_armes"))
 		v.update_view(0.0)
 		_views.append(v)
+	for t: Array in THINGS[c.met] if c.met < THINGS.size() else []:
+		var spot: Vector2 = at + Vector2(t[1], t[2])
+		var thing: MeshInstance3D = _thing(t[0])
+		thing.position = Vector3(spot.x, field.height(spot.x, spot.y), spot.y)
+		thing.rotation.y = t[3]
+		if (t[0] as String).begins_with("panier"):
+			thing.scale = Vector3.ONE * 0.72
+	if c.met in STAFF:
+		_staff = _thing("baton")
 	var fill := OmniLight3D.new()
 	fill.light_color = Color("ffe0c0")
 	fill.light_energy = 1.1
@@ -63,6 +84,13 @@ func start(c: Campaign) -> void:
 	_fov = host.camera.fov
 	_build_ui(rule)
 	_camera()
+
+
+func _thing(model: String) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = Nature.model(model)
+	add_child(node)
+	return node
 
 
 func _exit_tree() -> void:
@@ -146,6 +174,10 @@ func _process(delta: float) -> void:
 		v.gaze = wrapf(atan2(way.x, way.y) - v.fighter.yaw, -PI, PI)
 		v.chat = 1.0 if i == 0 else 0.0
 		v.update_view(delta)
+	if _staff != null:
+		# Planté au sol, tenu dans la main gauche.
+		var hand: Vector3 = _views[0].hand_at("L")
+		_staff.position = Vector3(hand.x, _views[0].global_position.y, hand.z)
 
 
 ## Plan fixe à hauteur d'yeux, qui respire à peine.

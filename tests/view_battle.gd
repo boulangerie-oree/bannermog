@@ -43,7 +43,7 @@ func _run(a: PackedStringArray) -> void:
 	if a[0] == "route":
 		# Gens croisés sur la route : route,<numéro>,<secondes>,<sortie.png>.
 		var c := Campaign.new("valbrume", 3)
-		c.pos = Vector2(820, 300 + 90 * int(a[1]))
+		c.pos = Vector2(float(OS.get_environment("X")) if OS.has_environment("X") else 820.0, 300 + 90 * int(a[1]))
 		c.goal = c.pos
 		c.met = int(a[1])
 		main.open_campaign(c)
