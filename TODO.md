@@ -35,6 +35,12 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] Rencontres sur la route (marchand, déserteurs, pèlerins) : petite scène à pied avec le nouveau panneau de conversation
 - [x] Choisir son personnage (visage, cheveux, teinte du tabard), seul et à plusieurs
 - [x] Ombres des combattants : silhouette allégée (scripts/view/shade.gd), 13,4 M -> 9,6 M de triangles à 74 contre 74, 5000 -> 2800 appels de dessin
+- [ ] v0.31 : casques et coiffes variés dans les rangs (trois par troupe au moins), une capture de près de chaque armée
+- [ ] v0.31 : chemin qui s'use là où l'armée passe
+- [ ] v0.31 : duel entre amis (salon À plusieurs)
+- [ ] v0.32 : cheval fait par Claude (modèle, pas, trot, galop), d'abord au village et sur la carte
+- [ ] v0.32 : six autres rencontres, dont deux qui se terminent en bataille
+- [ ] v0.33 : monter à cheval en bataille, puis cavaliers dans la troupe
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt
 - [x] Villageois qui tournent la tête vers le joueur, gestes pendant la conversation
