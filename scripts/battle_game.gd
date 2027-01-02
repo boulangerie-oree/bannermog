@@ -72,6 +72,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 		var b := BannerView.new()
 		add_child(b)
 		b.setup(t)
+		b.visible = not battle.duel
 		_banners.append(b)
 	_army = ArmyView.new()
 	add_child(_army)
@@ -89,9 +90,9 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	hud.game = self
 	host.ui.add_child(hud)
 	host.ui.move_child(hud, 0)
-	hud.say("Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
-	host.player.cam_yaw = 0.0
-	host.player.lock_on = false
+	hud.say("En garde !" if battle.duel else "Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
+	host.player.cam_yaw = me.yaw
+	host.player.lock_on = battle.duel
 	host.sfx.play("horn", 1.0, -4.0)
 	_move_camera(1.0)
 	if puppet != null:
@@ -129,7 +130,7 @@ func _arrow_pool(kind: String) -> MultiMesh:
 # --- Commandes du joueur ----------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo) or not me.alive() or ended:
+	if not (event is InputEventKey and event.pressed and not event.echo) or not me.alive() or ended or battle.duel:
 		return
 	match event.physical_keycode:
 		KEY_1, KEY_2, KEY_3:
@@ -169,7 +170,7 @@ func _banner_hint(u: Unit) -> void:
 ## Un chef (joueur local ou invité) demande quelque chose. Seul l'hôte passe ici.
 func _on_wish(unit: int, kind: String, a: int, b: int) -> void:
 	var u: Unit = battle.units[unit]
-	if not u.alive() or ended:
+	if not u.alive() or ended or battle.duel:
 		return
 	var t: Team = battle.teams[0]
 	match kind:
@@ -265,7 +266,7 @@ func _my_command(delta: float) -> Command:
 
 ## Quand plus aucun joueur n'est debout, l'ordinateur mène la troupe.
 func _replace_chief() -> void:
-	if demo or battle.teams[0].commander != null:
+	if demo or battle.duel or battle.teams[0].commander != null:
 		return
 	for i in battle.teams[0].heroes:
 		if battle.units[i].alive():
@@ -289,7 +290,7 @@ var _after: float = 0.0     ## secondes depuis la fin
 func _parade(delta: float) -> void:
 	_after += delta
 	var chief: Unit = me
-	if _winner != 0 or not me.alive():
+	if _winner != me.team or not me.alive():
 		chief = battle.units[battle.teams[_winner].bearer]
 		for u in battle.units:
 			if u.team == _winner and u.active() and not chief.active():
@@ -318,19 +319,20 @@ func _finish(w: int) -> void:
 	if net != null and net.hosting:
 		net.announce_end(w)
 	_winner = w
-	if w == 0 and puppet == null:
+	if w == 0 and puppet == null and not battle.duel:
 		# La troupe se rassemble derrière son chef pour l'image de fin.
 		battle.give_order(0, ["melee", "ranged"], Team.Order.FOLLOW, me.index if me.alive() else -1)
 	_cheer(w, 60.0)
 	_slow = 1.2
-	host.sfx.play("horn", 0.7 if w else 1.1)
-	if w == 0:
+	var won: bool = w == me.team
+	host.sfx.play("horn", 1.1 if won else 0.7)
+	if won:
 		host.sfx.play("cheer", 1.0, -2.0)
 	var lost: int = 0
 	for u in battle.units:
 		if u.team == 0 and not u.alive():
 			lost += 1
-	hud.result = {"won": w == 0, "kills": me.kills, "lost": lost, "total": battle.teams[0].start_count, "time": battle.time}
+	hud.result = {"won": won, "kills": me.kills, "lost": lost, "total": battle.teams[0].start_count, "time": battle.time}
 
 
 ## Son placé dans l'espace : plus faible au loin, et jamais plus de quatre par image.
@@ -459,7 +461,9 @@ func _on_event(e: Dictionary) -> void:
 			else:
 				hud.feed("%s est relevé" % names.get(to.index, "Un capitaine"), Color("b9e6a0"))
 		"leader_dead":
-			if from.team == 1:
+			if battle.duel:
+				pass
+			elif from.team == 1:
 				hud.say("Leur chef est tombé !", 1.8)
 			elif from != me:
 				hud.say("%s est à terre !" % names.get(from.index, "Notre chef"), 1.8)
@@ -476,6 +480,8 @@ func _stick(view: FighterView, from: Unit, to: Unit, on_shield: bool) -> void:
 
 ## Le joueur est à terre : ses hommes continuent seuls.
 func _fallen() -> void:
+	if battle.duel:
+		return
 	var others: bool = false
 	for i in battle.teams[0].heroes:
 		others = others or battle.units[i].alive()

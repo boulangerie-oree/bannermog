@@ -35,9 +35,9 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] Rencontres sur la route (marchand, déserteurs, pèlerins) : petite scène à pied avec le nouveau panneau de conversation
 - [x] Choisir son personnage (visage, cheveux, teinte du tabard), seul et à plusieurs
 - [x] Ombres des combattants : silhouette allégée (scripts/view/shade.gd), 13,4 M -> 9,6 M de triangles à 74 contre 74, 5000 -> 2800 appels de dessin
-- [ ] v0.31 : casques et coiffes variés dans les rangs (trois par troupe au moins), une capture de près de chaque armée
-- [ ] v0.31 : chemin qui s'use là où l'armée passe
-- [ ] v0.31 : duel entre amis (salon À plusieurs)
+- [x] v0.31 : casques et coiffes variés dans les rangs (trois par troupe au moins), une capture de près de chaque armée
+- [x] v0.31 : chemin qui s'use là où l'armée passe
+- [x] v0.31 : duel entre amis (salon À plusieurs)
 - [ ] v0.32 : cheval fait par Claude (modèle, pas, trot, galop), d'abord au village et sur la carte
 - [ ] v0.32 : six autres rencontres, dont deux qui se terminent en bataille
 - [ ] v0.33 : monter à cheval en bataille, puis cavaliers dans la troupe
@@ -63,9 +63,9 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.7 : mêlée plus aérée
 - [x] v0.8 : réactions (acclamations, fuite, recul)
 - [x] v0.8 : esquive et coup chargé lisibles, variété des teints et tenues, fumée, étendard porté moins encombrant
-- [ ] Variété : casques et visages différents (modèles à reconstruire)
+- [x] Variété : casques et visages différents (modèles à reconstruire)
 - [x] Herbe couchée sous les pas (après la v0.8)
-- [ ] Chemin qui s'use
+- [x] Chemin qui s'use
 - [ ] Objectif 150 combattants à 60 images/s : attendre la mesure F3 de Paul. Mesuré ici (74 contre 74) : 7,6 M de triangles, dont 4,2 M d'ombres ; le processeur tient (3 à 4 ms). Des maillages lointains décimés n'apportaient que 5 % (les niveaux de détail de Godot font déjà le travail) : essayer plutôt les ombres.
 
 ## Étape 3 : coopération à 2 ou 3 en réseau
@@ -73,7 +73,7 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [ ] Essai réel entre deux maisons (UPnP, pare-feu Windows) : jamais fait, demande à Paul et un ami
 - [x] v0.10 : relever un ami à terre ; couleur de son capitaine à plusieurs
 - [x] Choisir son personnage à plusieurs
-- [ ] Duel entre amis
+- [x] Duel entre amis
 
 ## Campagne (demande de Paul, 2027-01-01 : priorité)
 Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun peut diriger (dernier clic).

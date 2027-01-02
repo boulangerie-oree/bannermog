@@ -27,8 +27,12 @@ static func load_rules() -> Dictionary:
 
 
 ## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int, ranged?: int, loadouts?: Array, tiers?: Array, heroes?: Array, morale?: float}.
+var duel: bool = false          ## deux joueurs face à face, sans troupe ni étendard
+
+
 func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> void:
 	rng.seed = seed_value
+	duel = setups[0].get("duel", false)
 	balance = Duel.load_balance()
 	rules = rules_data if not rules_data.is_empty() else load_rules()
 	for key: String in rules["units"]:
@@ -61,7 +65,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	teams.append(t)
 	var facing: float = 0.0 if i == 0 else PI
 	var forward := Vector2(sin(facing), cos(facing))
-	var start: Vector2 = -forward * float(rules["battle"]["start_distance"])
+	var start: Vector2 = -forward * (7.0 if duel else float(rules["battle"]["start_distance"]))
 	t.leader = units.size()
 	var captains: int = setup.get("captains", 0)
 	for n in 1 + captains:

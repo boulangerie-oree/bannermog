@@ -2,6 +2,7 @@
 # Partie en réseau sur cette machine. Usage : tests/net.sh [secondes] [joueurs] [retard ms] [perte 0-1]
 cd "$(dirname "$0")/.."
 G=${GODOT:-$HOME/godot/godot}; S=${1:-15}; N=${2:-2}; LAG=${3:-0}; LOSS=${4:-0}
+rm -f /tmp/net-join*.log
 timeout ${LIMIT:-50} "$G" --headless -- --net-test=host,$S,$N ${SITE:+--site=$SITE} > /tmp/net-host.log 2>&1 &
 for i in $(seq 2 "$N"); do timeout ${LIMIT:-50} "$G" --headless -- --net-test=join,$S,$N --net-lag=$LAG --net-loss=$LOSS ${SITE:+--site=$SITE} > /tmp/net-join$i.log 2>&1 & done
 wait

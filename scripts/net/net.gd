@@ -263,10 +263,14 @@ func launch(setups: Array, seed_value: int) -> void:
 	for id: int in _seats:
 		if colors.get(id, "") != "":
 			tints[_seats[id]] = colors[id]
-	setups[0]["tints"] = tints
+	# En duel, l'ami est le chef de l'autre camp.
+	var side: int = 1 if setups[0].get("duel", false) else 0
+	setups[side]["tints"] = tints
 	var loadouts: Array = [my_loadout()]
 	for id: int in guests():
 		loadouts.append(weapons.get(id, "longue"))
+	if side == 1:
+		setups[1]["loadouts"] = [loadouts.pop_back()]
 	setups[0]["loadouts"] = loadouts
 	for id: int in _seats:
 		_start.rpc_id(id, _round, setups, seed_value, _seats[id], by_unit)

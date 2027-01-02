@@ -552,6 +552,17 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 		_open_battle(setups, demo, seed_value)
 
 
+## Duel entre deux joueurs : une bataille sans troupe, chacun chef de son camp.
+func start_friend_duel(seed_value: int = 0) -> void:
+	if not net.hosting or net.guests().size() != 1:
+		return
+	var mine: Dictionary = {"army": army, "count": 0, "human": true, "duel": true}
+	if army_color != "":
+		mine["color"] = army_color
+	mine["site"] = {"place": ["champs", "landes"].pick_random() if terrain in ["", "fort", "foret", "gue"] else terrain, "hour": ["soir", "matin", "jour"].pick_random()}
+	net.launch([mine, {"army": army, "count": 0, "human": true, "color": "8a2f26"}], seed_value if seed_value != 0 else randi())
+
+
 func _open_battle_net(setups: Array, seed_value: int, mine: int, names: Dictionary) -> void:
 	_open_battle(setups, net_demo, seed_value, mine, net, names)
 
@@ -815,6 +826,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if campaign != null:
 					if battle_game.ended:
 						end_campaign_battle()
+				elif battle_game.battle.duel:
+					if battle_game.ended:
+						start_friend_duel()
 				elif battle_game.net == null or battle_game.ended:
 					start_battle()
 		_:

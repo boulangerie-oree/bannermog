@@ -44,7 +44,8 @@ func _draw() -> void:
 		return
 	if _hurt > 0.0:
 		UiStyle.wound(self, _hurt * 1.2)
-	_armies(b, w)
+	if not b.duel:
+		_armies(b, w)
 	_markers(b, mine)
 	if b.fort != null and b.fort.shut():
 		var k: float = b.fort.gate / b.fort.gate_max
@@ -53,7 +54,8 @@ func _draw() -> void:
 		_text(Vector2(w * 0.5, 118), "Porte du fort", 15, UiStyle.PALE, 0.5)
 	if mine.alive():
 		_bars(Vector2(40, h - 86), 420.0, mine, ThemeDB.fallback_font)
-		_orders(b.teams[0], h)
+		if not b.duel:
+			_orders(b.teams[0], h)
 		var center := Vector2(w * 0.5, h * 0.56)
 		var active_dir: int = mine.dir if mine.state in [Fighter.State.WINDUP, Fighter.State.RELEASE] else input.dir
 		var color := Color("ffcc55") if mine.state != Fighter.State.BLOCK else Color("6fd0ff")
@@ -152,7 +154,7 @@ func _markers(b: Battle, mine: Unit) -> void:
 		if p != Vector2.INF:
 			draw_circle(p, 3.5, Color(0, 0, 0, 0.5))
 			draw_circle(p, 2.5, Color("8fd0ff"))
-	for t in b.teams:
+	for t: Team in ([] if b.duel else b.teams):
 		if t.banner == Team.Banner.CARRIED and t.index == 0:
 			continue
 		var p: Vector2 = _project(_over(t.banner_pos, 4.9))
@@ -167,7 +169,7 @@ func _markers(b: Battle, mine: Unit) -> void:
 ## Chaque coup dirigé vers le joueur montre où parer.
 func _threats(b: Battle, mine: Unit) -> void:
 	for u in b.units:
-		if u.target != mine.index or u.team == 0 or u.shooting or not u.state in [Fighter.State.WINDUP, Fighter.State.RELEASE]:
+		if u.target != mine.index or u.team == mine.team or u.shooting or not u.state in [Fighter.State.WINDUP, Fighter.State.RELEASE]:
 			continue
 		if u.pos.distance_to(mine.pos) > 4.5:
 			continue
@@ -189,5 +191,5 @@ func _result(w: float, h: float) -> void:
 	for y: float in [h * 0.15, h * 0.84]:
 		draw_line(Vector2(0, y), Vector2(w, y), Color(UiStyle.GOLD, 0.6), 1.0)
 	_text(Vector2(w * 0.5, h * 0.075 + 20), "VICTOIRE" if result["won"] else "DÉFAITE", 58, UiStyle.PALE if result["won"] else Color("ff7a66"), 0.5, true)
-	_text(Vector2(w * 0.5, h * 0.84 + 44), "Ennemis abattus de ta main : %d   ·   Pertes : %d sur %d   ·   Durée : %d min %02d s" % [result["kills"], result["lost"], result["total"], int(result["time"]) / 60, int(result["time"]) % 60], 22, INK, 0.5)
-	_text(Vector2(w * 0.5, h * 0.84 + 86), ("Entrée : retour à la carte" if game.puppet == null else "L'hôte ramène la troupe sur la carte") if game.host.campaign != null else "R : nouvelle bataille   ·   Échap puis M : menu" if game.puppet == null else "L'hôte peut relancer une bataille   ·   Échap puis M : quitter", 20, Color("9fb4d8"), 0.5)
+	_text(Vector2(w * 0.5, h * 0.84 + 44), "Durée du duel : %d s" % int(result["time"]) if game.battle.duel else "Ennemis abattus de ta main : %d   ·   Pertes : %d sur %d   ·   Durée : %d min %02d s" % [result["kills"], result["lost"], result["total"], int(result["time"]) / 60, int(result["time"]) % 60], 22, INK, 0.5)
+	_text(Vector2(w * 0.5, h * 0.84 + 86), ("Entrée : retour à la carte" if game.puppet == null else "L'hôte ramène la troupe sur la carte") if game.host.campaign != null else "R : %s   ·   Échap puis M : menu" % ("revanche" if game.battle.duel else "nouvelle bataille") if game.puppet == null else "L'hôte peut relancer   ·   Échap puis M : quitter", 20, Color("9fb4d8"), 0.5)

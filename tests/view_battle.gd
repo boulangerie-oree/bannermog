@@ -40,6 +40,17 @@ func _run(a: PackedStringArray) -> void:
 		main.set_physics_process(false)
 		await _save(a[3])
 		return
+	if a[0] == "face":
+		# Duel entre amis : face,<unité regardée>,<secondes>,<sortie.png>. Les deux sont joués par l'ordinateur.
+		main._open_battle([{"army": "valbrume", "count": 0, "human": true, "duel": true, "site": {"place": "landes", "hour": "soir"}, "loadouts": ["longue:nu"]}, {"army": "valbrume", "count": 0, "human": true, "color": "8a2f26", "loadouts": ["bouclier:dame"]}], true, 5, int(a[1]), null, {0: "Hôte", 1: "Ami"})
+		var duel: BattleGame = main.battle_game
+		duel.set_physics_process(false)
+		duel.set_process(false)
+		for i in int(float(a[2]) * 60.0):
+			duel._physics_process(1.0 / 60.0)
+			duel._process(1.0 / 60.0)
+		await _save(a[3])
+		return
 	if a[0] == "route":
 		# Gens croisés sur la route : route,<numéro>,<secondes>,<sortie.png>.
 		var c := Campaign.new("valbrume", 3)
@@ -78,7 +89,7 @@ func _run(a: PackedStringArray) -> void:
 		# Deuxième valeur : onglet. Le troisième ouvre aussi un salon.
 		var tabs: TabContainer = main.menu.find_children("*", "TabContainer", true, false)[0]
 		tabs.current_tab = int(a[1])
-		if int(a[1]) == 2 and int(a[2]) == 1:
+		if int(a[1]) == 3 and int(a[2]) == 1:
 			main.net.my_name = "Hôte"
 			main.net.host()
 			main.net.names[7] = "Ami"

@@ -40,7 +40,10 @@ func _physics_process(dt: float) -> void:
 	if role == "host" and not _launched and main.net.names.size() == players:
 		_launched = true
 		main.enemy = "rival"
-		main.start_battle(false, 5)
+		if OS.has_environment("DUEL"):
+			main.start_friend_duel(5)
+		else:
+			main.start_battle(false, 5)
 	var g: BattleGame = main.battle_game
 	if g == null:
 		if _t > 60.0:
@@ -67,6 +70,8 @@ func _physics_process(dt: float) -> void:
 	var line: String = "t=%.2f debout=%d/%d vie=%.0f etat=%d pos=(%.2f, %.2f) etendard=%d ordre_tireurs=%d" % [b.time, b.active_count(0), b.active_count(1), g.me.health, g.me.state, g.me.pos.x, g.me.pos.y, b.teams[0].banner, b.teams[0].orders["ranged"]]
 	if g.puppet != null:
 		line += " | recus=%d ecart_max=%.2f" % [g.puppet.received, g.puppet.corrections]
+	if b.duel:
+		line += " gagne=%s fini=%s" % [g.hud.result.get("won", "?"), g.ended]
 	print("BILAN ", role, " ", line)
 	# Ce que chacun voit des autres chefs, pour comparer.
 	for i in b.teams[0].heroes:

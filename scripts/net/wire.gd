@@ -36,8 +36,9 @@ static func header(battle: Battle, acks: Dictionary) -> PackedByteArray:
 	for t in battle.teams:
 		teams.append([t.banner, t.bearer, t.banner_pos, t.banner_health, t.planting, t.orders["melee"], t.orders["ranged"], t.formation, battle.average_morale(t.index), t.guides["melee"], t.guides["ranged"], t.revive])
 	var stamina: Dictionary = {}
-	for i in battle.teams[0].heroes:
-		stamina[i] = battle.units[i].stamina
+	for t in battle.teams:
+		for i in t.heroes:
+			stamina[i] = battle.units[i].stamina
 	return var_to_bytes([battle.time, acks, stamina, teams, [battle.fort.gate, battle.fort.ram, battle.fort.swing, battle.fort.pushers] if battle.fort != null else []])
 
 
