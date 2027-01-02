@@ -3,7 +3,7 @@ Paul (2027-01-01) : développement entièrement autonome, tous les jours, enviro
 Reprise planifiée toutes les heures (à :17), pour qu'un arrêt ne dure jamais des heures. Ne pas attendre ce passage : après chaque version livrée ou chaque réponse à Paul, enchaîner sur la tâche suivante dans le même tour.
 Garder à Paul ses 10 % d'utilisation pour Orée ; si une limite est atteinte, le passage suivant reprend.
 
-Paul (2027-01-01) : « travaille sur ce projet sans arrêt, sauf pour raison de token ». Avant de finir un tour, programmer avec send_later un rappel à 2 minutes (un seul en attente) pour reprendre la première tâche ouverte de TODO.md. Livrer une version n'est pas une fin de tour. TODO.md doit toujours avoir plusieurs heures de tâches. Arrêter les rappels seulement si Paul le demande.
+Paul (2027-01-01) : « je veux que tu travailles sur ce projet sans arrêt, sauf pour raison de token ». Avant de finir un tour, programmer avec send_later un rappel à 2 minutes (un seul en attente) pour reprendre la première tâche ouverte de TODO.md. Livrer une version n'est pas une fin de tour. TODO.md doit toujours avoir plusieurs heures de tâches. Arrêter les rappels seulement si Paul le demande.
 
 ## Cap (accepté par Paul le 2027-01-01)
 Un petit jeu complet et amusant à 2-3 : Valbrume, batailles à 20 contre 20, étendard. Autres régions et dragons seulement si ce noyau plaît.
@@ -47,7 +47,7 @@ Changement de fil environ une fois par jour, entre deux versions, avec l'accord 
 - « je trouve le jeu pas beau » : la beauté passe avant les ajouts. Méthode : image cible, une scène à la fois, défauts corrigés un par un, avant / après. Il a validé le village : « On progresse continue ». Rester sur Godot, garder le réalisme.
 - « je veux que tu génères tout toi meme » et « pas question de payer un autre abonnement » : modèles faits par nos programmes, jamais Meshy ni achat. Libre de droits (CC0) seulement pour photos de matières, ciels, sons, musiques.
 - « Calque toi sur bannerlord pour ce genre de mécaniques » : les mécaniques seulement. Une seule troupe commune, chacun son personnage, « Chacun peut diriger ».
-- Peuples et décors : GDD.md, « Peuples et camps », liste à confirmer.
+- Peuples et décors : GDD.md, « Peuples et camps ». Les deux camps sont confirmés ; il manque le nom des bleus.
 
 ### Ce que Paul a dit sur les actions et les fichiers
 - « Avant toute action irréversible ou visible par d'autres (envoyer un message, supprimer, modifier un fichier existant, payer, publier), résume ce que tu vas faire et demande-moi confirmation. »

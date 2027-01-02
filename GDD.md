@@ -30,14 +30,15 @@ Les 2-3 joueurs forment **une seule troupe** sur la carte, chacun avec son perso
 ## Peuples et camps (Paul, 2027-01-02, appel vocal)
 Demande de Paul, mot pour mot : « J'aimerais que les architectures et les décors correspondent à ces races. »
 
-**À confirmer par Paul** (paroles enregistrées pendant l'appel, non vérifiées) :
+Confirmé par Paul (« oui c'est ça », 2027-01-02) :
 
 | Camp | Peuples |
 |---|---|
-| Bleu | humains, elfes, nains, gnomes |
-| Rouge | orcs, morts-vivants, hommes-taureaux, trolls |
+| Bleu (nom demandé à Paul, pas encore donné) | humains, elfes, nains, gnomes |
+| Rouge, le « Swarm » (Paul : « j'aimerais que les rouges s'appellent Swarm » ; orthographe entendue à l'oral) | orcs, morts-vivants, hommes-taureaux, trolls |
 
-Ce que cela changerait : dans le brief, humains et orcs peuvent s'allier, et les morts-vivants (Marée Blême) sont une menace à part. Tant que ce n'est pas confirmé, l'histoire et les alliances actuelles restent.
+Ce que cela change : humains et orcs sont ennemis, et les morts-vivants rejoignent les rouges (le brief les disait alliables pour les premiers, menace à part pour les seconds).
+À reprendre dans le jeu, encore écrit avec l'ancienne histoire en v0.48 : le Camp des Parjures et ses marchands orcs, les porteurs de pavois orcs qu'on engage, la rencontre « L'orc sans marque », la place de la Cohorte du Fer-Serment dans le Swarm, la Ligue des Cimes, la Marée Blême. Les bandits et le Percepteur restent des humains hors des deux camps (proposition de Claude).
 
 Prudences (brief : ne reprendre ni nom ni design d'un jeu existant) :
 - « Tauren » (entendu « taurennes ») est un nom propre à Warcraft : notre peuple d'hommes-taureaux aura un nom et une apparence à nous.
