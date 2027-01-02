@@ -35,6 +35,7 @@ var _riders: Array[String] = []  ## joute : le nom de chaque cavalier
 var _shot: int = -2              ## joute : plan de la présentation
 var _hailed: bool = false
 var _heard: int = 0
+var _coach: Coach             ## conseils de la première bataille
 
 
 ## `mine` : unité du joueur de cet ordinateur. `session` : réseau, nul en solo.
@@ -100,6 +101,10 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	host.ui.add_child(hud)
 	host.ui.move_child(hud, 0)
 	hud.say(setups[0].get("title", "Lance au galop, clic relâché au bon moment !") if battle.joust else "En garde !" if battle.duel else "Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
+	if not host.learned and (not demo or OS.has_environment("CONSEILS")) and not battle.duel and battle.fort == null:
+		_coach = Coach.new()
+		host.ui.add_child(_coach)
+		_coach.setup(self)
 	host.player.cam_yaw = me.yaw
 	host.player.lock_on = battle.duel and not battle.joust
 	if battle.joust:
@@ -117,6 +122,8 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 func _exit_tree() -> void:
 	if hud != null:
 		hud.queue_free()
+	if is_instance_valid(_coach):
+		_coach.queue_free()
 	Engine.time_scale = 1.0
 
 

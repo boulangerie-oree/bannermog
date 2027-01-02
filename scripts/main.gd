@@ -41,6 +41,7 @@ var showcase: Showcase
 var net: Net
 const WEAPONS: Array = [["longue", "Épée longue"], ["bouclier", "Épée et bouclier"], ["hache", "Hache lourde"], ["lance", "Lance à cheval"]]
 const HEADS: Array = [["", "Heaume"], ["camail", "Camail"], ["nu", "Tête nue"], ["dame", "Chevaleresse"]]
+var learned: bool = false       ## les conseils de la première bataille ont été suivis ou rangés
 var _weapon_rows: Array[HBoxContainer] = []
 var _head_rows: Array[HBoxContainer] = []
 var campaign: Campaign          ## nul hors campagne
@@ -183,6 +184,13 @@ func _settings_tab() -> VBoxContainer:
 	box.add_child(field("Qualité graphique", _choice([[-1, "Auto"], [0, "Basse"], [1, "Moyenne"], [2, "Haute"]], quality.choice, func(v: int) -> void:
 		quality.pick(v)
 		_save_settings())))
+	var again := Button.new()
+	again.text = "Revoir les conseils à la prochaine bataille"
+	again.pressed.connect(func() -> void:
+		learned = false
+		_save_settings()
+		again.text = "Ils t'attendent à la prochaine bataille")
+	box.add_child(again)
 	box.add_child(_label("F11 : plein écran    F3 : images par seconde\nEn automatique, la qualité baisse toute seule si le jeu rame.", 15, Color("9fb4d8")))
 	return box
 
@@ -726,6 +734,7 @@ func _load_settings() -> void:
 	net.my_head = str(config.get_value("jeu", "tete", ""))
 	net.my_color = str(config.get_value("jeu", "couleur_capitaine", ""))
 	_music_level = config.get_value("jeu", "musique", 0.6)
+	learned = config.get_value("jeu", "appris", false)
 	quality.choice = config.get_value("jeu", "qualite", -1)
 	quality.level = 2 if quality.choice < 0 else quality.choice
 
@@ -740,6 +749,7 @@ func _save_settings() -> void:
 	config.set_value("jeu", "musique", _music_level)
 	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
 	config.set_value("jeu", "qualite", quality.choice)
+	config.set_value("jeu", "appris", learned)
 	config.save("user://reglages.cfg")
 
 
