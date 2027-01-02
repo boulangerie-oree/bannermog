@@ -31,6 +31,7 @@ var scene: VillageScene
 var me: Unit
 var campaign: Campaign
 var player_name: String
+var _glow: OmniLight3D
 var talking: int = -1         ## personne à qui l'on parle, -1 sinon
 var _views: Array[FighterView] = []
 var _folk: Array[Unit] = []
@@ -352,6 +353,16 @@ func walk(move: Vector2, sprint: bool, delta: float) -> void:
 
 func _camera(delta: float) -> void:
 	_views[0].visible = talking < 0
+	# Une lueur douce près de la caméra : le visage de celui qui parle ne reste pas dans l'ombre.
+	if _glow == null:
+		_glow = OmniLight3D.new()
+		_glow.light_color = Color("ffe0c0")
+		_glow.omni_range = 3.5
+		_glow.light_specular = 0.3
+		add_child(_glow)
+	_glow.light_energy = move_toward(_glow.light_energy, 0.9 if talking >= 0 else 0.0, delta * 3.0)
+	_glow.visible = _glow.light_energy > 0.01
+	_glow.position = host.camera.position + Vector3(0, 0.5, 0)
 	if talking >= 0:
 		_face(delta)
 		return

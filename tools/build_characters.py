@@ -1,6 +1,7 @@
 """Construit assets/characters/*.glb. Usage : python tools/build_characters.py [nom ...]"""
 import sys
 from charkit import *
+from scipy.ndimage import gaussian_filter
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "characters", "")
 M = "macrodetails/"
@@ -98,11 +99,23 @@ class Maker:
         for s in "lr":
             fs = b.faces[f"helper-{s}-eye"]
             used = sorted({c[0] for f in fs for c in f})
-            back = {i: k for k, i in enumerate(used)}
-            p = Part(b.V[used], [[back[c[0]] for c in f] for f in fs], [[tuple(b.vt[c[1]]) for c in f] for f in fs], mat, angle=180)
-            c = p.V.mean(0)
-            # Iris sombre : assombrit l'avant du globe.
-            p.ao = np.where((p.V[:, 2] > c[2] + .0095 * self.k) & (np.hypot(*(p.V[:, :2] - c[:2]).T) < .0073 * self.k), .08, .78 - .30 * np.clip((p.V[:, 1] - c[1]) / (.006 * self.k), 0, 1))
+            V = b.V[used]
+            c, R = (V.min(0) + V.max(0)) / 2, np.ptp(V, axis=0)[0] / 2
+            # Globe maison, pôle vers l'avant : UV = position vue de face (1 = bord), pour dessiner iris et pupille.
+            P, F, UV = [], [], []
+            for i in range(9):
+                a = math.pi * .5 * i / 8
+                for j in range(16):
+                    t = 2 * math.pi * j / 16
+                    P.append(c + R * np.array([math.sin(a) * math.cos(t), math.sin(a) * math.sin(t), math.cos(a) * 1.0]))
+            at = lambda q: tuple((P[q] - c)[:2] / R * .5 + .5)
+            for i in range(8):
+                for j in range(16):
+                    k = (j + 1) % 16
+                    f = [i * 16 + j, (i + 1) * 16 + j, (i + 1) * 16 + k, i * 16 + k]
+                    F.append(f); UV.append([at(q) for q in f])
+            p = Part(P, F, UV, mat, angle=180)
+            p.ao = .95 - .50 * np.clip((p.V[:, 1] - c[1]) / (.45 * R), 0, 1)
             self.add(p, head=1)
 
     def line(self, a, b, n, t0=0.0, t1=1.0):
@@ -335,6 +348,11 @@ def coif(m, mat="mail", low=-.085, grow=.016, high=.05):
             gap = (Vector(v) - co).dot(no)
             if gap < grow + .011:
                 p.V[i] = np.array(co + no * (grow + .011))
+    # Bord régulier : les creux et les pointes du cou ne se voient pas dans l'étoffe.
+    q = p.V - np.repeat(np.array(c), 44, 0)
+    r = np.linalg.norm(q, axis=1)
+    even = gaussian_filter(r.reshape(14, 44), (.6, 2.2), mode=("nearest", "wrap")).ravel()
+    p.V = p.V + q * (np.maximum(even, r * (.97 if high > -.08 else .90)) / r - 1)[:, None]
     p.ao = np.repeat(np.linspace(.55, 1, 14), 44)
     m.add(p.solid(.005))
 
@@ -416,7 +434,27 @@ def hands(m, mat="skin", grow=0.0):
     m.flesh(lambda n: n.startswith(("hand", "f_", "thumb")), mat, grow)
 
 
-def face(m, mat="skin", beard=.6, brow=.4):
+def brows(m, e, mat, thick):
+    """Sourcils modelés : un arc effilé posé sur l'arcade."""
+    k = m.k
+    for s in (1, -1):
+        pts = []
+        for t in np.linspace(0, 1, 9):
+            x, y = s * (.0125 + .036 * t) * k, e[1] + (.0150 + .0042 * math.sin(math.pi * t ** 1.3) - .0042 * t) * k
+            hit = m.b.bvh.ray_cast(Vector((x, y, .6)), Vector((0, 0, -1)), 1.0)[0]
+            if hit is not None:
+                pts.append(np.array(hit) + [0, 0, .0002])
+        if len(pts) < 5:
+            continue
+        q = cord(pts, 1.0, mat, sides=6)
+        for i in range(len(pts)):
+            f = i / (len(pts) - 1)
+            r = np.array([1, 1, .42]) * thick * k * (.35 + 1.5 * f ** .5 * (1 - f) ** .7)
+            q.V[i * 6:i * 6 + 6] = pts[i] + (q.V[i * 6:i * 6 + 6] - pts[i]) * r
+        m.add(q, head=1)
+
+
+def face(m, mat="skin", beard=.6, brow=.4, lash="hair"):
     """Tête nue : sourcils, barbe (masque de poil) et lèvres (masque négatif), yeux à part."""
     b = m.b
     p = m.flesh(lambda n: n in ("head", "neck"), mat)
@@ -427,15 +465,17 @@ def face(m, mat="skin", beard=.6, brow=.4):
     for i, v in enumerate(p.V):
         d = min(abs(v[0] - e[0][0]), abs(v[0] - e[1][0]))
         if d < .021 * k and .012 * k < v[1] - e[0][1] < .021 * k and v[2] > e[0][2]:
-            p.ao[i], p.mask[i] = .8, 1 - brow * .5
+            p.ao[i], p.mask[i] = .88, (1 - brow * .5) if mat == "orc_skin" else 0
         elif d < .018 * k and abs(v[1] - e[0][1]) < .010 * k and v[2] > e[0][2] - .005:
-            p.ao[i] = .62
+            p.ao[i] = .85
         low = (e[0][1] - .052 * k) - v[1]
         if low > 0 and v[2] > e[0][2] - .075 and v[1] > chin - .02 and not (abs(v[0]) < .024 * k and abs(v[1] - (e[0][1] - .066 * k)) < .008 * k):
             p.mask[i] = max(p.mask[i], (1 - beard) * 1.25 * min(1, low / .016))
         elif abs(v[0]) < .024 * k and abs(v[1] - (e[0][1] - .066 * k)) < .008 * k and v[2] > e[0][2]:
             p.mask[i] = -1.0
     m.eyes()
+    if mat != "orc_skin":
+        brows(m, e[0], lash, .0040 - .0020 * brow)
     return e[0]
 
 
@@ -515,17 +555,23 @@ def legion_helm(m, crest=True, high=1.0):
         m.add(q, head=1)
 
 
-def hood(m, mat="cloth", point=True, grow=.012):
+def hood(m, mat="cloth", point=True, grow=.012, wide=.74, tall=.088, mid=-.030):
     """Capuche (ou camail de mailles) ouverte sur le visage, et son collet sur les épaules."""
     b, k = m.b, m.k
     c, rx, rz, top = head_axes(m)
     y0, y1 = c[1] - .135 * k, top + grow
-    n, M = 18, 37
+    M = 37
     V, F, UV = [], [], []
-    for i, t in enumerate(np.linspace(0, 1, n)):
-        y = y0 + (y1 - y0) * math.sin(t * math.pi / 2) ** 1.0
-        d = (y - (c[1] - .030 * k)) / (.088 * k)
-        gap = .74 * math.sqrt(max(0, 1 - d * d)) if abs(d) < 1 else 0
+    # Rangs serrés aux deux bouts de l'ouverture : son bord est un ovale lisse.
+    o = c[1] + mid * k
+    lo, hi = o - tall * k, o + tall * k
+    rows = [y0 + (lo - y0) * t for t in (0, .5)] if y0 < lo - .004 else []
+    rows += [o + tall * k * math.sin(a) for a in np.linspace(-math.pi / 2, math.pi / 2, 17)]
+    rows += [hi + (y1 - hi) * math.sin(t * math.pi / 2) for t in np.linspace(0, 1, 9)[1:]]
+    n = len(rows)
+    for i, y in enumerate(rows):
+        d = (y - o) / (tall * k)
+        gap = wide * math.sqrt(max(0, 1 - d * d)) if abs(d) < .9999 else 0
         up = max(0, (y - c[1] - .02 * k) / (y1 - c[1] - .02 * k))
         f = math.sqrt(max(.0004, 1 - up ** 2.4)) * (1 + .10 * max(0, -(y - c[1]) / (.13 * k)) * 0)
         for j in range(M):
@@ -533,19 +579,21 @@ def hood(m, mat="cloth", point=True, grow=.012):
             ex, ez = rx + grow + .006, rz + grow + .012
             r = f / math.sqrt((math.sin(a) / ex) ** 2 + (math.cos(a) / ez) ** 2)
             low = max(0, (c[1] - .05 * k - y) / (.085 * k))
-            r *= 1 - .16 * low * (1 + math.cos(a)) / 2 + .004 * math.sin(a * 9)
+            fold = .010 * (.35 + low) if mat != "mail" else .004
+            r *= 1 - .16 * low * (1 + math.cos(a)) / 2 + fold * math.sin(a * 9 + y * 38)
             V.append((r * math.sin(a), y, c[2] + .006 + r * math.cos(a) - .020 * k * low * (1 - math.cos(a)) / 2))
             UV.append((a * .11, y))
     for i in range(n - 1):
         for j in range(M - 1):
             F.append([i * M + j, i * M + j + 1, (i + 1) * M + j + 1, (i + 1) * M + j])
     p = Part(V, F, [[UV[q] for q in f] for f in F], mat, angle=80)
-    if p.face_normals()[6 * (M - 1) + 5][0] < 0:
+    if p.face_normals()[9 * (M - 1) + 9][0] < 0:
         p.F = [f[::-1] for f in p.F]; p.UV = [u[::-1] for u in p.UV]
-    rim = [p.V[i * M] for i in range(n) if V[i * M][0] > .004] + [p.V[i * M + M - 1] for i in range(n - 1, -1, -1) if V[i * M + M - 1][0] < -.004]
+    op = [i for i in range(n) if lo - 1e-6 <= rows[i] <= hi + 1e-6]
+    rim = [p.V[i * M] for i in op] + [p.V[i * M + M - 1] for i in op[-2:0:-1]]
     m.add(p.solid(.005), head=1)
     if len(rim) > 3:
-        m.add(cord(rim + [rim[0]], .0055, mat), head=1)
+        m.add(cord(rim + [rim[0]], .0042, mat), head=1)
     if point:
         # Pointe qui retombe dans le dos, plis en bourrelets.
         for t in np.linspace(0, 1, 9):
@@ -897,7 +945,9 @@ def hair(m, mat="hair", grow=.013, low=-.055, bun=False, bald=False):
     b, k = m.b, m.k
     c, rx, rz, top = head_axes(m)
     polys = b.region(lambda q: q.startswith(("head", "neck")))[1]
-    lock = lambda p, q: grow * (1 + .35 * math.sin(math.atan2(p[0], p[2] - c[2]) * 23 + p[1] * 40)) * (1 if p[1] > c[1] else .7)
+    # L'épaisseur fond vers la nuque et les tempes : pas de bord taillé net.
+    thin = lambda p: min(1, .12 + .88 * max(0, min(sum((p[i] - o[i]) * d[i] for i in range(3)) for o, d in planes)) / (.022 * k))
+    lock = lambda p, q: thin(p) * grow * (1 + .35 * math.sin(math.atan2(p[0], p[2] - c[2]) * 23 + p[1] * 40)) * (1 if p[1] > c[1] else .7)
     planes = [((0, c[1] + .036 * k, c[2] + .060 * k), (0, .62, -.78)), ((0, c[1] + low * k, 0), (0, 1, .0))]
     if bald:
         planes.append(((0, c[1] + .055 * k, 0), (0, -1, 0)))
@@ -941,6 +991,13 @@ def bonnet(m, mat):
     m.add(shell(m.b, h, mat, lambda p, q: .018 + .03 * max(0, (p[1] - c[1] - .05) / .08) * (1 if p[2] < c[2] else .5), [((0, c[1] + .042, c[2]), (0, 1, -.25))], smooth=4).solid(.004), head=1)
 
 
+def collar(m, top):
+    """Encolure ourlée de lin."""
+    y = m.b.p("neck")[1] - .05
+    for q in top.edge_trim(.0065, "linen", pick=lambda v: v[:, 1].min() > y and abs(v[:, 0]).max() < .14):
+        m.parts.append(q)
+
+
 def shawl(m, mat="cloth"):
     coif(m, mat, low=-.17, grow=.030, high=-.02)
 
@@ -959,7 +1016,7 @@ def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, h
     main = "linen" if rolled else mat
     top = hauberk(m, main, grow=.017)
     top.ao = np.clip(.86 + .14 * np.sin(top.V[:, 1] * 55 + top.V[:, 0] * 25), .6, 1)
-    coif(m, "linen", low=-.012, grow=.012, high=-.088)
+    collar(m, top)
     sk = m.skirt(waist, b.p("shin.L")[1] + hem, .024, mat, trim=None, flare=.07, depth=.014, folds=8)
     if apron_:
         apron(m, top, sk, apron_, .17, b.p("neck")[1] - .10)
@@ -971,7 +1028,7 @@ def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, h
     else:
         cuffs(m, mat)
         hands(m)
-    face(m, beard=beard)
+    face(m, beard=beard, lash="hair_grey" if grey else "hair")
     if hat != "capuche":
         hair(m, "hair_grey" if grey else "hair", bald=bald)
     if hat == "capuche":
@@ -988,7 +1045,7 @@ def woman(name, body="woman", mat="cloth", apron_="linen", scarf="linen", grey=F
     m = Maker(body); b = m.b
     waist = b.p("spine.002")[1] - .03
     top = hauberk(m, mat, grow=.013)
-    coif(m, "linen", low=-.030, grow=.010, high=-.080)
+    collar(m, top)
     sk = m.skirt(waist, b.p("foot.L")[1] - .02, .020, mat, trim=None, flare=.06, depth=.022, folds=11, slits=False, n=22)
     if apron_:
         apron(m, top, sk, apron_, .16, 0)
@@ -996,10 +1053,10 @@ def woman(name, body="woman", mat="cloth", apron_="linen", scarf="linen", grey=F
     m.add(loft(c, Z, X, m.trunk[0], M=40, grow=.030, mat="leather", soft=(3, 1)).solid(.003), hips=.3, spine__001=.7)
     cuffs(m, mat, .012)
     hands(m)
-    face(m, beard=1.0, brow=.55)
-    hair(m, "hair_grey" if grey else "hair", bun=bun, grow=.011)
+    face(m, beard=1.0, brow=1.0, lash="hair_grey" if grey else "hair")
+    hair(m, "hair_grey" if grey else "hair", bun=bun and not scarf, grow=.005 if scarf else .011)
     if scarf:
-        hood(m, scarf, point=False, grow=.014)
+        hood(m, scarf, point=False, grow=.014, wide=.86, tall=.098, mid=-.022)
     if shawl_:
         shawl(m, "cloth2")
     for s in "LR":
@@ -1105,7 +1162,7 @@ ALL = {"chevalier": knight, "homme_armes": man_at_arms, "arbaletrier": crossbowm
        "marchande": lambda: woman("marchande"), "villageoise": lambda: woman("villageoise", scarf=None, apron_=None, shawl_=True), "ancienne": lambda: woman("ancienne", "woman_old", grey=True, scarf="cloth2", shawl_=True, apron_=None),
        "forgeron": lambda: peasant("forgeron", "man_strong", "cloth", apron_="leather_dark", beard=.35, rolled=True), "paysan": lambda: peasant("paysan", hat="bonnet"),
        "vieux": lambda: peasant("vieux", "man_old", grey=True, bald=True, beard=.8, hem=-.12), "voyageur": lambda: peasant("voyageur", hat="capuche", beard=.4),
-       "garcon": lambda: peasant("garcon", "boy", beard=0, hem=-.04), "fillette": lambda: woman("fillette", "girl", apron_="linen", scarf=None, bun=False),
+       "garcon": lambda: peasant("garcon", "boy", beard=1.0, hem=-.04), "fillette": lambda: woman("fillette", "girl", apron_="linen", scarf=None, bun=False),
        # Variantes tête différente : un soldat sur deux (voir FighterView.setup).
        "homme_armes_b": lambda: man_at_arms("homme_armes_b", hat=False), "arbaletrier_b": lambda: crossbowman("arbaletrier_b", hat=False),
        "legionnaire_b": lambda: orc("legionnaire_b", bare=True), "brigand_b": lambda: bandit("brigand_b", bare=True, style=1),

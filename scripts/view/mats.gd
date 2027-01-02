@@ -100,10 +100,38 @@ static func _plain(name: String, v: int) -> Material:
 			m.albedo_color = Color("d8caa4")
 			m.roughness = 0.45
 		"eye":
-			m.albedo_color = Color("e9e4da")
-			m.roughness = 0.15
+			return _eye(v)
 		_:
 			m.albedo_color = Color.MAGENTA
+	return m
+
+
+const IRISES: Array[Color] = [Color("5a3a1c"), Color("4a5c66"), Color("3a2412"), Color("5c5a2c")]
+
+
+## Oeil : blanc veiné, iris strié cerné de sombre, pupille. UV = globe vu de face.
+static func _eye(variant: int) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+uniform vec3 iris : source_color;
+void fragment() {
+	vec2 p = (UV - 0.5) * 2.0;
+	float d = length(p);
+	float a = atan(p.y, p.x);
+	float ray = 0.5 + 0.25 * sin(a * 23.0) + 0.25 * sin(a * 41.0 + 1.7);
+	float soft = max(fwidth(d), 0.02);
+	vec3 white = mix(vec3(0.62, 0.57, 0.52), vec3(0.50, 0.30, 0.26), smoothstep(0.55, 1.0, d));
+	vec3 ring = iris * mix(0.65, 1.7, ray * smoothstep(0.50, 0.20, d)) * (1.0 - 0.7 * smoothstep(0.38, 0.50, d));
+	vec3 c = mix(ring, white, smoothstep(0.50 - soft, 0.50 + soft, d));
+	c = mix(vec3(0.004), c, smoothstep(0.19 - soft, 0.19 + soft, d));
+	ALBEDO = c * COLOR.rgb;
+	ROUGHNESS = 0.12;
+	SPECULAR = 0.55;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("iris", IRISES[variant % IRISES.size()])
 	return m
 
 
