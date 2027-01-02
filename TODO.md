@@ -93,7 +93,7 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.46 : blessés à part des morts : ils reviennent après quelques jours, plus vite au village ou au camp
 - [x] v0.46 : butin d'équipement après bataille : armes et armures prises aux chefs, avec un nom et une apparence
 - [x] v0.46 : image cible de la bataille au contact : poussière, mêlée lisible, armures salies par la boue et le sang
-- [ ] v0.46 : alléger le zip (306 Mo) : textures et modèles les plus lourds, sans perte visible ; stockage du projet presque plein, grouper le travail par zip
+- [x] v0.46 : zip allégé (306 à 282 Mo, textures inutiles retirées de l'export) : textures et modèles les plus lourds, sans perte visible ; stockage du projet presque plein, grouper le travail par zip
 - [ ] v0.46 : fin de campagne : après la chute du Percepteur, une vraie scène de victoire (cour du fort, troupe, villageois) et la suite libre
 - [ ] v0.46 : camp attaqué la nuit : une bande surprend la troupe au campement, bataille entre les tentes
 - [ ] v0.46 : compagnons nommés dans la troupe (sergente, rebouteuse) : une histoire courte, un bonus
