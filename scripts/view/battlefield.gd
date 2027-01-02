@@ -137,7 +137,7 @@ func _signs(radius: float) -> Array:
 			out.append(["coquille_vide_loin", spot, k * 1.7, 1.8])
 			out.append(["mat_moulinet", spot + Vector2(side * 2.2, -1.0), PI + 0.2 * side, 0.4])
 	elif folk == "taureau":
-		out.append(["porte_cornes_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 4.5])
+		out.append(["porte_taureau_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 4.5])
 		for k in 7:
 			var side: float = -1.0 if k % 2 == 0 else 1.0
 			var spot := Vector2(path_x(radius + 9.0) + side * (9.0 + k * 4.6), radius + 7.0 + 2.5 * (k % 3))
@@ -1213,7 +1213,7 @@ func _vigil(at: Vector3) -> void:
 ## Hautes-Jarres au bord du champ : le Grand Four qui fume et quelques jarres.
 func _pottery(at: Vector3) -> void:
 	for h: Array in [["grand_four_loin", 3.0, 17.0, PI], ["tour_pots_loin", 15.5, 6.0, -2.4], ["maison_jarre", -9.5, 4.0, 2.7], ["maison_jarre_b_loin", -17.0, 11.0, 2.6], ["maison_couchee", 5.0, 1.0, -2.7], ["maison_bol_loin", 24.0, 13.0, -2.5],
-			["pile_pots", -3.0, 7.0, 0.4], ["pile_pots", 11.0, -1.0, 1.0], ["sechoir", -4.5, -2.0, 3.0], ["tour_potier", 8.6, -1.6, 2.9], ["lampe_percee", -2.0, -2.5, PI], ["lampe_percee", 8.5, -3.6, PI], ["bassin_jarre", -2.5, 2.4, 0.0]]:
+			["pile_pots", -3.0, 7.0, 0.4], ["pile_pots", 11.0, -1.0, 1.0], ["sechoir_jarres", -4.5, -2.0, 3.0], ["tour_potier", 8.6, -1.6, 2.9], ["lampe_percee", -2.0, -2.5, PI], ["lampe_percee", 8.5, -3.6, PI], ["bassin_jarre", -2.5, 2.4, 0.0]]:
 		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
 	_smoke(self, Vector3(at.x + 3.0, height(at.x + 3.0, at.z + 21.0) + 11.4, at.z + 21.2))
 

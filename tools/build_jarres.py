@@ -330,7 +330,7 @@ def tour_pots(m):
         horn(m, [(s * .9, y + .2, 0), (s * 1.8, y + .45, 0), (s * 2.3, y + 1.3, .1), (s * 2.0, y + 2.5, .3)], .24, 1.15, tint=CORNE, rings=14)
 
 
-def porte_cornes(m):
+def porte_taureau(m):
     """L'entrée du bourg : deux piles de pots, une paire de cornes géantes en arche, des clochettes de terre."""
     for s in (-1, 1):
         with m.at((s * 3.3, -.1, 0), yaw=s):
@@ -504,7 +504,7 @@ def tour_potier(m):
         petits(m, 3, .28, .5)
 
 
-def sechoir(m):
+def sechoir_jarres(m):
     """Râtelier de pots qui sèchent : trois planches sur des montants."""
     for x in (-1.2, 1.2):
         for z in (-.25, .25):
@@ -528,8 +528,8 @@ def pile_pots(m):
             pane(m, np.array([(-s, -s), (-s * .8, s), (s * .1, s * 1.3), (s, s * .6), (s * .8, -s)]), "email", .01, 1, [TURQ, CREME, ROUGE][i % 3])
 
 
-FAR = ["maison_jarre", "maison_jarre_b", "maison_couchee", "maison_pile", "maison_bol", "grand_four", "tour_pots", "porte_cornes", "lampe_percee", "muret_tessons", "borne_corne", "pile_pots"]
-NAMES = [maison_jarre, maison_jarre_b, maison_couchee, maison_pile, maison_bol, grand_four, tour_pots, porte_cornes, lampe_percee, muret_tessons, etal_jarre, bassin_jarre, forge_jarre, borne_corne, banniere_taureau, banc_jarre, tour_potier, sechoir, pile_pots]
+FAR = ["maison_jarre", "maison_jarre_b", "maison_couchee", "maison_pile", "maison_bol", "grand_four", "tour_pots", "porte_taureau", "lampe_percee", "muret_tessons", "borne_corne", "pile_pots"]
+NAMES = [maison_jarre, maison_jarre_b, maison_couchee, maison_pile, maison_bol, grand_four, tour_pots, porte_taureau, lampe_percee, muret_tessons, etal_jarre, bassin_jarre, forge_jarre, borne_corne, banniere_taureau, banc_jarre, tour_potier, sechoir_jarres, pile_pots]
 if __name__ == "__main__":
     for i, f in enumerate(NAMES):
         if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]:

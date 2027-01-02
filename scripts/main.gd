@@ -40,15 +40,12 @@ var quality: Quality
 var showcase: Showcase
 var last_stop: String = "Orée"  ## où la troupe s'est arrêtée en dernier : décor de l'écran d'accueil
 var net: Net
-const WEAPONS: Array = [["longue", "Épée longue"], ["bouclier", "Épée et bouclier"], ["hache", "Hache lourde"], ["lance", "Lance à cheval"]]
+const WEAPONS: Array = [["longue", "Épée"], ["bouclier", "Bouclier"], ["hache", "Hache"], ["lance", "Lance"]]
 const HEADS: Array = [["", "Heaume"], ["camail", "Camail"], ["nu", "Tête nue"], ["dame", "Chevaleresse"]]
 var learned: bool = false       ## les conseils de la première bataille ont été suivis ou rangés
 var _weapon_rows: Array[HBoxContainer] = []
 var _head_rows: Array[HBoxContainer] = []
-var _folk_rows: Array[HBoxContainer] = []
-var _sides: HBoxContainer
-var _folk_text: Label
-var _last_folk: Dictionary = {"droite": "humain", "gauche": "orc"}   ## la dernière race prise dans chaque camp
+var front: Front
 var campaign: Campaign          ## nul hors campagne
 var map_view: MapView
 var village: VillageVisit
@@ -139,45 +136,14 @@ func _ready() -> void:
 
 
 func _build_menu() -> void:
-	menu = MarginContainer.new()
-	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	menu.theme = UiStyle.theme
-	for side: String in ["margin_left", "margin_top", "margin_bottom"]:
-		menu.add_theme_constant_override(side, 28)
-	ui.add_child(menu)
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	menu.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	box.custom_minimum_size.x = 735
-	panel.add_child(box)
-	var name_ := _label("BANNERMOG", 60, UiStyle.PALE)
-	name_.add_theme_font_override("font", UiStyle.title)
-	box.add_child(name_)
-	box.add_child(_label("Batailles sous la lune brisée", 22, UiStyle.GOLD))
-	var tabs := TabContainer.new()
-	tabs.tab_alignment = TabBar.ALIGNMENT_CENTER
-	tabs.add_theme_font_size_override("font_size", 19)
-	tabs.clip_tabs = false
-	box.add_child(tabs)
-	tabs.add_child(_campaign_tab())
-	tabs.add_child(_battle_tab())
-	tabs.add_child(_duel_tab())
-	var lobby := Lobby.new()
-	lobby.build(self)
-	tabs.add_child(lobby)
-	tabs.add_child(_settings_tab())
-	var quit := Button.new()
-	quit.text = "Quitter"
-	quit.pressed.connect(leave_game)
-	box.add_child(quit)
+	front = Front.new()
+	menu = front
+	ui.add_child(front)
+	front.build(self)
+	_sync_folk()
 
 
-func _settings_tab() -> VBoxContainer:
-	var box: VBoxContainer = _tab("Réglages")
-	box.add_theme_constant_override("separation", 14)
+func fill_settings(box: VBoxContainer) -> void:
 	box.add_child(_slider("Sensibilité de la souris", 0.3, 2.5, player.sensitivity_scale, func(v: float) -> void:
 		player.sensitivity_scale = v
 		_save_settings()))
@@ -200,36 +166,6 @@ func _settings_tab() -> VBoxContainer:
 		again.text = "Ils t'attendent à la prochaine bataille")
 	box.add_child(again)
 	box.add_child(_label("F11 : plein écran    F3 : images par seconde\nEn automatique, la qualité baisse toute seule si le jeu rame.", 15, Color("9fb4d8")))
-	return box
-
-
-func _tab(title: String) -> VBoxContainer:
-	var box := VBoxContainer.new()
-	box.name = title
-	box.add_theme_constant_override("separation", 7)
-	box.add_child(Control.new())   # un souffle sous les onglets
-	return box
-
-
-func _campaign_tab() -> VBoxContainer:
-	var box: VBoxContainer = _tab("Campagne")
-	box.add_child(_label("Une troupe, une carte. Marche, recrute, paie la solde,\net prends le fort du Percepteur.", 17, Color.WHITE))
-	var resume: Button = main_button("CONTINUER", func() -> void: open_campaign(Campaign.restore()))
-	resume.visible = Campaign.has_save()
-	box.add_child(resume)
-	box.visibility_changed.connect(func() -> void: resume.visible = Campaign.has_save())
-	box.add_child(HSeparator.new())
-	box.add_child(field("Ton camp", _side_choice()))
-	box.add_child(field("Ta race", folk_choice(true)))
-	_folk_text = _label("", 16, UiStyle.PALE)
-	_folk_text.custom_minimum_size.y = 46
-	box.add_child(_folk_text)
-	box.add_child(field("Ton allure", head_choice()))
-	box.add_child(field("Ton arme", weapon_choice()))
-	box.add_child(main_button("NOUVELLE CAMPAGNE", func() -> void: open_campaign(Campaign.new("", randi(), net.my_folk))))
-	box.add_child(_label("À plusieurs : héberge d'abord, puis reviens ici. La troupe part de ta ville.", 15, Color("9fb4d8")))
-	_sync_folk()
-	return box
 
 
 # --- Campagne ----------------------------------------------------------------
@@ -582,63 +518,6 @@ func _process_map(delta: float) -> void:
 			net.send_map(campaign.to_dict())
 
 
-## Une armée au menu, précédée de son camp : « Droite : Valbrume, épées et arbalètes ».
-func _side(id: String) -> Array:
-	var known: Dictionary = Battle.load_rules()
-	var a: Dictionary = known["armies"][id]
-	return [id, "%s : %s" % [known["camps"][a["camp"]]["name"], a["pitch"]]]
-
-
-func _battle_tab() -> VBoxContainer:
-	var box: VBoxContainer = _tab("Bataille")
-	box.add_child(field("Ton armée", _choice(["valbrume", "ramelune", "sonnebraise", "tournecoque", "fer_serment", "mille_veilles", "hautes_jarres"].map(_side), army, func(v: String) -> void: army = v)))
-	box.add_child(field("Adversaire", _choice([["bandits", "Bandits du Percepteur"], ["rival", "Le camp d'en face"]], enemy, func(v: String) -> void: enemy = v)))
-	box.add_child(field("Champ de bataille", _choice([["", "Au hasard"], ["champs", "Champs"], ["landes", "Landes"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Fort à prendre"], ["tenu", "Fort à tenir"], ["camp", "Camp, la nuit"]], terrain, func(v: String) -> void: terrain = v)))
-	box.add_child(field("Éclat de ton étendard", _choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v)))
-	box.add_child(field("Ton arme", weapon_choice()))
-	box.add_child(field("Couleurs", _choice([["", "D'origine"], ["6b2f6e", "Pourpre"], ["2f6b4a", "Émeraude"], ["b8862d", "Or"], ["c9c4b4", "Ivoire"]], army_color, func(v: String) -> void: army_color = v)))
-	box.add_child(field("Soldats par camp", _choice([[20, "20"], [40, "40"], [74, "74"]], army_size, func(v: int) -> void: army_size = v)))
-	box.add_child(field("Difficulté", _choice([["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"]], level, func(v: String) -> void: level = v)))
-	box.add_child(main_button("EN BATAILLE", func() -> void: start_battle()))
-	box.add_child(_label("Plante ton étendard près du combat (G) : tes hommes y sont plus forts.\nS'il tombe, leur moral s'effondre.", 15, Color("9fb4d8")))
-	return box
-
-
-## Droite ou Gauche : on garde la dernière race choisie dans chaque camp.
-func _side_choice() -> HBoxContainer:
-	var known: Dictionary = Battle.load_rules()["camps"]
-	_sides = _choice([["droite", known["droite"]["name"]], ["gauche", known["gauche"]["name"]]], "", func(v: String) -> void: pick_folk(_last_folk[v]))
-	var i: int = 0
-	for side: String in ["droite", "gauche"]:
-		_sides.get_child(i).set_meta("side", side)
-		(_sides.get_child(i) as Button).tooltip_text = ", ".join(known[side]["peoples"])
-		i += 1
-	return _sides
-
-
-## Les races. Au menu Campagne, celles du camp choisi seulement, et celles qui arrivent en grisé.
-func folk_choice(by_side: bool) -> HBoxContainer:
-	var rules: Dictionary = Campaign.load_rules()
-	var folks: Dictionary = rules["folks"]
-	var row: HBoxContainer = _choice(folks.keys().map(func(id: String) -> Array: return [id, folks[id]["name"]]), net.my_folk, pick_folk)
-	for i in folks.size():
-		row.get_child(i).set_meta("folk", folks.keys()[i])
-		if by_side:
-			row.get_child(i).set_meta("side", folks[folks.keys()[i]]["side"])
-	if by_side:
-		for side: String in rules["soon"]:
-			for who: String in rules["soon"][side]:
-				var b := Button.new()
-				b.text = who
-				b.disabled = true
-				b.tooltip_text = "Bientôt, avec sa propre ville"
-				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				b.set_meta("side", side)
-				row.add_child(b)
-	_folk_rows.append(row)
-	return row
-
-
 ## Changer de race : le capitaine du menu se montre aussitôt, dans sa ville de départ.
 func pick_folk(folk: String) -> void:
 	net.my_folk = folk
@@ -650,19 +529,11 @@ func pick_folk(folk: String) -> void:
 	if showcase != null and menu != null and menu.visible:
 		_decor("menu")
 		showcase.dress(net.my_loadout(), net.my_folk)
+		aim_menu()
 
 
 func _sync_folk() -> void:
-	var me: Dictionary = Campaign.load_rules()["folks"][net.my_folk]
-	_last_folk[me["side"]] = net.my_folk
-	for row: HBoxContainer in _folk_rows:
-		for b: Button in row.get_children():
-			b.visible = b.get_meta("side", me["side"]) == me["side"]
-			if b.toggle_mode:
-				b.set_pressed_no_signal(b.get_meta("folk") == net.my_folk)
-	if _sides != null:
-		for b: Button in _sides.get_children():
-			b.set_pressed_no_signal(b.get_meta("side") == me["side"])
+	front.sync(Campaign.load_rules()["folks"][net.my_folk])
 	for row in _head_rows:
 		for i in HEADS.size():
 			var b: Button = row.get_child(i)
@@ -670,8 +541,6 @@ func _sync_folk() -> void:
 			b.set_pressed_no_signal(HEADS[i][0] == net.my_head)
 			if i == 0:
 				b.text = "Heaume" if net.my_folk == "humain" else "Casque"
-	if _folk_text != null:
-		_folk_text.text = me["say"]
 
 
 ## Arme et apparence du joueur : la même rangée dans plusieurs onglets, toutes gardées d'accord entre elles.
@@ -694,27 +563,6 @@ func _shared(options: Array, current: String, rows: Array[HBoxContainer], store:
 				(other.get_child(i) as Button).set_pressed_no_signal(options[i][0] == v))
 	rows.append(row)
 	return row
-
-
-func _duel_tab() -> VBoxContainer:
-	var box: VBoxContainer = _tab("Duel")
-	box.add_child(field("Ton combattant", _choice([["knight", "Chevalier : rapide, épée longue"], ["orc", "Orc : lourd, bouclier"]], chosen, func(v: String) -> void: chosen = v)))
-	box.add_child(field("Adversaire", _choice([["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"]], level, func(v: String) -> void: level = v)))
-	var mode := CheckBox.new()
-	mode.text = "Entraînement à la parade (personne ne meurt, l'adversaire attaque sans cesse)"
-	mode.button_pressed = training
-	mode.toggled.connect(func(on: bool) -> void: training = on)
-	box.add_child(mode)
-	box.add_child(main_button("COMBATTRE", func() -> void:
-		score = [0, 0]
-		start_duel()))
-	var tilt := Button.new()
-	tilt.text = "JOUTE À CHEVAL : le premier désarçonné a perdu"
-	tilt.add_theme_font_size_override("font_size", 20)
-	tilt.pressed.connect(func() -> void: start_joust())
-	box.add_child(tilt)
-	box.add_child(_label("La flèche rouge au-dessus de l'ennemi montre où parer.\nParer au dernier moment l'étourdit.", 15, Color("9fb4d8")))
-	return box
 
 
 ## Lance une bataille, seul ou avec les joueurs du salon. La difficulté change le nombre d'ennemis.
@@ -998,11 +846,22 @@ func start_duel() -> void:
 ## Caméra de l'écran d'accueil : la troupe à droite du panneau.
 func _frame_menu() -> void:
 	_decor("menu")
-	camera.fov = 45.0
-	camera.position = Vector3(1.1, 1.55, -13.2)
-	camera.look_at(Vector3(0.9, 1.45, 0))
+	aim_menu()
+
+
+## L'accueil montre la troupe ; la création, le seul capitaine, de plus près.
+func aim_menu() -> void:
+	if showcase == null:
+		return
+	var alone: bool = front.page in [Front.SOLO, Front.SHARED]
+	showcase.pose(alone)
+	camera.fov = 40.0
 	camera.h_offset = 0.0
 	camera.v_offset = 0.0
+	# De plus près pour un gnome, de plus loin pour un homme-taureau.
+	var k: float = clampf(showcase.tall(), 0.62, 1.2) if alone else 1.0
+	camera.position = Vector3(-0.75, 1.45 * k, -8.0 - 5.0 * k) if alone else Vector3(-0.75, 1.5, -15.3)
+	camera.look_at(Vector3(-0.75, 0.78 * k if alone else 1.5, -8.0))
 
 
 func show_menu() -> void:
@@ -1015,6 +874,7 @@ func show_menu() -> void:
 	_playing = false
 	_close_battle()
 	menu.visible = true
+	front.open(Front.SHARED if net.active else Front.HOME)
 	for v in views:
 		v.queue_free()
 	views.clear()

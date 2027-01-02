@@ -216,10 +216,10 @@ const PLANS: Dictionary = {
 		],
 		"forge": [Vector2(-8.3, 1.4), 105.0], "forge_model": "forge_jarre",
 		"props": [
-			["porte_cornes", Vector2(0, -6.4), 180.0, 0.0], ["bassin_jarre", Vector2(0, 4.6), 10.0, 2.1], ["etal_jarre", Vector2(7.1, 2.0), -96.0, 1.6],
+			["porte_taureau", Vector2(0, -6.4), 180.0, 0.0], ["bassin_jarre", Vector2(0, 4.6), 10.0, 2.1], ["etal_jarre", Vector2(7.1, 2.0), -96.0, 1.6],
 			["lampe_percee", Vector2(3.0, -2.5), 200.0, 0.3], ["lampe_percee", Vector2(-4.6, -1.8), -30.0, 0.3], ["lampe_percee", Vector2(6.2, 6.2), 190.0, 0.3], ["lampe_percee", Vector2(-5.1, 6.4), 0.0, 0.3],
 			["lampe_percee", Vector2(2.6, -12.0), 180.0, 0.3], ["borne_corne", Vector2(-3.0, -12.4), 170.0, 0.6], ["borne_corne", Vector2(4.2, 12.6), 190.0, 0.6], ["borne_corne", Vector2(-4.2, 12.6), 170.0, 0.6],
-			["tour_potier", Vector2(-4.9, 10.2), 130.0, 1.1], ["sechoir", Vector2(-7.4, 15.2), 125.0, 1.5], ["sechoir", Vector2(8.3, -2.6), -66.0, 1.5], ["banc_jarre", Vector2(-3.4, 8.9), 150.0, 0.7], ["banc_jarre", Vector2(3.1, 9.7), 205.0, 0.7],
+			["tour_potier", Vector2(-4.9, 10.2), 130.0, 1.1], ["sechoir_jarres", Vector2(-7.4, 15.2), 125.0, 1.5], ["sechoir_jarres", Vector2(8.3, -2.6), -66.0, 1.5], ["banc_jarre", Vector2(-3.4, 8.9), 150.0, 0.7], ["banc_jarre", Vector2(3.1, 9.7), 205.0, 0.7],
 			["pile_pots", Vector2(-7.1, -4.0), 30.0, 1.3], ["pile_pots", Vector2(6.9, 11.0), 90.0, 1.3], ["pile_pots", Vector2(6.0, -9.4), 0.0, 1.3], ["foin", Vector2(-7.5, 7.2), 0.0, 1.5], ["bois", Vector2(5.6, 15.4), 60.0, 0.9],
 			["cible", Vector2(7.6, 15.9), 205.0, 0.4], ["cible", Vector2(6.6, 16.6), 192.0, 0.4], ["banniere_taureau", Vector2(5.4, 9.2), 205.0, 0.3], ["banniere_taureau", Vector2(-6.6, -7.6), 190.0, 0.3],
 			["sac", Vector2(-6.2, 3.9), 20.0, 0.3], ["sac", Vector2(6.3, 4.3), 60.0, 0.3], ["caisse", Vector2(6.1, -.5), 24.0, 0.4],

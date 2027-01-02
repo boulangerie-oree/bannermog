@@ -282,6 +282,7 @@ class Part:
                 F.append([b, a, a + base, b + base])
                 UV.append([(0, 0), (.01, 0), (.01, .01), (0, .01)])
         out = Part(V, F, UV, self.mat, None if self.W is None else np.vstack([self.W, self.W]), np.hstack([self.ao, self.ao * .5]), self.angle)
+        out.inner = base      # la doublure : peu de détail dans la ciselure
         return out
 
     def edge_trim(self, r, mat=None, sides=6, pick=None, out=0.0):
@@ -541,7 +542,7 @@ def export_glb(path, body, parts, clips=CLIPS):
         by.setdefault(p.mat, []).append(p)
     total = 0
     for mat, group in by.items():
-        VV, NN, TT, CC, JJ, WW, II, EE = [], [], [], [], [], [], [], []
+        VV, NN, TT, CC, JJ, WW, II, EE, AA = [], [], [], [], [], [], [], [], []
         for p in group:
             fn = p.face_normals()
             unit = norm(fn)
@@ -557,12 +558,14 @@ def export_glb(path, body, parts, clips=CLIPS):
             lim, seen = math.cos(math.radians(p.angle)), {}
             for k, f in enumerate(p.F):
                 ids = []
-                for i, uv in zip(f, p.UV[k]):
+                fine = getattr(p, "UV3", None)
+                for h_, (i, uv) in enumerate(zip(f, p.UV[k])):
                     t = touch[i]
                     n = fn[t][(unit[t] @ unit[k]) > lim].sum(0)
                     n = n / max(np.linalg.norm(n), 1e-12)
-                    key = (i, round(uv[0], 4), round(uv[1], 4), round(n[0], 2), round(n[1], 2), round(n[2], 2))
+                    key = (i, round(uv[0], 4), round(uv[1], 4), round(n[0], 2), round(n[1], 2), round(n[2], 2)) + (() if fine is None else (round(fine[k][h_][0], 5), round(fine[k][h_][1], 5)))
                     if key not in seen:
+                        AA.append((0, 0) if fine is None else fine[k][h_])
                         seen[key] = len(VV)
                         VV.append(p.V[i]); NN.append(n); TT.append(uv); CC.append(p.ao[i]); JJ.append(top[i]); WW.append(w4[i]); EE.append((p.V[i][1] / 2.5 if body else 1.0, wear[i]))
                     ids.append(seen[key])
@@ -574,6 +577,7 @@ def export_glb(path, body, parts, clips=CLIPS):
             "POSITION": put(np.array(VV, np.float32), "VEC3", 5126, 34962, True), "NORMAL": put(np.array(NN, np.float32), "VEC3", 5126, 34962),
             "TEXCOORD_0": put(np.array(TT, np.float32), "VEC2", 5126, 34962), "COLOR_0": put(np.stack([c, c, c, np.ones_like(c)], 1).astype(np.float32), "VEC4", 5126, 34962),
             "TEXCOORD_1": put(np.array(EE, np.float32), "VEC2", 5126, 34962),
+            **({"TEXCOORD_2": put(np.array(AA, np.float32), "VEC2", 5126, 34962)} if hasattr(group[0], "UV3") else {}),
             "JOINTS_0": put(np.array(JJ, np.uint16), "VEC4", 5123, 34962), "WEIGHTS_0": put(np.array(WW, np.float32), "VEC4", 5126, 34962)},
             "indices": put(np.array(II, np.uint32), "SCALAR", 5125, 34963), "material": len(mats)})
         mats.append({"name": mat, "pbrMetallicRoughness": {"baseColorFactor": [.7, .7, .7, 1]}})

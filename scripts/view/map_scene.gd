@@ -490,7 +490,7 @@ func _pottery(at: Vector2) -> void:
 		_built.append(spot)
 		_put(kinds[i], spot, atan2(at.x - spot.x, at.y - spot.y), 0.31)
 	_put("bassin_jarre", at, 0.0, 0.5)
-	_put("porte_cornes_loin", at + Vector2(0.0, 4.6), 0.0, 0.34)
+	_put("porte_taureau_loin", at + Vector2(0.0, 4.6), 0.0, 0.34)
 	for k in 7:
 		var a: float = k * 2.4 + 0.4
 		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * (5.9 + fmod(k * 1.7, 2.0))
