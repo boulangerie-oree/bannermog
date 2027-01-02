@@ -39,6 +39,7 @@ func _init() -> void:
 			if not out[0]:
 				lost += 1
 			print("j%3d %-26s %2d contre %2d -> %s, reste %2d, or %d, vivres %d, moral %d (%.0f s)" % [int(c.day), r["name"], before, size + 1, "victoire" if out[0] else "DEFAITE", c.soldiers(), c.gold, int(c.food), int(c.morale), out[1]])
+	print("  compagnons : ", c.company)
 	print("FIN graine %d : %s en %d jours, %d batailles dont %d perdues, troupe %d, or %d, niveau %d" % [seed_value, "GAGNEE" if c.freed else "pas finie", int(c.day), battles, lost, c.soldiers(), c.gold, c.level_of("Joueur")])
 	quit()
 
@@ -54,6 +55,10 @@ func _sensible(c: Campaign) -> int:
 			continue
 		var food_worth: float = 1.0 if c.food < 30.0 else 0.2
 		var score: float = o.get("gold", 0) + o.get("food", 0) * food_worth + o.get("morale", 0) * 1.5 + o.get("renown", 0) * 3.0 - o.get("days", 0.0) * 20.0 + o.get("melee", 0) * 9.0 + o.get("veteran", 0) * 18.0 + o.get("prisoners", 0) * 6.0 + o.get("drill", 0) * 0.5
+		if o.has("recruit"):
+			score += 300.0
+		if o.has("bonded"):
+			score += 60.0
 		if o.has("fight"):
 			# On ne cherche la bagarre qu'avec une troupe remplie.
 			score += float(c.rules["bands"][int(o["fight"])]["gold"]) * 0.6 if c.soldiers() >= 24 and c.morale > 45.0 else -200.0
@@ -69,6 +74,9 @@ func _shop(c: Campaign) -> void:
 	if c.place_here().get("kind", "") != "village" or c.meet >= 0:
 		return
 	c.ransom()
+	if c.waiting() != "" and c.gold > 110:
+		c.hear()
+		return
 	if c.can_finish_quest():
 		c.finish_quest()
 	c.take_quest()
@@ -140,6 +148,10 @@ func _fight(c: Campaign, seed_value: int) -> Array:
 		print("  ! bataille sans fin : %d contre %d encore debout" % [b.active_count(0), b.active_count(1)])
 	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}
 	for u in b.units:
+		if u.team == 0 and u.id_named != "":
+			if not u.alive():
+				left["named"] = left.get("named", []) + [u.id_named]
+			continue
 		if u.team == 0 and u.alive() and u.group != "hero":
 			left[u.group][u.tier] += 1
 			if u.id == "legionary":

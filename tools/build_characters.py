@@ -42,6 +42,12 @@ BODIES |= {
     # La brune : visage plus long, pommettes, nez droit.
     "woman_b": _kin("woman", 1.02, t={"head/head-oval": .2, "head/head-age-incr": .2, "chin/chin-width-decr": .4, "chin/chin-triangle": .5, "nose/nose-scale-horiz-decr": .35, "nose/nose-greek-incr": .4,
                                       "cheek/lr-cheek-bones-incr": .8, "cheek/lr-cheek-volume-decr": .3, "eyes/lr-eye-corner2-up": .4, "eyebrows/eyebrows-angle-up": .3}),
+    # Brune la sergente : mâchoire carrée, nez cassé, la quarantaine.
+    "woman_c": _kin("woman", 1.05, t={"head/head-age-incr": .9, "head/head-square": .5, "head/head-rectangular": .2, "chin/chin-width-incr": .5, "chin/chin-height-incr": .2, "nose/nose-hump-incr": .7, "nose/nose-width2-incr": .5,
+                                      "cheek/lr-cheek-bones-incr": .6, "eyes/lr-eye-eyefold-down": .4, "eyebrows/eyebrows-trans-down": .4, "mouth/mouth-scale-horiz-incr": .35}),
+    # Odile la rebouteuse : visage fin, grands yeux cernés.
+    "woman_d": _kin("woman", .98, t={"head/head-age-incr": .5, "head/head-rectangular": .4, "head/head-fat-decr": .6, "nose/nose-scale-vert-incr": .4, "nose/nose-scale-horiz-decr": .5, "nose/nose-point-down": .2, "cheek/lr-cheek-inner-decr": .6,
+                                      "cheek/lr-cheek-bones-incr": .6, "eyes/lr-eye-bag-incr": .5, "eyes/lr-eye-scale-incr": .3, "chin/chin-width-decr": .5, "chin/chin-height-incr": .2}),
     "boy": (1.24, {M + "caucasian-male-child": 1, M + "universal-male-child-averagemuscle-averageweight": 1}),
     "girl": (1.17, {M + "caucasian-female-child": 1, M + "universal-female-child-averagemuscle-averageweight": 1}),
     # Le sec : long visage, nez busqué, joues creuses.
@@ -969,6 +975,41 @@ def crossbowman(name="arbaletrier", hat=True, style=0, helm=None):
     m.write(name)
 
 
+def companion(name):
+    """Compagnons de la troupe : chacun sa silhouette, reconnaissable de loin."""
+    if name == "sergente":
+        # Brune Talvard : surcot aux couleurs de la troupe, camail rabattu, natte, une épaule de fer, fourrure au col.
+        m = Maker("woman_c"); b = m.b
+        hauberk(m, sleeve_to=.98)
+        waist = surcoat(m, low=b.p("shin.L")[1] + .16, trim="leather_dark", second="cloth2", emblem="couronne", grow=.026, flare=.08)
+        m.skirt(waist - .05, b.p("shin.L")[1] + .09, .013, "mail", depth=.008, flare=.06, folds=5)
+        m.belt(waist - .012, .042, "leather_dark")
+        face(m, beard=1.0, brow=.5)
+        coif(m, "mail", low=-.085, grow=.022, high=-.045)
+        hair(m, "hair", grow=.009); tresses(m, over=.060)
+        m.pauldron("L", lames=4, mat="iron", trim="brass"); m.pauldron("R", lames=2, mat="leather_dark", trim="iron")
+        for s in "LR":
+            m.add(m.sleeve(s, -.05, .9, .012, "mail", src=("forearm", "hand"), n=12, soft=(2, 1)).solid(.004), W=m.arm[s])
+        bracers(m, "leather_dark", "iron", .22, .92, .018)
+        hands(m, "leather", .003); trousers(m, "leather_dark"); greaves(m, "iron", "brass")
+        for s in "LR":
+            m.boots(s, tall=.5)
+    else:
+        # Anselme le Maigre : capuche et mantelet, long gambison, carquois.
+        m = Maker("human_b"); b = m.b
+        waist = b.p("spine.001")[1] - .01
+        surcoat(m, "leather", low=b.p("shin.L")[1] + .04, trim="leather_dark", grow=.026, shoulders=-.005, flare=.10)
+        sleeves(m, "cloth", fore="padding", grow=.015)
+        m.belt(waist - .012, .030, "leather_dark")
+        face(m, beard=.15, brow=.3); hair(m, "hair", low=-.085, grow=.012)
+        coif(m, "cloth2", low=-.10, grow=.032, high=-.035); shawl(m, "cloth2")
+        bracers(m, "leather_dark", "leather", .25, .92, .016)
+        trousers(m, "leather_dark"); hands(m, "leather_dark", .003); quiver(m)
+        for s in "LR":
+            m.boots(s, tall=.75)
+    m.write(name)
+
+
 def bandit(name, captain=False, archer=False, bare=False, style=0, helm=None):
     m = Maker("human_c" if captain else ["human", "human_b", "human_d"][style]); b = m.b
     waist = b.p("spine.001")[1] - .01
@@ -1583,6 +1624,7 @@ ALL = {"chevalier": knight, "chevalier_camail": lambda: knight("chevalier_camail
        "vieux": lambda: peasant("vieux", "man_old", grey=True, bald=True, beard=.8, hem=-.12), "voyageur": lambda: peasant("voyageur", hat="capuche", beard=.4),
        "garcon": lambda: peasant("garcon", "boy", beard=1.0, hem=-.04), "fillette": lambda: woman("fillette", "girl", apron_="linen", scarf=None, bun=False),
        "chef_pie": lambda: chief("chef_pie", "woman_b", "pie"), "chef_borgne": lambda: chief("chef_borgne", "human_b", "borgne"), "chef_ferrant": lambda: chief("chef_ferrant", "man_strong", "ferrant"),
+       "sergente": lambda: companion("sergente"), "pisteur": lambda: companion("pisteur"), "rebouteuse": lambda: woman("rebouteuse", "woman_d", mat="cloth2", apron_="linen", scarf=None, grey=True, shawl_=True),
        "orc_forgeron": lambda: clan("orc_forgeron", "orc", "forgeron"), "orc_chaman": lambda: clan("orc_chaman", "orc_old", "chaman"), "orc_marchande": lambda: clan("orc_marchande", "orc_f", "marchande"),
        "orc_chasseur": lambda: clan("orc_chasseur", "orc_b", "chasseur"), "orc_petit": lambda: clan("orc_petit", "orc_kid", "petit"),
        # Variantes tête différente : un soldat sur deux (voir FighterView.setup).

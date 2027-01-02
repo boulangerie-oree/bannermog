@@ -216,6 +216,30 @@ func _rules() -> void:
 	check(Battle.new(kf.setups(), 2).units.size() > 60 and not kf.can_challenge(), "la Cohorte se bat en rase campagne")
 	kf.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0]}, 0, true)
 	check(kf.holds_fort() and not kf.won and kf.bands[-1]["beaten"], "le fort est de nouveau à nous")
+	# Une compagne : on l'écoute au village, elle se bat sous son nom, tombe, revient, et raconte son histoire.
+	var kc := Campaign.new("valbrume", 3)
+	kc.pos = Vector2(620, 520)
+	kc.goal = kc.pos
+	check(kc.waiting() == "", "sans renommée, personne n'attend")
+	kc.renown = 12
+	kc.hear()
+	kc.choose(0)
+	kc.choose(-1)
+	check(kc.company.has("brune") and kc.gold == 60 and kc.met < 0 and kc.waiting() == "", "Brune Talvard rejoint la troupe")
+	kc.meet = 0
+	var band := Battle.new(kc.setups(), 2)
+	check(band.units.filter(func(u: Unit) -> bool: return u.stats["name"] == "Brune Talvard").size() == 1 and band.teams[0].start_count == kc.soldiers() + 2, "elle est dans la ligne")
+	kc.reward([0], ["one"], true)
+	check(kc.troop_xp["melee"] == roundi(kc.count_of("melee") * 2.5), "la troupe apprend plus vite")
+	kc.settle(true, {"melee": [20, 0, 0], "ranged": [20, 0, 0], "riders": [20, 0, 0], "named": ["brune"]}, 0)
+	check(not kc.fit("brune") and kc.soldiers() == 20, "blessée, elle n'est pas comptée avec les morts (%s, %d)" % [kc.company, kc.soldiers()])
+	kc.day += 12.0
+	check(kc.rules["encounters"][kc._due()]["bond"] == "brune", "son histoire attend la route")
+	kc.met = kc._due()
+	kc.choose(0)
+	kc.choose(-1)
+	kc.from_dict(kc.to_dict())
+	check(kc.company["brune"]["bond"] and kc._due() < 0 and kc.aid("brune", "drill", 1.0) == 1.5, "le lien est noué, et gardé")
 	# Une nuit au camp : la bande voisine attaque, avec ou sans sentinelles.
 	var kn := Campaign.new("valbrume", 3)
 	kn.pos = Vector2(430, 560)

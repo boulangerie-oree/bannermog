@@ -43,8 +43,8 @@ const ORC_LIFE: Array = [
 ]
 ## Au campement de la troupe.
 const TROOP: Array = [
-	{"name": "La sergente", "model": "", "tint": "2c437c", "line": "Les tentes sont droites, les gardes sont prises. Ceux qui ont assez vu le feu méritent mieux que des hardes de recrue.", "ids": ["up_melee", "up_ranged", "up_riders"]},
-	{"name": "La rebouteuse", "model": "marchande", "tint": "5a5f4a", "line": "Je recouds ce que les haches défont. Donnez-moi du linge propre et de quoi payer les herbes.", "ids": ["tend"]},
+	{"name": "Le doyen de la troupe", "mate": "brune", "model": "", "tint": "2c437c", "line": "Les tentes sont droites, les gardes sont prises. Ceux qui ont assez vu le feu méritent mieux que des hardes de recrue.", "ids": ["up_melee", "up_ranged", "up_riders"]},
+	{"name": "L'infirmière", "mate": "odile", "model": "marchande", "tint": "5a5f4a", "line": "Je recouds ce que les haches défont. Donnez-moi du linge propre et de quoi payer les herbes.", "ids": ["tend"]},
 	{"name": "Le cuistot", "model": "vieux", "work": "mains", "tint": "7a4a2c", "line": "Un homme qui a le ventre plein oublie la moitié de ses raisons de partir.", "ids": ["feast"]},
 	{"name": "Le maître d'armes", "model": "forgeron", "tint": "4a4238", "line": "Une lame ébréchée, c'est un coup de plus à donner. Et le coup de plus, c'est toujours l'autre qui le place.", "ids": ["hone"]},
 	{"name": "Le palefrenier", "model": "voyageur", "tint": "6a4a2c", "line": "Ils ont marché dur. Laissez-les souffler une nuit, ils vous le rendront.", "ids": ["care"]},
@@ -119,7 +119,12 @@ func start(c: Campaign, who: String) -> void:
 		for i in PEOPLE.size():
 			people.append((PEOPLE[i] as Dictionary).merged(ORCS[i], true))
 	elif scene.plan.get("folk", "") == "troupe":
-		people = TROOP
+		# Les compagnons tiennent leur rôle au camp, sous leur vrai visage.
+		people = TROOP.duplicate(true)
+		for p: Dictionary in people:
+			if p.has("mate") and c.fit(p["mate"]):
+				p["name"] = c.rules["companions"][p["mate"]]["name"]
+				p["model"] = c.rules["companions"][p["mate"]]["model"]
 		life = TROOP_LIFE
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
@@ -295,7 +300,7 @@ func _refresh() -> void:
 	_title.text = "%s   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d" % ["Campement" if c.camping else "%s, %s" % [c.place_here().get("name", ""), c.rank_text(c.place_here().get("name", ""))], c.gold, int(c.food), c.soldiers(), c.max_soldiers()]
 	var near: int = nearest()
 	_prompt.visible = talking < 0
-	_prompt.text = "E : parler à %s" % people[near]["name"].to_lower() if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
+	_prompt.text = "E : parler à %s" % (people[near]["name"] if people[near].has("mate") and campaign.fit(people[near]["mate"]) else people[near]["name"].to_lower()) if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
 	_panel.visible = talking >= 0
 	if talking < 0:
 		return

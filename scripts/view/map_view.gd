@@ -47,6 +47,7 @@ var _open: Dictionary = {}           ## panneau -> ouvert, une fois que le joueu
 var _troop_body: VBoxContainer
 var _groups: Dictionary = {}
 var _captives: Label
+var _mates: Label
 var _self_body: VBoxContainer
 var _xp: Gauge
 var _points: Label
@@ -131,7 +132,7 @@ func _build_place() -> void:
 	card.add_child(_where)
 	_news = _text(18, UiStyle.INK)
 	card.add_child(_news)
-	card.add_child(_row(["visit", "tilt", "fight", "challenge", "flee", "camp", "guard"], 19))
+	card.add_child(_row(["visit", "hear", "tilt", "fight", "challenge", "flee", "camp", "guard"], 19))
 	card.add_child(_row(["melee", "ranged", "riders", "orcs", "food"], 16))
 
 
@@ -154,6 +155,10 @@ func _build_troop() -> void:
 		_troop_body.add_child(ranks)
 		_troop_body.add_child(_button("up_" + kind, 15))
 		_groups[kind] = {"name": name_, "xp": xp, "ranks": ranks, "head": head}
+	_mates = _text(15, Color("ffd98a"), HORIZONTAL_ALIGNMENT_LEFT)
+	_mates.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mates.custom_minimum_size.x = 264
+	_troop_body.add_child(_mates)
 	_captives = _text(16, Color(UiStyle.INK, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
 	_troop_body.add_child(_captives)
 	_troop_body.add_child(_row(["ransom", "enlist"], 15))
@@ -326,6 +331,8 @@ func _refresh() -> void:
 	_news.text = "\n".join(lines)
 	_news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_show("visit", village or c.camping, true, "Entrer dans le village" if village else "Parcourir le camp")
+	var host_: String = c.waiting()
+	_show("hear", host_ != "", true, "" if host_ == "" else "Écouter %s" % c.rules["companions"][host_]["name"])
 	_show("tilt", c.can_tilt(), true, "Joute suivante (%d sur 3)" % (c.tilt + 1) if c.tilt >= 0 else "Courir la joute")
 	_show("fight", c.meet >= 0, true, "Livrer bataille")
 	_show("challenge", c.can_challenge(), true, "Défier le chef")
@@ -366,6 +373,12 @@ func _refresh() -> void:
 		carts.append("%d blessé%s" % [c.hurt.size(), "s" if c.hurt.size() > 1 else ""])
 	if c.prisoners > 0:
 		carts.append("%d prisonnier%s" % [c.prisoners, "s" if c.prisoners > 1 else ""])
+	var mates: PackedStringArray = []
+	for id: String in c.company:
+		var m: Dictionary = c.rules["companions"][id]
+		mates.append("%s, %s : %s." % [m["name"], m["trade"], m["bonus"][1 if c.company[id].get("bond", false) else 0] if c.fit(id) else "au chariot, blessure"])
+	_mates.text = "\n".join(mates)
+	_mates.visible = not mates.is_empty()
 	_captives.text = "   ·   ".join(carts)
 	_captives.visible = not carts.is_empty()
 	_show("ransom", village and c.prisoners > 0, true, "Rançonner  (+%d p.)" % (c.prisoners * int(c.rules["prisoners"]["ransom"])))

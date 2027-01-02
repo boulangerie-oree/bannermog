@@ -97,11 +97,21 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	var riders: int = mini(int(setup.get("riders", 0)), count)
 	# Des orcs peuvent servir sous une autre bannière.
 	var allies: int = int(setup.get("allies", 0))
+	# Compagnons de campagne : un nom, un visage, un rang dans la ligne.
+	for who: Dictionary in setup.get("named", []):
+		_spawn(who["unit"], i, start, facing)
+		var mate: Unit = units[-1]
+		mate.id_named = who["id"]
+		mate.disguise({mate.melee_stats["look"]["model"]: {"": who["model"]}}, "")
+		mate.melee_stats["name"] = who["name"]
+		mate.melee_stats["health"] = float(mate.melee_stats["health"]) * 1.6
+		mate.health = mate.melee_stats["health"]
+		mate.promote(int(who["tier"]))
 	for n in count:
 		_spawn(army["riders"] if n >= count - riders else (army["ranged"] if n < ranged else ("legionary" if n < ranged + allies else army["melee"])), i, start, facing)
 		if n >= count - riders and fort == null:
 			units[-1].climb(balance)
-	t.start_count = count + 1 + captains
+	t.start_count = count + 1 + captains + (setup.get("named", []) as Array).size()
 	var loadouts: Array = setup.get("loadouts", [])
 	if joust:
 		t.champion = t.heroes[int(setup.get("champion", 0)) % t.heroes.size()]

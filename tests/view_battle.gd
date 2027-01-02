@@ -46,6 +46,9 @@ func _run(a: PackedStringArray) -> void:
 			c.bands[4]["beaten"] = true
 			c.judge(1)
 			c.onward()
+		if OS.has_environment("AMIS"):
+			c.renown = 40
+			c.company = {"brune": {"since": 0.0, "bond": true, "hurt": 0.0}, "odile": {"since": 0.0, "bond": false, "hurt": 90.0}}
 		if OS.has_environment("CAMP"):
 			c.camping = true
 		main.open_campaign(c)

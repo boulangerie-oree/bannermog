@@ -420,6 +420,8 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 		"camp":
 			campaign.camp()
 			campaign.save()
+		"hear":
+			campaign.hear()
 		"guard":
 			campaign.post_guard()
 			campaign.save()
@@ -494,6 +496,10 @@ func end_campaign_battle() -> void:
 		return
 	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0], "orcs": 0}
 	for u in b.units:
+		if u.team == 0 and u.id_named != "":
+			if not u.alive():
+				left["named"] = left.get("named", []) + [u.id_named]
+			continue
 		if u.team == 0 and u.alive() and u.group != "hero":
 			left[u.group][u.tier] += 1
 			if u.id == "legionary":

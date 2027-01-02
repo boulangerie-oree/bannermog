@@ -11,6 +11,7 @@ const KINDS: Dictionary = {"melee": "fantassins", "ranged": "tireurs", "riders":
 var orcs: int = 0              ## parmi les fantassins, ceux venus du Camp des Parjures
 var hurt: Array = []           ## blessés au chariot : [troupe, grade, jours de repos qu'il leur faut encore]
 var spoils: Array = []         ## trophées pris aux chefs, que personne ne porte encore (numéros de bandes)
+var company: Dictionary = {}        ## compagnons : nom court -> {since, bond, hurt, told}
 var guard: bool = false            ## des sentinelles veillent sur le camp
 var raid: bool = false             ## la bande tombe sur le camp en pleine nuit
 var honed: bool = false        ## lames affûtées au camp : la prochaine bataille seulement
@@ -129,7 +130,7 @@ func step(dt: float) -> void:
 	day += span
 	if camping and dusk and light_hour() >= 0.88 and _ambush():
 		return
-	_heal(span * (float(rules["camp"]["heal"]) * (float(rules["camp"]["guard"]["heal"]) if guard else 1.0) if camping else 1.0))
+	_heal(span * (float(rules["camp"]["heal"]) * (float(rules["camp"]["guard"]["heal"]) if guard else 1.0) if camping else 1.0) * aid("odile", "heal", 1.0))
 	if camping:
 		morale = maxf(morale, minf(float(rules["camp"]["morale_max"]), morale + span * float(rules["camp"]["morale"])))
 	if int(day) > before:
@@ -257,8 +258,12 @@ func _ambush() -> bool:
 	meet = near["id"]
 	raid = true
 	goal = pos
-	news = "%s attaque le camp en pleine nuit ! %s" % [band_rules(meet)["name"], "Les sentinelles ont donné l'alarme à temps." if guard else "Les hommes sortent des tentes à moitié équipés, les chevaux sont dessellés."]
+	news = "%s attaque le camp en pleine nuit ! %s" % [band_rules(meet)["name"], "Les sentinelles ont donné l'alarme à temps." if guard else "Anselme les avait flairés : tout le monde est debout." if alert() else "Les hommes sortent des tentes à moitié équipés, les chevaux sont dessellés."]
 	return true
+
+
+func alert() -> bool:
+	return guard or fit("anselme") and company["anselme"].get("bond", false)
 
 
 ## Des sentinelles : on n'est plus surpris, mais on se repose moins.
@@ -329,14 +334,54 @@ func quiet() -> bool:
 
 
 func _cross() -> void:
-	var open: Array = range(rules["encounters"].size()).filter(func(i: int) -> bool: return i not in last_met)
-	met = open[rng.randi() % open.size()]
+	met = _due()
+	if met < 0:
+		var open: Array = range(rules["encounters"].size()).filter(func(i: int) -> bool: return i not in last_met and not rules["encounters"][i].has("join") and not rules["encounters"][i].has("bond"))
+		met = open[rng.randi() % open.size()]
 	last_met.append(met)
 	if last_met.size() > 3:
 		last_met.pop_front()
 	reply = ""
 	goal = pos
 	next_met = day + rng.randf_range(float(rules["encounter_days"][0]), float(rules["encounter_days"][1]))
+
+
+## Un compagnon a quelque chose à régler, une fois qu'il a marché assez longtemps avec nous.
+func _due() -> int:
+	for i in rules["encounters"].size():
+		var id: String = rules["encounters"][i].get("bond", "")
+		if id != "" and fit(id) and not company[id].get("told", false) and day >= float(company[id]["since"]) + float(rules["bond_days"]):
+			return i
+	return -1
+
+
+## Celui ou celle qui attend la troupe dans ce village, ou rien.
+func waiting() -> String:
+	if meet >= 0 or met >= 0 or won or tilt >= 0:
+		return ""
+	for id: String in rules["companions"]:
+		if not company.has(id) and place_here().get("name", "") == rules["companions"][id]["at"] and renown >= int(rules["companions"][id]["renown"]):
+			return id
+	return ""
+
+
+func hear() -> void:
+	var id: String = waiting()
+	for i in rules["encounters"].size():
+		if id != "" and rules["encounters"][i].get("join", "") == id:
+			met = i
+			reply = ""
+			goal = pos
+
+
+## Le compagnon est là, et debout.
+func fit(id: String) -> bool:
+	return company.has(id) and day >= float(company[id].get("hurt", 0.0))
+
+
+## Ce qu'apporte un compagnon valide : la valeur de sa règle, plus forte une fois le lien noué.
+func aid(id: String, key: String, without: float) -> float:
+	return float(rules["companions"][id][key][1 if company[id].get("bond", false) else 0]) if fit(id) else without
 
 
 ## A-t-on de quoi choisir cela ?
@@ -369,6 +414,12 @@ func choose(k: int) -> void:
 	troops["melee"][1] += int(o.get("veteran", 0))
 	troop_xp["melee"] += int(o.get("drill", 0))
 	fight = int(o.get("fight", -1))
+	if o.has("recruit"):
+		company[o["recruit"]] = {"since": day, "bond": false, "hurt": 0.0}
+	var tied: String = rules["encounters"][met].get("bond", "")
+	if company.has(tied):
+		company[tied]["told"] = true
+		company[tied]["bond"] = o.has("bonded")
 	reply = o["said"]
 	news = "%s : « %s »" % [rules["encounters"][met]["who"], reply]
 	# Le détour coûte des jours, donc de la solde et des vivres.
@@ -392,7 +443,7 @@ func _spring(i: int) -> void:
 
 ## Une bande sous les arbres ne se voit que de près, sauf celle qu'une quête désigne.
 func seen(b: Dictionary) -> bool:
-	if band_rules(b["id"]).get("boss", false) or meet == b["id"] or woods(b["at"]) < 0.10 or (b["at"] as Vector2).distance_to(pos) < 170.0:
+	if band_rules(b["id"]).get("boss", false) or meet == b["id"] or woods(b["at"]) < 0.10 or (b["at"] as Vector2).distance_to(pos) < (330.0 if fit("anselme") else 170.0):
 		return true
 	return quest >= 0 and rules["quests"][quest]["kind"] == "band" and int(rules["quests"][quest]["target"]) == int(b["id"])
 
@@ -445,6 +496,7 @@ func _pay() -> void:
 	var due: int = ceili((soldiers() + hurt.size()) * float(rules["wage_per_soldier"]))
 	var missing: String = ""
 	gold += tribute()
+	food += aid("anselme", "hunt", 0.0)
 	if gold >= due:
 		gold -= due
 	else:
@@ -868,7 +920,7 @@ func reward(kills: Array, skills: Array, victory: bool) -> void:
 		var skill: String = skills[n] if n < skills.size() else "two"
 		h[skill] = mini(50, int(h[skill]) + k)
 	for kind: String in troop_xp:
-		troop_xp[kind] += count_of(kind) * (2 if victory else 1)
+		troop_xp[kind] += roundi(count_of(kind) * (2 if victory else 1) * aid("brune", "drill", 1.0))
 
 
 ## Rompre le combat coûte de l'or ; impossible face à la garde du fort une fois au pied des murs.
@@ -893,9 +945,11 @@ func setups() -> Array:
 	if foe == army:
 		foe = "bandits"
 	var ours: Dictionary = muster().merged({"site": site()})
-	if raid and not guard:
+	if raid and not alert():
 		ours["horses"] = false
 		ours["morale"] = float(ours["morale"]) - float(rules["camp"]["ambush"]["fright"])
+	# Les compagnons qui se battent marchent avec la troupe, sous leur nom.
+	ours["named"] = rules["companions"].keys().filter(func(id: String) -> bool: return fit(id) and rules["companions"][id].has("unit")).map(func(id: String) -> Dictionary: return (rules["companions"][id] as Dictionary).merged({"id": id}))
 	return [ours,
 		{"army": foe, "count": band_size(meet), "riders": mini(int(r.get("riders", 0)), band_size(meet) / 6), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0))), "band": r["name"]}.merged(_chief_setup(meet))]
 
@@ -1110,6 +1164,11 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 	var fate: String = _chief_fate(victory, chief_down)
 	honed = false
 	raid = false
+	# Un compagnon tombé n'est jamais perdu : il garde le chariot quelques jours.
+	for id: String in left.get("named", []):
+		if company.has(id):
+			company[id]["hurt"] = day + 6.0
+			fate += " %s est au chariot pour quelques jours." % rules["companions"][id]["name"]
 	var before: int = soldiers()
 	var fallen: Array = []   ## [troupe, grade] de chaque soldat tombé, les plus gradés d'abord
 	for tier: int in [2, 1, 0]:
@@ -1119,7 +1178,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 				fallen.append([kind, tier])
 			troops[kind][tier] = kept
 	# Tous les hommes à terre ne sont pas morts : une partie n'est que blessée et revient.
-	var healed: int = int(fallen.size() * float(rules["wounded"]["victory" if victory else "defeat"]))
+	var healed: int = int(fallen.size() * (float(rules["wounded"]["victory" if victory else "defeat"]) + aid("odile", "spared", 0.0)))
 	for i in healed:
 		troops[fallen[i][0]][fallen[i][1]] += 1
 	# D'autres suivent au chariot, et reviendront après quelques jours.
@@ -1175,7 +1234,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "company": company, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1223,6 +1282,7 @@ func from_dict(d: Dictionary) -> void:
 	camping = d.get("camping", false)
 	honed = d.get("honed", false)
 	guard = d.get("guard", false)
+	company = d.get("company", {}).duplicate(true)
 	raid = d.get("raid", false)
 	spoils = d.get("spoils", []).duplicate()
 	tended = d.get("tended", 0.0)

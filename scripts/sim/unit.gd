@@ -48,6 +48,9 @@ func present() -> bool:
 
 
 ## Grade d'un soldat (0 à 2) : plus solide et plus dangereux à chaque grade.
+var id_named: String = ""         ## compagnon de campagne : ni compté ni perdu avec la troupe
+
+
 func promote(grade: int) -> void:
 	tier = grade
 	skill_damage = 1.0 + 0.10 * grade

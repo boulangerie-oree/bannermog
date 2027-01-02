@@ -104,8 +104,34 @@
       "choices": [
         {"text": "Creuser avec lui (une demi-journée, renommée +3)", "days": 0.5, "renown": 3, "morale": 2, "said": "Maintenant ils sont du même camp."},
         {"text": "Fouiller les morts (30 pièces, moral -8)", "gold": 30, "morale": -8, "said": "Prenez. Ils n'achèteront plus rien."},
-        {"text": "Saluer et passer", "said": "C'est déjà ça. Beaucoup ne saluent pas."}]}
+        {"text": "Saluer et passer", "said": "C'est déjà ça. Beaucoup ne saluent pas."}]},
+    {"who": "Brune Talvard", "cast": ["sergente"], "join": "brune", "line": "J'ai tenu le pont de Pont-aux-Saules onze jours avec huit hommes. On m'a payée en excuses. Vous payez en quoi, vous ?", "choices": [
+        {"text": "En solde, et d'avance (60 pièces)", "gold": -60, "recruit": "brune", "said": "Voilà une langue que je comprends. Vos recrues tiennent leur lance comme un balai. On commence demain."},
+        {"text": "Pas aujourd'hui", "said": "Je bois ici tous les soirs. Le pont aussi, il est encore là."}]},
+    {"who": "Odile Verne", "cast": ["rebouteuse"], "join": "odile", "line": "Vous laissez la moitié de vos blessés au bord du chemin. Ne niez pas, c'est moi qui les ramasse.", "choices": [
+        {"text": "Venez les soigner avant (40 pièces)", "gold": -40, "recruit": "odile", "said": "Il me faut un chariot, du vin fort et qu'on ne me parle pas quand je couds."},
+        {"text": "Nous ferons mieux la prochaine fois", "said": "C'est ce que disait le dernier. Je l'ai enterré près du puits."}]},
+    {"who": "Anselme le Maigre", "cast": ["pisteur"], "join": "anselme", "line": "Je braconnais pour le Percepteur. Puis il a pendu mon frère, pour un lièvre. Je connais chaque sentier de ses bandes.", "choices": [
+        {"text": "Ouvrez la marche (50 pièces)", "gold": -50, "recruit": "anselme", "said": "Marchez où je marche. Et si je m'arrête, arrêtez-vous."},
+        {"text": "Je ne prends pas ses anciens", "said": "Alors regardez bien les fourrés. Moi, je vous vois depuis ce matin."}]},
+    {"who": "Brune Talvard", "cast": ["sergente", "homme_armes_c"], "bond": "brune", "line": "C'est lui, là. Le capitaine qui nous a laissés sur le pont. Il demande à s'enrôler. Il ne m'a pas reconnue.", "choices": [
+        {"text": "C'est à toi de décider (moral +6)", "morale": 6, "bonded": "brune", "said": "Alors il portera les sacs. Et il tiendra le premier rang au prochain pont. Merci, capitaine."},
+        {"text": "Qu'il aille se faire pendre ailleurs (renommée +4)", "renown": 4, "bonded": "brune", "said": "Il a couru, comme la dernière fois. Ça m'a fait du bien de le voir de dos."},
+        {"text": "Un bon bras est un bon bras (1 vétéran, moral -4)", "veteran": 1, "morale": -4, "said": "À vos ordres. Mais ne me demandez pas de manger à côté de lui."}]},
+    {"who": "Odile Verne", "cast": ["rebouteuse", "garcon", "villageoise"], "bond": "odile", "line": "La fièvre est dans la ferme d'en bas. Trois jours, c'est tout ce que je demande. Vos hommes attendront, pas eux.", "choices": [
+        {"text": "On s'arrête, et on porte l'eau (3 jours, 10 vivres, renommée +8)", "days": 3.0, "food": -10, "renown": 8, "bonded": "odile", "said": "Ils vivront, sauf un. Vous avez porté plus de seaux que de boucliers, cette semaine. Je m'en souviendrai."},
+        {"text": "On ne peut pas perdre trois jours (moral -6)", "morale": -6, "said": "Non. Vous ne pouvez pas. Eux non plus."}]},
+    {"who": "Anselme le Maigre", "cast": ["pisteur", "brigand_b"], "bond": "anselme", "line": "Celui-là tenait la corde, pour mon frère. Je l'ai pris dans un collet. Comme un lièvre.", "choices": [
+        {"text": "Il sera jugé, pas égorgé (1 prisonnier, renommée +5)", "prisoners": 1, "renown": 5, "bonded": "anselme", "said": "Mon frère aurait dit pareil. Il était meilleur que moi. Bon. On le livre."},
+        {"text": "Nous n'avons rien vu (moral -5)", "morale": -5, "bonded": "anselme", "said": "C'est fait. Je croyais que je dormirais mieux."},
+        {"text": "Relâche-le (40 pièces de sa bourse)", "gold": 40, "said": "Comme vous voudrez. Je retiens sa figure. La vôtre aussi."}]}
   ],
+  "companions": {
+    "brune": {"name": "Brune Talvard", "trade": "sergente", "model": "sergente", "unit": "man_at_arms", "tier": 2, "at": "Pont-aux-Saules", "renown": 10, "bonus": ["la troupe apprend 25 % plus vite", "la troupe apprend 50 % plus vite"], "drill": [1.25, 1.5]},
+    "odile": {"name": "Odile Verne", "trade": "rebouteuse", "model": "rebouteuse", "at": "Saint-Aubin", "renown": 20, "bonus": ["les blessés guérissent deux fois plus vite", "guérison trois fois plus rapide, et moins de morts"], "heal": [2.0, 3.0], "spared": [0.0, 0.12]},
+    "anselme": {"name": "Anselme le Maigre", "trade": "pisteur", "model": "pisteur", "unit": "crossbowman", "tier": 2, "at": "Clairval", "renown": 30, "bonus": ["rapporte 2 vivres par jour, voit les bandes de loin", "rapporte 4 vivres par jour, et le camp n'est plus jamais surpris"], "hunt": [2, 4]}
+  },
+  "bond_days": 9,
   "places": [
 		{"name": "Orée", "kind": "village", "at": [210, 690]},
 		{"name": "Pont-aux-Saules", "kind": "village", "at": [620, 520]},
