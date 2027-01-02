@@ -109,6 +109,7 @@ func _show(dt: float) -> void:
 		u.pos = p0.lerp(p1, k)
 		u.velocity = (p1 - p0) / span if span > 0.0 else u.velocity * 0.9
 		u.yaw = lerp_angle(from.decode_u16(o + 4) / 65535.0 * TAU, to.decode_u16(o + 4) / 65535.0 * TAU, k)
+		u.course = lerp_angle(from.decode_u16(o + 15) / 65535.0 * TAU, to.decode_u16(o + 15) / 65535.0 * TAU, k)
 		# Le geste change à l'instant exact où il a changé chez l'hôte.
 		var began: float = b["time"] - to.decode_u16(o + 8) * 0.001
 		var use: PackedByteArray = to if _clock >= began else from
@@ -124,6 +125,7 @@ func _read(u: Unit, b: PackedByteArray, state_time: float) -> void:
 	u.routed = flags & 1 != 0
 	u.fled = flags & 2 != 0
 	u.shooting = flags & 4 != 0
+	_steed(u, b)
 	u.stats = u.ranged_stats if u.shooting and not u.ranged_stats.is_empty() else u.melee_stats
 	u.state_time = state_time
 	u.state_length = b.decode_u16(o + 10) * 0.001
@@ -132,6 +134,16 @@ func _read(u: Unit, b: PackedByteArray, state_time: float) -> void:
 	u.target = target if target < battle.units.size() else -1
 	if u.state == Fighter.State.DODGE and u.velocity.length() > 0.5:
 		u.dodge_dir = u.velocity.normalized()
+
+
+## En selle, à pied, cheval abattu : l'animal reste là où on l'a quitté.
+func _steed(u: Unit, b: PackedByteArray) -> void:
+	var o: int = u.index * Wire.UNIT_BYTES
+	var now: int = (b.decode_u8(o + 7) >> 3) & 3
+	if u.mounted() and now != Fighter.Steed.RIDDEN:
+		u.steed_pos = u.pos
+	u.steed = now
+	u.steed_health = b.decode_u8(o + 17)
 
 
 # --- Le personnage de l'invité ------------------------------------------------
@@ -145,6 +157,10 @@ func _predict(cmd: Command, dt: float) -> void:
 		var away: Vector2 = me.pos - o.pos
 		var d: float = away.length()
 		var room: float = 1.15 if o.team == me.team else 1.35
+		if me.mounted() and not o.mounted():
+			continue
+		if o.mounted():
+			room = 1.7 if me.mounted() else 1.3
 		if d < room and d > 0.001:
 			me.pos += away / d * (room - d) * 0.35
 	me.pos = me.pos.limit_length(battle.rules["battle"]["radius"])
@@ -154,7 +170,7 @@ func _predict(cmd: Command, dt: float) -> void:
 		if me.pos.y > battle.fort.at.y + battle.fort.ram - 1.0:
 			me.pos = battle.fort.skirt(me.pos)
 		me.pos = battle.fort.confine(was, me.pos)
-	_past[_seq] = [me.pos, me.state]
+	_past[_seq] = [me.pos, me.state, me.course]
 	_past.erase(_seq - HISTORY)
 
 
@@ -166,6 +182,14 @@ func _recall(ack: int, snap: Dictionary) -> void:
 	var state_time: float = b.decode_u16(o + 8) * 0.001
 	var length: float = b.decode_u16(o + 10) * 0.001
 	var truth: Vector2 = Wire.pos(b, me.index)
+	var rode: bool = me.mounted()
+	_steed(me, b)
+	if me.mounted() != rode:
+		# Monté ou descendu : on repart de ce que dit l'hôte.
+		me.pos = truth
+		me.course = b.decode_u16(o + 15) / 65535.0 * TAU
+		me.velocity = Vector2.ZERO
+		_past.clear()
 	if not me.alive():
 		# Un ami nous a relevé.
 		if state != Fighter.State.DEAD:
@@ -189,6 +213,11 @@ func _recall(ack: int, snap: Dictionary) -> void:
 	corrections = maxf(corrections, error.length())
 	var fix: Vector2 = error if error.length() > 2.5 else error * 0.2
 	me.pos += fix
+	if me.mounted():
+		var slip: float = angle_difference(_past[ack][2], b.decode_u16(o + 15) / 65535.0 * TAU) * 0.2
+		me.course += slip
+		for seq: int in _past:
+			_past[seq][2] += slip
 	for seq: int in _past.keys():
 		if seq < ack:
 			_past.erase(seq)

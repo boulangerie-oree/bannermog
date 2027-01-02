@@ -2,8 +2,8 @@ class_name Wire
 extends RefCounted
 ## Traduction de l'état d'une bataille en octets, et retour. Aucune décision ici.
 
-const UNIT_BYTES: int = 15
-const PER_PART: int = 80          ## soldats par paquet, pour rester sous la taille d'un paquet internet
+const UNIT_BYTES: int = 18
+const PER_PART: int = 66          ## soldats par paquet, pour rester sous la taille d'un paquet internet
 const CMD_BYTES: int = 9
 
 
@@ -21,11 +21,13 @@ static func unit_parts(battle: Battle) -> Array[PackedByteArray]:
 			b.encode_s16(o + 2, clampi(roundi(u.pos.y * 100.0), -32000, 32000))
 			b.encode_u16(o + 4, roundi(fposmod(u.yaw, TAU) / TAU * 65535.0))
 			b.encode_u8(o + 6, u.state | (u.dir << 4))
-			b.encode_u8(o + 7, int(u.routed) | (int(u.fled) << 1) | (int(u.shooting) << 2))
+			b.encode_u8(o + 7, int(u.routed) | (int(u.fled) << 1) | (int(u.shooting) << 2) | (u.steed << 3))
 			b.encode_u16(o + 8, mini(65000, roundi(u.state_time * 1000.0)))
 			b.encode_u16(o + 10, mini(65000, roundi(u.state_length * 1000.0)))
 			b.encode_u16(o + 12, clampi(roundi(u.health * 100.0), 0, 65000))
 			b.encode_u8(o + 14, u.target if u.target >= 0 and u.target < 255 else 255)
+			b.encode_u16(o + 15, roundi(fposmod(u.course, TAU) / TAU * 65535.0))
+			b.encode_u8(o + 17, clampi(ceili(u.steed_health), 0, 255))
 		parts.append(b)
 	return parts
 

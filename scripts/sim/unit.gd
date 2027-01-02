@@ -17,6 +17,7 @@ var haul: int = -1                 ## place au bélier, ou -1
 var post: Vector2 = Vector2.INF   ## poste fixe sur un rempart
 var shooting: bool = false     ## le geste en cours est un tir
 var kills: int = 0
+var trampled: float = 0.0          ## jusqu'à quand un cheval ne peut plus le bousculer
 var skill_damage: float = 1.0  ## expérience (campagne)
 var skill_armor: float = 0.0
 var tier: int = 0              ## grade d'un soldat de campagne

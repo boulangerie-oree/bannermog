@@ -164,6 +164,8 @@ func update_banner(dt: float, chief: Unit) -> void:
 			var back: Vector2 = chief.forward() * (-0.44 if team.planting <= 0.0 else 0.7)
 			if team.planting <= 0.0:
 				back += chief.forward().orthogonal() * -0.28
+			if chief.mounted():
+				low += 0.62
 			position = Vector3(chief.pos.x + back.x, low + (0.35 if team.planting <= 0.0 else team.planting * 1.2), chief.pos.y + back.y)
 			rotation = Vector3(-0.12, chief.yaw, 0) if team.planting <= 0.0 else Vector3(0, chief.yaw, 0)
 			scale = Vector3.ONE * 0.85

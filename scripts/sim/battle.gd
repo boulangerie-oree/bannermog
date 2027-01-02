@@ -73,6 +73,11 @@ func _deploy(i: int, setup: Dictionary) -> void:
 		# Les capitaines se rangent de part et d'autre du chef.
 		var aside: float = 0.0 if n == 0 else (2.2 if n % 2 == 1 else -2.2)
 		_spawn(army["captain"], i, start + forward * 2.0 + Vector2(-forward.y, forward.x) * aside, facing)
+	# Les chefs se battent à cheval, sauf à l'assaut d'un fort et en duel.
+	if setup.get("horses", true) and not duel and fort == null:
+		for h in t.heroes:
+			units[h].climb(balance)
+			units[h].pos += Vector2(-forward.y, forward.x) * (units[h].pos - start).dot(Vector2(-forward.y, forward.x)) * 0.4
 	t.bearer = t.leader
 	t.guides = {"melee": t.leader, "ranged": t.leader}
 	var count: int = setup["count"]
@@ -382,6 +387,9 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 			u.cmd = u.brain.think(u, self, dt * 3.0)
 		u.step(u.cmd, dt, balance)
 	_separate()
+	for u in units:
+		if u.mounted() and u.alive():
+			_trample(u)
 	if grove != null:
 		for u in units:
 			if u.present():
@@ -516,13 +524,16 @@ func _separate() -> void:
 						room = 0.85 if teams[a.team].formation == "wall" else 1.15
 						if a.haul >= 0 and b.haul >= 0:
 							room = 0.6      # épaule contre épaule sous le toit du bélier
+					if a.mounted() or b.mounted():
+						room = 1.7 if a.mounted() and b.mounted() else 1.3
 					if d < room:
 						var push: Vector2 = (delta / d if d > 0.001 else Vector2.RIGHT) * (room - d) * 0.35
 						# Ceux qui poussent le bélier ne cèdent pas la place aux leurs.
 						var firm: bool = a.team == b.team and (a.haul >= 0) != (b.haul >= 0)
-						if not firm or a.haul < 0:
+						# Un homme à pied s'écarte devant un cheval, pas l'inverse.
+						if (not firm or a.haul < 0) and (not a.mounted() or b.mounted()):
 							a.pos -= push
-						if not firm or b.haul < 0:
+						if (not firm or b.haul < 0) and (not b.mounted() or a.mounted()):
 							b.pos += push
 	var radius: float = rules["battle"]["radius"]
 	for u in units:
@@ -647,10 +658,73 @@ func _swing(u: Unit) -> void:
 		var victim: Unit = candidates[i]
 		var result: Dictionary = Combat.strike(u, victim, balance, 1.0 if i == 0 else float(rules["battle"]["cleave"]))
 		_emit(result["kind"], u.index, victim.index, result["damage"])
+		_check_steed(victim, u)
 		if result["kind"] == "kill":
 			_on_death(victim, u)
 		elif result["kind"] in ["block", "parry", "guard_break"]:
 			break
+
+
+## Le cheval lancé bouscule ceux qu'il rencontre ; une lance tenue face à lui l'arrête.
+func _trample(u: Unit) -> void:
+	var h: Dictionary = balance["horse"]
+	var v: float = u.velocity.length()
+	if v < float(h["trample_speed"]):
+		return
+	var way: Vector2 = u.velocity / v
+	var nose: Vector2 = u.pos + way * 1.1
+	var c: Vector2i = _cell(nose)
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for o: Unit in _grid.get(c + Vector2i(x, y), []):
+				if o.team == u.team or not o.present() or o.mounted() or o.trampled > time or o.pos.distance_to(nose) > 1.0:
+					continue
+				o.trampled = time + 1.2
+				if o.stats["look"]["weapon"] == "spear" and not o.routed and o.state in [Fighter.State.IDLE, Fighter.State.BLOCK, Fighter.State.WINDUP] and absf(o.forward().angle_to(-way)) < 0.8:
+					Combat.hurt_steed(u, v * float(h["brace_damage"]), balance)
+					u.velocity *= 0.25
+					_emit("brace", o.index, u.index)
+					_check_steed(u, o)
+					return
+				var damage: float = Combat.wound(o, v * float(h["trample_damage"]))
+				var wall: bool = teams[o.team].formation == "wall" and teams[o.team].orders.get(o.group, Team.Order.CHARGE) != Team.Order.CHARGE
+				u.velocity *= float(h["wall_loss"] if wall else h["trample_loss"])
+				if o.alive():
+					var side: float = signf(way.cross(o.pos - u.pos))
+					o.velocity = way * v * 0.45 + way.orthogonal() * -side * 2.0
+					o.set_state(Fighter.State.STAGGER, h["trample_stagger"])
+					_emit("trample", u.index, o.index, damage)
+				else:
+					_emit("kill", u.index, o.index, damage)
+					_on_death(o, u)
+
+
+## Le cheval s'abat : son cavalier roule à terre.
+func _check_steed(u: Unit, by: Unit) -> void:
+	if not u.mounted() or u.steed_health > 0.0:
+		return
+	u.unseat(true)
+	_emit("horse_down", by.index, u.index)
+	if u.alive():
+		u.health = maxf(1.0, u.health - float(balance["horse"]["fall_damage"]))
+		u.set_state(Fighter.State.STAGGER, 1.0)
+
+
+## Descendre de cheval, ou remonter sur le sien s'il attend tout près.
+func use_horse(by: int) -> bool:
+	var u: Unit = units[by]
+	if not u.active() or u.state != Fighter.State.IDLE:
+		return false
+	if u.mounted():
+		if u.velocity.length() > 3.0:
+			return false
+		u.unseat()
+	elif u.steed == Fighter.Steed.WAITING and u.pos.distance_to(u.steed_pos) < float(balance["horse"]["near"]):
+		u.climb(balance)
+	else:
+		return false
+	_emit("horse", by)
+	return true
 
 
 func _shoot(u: Unit) -> void:
@@ -726,7 +800,7 @@ func _arrow_target(a: Dictionary) -> Unit:
 	# Sous le châtelet, on est à l'abri des archers du rempart.
 	if fort != null and a["high"] and fort.in_pass(Vector2(p.x, p.z)):
 		return null
-	if p.y > low + 1.9 or (low > 1.5 and a["cover"]):
+	if p.y > low + 2.7 or (low > 1.5 and a["cover"]):
 		return null
 	var flat := Vector2(p.x, p.z)
 	var c: Vector2i = _cell(flat)
@@ -735,7 +809,7 @@ func _arrow_target(a: Dictionary) -> Unit:
 			if not _grid.has(c + Vector2i(x, y)):
 				continue
 			for u: Unit in _grid[c + Vector2i(x, y)]:
-				if u.team != team and u.present() and u.pos.distance_squared_to(flat) < 0.2 and (u.haul < 0 or not a.get("high", false)):
+				if u.team != team and u.present() and u.pos.distance_squared_to(flat) < (0.45 if u.mounted() else 0.2) and p.y < low + (2.7 if u.mounted() else 1.9) and (u.haul < 0 or not a.get("high", false)):
 					return u
 	return null
 
@@ -753,6 +827,11 @@ func _arrow_hit(a: Dictionary, u: Unit) -> void:
 		if rng.randf() < chance:
 			_emit("arrow_block", a["from"], u.index, 0.0, a["id"])
 			return
+	if u.mounted() and rng.randf() < 0.5:
+		Combat.hurt_steed(u, a["damage"], balance)
+		_emit("arrow_horse", a["from"], u.index, a["damage"], a["id"])
+		_check_steed(u, units[a["from"]])
+		return
 	var damage: float = Combat.wound(u, a["damage"])
 	_emit("arrow_hit" if u.alive() else "kill", a["from"], u.index, damage, a["id"])
 	if not u.alive():
@@ -761,6 +840,8 @@ func _arrow_hit(a: Dictionary, u: Unit) -> void:
 
 func _on_death(victim: Unit, killer: Unit) -> void:
 	killer.kills += 1
+	if victim.mounted():
+		victim.unseat()
 	var m: Dictionary = rules["morale"]
 	var chief: bool = teams[victim.team].leader == victim.index
 	for u in units:

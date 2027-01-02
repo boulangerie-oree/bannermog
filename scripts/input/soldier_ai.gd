@@ -47,6 +47,10 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 	if battle.fort != null and not me.ranged_stats.is_empty() and battle.fort.sees(me.pos, foe.pos) and me.pos.distance_to(foe.pos) > 3.8:
 		distance = me.pos.distance_to(foe.pos)
 
+	if me.mounted() and not (me.group == "hero" and team.commander != null and team.orders["melee"] != Team.Order.CHARGE and distance > 14.0):
+		if me.group == "hero" or order == Team.Order.CHARGE or distance < 9.0:
+			return _joust(me, foe, battle, dt)
+
 	if not me.ranged_stats.is_empty():
 		me.use_ranged(distance > 3.8 and (battle.fort == null or battle.fort.sees(me.pos, foe.pos)))
 		if me.shooting:
@@ -78,6 +82,44 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 	# Un chef n'affronte jamais plus de deux coups à la fois.
 	if foe.group == "hero" and me.state == Fighter.State.IDLE and battle.pressure[foe.index] >= int(battle.rules["battle"]["max_attackers_on_hero"]):
 		cmd.attack_held = false
+	return cmd
+
+
+var _past: float = 0.0       ## élan gardé après un passage
+var _side: float = 1.0
+
+
+## À cheval : il lance sa monture à côté de l'adversaire, frappe au passage, prend du champ et revient.
+func _joust(me: Unit, foe: Unit, battle: Battle, dt: float) -> Command:
+	var cmd := Command.new()
+	var way: Vector2 = foe.pos - me.pos
+	var d: float = way.length()
+	var ahead := Vector2(sin(me.course), cos(me.course))
+	var edge: float = float(battle.rules["battle"]["radius"]) - 9.0
+	cmd.face = atan2(way.x, way.y)
+	_past -= dt
+	if _past > 0.0 and (me.pos + ahead * 4.0).length() < edge and d < 17.0:
+		cmd.move = ahead
+		cmd.sprint = true
+	else:
+		if _past > 0.0 or d > 20.0:
+			_past = 0.0
+		if d < 2.4:
+			_past = 2.2
+			_side = -_side
+		# Il vise un pas à côté, pour passer et non s'arrêter dessus.
+		var goal: Vector2 = foe.pos + way.normalized().orthogonal() * _side * 1.25 + foe.velocity * minf(d / 9.0, 0.8)
+		cmd.move = (goal - me.pos).normalized()
+		cmd.sprint = absf(ahead.angle_to(cmd.move)) < 0.7
+	var reach: float = float(me.stats["reach"]) + float(battle.balance["horse"]["reach"])
+	var closing: float = maxf(0.0, (me.velocity - foe.velocity).dot(way / maxf(d, 0.01)))
+	cmd.dir = Fighter.Dir.LEFT if ahead.cross(way) < 0.0 else Fighter.Dir.RIGHT
+	if me.state == Fighter.State.IDLE:
+		cmd.attack_held = d < reach + closing * (float(me.stats["windup"]) + 0.25) and me.stamina > 15.0 and absf(angle_difference(me.course, cmd.face)) < 1.4
+	elif me.state == Fighter.State.WINDUP:
+		# Il lâche le coup pour qu'il arrive à bonne portée.
+		cmd.dir = me.dir as Fighter.Dir
+		cmd.attack_held = d > reach * 0.85 + closing * float(me.stats["release"]) * 0.5
 	return cmd
 
 

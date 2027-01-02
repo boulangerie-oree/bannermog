@@ -3,6 +3,7 @@ extends RefCounted
 ## Règles d'un combattant : aucun affichage ici (utilisable par un serveur).
 
 enum Dir { UP, RIGHT, THRUST, LEFT }
+enum Steed { NONE, RIDDEN, WAITING, DEAD }
 enum State { IDLE, WINDUP, RELEASE, RECOVERY, BLOCK, STAGGER, DODGE, DEAD }
 const DIR_KEYS: Array[String] = ["up", "right", "thrust", "left"]
 
@@ -24,6 +25,10 @@ var block_age: float = 0.0
 var dodge_dir: Vector2 = Vector2.ZERO
 var damage_bonus: float = 1.0  ## aura d'étendard
 var armor_bonus: float = 0.0
+var steed: int = Steed.NONE
+var course: float = 0.0        ## où va le cheval ; `yaw` reste la direction du regard et des coups
+var steed_health: float = 0.0
+var steed_pos: Vector2 = Vector2.ZERO   ## où le cheval attend, ou gît
 var _attack_was_held: bool = false
 var _queued_attack: float = 0.0
 var _block_was_held: bool = false
@@ -39,6 +44,28 @@ func _init(fighter_id: String, balance: Dictionary) -> void:
 
 func forward() -> Vector2:
 	return Vector2(sin(yaw), cos(yaw))
+
+
+func mounted() -> bool:
+	return steed == Steed.RIDDEN
+
+
+func climb(balance: Dictionary) -> void:
+	if steed == Steed.NONE:
+		steed_health = balance["horse"]["health"]
+		course = yaw
+	else:
+		pos = steed_pos
+	steed = Steed.RIDDEN
+
+
+## Il quitte la selle ; le cheval attend là, ou gît.
+func unseat(dead: bool = false) -> void:
+	steed = Steed.DEAD if dead else Steed.WAITING
+	steed_pos = pos
+	# À terre, du côté gauche.
+	pos += Vector2(cos(course), -sin(course)) * 1.1
+	velocity = Vector2.ZERO
 
 
 func alive() -> bool:
@@ -132,16 +159,22 @@ func step(cmd: Command, dt: float, balance: Dictionary) -> void:
 				set_state(State.RECOVERY, balance["dodge"]["recovery"])
 
 	var move: Vector2 = cmd.move.limit_length(1.0)
-	var sprinting: bool = cmd.sprint and state == State.IDLE and move.length() > 0.1 and stamina > 1.0
+	var sprinting: bool = not mounted() and cmd.sprint and state == State.IDLE and move.length() > 0.1 and stamina > 1.0
 	if sprinting:
 		speed = stats["sprint_speed"]
 		stamina -= float(costs["sprint_per_s"]) * dt
-	if state == State.DODGE:
+	if mounted():
+		_ride(move, cmd.sprint, dt, balance["horse"])
+	elif state == State.DODGE:
 		velocity = dodge_dir * float(stats["dodge_speed"]) * (1.0 - 0.5 * progress())
 	else:
 		velocity = velocity.move_toward(move * speed, 22.0 * dt)
 	pos += velocity * dt
 	yaw = rotate_toward(yaw, cmd.face, turn * dt)
+	if mounted():
+		# En selle, on ne se retourne pas tout à fait.
+		var twist: float = balance["horse"]["twist"]
+		yaw = course + clampf(angle_difference(course, yaw), -twist, twist)
 
 	if (state == State.IDLE or state == State.BLOCK or state == State.RECOVERY) and not sprinting:
 		var regen: float = stats["stamina_regen"]
@@ -149,6 +182,20 @@ func step(cmd: Command, dt: float, balance: Dictionary) -> void:
 			regen *= 0.35
 		stamina = minf(stats["stamina"], stamina + regen * dt)
 	stamina = maxf(0.0, stamina)
+
+
+## Le cheval va où on le pousse, mais il lui faut de la place pour tourner et du temps pour s'élancer.
+func _ride(move: Vector2, gallop: bool, dt: float, h: Dictionary) -> void:
+	var v: float = velocity.length()
+	var goal: float = 0.0
+	if move.length() > 0.1:
+		var way: float = atan2(move.x, move.y)
+		var off: float = absf(angle_difference(course, way))
+		course = wrapf(rotate_toward(course, way, lerpf(h["turn_slow"], h["turn_fast"], clampf(v / float(h["gallop"]), 0.0, 1.0)) * dt), -PI, PI)
+		goal = float(h["gallop"] if gallop else h["trot"]) * move.length() * clampf(1.25 - off * 0.55, 0.0, 1.0)
+		goal = maxf(goal, 1.2 * move.length())
+	v = move_toward(v, goal, float(h["accel"] if goal > v else h["brake"]) * dt)
+	velocity = Vector2(sin(course), cos(course)) * v
 
 
 func _start_attack(d: int, costs: Dictionary) -> void:
@@ -161,7 +208,7 @@ func _start_attack(d: int, costs: Dictionary) -> void:
 
 func _try_dodge(cmd: Command, balance: Dictionary) -> bool:
 	var cost: float = balance["costs"]["dodge"]
-	if _queued_dodge <= 0.0 or stamina < cost:
+	if mounted() or _queued_dodge <= 0.0 or stamina < cost:
 		return false
 	stamina -= cost
 	_queued_dodge = 0.0

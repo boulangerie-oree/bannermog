@@ -147,6 +147,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_ask("banner")
 		KEY_E:
 			_ask("revive")
+		KEY_F:
+			_ask("horse")
+			if me.mounted() and me.velocity.length() > 3.0:
+				hud.say("Trop vite pour descendre", 1.0)
+			elif not me.mounted() and me.steed == Fighter.Steed.WAITING and me.pos.distance_to(me.steed_pos) > float(battle.balance["horse"]["near"]):
+				hud.say("Ton cheval est trop loin", 1.0)
 
 
 ## Ordre du joueur : appliqué ici, ou demandé à l'hôte.
@@ -185,6 +191,8 @@ func _on_wish(unit: int, kind: String, a: int, b: int) -> void:
 			hud.say("Formation : %s" % battle.rules["formations"][t.formation]["name"], 1.1)
 		"revive":
 			battle.use_revive(unit)
+		"horse":
+			battle.use_horse(unit)
 		"banner":
 			if not battle.use_banner(0, unit) and u == me:
 				_banner_hint(u)
@@ -423,6 +431,33 @@ func _on_event(e: Dictionary) -> void:
 			host.sfx.play("horn", 1.1, -4.0)
 			for k in 5:
 				_impacts.dust(battle.fort.at + Vector2((k - 2) * 0.9, randf_range(0.5, 4.0)))
+		"trample":
+			_sound("thud", at2, 0.7)
+			_impacts.dust(to.pos)
+			if close:
+				(_heroes[to.index] if _heroes.has(to.index) else _army.views[to.index]).flash()
+			if mine or on_me:
+				host._damage_number(at, int(e["damage"]), on_me)
+				_shake = maxf(_shake, 0.12)
+			if on_me:
+				hud.hurt()
+		"arrow_horse":
+			_sound("thud", at2, 0.85, -3.0)
+			if on_me:
+				_shake = maxf(_shake, 0.08)
+		"brace":
+			_sound("wood", at2, 0.6)
+			if to == me:
+				hud.say("Arrêté par une lance !", 1.2)
+				_shake = 0.25
+		"horse_down":
+			_sound("thud", at2, 0.45, 2.0)
+			_impacts.dust(to.pos)
+			_impacts.stain(to.steed_pos, 1.4)
+			if on_me:
+				hud.say("Ton cheval est abattu !", 2.0)
+				hud.hurt()
+				_shake = 0.3
 		"parry":
 			_sound("parry", at2)
 			if close:
@@ -523,6 +558,9 @@ func _draw_arrows() -> void:
 		(_arrows[kind] as MultiMesh).visible_instance_count = used[kind]
 
 
+var _high: float = 0.0       ## 1 : vue de cavalier
+
+
 func _move_camera(delta: float) -> void:
 	var player: PlayerInput = host.player
 	if ended and _slow <= 0.0:
@@ -542,8 +580,11 @@ func _move_camera(delta: float) -> void:
 	var forward := Vector3(sin(player.cam_yaw), 0, cos(player.cam_yaw))
 	var right := Vector3(-forward.z, 0, forward.x)
 	var low: float = battle.fort.height(at) if battle.fort != null else 0.0
-	var pivot := Vector3(at.x, 2.25 + low, at.y) + right * 0.9
-	var back: float = 4.6
+	# À cheval, l'œil monte et recule ; il recule encore un peu au galop.
+	_high = move_toward(_high, 1.0 if me.mounted() and me.alive() else 0.0, delta * 2.0)
+	var rise: float = smoothstep(0.0, 1.0, _high)
+	var pivot := Vector3(at.x, 2.25 + low + 0.85 * rise, at.y) + right * (0.9 + 0.2 * rise)
+	var back: float = 4.6 + rise * (1.6 + clampf(me.velocity.length() / 9.5, 0.0, 1.0) * 0.9)
 	var wanted: Vector3 = pivot - forward * back * cos(player.cam_pitch) + Vector3(0, -sin(player.cam_pitch) * back + 0.3, 0)
 	wanted.y = maxf(wanted.y, 0.4 + low)
 	if battle.fort != null:

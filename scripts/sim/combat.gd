@@ -17,7 +17,7 @@ static func block_needed(attack_dir: int) -> int:
 static func in_reach(attacker: Fighter, target: Fighter, balance: Dictionary) -> bool:
 	var d: Dictionary = balance["directions"][Fighter.DIR_KEYS[attacker.dir]]
 	var to_target: Vector2 = target.pos - attacker.pos
-	if not target.alive() or to_target.length() > float(attacker.stats["reach"]) * float(d["reach"]):
+	if not target.alive() or to_target.length() > float(attacker.stats["reach"]) * float(d["reach"]) + (float(balance["horse"]["reach"]) if attacker.mounted() or target.mounted() else 0.0):
 		return false
 	return absf(attacker.forward().angle_to(to_target)) <= deg_to_rad(float(d["arc_deg"]) * 0.5)
 
@@ -46,14 +46,24 @@ static func strike(attacker: Fighter, target: Fighter, balance: Dictionary, scal
 	damage *= clampf(1.0 + float(momentum["per_mps"]) * closing, momentum["min"], momentum["max"])
 	if absf(target.forward().angle_to(-to_target)) > deg_to_rad(110):
 		damage *= float(balance["backstab_bonus"])
+	if target.mounted() and not attacker.mounted():
+		# D'en bas, on touche le cheval autant que l'homme.
+		var share: float = balance["horse"]["share"]
+		hurt_steed(target, damage * share, balance)
+		damage *= 1.0 - share
 	damage = wound(target, damage)
 	# Recul à l'impact.
-	target.velocity = to_target.normalized() * float(balance["knockback"]) * factor
+	if not target.mounted():
+		target.velocity = to_target.normalized() * float(balance["knockback"]) * factor
 	if not target.alive():
 		return {"kind": "kill", "damage": damage}
 	if factor >= 1.0:
-		target.set_state(Fighter.State.STAGGER, balance["hit_stagger"])
+		target.set_state(Fighter.State.STAGGER, float(balance["hit_stagger"]) * (0.6 if target.mounted() else 1.0))
 	return {"kind": "hit" if factor >= 1.0 else "glance", "damage": damage}
+
+
+static func hurt_steed(target: Fighter, raw: float, balance: Dictionary) -> void:
+	target.steed_health = maxf(0.0, target.steed_health - raw * (1.0 - float(balance["horse"]["armor"])))
 
 
 ## Retire la vie après armure. Renvoie les dégâts réels.

@@ -128,7 +128,7 @@ func _orders(t: Team, h: float) -> void:
 		var k: float = 1.0 - t.planting / float(game.battle.rules["banner"]["plant_time"])
 		draw_rect(Rect2(size.x * 0.5 - 120, h * 0.68, 240, 12), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(size.x * 0.5 - 118, h * 0.68 + 2, 236 * k, 8), Color("9fe8ff"))
-	_text(Vector2(size.x - 24, h - 14), "ZQSD bouger · Maj courir · Espace esquiver · Clic gauche frapper · Clic droit parer · Tab verrouiller · E relever · Échap pause", 15, Color(1, 1, 1, 0.7), 1.0)
+	_text(Vector2(size.x - 24, h - 14), "ZQSD bouger · Maj courir · Espace esquiver · Clic gauche frapper · Clic droit parer · Tab verrouiller · E relever · F cheval · Échap pause", 15, Color(1, 1, 1, 0.7), 1.0)
 
 
 func _markers(b: Battle, mine: Unit) -> void:

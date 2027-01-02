@@ -79,6 +79,7 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	body = _scene("res://assets/characters/%s.glb" % model)
 	add_child(body)
 	var variant: int = look.get("variant", (f.index * 7 + 3) % 4 if f is Unit and f.group != "hero" else 0)
+	_tint = tint
 	Mats.dress(body, tint, variant)
 	_blink_seed = fposmod((f.index if f is Unit else 0) * 0.37 + f.pos.x * 0.713 + f.pos.y * 0.291, 1.0)
 	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
@@ -323,6 +324,7 @@ func update_view(dt: float) -> void:
 	_t += dt
 	settle()
 	rotation.y = f.yaw
+	_horse(f, dt)
 	_flash = maxf(0.0, _flash - dt)
 	# Le sang apparaît avec les blessures et reste (les soignés gardent leurs taches).
 	var hurt: float = 1.0 - clampf(f.health / float(f.stats["health"]), 0.0, 1.0)
@@ -483,7 +485,16 @@ func update_view(dt: float) -> void:
 	lean.x -= 0.28 * _jolt
 
 	var crouch: float = sin(f.progress() * PI) * 0.16 if f.state == Fighter.State.DODGE else 0.0
-	body.position.y = lerpf(body.position.y, -crouch, 1.0 - exp(-20.0 * dt))
+	if mount == null:
+		# Descendu de cheval, il retombe sur ses pieds.
+		body.position = body.position.lerp(Vector3(0, -crouch, 0), 1.0 - exp(-(20.0 if body.position.y < 0.05 else 9.0) * dt))
+	elif f.state in [Fighter.State.WINDUP, Fighter.State.RELEASE, Fighter.State.RECOVERY]:
+		# Il frappe d'en haut : penché sur l'encolure, la lame descend vers l'homme à pied.
+		lean.x += 0.26
+		lean.z += 0.16 * (-1.0 if f.dir == Fighter.Dir.LEFT else 1.0)
+		if f.state != Fighter.State.WINDUP:
+			blade.y -= 0.55
+			grip.y -= 0.16
 	_glow(f.state == Fighter.State.WINDUP and f.state_time > float(f.stats["windup"]) + 0.15)
 
 	var blend: float = 1.0 - exp(-sharp * dt)
@@ -494,7 +505,7 @@ func update_view(dt: float) -> void:
 
 	_legs(f, dt)
 	var speed: float = f.velocity.length()
-	lean.x += minf(speed, 6.0) * 0.035 - _flash * 1.6
+	lean.x += minf(speed, 6.0) * (0.035 if mount == null else 0.022) - _flash * 1.6
 	_lean = _lean.lerp(lean, blend if not swinging else 1.0)
 	if mount != null:
 		_sit(f, dt)
@@ -591,7 +602,7 @@ func _legs(f: Fighter, dt: float) -> void:
 			var phase: float = _player.current_animation_position / _player.current_animation_length
 			rate *= 1.0 + clampf((fposmod(beat - phase + 0.5, 1.0) - 0.5) * 2.0, -0.35, 0.35)
 	_player.speed_scale = rate
-	_legs_yaw = lerp_angle(_legs_yaw, yaw, 1.0 - exp(-10.0 * dt))
+	_legs_yaw = lerp_angle(_legs_yaw, yaw, 1.0 - exp(-10.0 * dt)) if mount == null else _twist
 
 
 var gaze: float = 0.0         ## où porte le regard, en radians depuis l'axe du corps
@@ -608,8 +619,9 @@ func _pose() -> void:
 	var breath: float = sin(_t * 1.9) * 0.012
 	var turn := Basis.from_euler(Vector3(_lean.x + breath, _lean.y, _lean.z))
 	var full := turn.get_rotation_quaternion()
-	at = _bone("spine_001", at, Basis(Quaternion.IDENTITY.slerp(full, 0.3)))
-	at = _bone("spine_002", at, Basis(Quaternion.IDENTITY.slerp(full, 0.65)))
+	# En selle, le bassin suit le cheval et le dos se tord peu à peu vers l'adversaire.
+	at = _bone("spine_001", at, Basis(Vector3.UP, _twist * 0.68) * Basis(Quaternion.IDENTITY.slerp(full, 0.3)))
+	at = _bone("spine_002", at, Basis(Vector3.UP, _twist * 0.34) * Basis(Quaternion.IDENTITY.slerp(full, 0.65)))
 	var chest: Transform3D = _bone("spine_003", at, turn)
 	# La tête reste sur l'adversaire pendant que le buste tourne.
 	var neck: Transform3D = _bone("neck", chest, Basis(Vector3.UP, _look * 0.35) * Basis(Quaternion.IDENTITY.slerp(full, 0.45)))
@@ -746,6 +758,54 @@ func _arm(side: String, chest: Transform3D, turn: Basis, goal: Vector3, thumb: V
 	return wrist + palm
 
 
+var _tint := Color.WHITE
+var _twist: float = 0.0        ## du regard vers le cheval
+var _last_course: float = 0.0
+var steed: HorseView           ## le cheval, même quand il attend ou gît
+var _steed_down: float = 0.0
+var _saddled: float = 1.0      ## 0 : il vient de se mettre en selle
+
+
+## Suit la monture du combattant : sous lui, à l'attente, ou abattue.
+func _horse(f: Fighter, dt: float) -> void:
+	if f.steed == Fighter.Steed.NONE:
+		return
+	if steed == null:
+		ride((f.index * 7 + f.team * 3) % 5 if f is Unit and f.group != "hero" else f.team * 2, _tint)
+		steed = mount
+		steed.top_level = true
+		_last_course = f.course
+	if f.steed == Fighter.Steed.RIDDEN:
+		if mount == null:
+			mount = steed
+			_saddled = 0.0
+		_steed_down = 0.0
+		_saddled = minf(1.0, _saddled + dt * 2.2)
+		var bend: float = angle_difference(_last_course, f.course) / maxf(dt, 0.001) if dt > 0.0 else 0.0
+		steed.turn = lerpf(steed.turn, clampf(bend * 0.6, -1.0, 1.0), 1.0 - exp(-6.0 * dt))
+		_last_course = f.course
+		steed.graze = 0.0
+		steed.global_transform = Transform3D(Basis(Vector3.UP, f.course), Vector3(global_position.x, global_position.y, global_position.z))
+		_twist = angle_difference(f.yaw, f.course)
+		return
+	_twist = 0.0
+	mount = null
+	steed.speed = 0.0
+	steed.graze = 1.0
+	var spot := Vector3(f.steed_pos.x, 0.0, f.steed_pos.y)
+	if f.steed == Fighter.Steed.DEAD:
+		# Il s'abat sur le flanc, d'abord vite, puis de tout son poids.
+		_steed_down = minf(1.0, _steed_down + dt * 1.5)
+		var k: float = _steed_down * _steed_down
+		steed.graze = 0.35
+		steed.global_transform = Transform3D(Basis(Vector3.UP, f.course) * Basis(Vector3.BACK, -k * 1.52), spot + Vector3(0, 0.30 * k, 0))
+		if _steed_down < 1.0:
+			steed.pose(dt)
+		return
+	steed.global_transform = Transform3D(Basis(Vector3.UP, f.course), spot)
+	steed.pose(dt)
+
+
 var mount: HorseView          ## monture, s'il est à cheval
 var _reins := Vector3.ZERO     ## mains sur les rênes, dans le repère du corps
 
@@ -767,7 +827,8 @@ func _sit(f: Fighter, dt: float) -> void:
 	mount.pose(dt)
 	var seat: Transform3D = global_transform.affine_inverse() * mount.saddle()
 	var hips: float = (_skeleton.get_bone_global_rest(_b["hips"]).origin.y - 0.02) * body.scale.y
-	body.position = seat.origin - Vector3(0, hips, 0.02)
+	var place: Vector3 = seat.origin - Vector3(0, hips, 0.02)
+	body.position = body.position.lerp(place, _saddled * _saddled) if _saddled < 1.0 else place
 	_reins = (Vector3(0, 1.60, 0.34) + Vector3(0, seat.origin.y - 1.39, 0) - body.position) / body.scale
 
 
@@ -775,24 +836,25 @@ func _sit(f: Fighter, dt: float) -> void:
 func _straddle() -> void:
 	var s: Skeleton3D = _skeleton
 	var hips: Transform3D = s.get_bone_pose(_b["root"]) * s.get_bone_pose(_b["hips"])
+	var to_horse := Basis(Vector3.UP, _twist)
 	for side: String in ["L", "R"]:
 		var out: float = 1.0 if side == "L" else -1.0
 		var top: Vector3 = hips * s.get_bone_pose_position(_b["thigh_" + side])
-		var ankle: Vector3 = (Vector3(out * 0.335, 0.81 + mount.sway(), 0.06) - body.position) / body.scale
+		var ankle: Vector3 = (to_horse * Vector3(out * 0.335, 0.81 + mount.sway(), 0.06) - body.position) / body.scale
 		var a: float = s.get_bone_pose_position(_b["shin_" + side]).length()
 		var b: float = s.get_bone_pose_position(_b["foot_" + side]).length()
 		var line: Vector3 = ankle - top
 		var d: float = clampf(line.length(), absf(a - b) + 0.05, (a + b) * 0.995)
 		var axis: Vector3 = line.normalized()
-		var pole: Vector3 = Vector3(out * 0.55, 0.1, 1.0)
+		var pole: Vector3 = to_horse * Vector3(out * 0.55, 0.1, 1.0)
 		pole = (pole - axis * pole.dot(axis)).normalized()
 		var along: float = (a * a - b * b + d * d) / (2.0 * d)
 		var knee: Vector3 = top + axis * along + pole * sqrt(maxf(0.0, a * a - along * along))
 		var face: float = signf((_rest["thigh_" + side] as Basis).z.z)
 		var thigh: Transform3D = _aim("thigh_" + side, hips, (knee - top).normalized(), pole * face)
 		var shin: Transform3D = _aim("shin_" + side, thigh, (top + axis * d - knee).normalized(), pole * face)
-		var foot: Transform3D = _bone("foot_" + side, shin, Basis.from_euler(Vector3(-0.12, out * 0.28, 0)))
-		_bone("toe_" + side, foot, Basis.from_euler(Vector3(-0.12, out * 0.28, 0)))
+		var foot: Transform3D = _bone("foot_" + side, shin, to_horse * Basis.from_euler(Vector3(-0.12, out * 0.28, 0)))
+		_bone("toe_" + side, foot, to_horse * Basis.from_euler(Vector3(-0.12, out * 0.28, 0)))
 
 
 ## Mort : chute capturée, l'arme et le bouclier restent dans les mains.
@@ -812,6 +874,7 @@ func _fall(dt: float) -> void:
 		_trail.clear()
 		_trail_mesh.clear_surfaces()
 	_player.advance(dt)
+	body.position = body.position.lerp(Vector3.ZERO, 1.0 - exp(-7.0 * dt))
 	_legs_yaw = lerp_angle(_legs_yaw, 0.0, minf(1.0, dt * 4.0))
 	_skeleton.set_bone_pose_rotation(_b["root"], (Basis(Vector3.UP, _legs_yaw) * (_rest["root"] as Basis)).get_rotation_quaternion())
 	weapon.transform = _above(_hand("L" if _weapon_kind == "bow" else "R") * _weapon_in_hand)
