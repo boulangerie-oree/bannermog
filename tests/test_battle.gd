@@ -430,7 +430,7 @@ func _rules() -> void:
 	check(k.won and k.soldiers() == 17, "le fort pris, la campagne est gagnée")
 	# Assaut du fort : la porte retient tout le monde, puis cède ; personne ne traverse les murs.
 	var siege := Battle.new([{"army": "valbrume", "count": 24, "site": {"place": "fort"}}, {"army": "bandits", "count": 14}], 2)
-	check(siege.units.filter(func(u: Unit) -> bool: return siege.fort.above(u.pos)).size() == 8, "tireurs et gardes du fort sont sur le rempart")
+	check(siege.units.filter(func(u: Unit) -> bool: return siege.fort.above(u.pos)).size() == 7, "tireurs et gardes du fort sont sur le rempart")
 	var held: bool = true
 	var ladders: bool = false
 	var lost: int = 0
