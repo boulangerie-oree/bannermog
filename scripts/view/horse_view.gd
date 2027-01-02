@@ -77,6 +77,28 @@ func set_shadow(kind: int) -> void:
 
 static var _furs: Dictionary = {}
 
+## Crins : rubans découpés en mèches fines, de plus en plus clairsemées vers la pointe et les bords.
+const HAIR: String = """shader_type spatial;
+render_mode cull_disabled;
+global uniform float rain;
+uniform vec3 coat;
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+void fragment() {
+	float fine = texture(grain, vec2(UV.x * 7.0, UV.y * 0.16)).r;
+	float lock_ = texture(grain, vec2(UV.x * 1.7 + 0.4, UV.y * 0.10)).r;
+	float v = smoothstep(0.25, 0.75, fine * 0.6 + lock_ * 0.4);
+	ALPHA = clamp(0.5 + (v - mix(0.12, 0.80, smoothstep(0.35, 1.0, UV.y))) * 3.0, 0.0, 1.0);
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALPHA_ANTIALIASING_EDGE = 0.3;
+	ALPHA_TEXTURE_COORDINATE = UV * 512.0;
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+	ALBEDO = coat * mix(0.45, 1.55, v) * (0.55 + 0.45 * COLOR.r * 2.0) * mix(1.0, 0.6, rain);
+	ROUGHNESS = mix(mix(0.62, 0.42, v), 0.3, rain);
+	SPECULAR = 0.4;
+	RIM = 0.2;
+	RIM_TINT = 0.6;
+}"""
+
 
 ## Poil court : couleur de la robe sur le corps, extrémités sombres, reflet rasant, plus foncé sous la pluie.
 static func _fur(coat: int, part: int) -> ShaderMaterial:
@@ -88,30 +110,34 @@ static func _fur(coat: int, part: int) -> ShaderMaterial:
 		s.code = """shader_type spatial;
 global uniform float rain;
 uniform vec3 coat;
-uniform float hair;
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 at;
 void vertex() {
 	at = VERTEX;
-	// La crinière reste au-dessus de l'encolure quand elle plie.
-	VERTEX += NORMAL * 0.014 * hair;
 }
 void fragment() {
 	// Le relief de couleur du modèle est celui d'une robe baie (rouge 0,079 au plus clair).
 	vec3 c = mix(COLOR.rgb * 2.0, coat * COLOR.r * 2.0 / 0.079, COLOR.a);
-	float strands = sin((at.x * 0.8 + at.z) * 420.0 + sin(at.y * 9.0) * 2.5) * 0.5 + 0.5;
-	c = mix(c, coat * (0.86 + 0.22 * strands), hair);
+	// Poil couché vers l'arrière et le bas, et larges nuances de robe.
+	vec2 lie = vec2(at.z * 0.45 + at.y * 0.9, at.y * 0.45 - at.z * 0.9 + at.x * 0.7);
+	float hairs = texture(grain, lie * vec2(3.0, 16.0)).r - 0.5;
+	float cloud = texture(grain, lie * 0.9).r - 0.5;
+	c *= 1.0 + 0.55 * hairs + 0.45 * cloud;
 	ALBEDO = c * mix(1.0, 0.6, rain);
-	ROUGHNESS = mix(mix(0.58, 0.5, hair), 0.35, rain);
+	ROUGHNESS = mix(0.60 - 0.35 * hairs, 0.35, rain);
 	SPECULAR = 0.35;
 	RIM = 0.25;
 	RIM_TINT = 0.7;
 }"""
 		_furs[-1] = s
+		var h := Shader.new()
+		h.code = HAIR
+		_furs[-2] = h
 	var m := ShaderMaterial.new()
-	m.shader = _furs[-1]
+	m.shader = _furs[-1 - part]
+	m.set_shader_parameter("grain", Mats.texture("boue_hauteur"))
 	var c: Color = (COATS[coat][part] as Color).srgb_to_linear()
 	m.set_shader_parameter("coat", Vector3(c.r, c.g, c.b))
-	m.set_shader_parameter("hair", float(part))
 	_furs[key] = m
 	return m
 

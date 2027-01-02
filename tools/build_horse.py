@@ -16,6 +16,16 @@ for s, q in (("G", 1), ("D", -1)):
 NAMES = list(BONES)
 
 
+def hoof(x, top, sole):
+    """Sabot : tronc de cône évasé, pince en pente, sole à plat."""
+    def f(p):
+        t = np.clip(p[..., 1] / .088, 0, 1)
+        z = sole + (top - sole) * t
+        d = np.sqrt((p[..., 0] - x) ** 2 + ((p[..., 2] - z) / 1.12) ** 2) - (.060 - .015 * t)
+        return np.maximum(np.maximum(d, -p[..., 1]), p[..., 1] - .092) * .9
+    return f
+
+
 def body():
     """[(fonction, couleur, fondu, os)]"""
     bay, dark, black = (.315, .205, .145), (.175, .120, .092), (.060, .048, .042)
@@ -40,7 +50,7 @@ def body():
         a(cap((q * .134, .47, .365), (q * .130, .22, .352), .016, .016), black, .02, "genou" + s)
         a(ell((q * .130, .185, .380), (.038, .042, .046)), black, .025, "boulet" + s)
         a(cap((q * .130, .175, .388), (q * .130, .085, .440), .030, .034), black, .025, "boulet" + s)
-        a(cap((q * .130, .070, .445), (q * .130, .012, .462), .045, .062), (.11, .095, .080), .008, "boulet" + s)
+        a(hoof(q * .130, .438, .464), (.11, .095, .080), .008, "boulet" + s)
         # Cuisse ronde, grasset, jambe, jarret anguleux, canon, boulet, sabot.
         a(ell((q * .135, 1.10, -.56), (.118, .255, .205), rot(-.18)), bay, .07, "cuisse" + s)
         a(ell((q * .150, .90, -.45), (.085, .130, .120), rot(.5)), bay, .06, "cuisse" + s)
@@ -53,7 +63,7 @@ def body():
         a(cap((q * .137, .50, -.715), (q * .135, .22, -.690), .016, .016), black, .02, "jarret" + s)
         a(ell((q * .135, .190, -.660), (.040, .044, .048)), black, .025, "paturon" + s)
         a(cap((q * .135, .180, -.652), (q * .135, .085, -.605), .032, .036), black, .025, "paturon" + s)
-        a(cap((q * .135, .070, -.600), (q * .135, .012, -.585), .045, .061), (.11, .095, .080), .008, "paturon" + s)
+        a(hoof(q * .135, -.606, -.582), (.11, .095, .080), .008, "paturon" + s)
     # Encolure : haute et plate, gorge marquée.
     a(cap((0, 1.26, .46), (0, 1.58, .70), .175, .125), bay, .12, "cou1")
     a(cap((0, 1.42, .40), (0, 1.74, .68), .085, .070), bay, .08, "cou1")
@@ -106,38 +116,88 @@ def coat(X, N, C, who):
     return np.where(sock, np.array((.66, .62, .56)), C)
 
 
-def mane(at, R):
-    hair = (.050, .040, .036)
-    P = []
-    crest = [V(0, 1.47, .33), V(0, 1.62, .50), V(0, 1.77, .635), V(0, 1.90, .76), V(0, 1.985, .86)]
+class Hair:
+    """Crins en rubans : chaque ruban porte une poignée de crins, découpés par la matière (UV : travers, longueur)."""
+
+    def __init__(self):
+        self.X, self.N, self.I, self.C, self.U, self.W = [], [], [], [], [], []
+
+    def lock(self, path, wide, across, normal, weigh, seed):
+        """`path` : points de la racine à la pointe ; `across` : sens de la largeur ; `normal(p)` : normale adoucie."""
+        path = np.array(path, float)
+        n, base = len(path), len(self.X)
+        for i, p in enumerate(path):
+            t = i / (n - 1)
+            way = path[min(i + 1, n - 1)] - path[max(i - 1, 0)]
+            flat = across - way * (across @ way) / max(way @ way, 1e-9)
+            flat = flat / np.linalg.norm(flat) * wide * (.62 + .9 * t - .85 * t ** 3) * .5
+            for q in (-1, 1):
+                self.X.append(p + flat * q)
+                m = normal(p + flat * q)
+                self.N.append(m / np.linalg.norm(m))
+                self.C.append((.5 + .5 * min(1, t * 3), 0, 0))
+                self.U.append((seed * .137 % 1 + (q * .5 + .5) * wide * 1.9, t))
+                w = np.zeros(len(NAMES))
+                for bone, k in weigh(p, t).items(): w[NAMES.index(bone)] += k
+                self.W.append(w / w.sum())
+            if i:
+                a = base + 2 * i
+                self.I += [(a - 2, a - 1, a), (a - 1, a + 1, a)]
+
+    def surface(self):
+        W = np.array(self.W)
+        top = np.argsort(-W, 1)[:, :4]
+        return ("crin", np.array(self.X), np.array(self.N), np.array(self.I), np.array(self.C), top, np.take_along_axis(W, top, 1), np.array(self.U))
+
+
+def mane(H, at, R):
+    crest = np.array([(0, 1.455, .30), (0, 1.60, .48), (0, 1.755, .625), (0, 1.885, .75), (0, 1.975, .855)])
+    bones = ["garrot", "cou1", "cou1", "cou2", "cou2"]
     rng = np.random.default_rng(4)
-    for i in range(30):
-        t = i / 29 * 3.999
-        k = int(t)
-        p = crest[k] * (1 - t + k) + crest[k + 1] * (t - k)
-        L = .20 + .09 * rng.random() - .05 * (t > 3.4)
-        out = .150 - .016 * t
-        q = p + V(out * .72, -.050, .01)
-        r = q + V(.030 - .008 * t, -L, -.03 + .06 * rng.random())
-        b = "garrot" if t < .5 else "cou1" if t < 2.1 else "cou2"
-        P.append((cap(p + V(-.012, .016, 0), q, .026, .027), hair, .012, b))
-        P.append((cap(q, r, .027, .005), hair, .010, b))
-    for i in range(5):       # toupet
-        x = (i - 2) * .013
-        P.append((cap(at(-.05, .085, x), at(.075 + .02 * (i % 2), .072, x * 1.5), .014, .004), hair, .008, "tete"))
-    return P
+    for layer in range(3):
+        for i in range(34):
+            t = min((i + rng.random()) / 34 * 4, 3.999)
+            k = int(t)
+            p = crest[k] * (1 - t + k) + crest[k + 1] * (t - k)
+            long = (.30 - .018 * t) * rng.uniform(.75, 1.12) + .02 * layer
+            out = .135 - .017 * t + .010 * layer
+            back = rng.normal(-.03, .025)
+            # Il sort de la crête, passe par-dessus, puis pend le long de l'encolure.
+            path = [p + V(-.014, .002, 0), p + V(.012, .030 + .004 * layer, 0), p + V(out * .55, .010, back * .2), p + V(out * .92, -.07, back * .5),
+                    p + V(out * 1.04, -.07 - (long - .07) * .55, back * .9), p + V(out * .98, -long, back * 1.4)]
+            def weigh(q, _t, t=t, k=k):
+                return {bones[k]: 1 - t + k, **({bones[k + 1]: t - k} if bones[k + 1] != bones[k] else {bones[k]: 1.0})}
+            H.lock(path, .060, V(0, .62, .78), lambda q, p=p: V(.75, .0, 0) + (q - p - V(0, -.12, 0)) * 2.2, weigh, i * 3 + layer)
+    for i in range(9):       # toupet
+        x = (i - 4) * .010
+        path = [at(-.06, .088, x * .5), at(-.01, .112, x), at(.06, .098, x * 1.3), at(.14 + .03 * (i % 3), .088, x * 1.5)]
+        H.lock(path, .034, V(1, 0, 0), lambda q: R @ V(q[0] * 6, 1, 0), lambda q, t: {"tete": 1}, 200 + i)
 
 
-def tail():
-    hair = (.055, .043, .038)
-    P = [(cap((0, 1.42, -.78), (0, 1.30, -.90), .040, .034), hair, .02, "queue1")]
+def tail(H):
     rng = np.random.default_rng(7)
-    for i in range(16):
-        x, z = rng.normal(0, .022), rng.normal(0, .018)
-        a, b = V(x * .5, 1.36, -.86 + z * .5), V(x * 1.3, 1.12, -.965 + z)
-        c, e = V(x * 2.0, .82, -1.00 + z * 1.6), V(x * 1.7, .50 + .10 * rng.random(), -.985 + z * 1.5)
-        P += [(cap(a, b, .020, .024), hair, .012, "queue1"), (cap(b, c, .024, .021), hair, .012, "queue2"), (cap(c, e, .021, .004), hair, .012, "queue3")]
-    return P
+    def weigh(p, t):
+        y = p[1]
+        a = np.clip((y - 1.02) / .22, 0, 1)
+        b = np.clip((y - .68) / .22, 0, 1)
+        return {"queue1": a, "queue2": (1 - a) * b, "queue3": (1 - a) * (1 - b)}
+    for i in range(150):
+        u = rng.random() ** .8                     # où il naît le long du tronçon
+        root = V(0, 1.455, -.755) * (1 - u) + V(0, 1.16, -.945) * u
+        ang = rng.uniform(-np.pi, np.pi)
+        side, rear = np.sin(ang), np.cos(ang)
+        r = rng.uniform(.35, 1) ** .6
+        low = .36 + .26 * rng.random() ** 1.5
+        x = side * r
+        z = rear * r
+        path = [root + V(x * .012, .004, -.010 - z * .006)]
+        fall = [(1.34, -.866, .040), (1.20, -.955, .060), (1.00, -1.010, .080), (.80, -1.025, .088), (.60, -1.020, .074), (low, -1.000, .046)]
+        wave = rng.normal(0, .010)
+        for h, (y, zc, w) in enumerate(fall):
+            y = min(y, root[1] - .03 * (h + 1))
+            if y < low: y = low + .004 * (6 - h)
+            path.append(V(x * w + wave * np.sin(h * 1.3), y, zc - z * w * .8))
+        H.lock(path, .050, V(rear, 0, side) if abs(side) > .25 else V(1, 0, 0), lambda q: V(q[0] * 1.5, .012, (q[2] + .93) * 1.0 - .035), weigh, 300 + i)
 
 
 def eyes(at, R):
@@ -175,8 +235,8 @@ def tack(at, R):
                (lambda p: np.maximum(wrap(lambda x: np.abs((x - at(.2)) @ u - .002) - .009, .016)(p), np.maximum(head(p), np.abs((p - at(.20)) @ d) - .22)), L, .002, "tete"),
                (band((0, 1.0, .20), (0, 0, 1), .038, lambda p: p[..., 1] - 1.34), L, .002, "racine")]
     # Selle : arçon creusé, pommeau et troussequin, quartiers.
-    seat = lambda p: np.maximum(np.maximum(np.abs(p[..., 2] - .03) - .25, 1.335 + .0 * p[..., 0] - p[..., 1]), skin(p) - (.030 + .9 * np.maximum(0, np.abs(p[..., 2] - .03) - .09) ** 1.35 - 1.6 * np.maximum(0, np.abs(p[..., 2] - .03) - .20) - .25 * np.abs(p[..., 0]) * (np.abs(p[..., 2] - .03) > .09)))
-    flap = wrap(lambda p: np.maximum(np.sqrt(((p[..., 2] - .07) / .20) ** 2 + ((p[..., 1] - 1.19) / .27) ** 2) * .2 - .2, p[..., 1] - 1.42), .036)
+    seat = lambda p: np.maximum(np.maximum(np.abs(p[..., 2] - .03) - .25, 1.335 + .0 * p[..., 0] - p[..., 1]), skin(p) - (.044 + .9 * np.maximum(0, np.abs(p[..., 2] - .03) - .09) ** 1.35 - 1.6 * np.maximum(0, np.abs(p[..., 2] - .03) - .20) - .10 * np.abs(p[..., 0]) * (np.abs(p[..., 2] - .03) > .09)))
+    flap = wrap(lambda p: np.maximum(np.sqrt(((p[..., 2] - .07) / .20) ** 2 + ((p[..., 1] - 1.19) / .27) ** 2) * .2 - .2, p[..., 1] - 1.42), .040)
     leather += [(lambda p: np.maximum(seat(p), -skin(p)), L, .004, "racine"), (flap, L, .012, "racine")]
     reins = []
     for q in (-1, 1):
@@ -193,7 +253,7 @@ def tack(at, R):
         pts = [V(x, .80, .10), V(x - .055, .74, .10), V(x - .058, .67, .10), V(x + .058, .67, .10), V(x + .055, .74, .10), V(x, .80, .10)]
         iron += [(cap(pts[i], pts[i + 1], .008, .008), C, .002, "racine") for i in range(5)]
         iron.append((ell(at(.455, -.040, q * .056), (.006, .026, .026), R), C, .001, "tete"))
-    cloth = [(wrap(lambda p: np.maximum(np.maximum(np.abs(p[..., 2] + .01) - .37, .93 + .10 * np.abs(p[..., 2] + .01) - p[..., 1]), -1 + 0 * p[..., 0]), .022), C, .002, "racine")]
+    cloth = [(wrap(lambda p: np.maximum(np.maximum(np.abs(p[..., 2] + .01) - .37, .93 + .10 * np.abs(p[..., 2] + .01) - p[..., 1]), -1 + 0 * p[..., 0]), .016), C, .002, "racine")]
     box = ((-.42, .62, -.45), (.42, 1.72, .50))
     return [solid("leather_dark", leather, .0125, (-.42, .62, -.30), (.42, 2.06, 1.46), soft=.05), solid("leather_dark", reins, .0068, (-.21, 1.30, .18), (.21, 1.72, 1.34), soft=.02), solid("iron", iron, .0075, (-.40, .64, .06), (.40, .83, .14), soft=.01),
             solid("cloth", cloth, .0145, box[0], box[1], soft=.05)]
@@ -203,8 +263,8 @@ def lighten(s, goal):
     """Réduit le nombre de triangles (Blender), puis reprend normale, couleur et poids du point d'origine le plus proche."""
     import bpy
     from mathutils.kdtree import KDTree
+    if len(s[3]) <= goal: return s
     mat, X, N, I, C, J, W = s
-    if len(I) <= goal: return s
     me = bpy.data.meshes.new("m"); me.from_pydata(X.tolist(), [], I.tolist())
     o = bpy.data.objects.new("m", me); bpy.context.scene.collection.objects.link(o)
     d = o.modifiers.new("d", "DECIMATE"); d.ratio = goal / len(I)
@@ -231,11 +291,12 @@ def write(path, surfaces):
         acc.append({"bufferView": len(views) - 1, "componentType": ctype, "count": len(x), "type": kind, **({"min": x.reshape(len(x), -1).min(0).tolist(), "max": x.reshape(len(x), -1).max(0).tolist()} if bounds else {})})
         return len(acc) - 1
     prims, mats = [], []
-    for mat, X, N, I, C, J, W in surfaces:
+    for mat, X, N, I, C, J, W, *given in surfaces:
         used, inv = np.unique(I, return_inverse=True)
         I = inv.reshape(-1, 3); X, N, C, J, W = X[used], N[used], C[used], J[used], W[used]
         side = np.abs(N[:, 0:1]) > .5
         uv = np.where(side, X[:, [2, 1]], X[:, [0, 2]])
+        if given: uv = given[0][used]
         fur = mat in ("bete", "crin")
         c = np.clip(C ** 2.2 / 2, 0, 1) if fur else np.ones_like(C)
         # Alpha : part de robe (le reste, crins et extrémités, garde sa couleur quelle que soit la robe).
@@ -264,10 +325,18 @@ def write(path, surfaces):
     print("écrit", path, sum(len(s[3]) for s in surfaces), "triangles")
 
 
+def crins(at, R):
+    H = Hair()
+    mane(H, at, R)
+    tail(H)
+    # Le tronçon de la queue, sous les crins.
+    return H.surface()
+
+
 if __name__ == "__main__":
     B, at, R = body()
     fine = lambda p: .0016 * noise(p, 60, .9)
     surfaces = [solid("bete", B, .0185, (-.34, -.06, -1.0), (.34, 2.12, 1.50), fine, coat), solid("bete", eyes(at, R), .007, (-.10, 1.70, .90), (.10, 1.98, 1.14)),
-                solid("crin", mane(at, R) + tail(), .0125, (-.14, .42, -1.10), (.20, 2.10, 1.16))]
+                crins(at, R)]
     # Yeux et corps : même matière, une surface chacun.
     write(OUT + "cheval.glb", [lighten(s, g) for s, g in zip(surfaces + tack(at, R), GOAL)])
