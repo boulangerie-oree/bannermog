@@ -265,6 +265,16 @@ func _rules() -> void:
 	check(band.units.filter(func(u: Unit) -> bool: return u.stats["name"] == "Brune Talvard").size() == 1 and band.teams[0].start_count == kc.soldiers() + 2, "elle est dans la ligne")
 	kc.reward([0], ["one"], true)
 	check(kc.troop_xp["melee"] == roundi(kc.count_of("melee") * 2.5), "la troupe apprend plus vite")
+	var kb := Battle.new(kc.setups(), 2)
+	var brune: Unit = kb.units[kb.named[0]] if not kb.named.is_empty() else null
+	check(brune != null and brune.stats["name"] == "Brune Talvard", "Brune est dans la ligne, sous son nom")
+	brune.health = 0.0
+	brune.set_state(Fighter.State.DEAD)
+	kb.units[0].pos = brune.pos + Vector2(0.8, 0)
+	check(kb.fallen_near(0) == brune and kb.use_revive(0), "on peut relever un compagnon tombé")
+	for i in 200:
+		kb._step_revive(kb.teams[0], DT)
+	check(brune.alive() and brune.revives == 0, "elle se relève, une fois par bataille")
 	kc.settle(true, {"melee": [20, 0, 0], "ranged": [20, 0, 0], "riders": [20, 0, 0], "named": ["brune"]}, 0)
 	check(not kc.fit("brune") and kc.soldiers() == 20, "blessée, elle n'est pas comptée avec les morts (%s, %d)" % [kc.company, kc.soldiers()])
 	kc.day += 12.0

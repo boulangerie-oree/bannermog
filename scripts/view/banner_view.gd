@@ -5,7 +5,7 @@ extends Node3D
 var team: Team
 var _mog: Node3D
 var _flag: MeshInstance3D
-var _ring: MeshInstance3D
+var _ring: Decal
 var _light: OmniLight3D
 var _t: float = 0.0
 var _fall: float = 0.0
@@ -130,21 +130,35 @@ func setup(t: Team) -> void:
 	_light.visible = false
 	_mog.add_child(_light)
 	# Cercle au sol : portée de l'aura.
-	var torus := TorusMesh.new()
-	torus.inner_radius = t.aura_radius - 0.03
-	torus.outer_radius = t.aura_radius
-	torus.rings = 64
-	torus.ring_segments = 3
-	_ring = MeshInstance3D.new()
-	_ring.mesh = torus
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(glow, 0.16)
-	_ring.material_override = m
-	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring = Decal.new()
+	_ring.texture_albedo = _halo()
+	_ring.texture_emission = _halo()
+	_ring.modulate = glow
+	_ring.albedo_mix = 0.0
+	_ring.emission_energy = 0.5
+	_ring.size = Vector3(t.aura_radius * 2.08, 1.0, t.aura_radius * 2.08)
 	_ring.visible = false
 	add_child(_ring)
+
+
+static var _ring_image: ImageTexture
+
+
+## Halo au sol : un liseré doux, et une lueur qui s'efface vers le milieu.
+static func _halo() -> ImageTexture:
+	if _ring_image == null:
+		var n: int = 512
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var r: float = Vector2(x - n * 0.5 + 0.5, y - n * 0.5 + 0.5).length() / (n * 0.5)
+				var edge: float = smoothstep(0.935, 0.958, r) * smoothstep(0.982, 0.960, r)
+				var inner: float = smoothstep(0.55, 0.955, r) * 0.16 * float(r < 0.96)
+				var k: float = maxf(edge * 0.6, inner)
+				img.set_pixel(x, y, Color(k, k, k, k))
+		img.generate_mipmaps()
+		_ring_image = ImageTexture.create_from_image(img)
+	return _ring_image
 
 
 func update_banner(dt: float, chief: Unit) -> void:

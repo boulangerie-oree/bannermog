@@ -102,6 +102,11 @@ func equip(loadout: Dictionary) -> void:
 	stats = melee_stats
 
 
+## Prénom d'un compagnon, ou nom de troupe.
+func called() -> String:
+	return str(melee_stats["name"]).get_slice(" ", 0) if id_named != "" else str(melee_stats["name"])
+
+
 ## Autre tête pour le même personnage (rien ne change au combat).
 func disguise(figures: Dictionary, head: String) -> void:
 	var look: Dictionary = (melee_stats["look"] as Dictionary).duplicate()

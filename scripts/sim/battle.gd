@@ -18,6 +18,7 @@ var pressure: PackedInt32Array = []   ## nombre d'ennemis en train de frapper ch
 var _grid: Dictionary = {}
 var _arrow_id: int = 0
 var grove: Grove = null               ## obstacles du champ, ou nul
+var named: Array[int] = []           ## les compagnons de campagne qui se battent ici
 var fort: Fort = null                 ## nul en rase campagne
 var puppet: bool = false              ## copie chez un invité : l'état vient de l'hôte
 
@@ -108,6 +109,8 @@ func _deploy(i: int, setup: Dictionary) -> void:
 		_spawn(who["unit"], i, start, facing)
 		var mate: Unit = units[-1]
 		mate.id_named = who["id"]
+		mate.revives = 1
+		named.append(mate.index)
 		mate.disguise({mate.melee_stats["look"]["model"]: {"": who["model"]}}, "")
 		mate.melee_stats["name"] = who["name"]
 		mate.melee_stats["health"] = float(mate.melee_stats["health"]) * 1.6
@@ -337,9 +340,9 @@ func fallen_near(by: int) -> Unit:
 	var helper: Unit = units[by]
 	var best: Unit = null
 	var reach: float = rules["battle"]["revive"]["range"]
-	for i in teams[helper.team].heroes:
+	for i: int in teams[helper.team].heroes + named:
 		var u: Unit = units[i]
-		if not u.alive() and u.revives > 0 and u.pos.distance_to(helper.pos) <= reach:
+		if u.team == helper.team and not u.alive() and u.revives > 0 and u.pos.distance_to(helper.pos) <= reach:
 			reach = u.pos.distance_to(helper.pos)
 			best = u
 	return best
@@ -369,6 +372,8 @@ func _step_revive(t: Team, dt: float) -> void:
 		return
 	t.revive = []
 	victim.revives -= 1
+	victim.routed = false
+	victim.morale = maxf(victim.morale, 60.0)
 	victim.health = float(victim.stats["health"]) * float(rules["battle"]["revive"]["health"])
 	victim.stamina = victim.stats["stamina"]
 	victim.invulnerable = 1.5

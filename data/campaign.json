@@ -127,9 +127,13 @@
         {"text": "Relâche-le (40 pièces de sa bourse)", "gold": 40, "said": "Comme vous voudrez. Je retiens sa figure. La vôtre aussi."}]}
   ],
   "companions": {
-    "brune": {"name": "Brune Talvard", "trade": "sergente", "model": "sergente", "unit": "man_at_arms", "tier": 2, "at": "Pont-aux-Saules", "renown": 10, "bonus": ["la troupe apprend 25 % plus vite", "la troupe apprend 50 % plus vite"], "drill": [1.25, 1.5]},
+    "brune": {"name": "Brune Talvard", "trade": "sergente", "model": "sergente", "unit": "man_at_arms", "tier": 2, "at": "Pont-aux-Saules", "renown": 10, "bonus": ["la troupe apprend 25 % plus vite", "la troupe apprend 50 % plus vite"], "drill": [1.25, 1.5],
+      "cries": {"start": ["Serrez les rangs. On ne court pas, on avance.", "Je marche à votre gauche. N'allez pas trop vite."], "night": ["Debout ! Prenez ce qui coupe, on s'habillera après !"], "held": ["Un créneau, deux hommes. Le reste à la porte, et on attend."],
+        "kill": ["Un de moins. Au suivant.", "Gardez la ligne !", "Il avait du cœur. Dommage pour lui."], "down": ["Ça ira… ne cassez pas le rang pour moi."], "up": ["Je vous revaudrai ça. Où en est la ligne ?"]}},
     "odile": {"name": "Odile Verne", "trade": "rebouteuse", "model": "rebouteuse", "at": "Saint-Aubin", "renown": 20, "bonus": ["les blessés guérissent deux fois plus vite", "guérison trois fois plus rapide, et moins de morts"], "heal": [2.0, 3.0], "spared": [0.0, 0.12]},
-    "anselme": {"name": "Anselme le Maigre", "trade": "pisteur", "model": "pisteur", "unit": "crossbowman", "tier": 2, "at": "Clairval", "renown": 30, "bonus": ["rapporte 2 vivres par jour, voit les bandes de loin", "rapporte 4 vivres par jour, et le camp n'est plus jamais surpris"], "hunt": [2, 4]}
+    "anselme": {"name": "Anselme le Maigre", "trade": "pisteur", "model": "pisteur", "unit": "crossbowman", "tier": 2, "at": "Clairval", "renown": 30, "bonus": ["rapporte 2 vivres par jour, voit les bandes de loin", "rapporte 4 vivres par jour, et le camp n'est plus jamais surpris"], "hunt": [2, 4],
+      "cries": {"start": ["Le vent est bon. Laissez-les venir.", "J'en compte moins qu'hier. C'est déjà ça."], "night": ["Je les ai entendus trop tard. Visez les flambeaux !"], "held": ["D'ici, même vous, vous toucheriez quelque chose."],
+        "kill": ["Touché.", "Celui-là ne montera plus.", "Comme un lièvre."], "down": ["Ah. Voilà autre chose…"], "up": ["Merci. J'ai encore neuf carreaux."]}}
   },
   "bond_days": 9,
   "places": [

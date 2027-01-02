@@ -113,6 +113,11 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	host.ui.add_child(hud)
 	host.ui.move_child(hud, 0)
 	hud.say(setups[0].get("title", "Lance au galop, clic relâché au bon moment !") if battle.joust else "En garde !" if battle.duel else "Alerte ! Ils sont dans le camp !" if field.place == "camp" else "Aux armes !" if battle.fort == null else "Tenez le fort ! Un homme au créneau repousse une échelle" if battle.fort.foe == 1 else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
+	for who: Dictionary in setups[0].get("named", []):
+		_cries[who["id"]] = who.get("cries", {})
+	for i in battle.named:
+		_hush = 0.0
+		_cry(battle.units[i], "held" if battle.fort != null and battle.fort.foe == 1 else "night" if field.hour == "nuit" else "start")
 	# Le chef d'en face se présente (campagne).
 	if setups.size() > 1 and setups[1].get("line", "") != "":
 		_rival = battle.units[battle.teams[1].leader].stats["name"]
@@ -534,6 +539,11 @@ func _on_event(e: Dictionary) -> void:
 			if e["kind"] == "kill":
 				var orc: bool = to.stats["look"]["model"] in ["centurion", "legionnaire", "lanceur"]
 				_sound("orc" if orc else "cry", at2, randf_range(0.75, 0.9) if orc else randf_range(0.9, 1.15), -3.0)
+				if from.id_named != "" and from != to:
+					_cry(from, "kill", 0.34)
+				if to.id_named != "":
+					hud.say("%s est à terre ! [E] relever" % to.called(), 2.2)
+					_cry(to, "down")
 				if mine:
 					hud.feed("%s abattu" % to.stats["name"], Color("ffe9b0"))
 					_slow = maxf(_slow, 0.16)
@@ -657,12 +667,13 @@ func _on_event(e: Dictionary) -> void:
 		"rally":
 			hud.feed("%s : de retour au combat" % from.stats["name"], Color("b9e6a0") if from.team == 0 else Color("ff9a80"))
 		"revived":
+			_cry(to, "up")
 			host.sfx.play("horn", 1.4, -12.0)
 			if to == me:
 				hud.say("Debout !", 1.5)
 				_slow = 0.0
 			else:
-				hud.feed("%s est relevé" % names.get(to.index, "Un capitaine"), Color("b9e6a0"))
+				hud.feed("%s est debout de nouveau" % names.get(to.index, to.called()), Color("b9e6a0"))
 		"leader_dead":
 			if battle.duel:
 				pass
@@ -885,3 +896,18 @@ func _move_camera(delta: float) -> void:
 	_shake = maxf(0.0, _shake - delta * 0.9)
 	camera.h_offset = randf_range(-1, 1) * _shake * 0.25
 	camera.v_offset = randf_range(-1, 1) * _shake * 0.25
+
+
+# --- Compagnons -----------------------------------------------------------------
+
+var _cries: Dictionary = {}     ## compagnon -> ses répliques de bataille (data/campaign.json)
+var _hush: float = 0.0          ## on ne parle pas deux fois de suite
+
+
+## Un compagnon lance quelques mots, s'il en a pour ce moment-là.
+func _cry(u: Unit, when: String, chance: float = 1.0) -> void:
+	var words: Array = (_cries.get(u.id_named, {}) as Dictionary).get(when, [])
+	if words.is_empty() or battle.time < _hush or randf() > chance:
+		return
+	_hush = battle.time + 6.0
+	hud.feed("%s : « %s »" % [u.called(), words.pick_random()], UiStyle.GOLD)

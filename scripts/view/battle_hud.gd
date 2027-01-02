@@ -113,7 +113,7 @@ func _revive(b: Battle, mine: Unit, w: float, h: float) -> void:
 		draw_rect(Rect2(w * 0.5 - 118, h * 0.72 + 2, 236 * k, 8), Color("b9e6a0"))
 		_text(Vector2(w * 0.5, h * 0.72 - 8), "On te relève…" if going[0] == mine.index else "Tu le relèves…", 18, Color("b9e6a0"), 0.5)
 	elif mine.alive() and b.fallen_near(mine.index) != null:
-		_text(Vector2(w * 0.5, h * 0.72), "[E] Relever %s" % game.names.get(b.fallen_near(mine.index).index, "ton capitaine"), 22, Color("b9e6a0"), 0.5)
+		_text(Vector2(w * 0.5, h * 0.72), "[E] Relever %s" % game.names.get(b.fallen_near(mine.index).index, b.fallen_near(mine.index).called()), 22, Color("b9e6a0"), 0.5)
 
 
 func _armies(b: Battle, w: float) -> void:
@@ -177,23 +177,28 @@ func _orders(t: Team, h: float) -> void:
 
 
 func _markers(b: Battle, mine: Unit) -> void:
-	for i: int in game.names:
+	for i: int in game.names.keys() + b.named:
 		var friend: Unit = b.units[i]
-		if friend == mine:
+		if friend == mine or friend.fled:
+			continue
+		# Un compagnon porte son prénom en doré ; de loin, on ne l'affiche plus.
+		var mate: bool = friend.id_named != ""
+		var called: String = friend.called() if mate else game.names[i]
+		if mate and friend.pos.distance_to(mine.pos) > 40.0:
 			continue
 		if not friend.alive():
 			var down: Vector2 = _project(_over(friend.pos, 0.9))
 			if down != Vector2.INF and friend.revives > 0:
-				_text(down, "%s à terre" % game.names[i], 17, Color("ff9a80"), 0.5)
+				_text(down, "%s à terre" % called, 17, Color("ff9a80"), 0.5)
 			continue
 		var at: Vector2 = _project(_over(friend.pos, 3.3 if friend.mounted() else 2.5))
 		if at != Vector2.INF:
 			var share: float = friend.health / float(friend.stats["health"])
-			_text(at, game.names[i], 17, UiStyle.PALE, 0.5)
+			_text(at, called, 17, UiStyle.GOLD if mate else UiStyle.PALE, 0.5)
 			draw_rect(Rect2(at.x - 30, at.y + 5, 60, 5), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(at.x - 30, at.y + 5, 60 * share, 5), Color("b23a30"))
 	for u in b.units:
-		if u.team != 0 or u == mine or not u.active() or game.names.has(u.index) or u.pos.distance_to(mine.pos) > 30.0:
+		if u.team != 0 or u == mine or not u.active() or game.names.has(u.index) or u.id_named != "" or u.pos.distance_to(mine.pos) > 30.0:
 			continue
 		var p: Vector2 = _project(_over(u.pos, 3.1 if u.mounted() else 2.25))
 		if p != Vector2.INF:
