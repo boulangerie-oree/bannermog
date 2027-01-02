@@ -146,7 +146,7 @@ def hen(name, body, neck, tail, cock=False, spots=.25):
 
 
 def sheep(name, grazing):
-    wool, face = (.70, .66, .58), (.17, .155, .145)
+    wool, face = (.56, .53, .47), (.15, .145, .14)
     s = [(ell((0, .56, -.02), (.205, .225, .41)), wool, .01), (ell((0, .57, -.26), (.20, .215, .20)), wool, .08), (ell((0, .56, .24), (.185, .215, .20)), wool, .08),
          (ell((0, .52, -.44), (.045, .11, .045)), wool, .05)]
     if grazing:
@@ -167,12 +167,12 @@ def sheep(name, grazing):
             legs.append((cap((q * .115, .34, z), (q * .115, .19, z + (.0 if z > 0 else -.02)), .034, .024), face, .01))
             legs.append((cap((q * .115, .19, z + (.0 if z > 0 else -.02)), (q * .115, .03, z), .024, .020), face, .012))
             legs.append((ell((q * .115, .022, z + .012), (.029, .026, .036)), (.06, .05, .045), .006))
-    curl = lambda p: -.013 * np.abs(noise(p, 48, .3)) - .009 * np.abs(noise(p, 95, 1.7)) + .010
+    curl = lambda p: -.010 * np.abs(noise(p, 34, .3)) - .005 * np.abs(noise(p, 70, 1.7)) + .008
     def paint(X, N, C, who):
-        deep = np.clip(-curl(X) / .012 + .9, .45, 1.15)[:, None]
+        deep = np.clip(-curl(X) / .030 + .92, .74, 1.06)[:, None]
         dirt = np.clip((.50 - X[:, 1]) * 2.2, 0, .55)[:, None]
         return C * deep * (1 - dirt * np.array([.5, .6, .75]))
-    write(name, [mesh(s, .025, (-.32, .20, -.62), (.32, 1.06, .78), curl, paint), mesh(legs, .018, (-.24, -.01, -.42), (.24, 1.02, .82))])
+    write(name, [mesh(s, .022, (-.32, .20, -.62), (.32, 1.06, .78), curl, paint), mesh(legs, .018, (-.24, -.01, -.42), (.24, 1.02, .82))])
 
 
 def dog():

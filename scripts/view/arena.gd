@@ -14,6 +14,11 @@ const GOLDEN: Dictionary = {
 	"from": Vector3(-0.26, 0.36, 0.90), "sky": "soir_dore", "azimuth": 2.538, "gain": Vector3(0.80, 0.60, 0.44), "clip": 2.6,
 	"color": Color("ff9f4e"), "energy": 3.2, "ambient": 1.2, "exposure": 0.86, "fog": Color("b98a62"), "mist": 0.006, "moon": false,
 }
+## Écran d'accueil : soleil bas sur le côté, ciel d'orage derrière les toits.
+const WELCOME: Dictionary = {
+	"from": Vector3(0.80, 0.42, -0.45), "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.0, 1.9, 1.8), "clip": 6.0,
+	"color": Color("ffc890"), "energy": 2.3, "ambient": 0.9, "exposure": 0.92, "fog": Color("9a9fa8"), "mist": 0.003, "haze": 0.4, "moon": true,
+}
 ## Ambiance des batailles : même soir que le duel, plus chaud, lointains bleutés par l'air.
 const FIELD: Dictionary = {
 	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.3, 2.05, 1.8), "clip": 10.0,
@@ -54,6 +59,7 @@ const STORM: Dictionary = {
 ## Ciel photographié, soleil du soir et lune brisée, communs à tous les décors.
 static func add_sky(parent: Node3D, _rng: RandomNumberGenerator, shadow_distance: float, fog: float, mood: Dictionary = STORM) -> void:
 	RenderingServer.global_shader_parameter_set("rain", 0.0)
+	Nature.soak(0.0)
 	var env := Environment.new()
 	var shader := Shader.new()
 	shader.code = """

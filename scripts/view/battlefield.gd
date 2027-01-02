@@ -154,6 +154,7 @@ func build_meadow(radius: float, rng: RandomNumberGenerator, bare: float = 0.0) 
 	ford = place == "gue" and lay == null
 	walls = null
 	RenderingServer.global_shader_parameter_set("rain", _wet)
+	Nature.soak(_wet)
 	_radius = radius
 	_bare = bare
 	_relief.seed = 12

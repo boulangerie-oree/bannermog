@@ -159,6 +159,17 @@ func _build_menu() -> void:
 	var lobby := Lobby.new()
 	lobby.build(self)
 	tabs.add_child(lobby)
+	tabs.add_child(_settings_tab())
+	var quit := Button.new()
+	quit.text = "Quitter"
+	quit.pressed.connect(leave_game)
+	box.add_child(quit)
+
+
+func _settings_tab() -> VBoxContainer:
+	var box: VBoxContainer = _tab("Réglages")
+	box.add_theme_constant_override("separation", 14)
+	box.add_child(_label("Réglages", 18, Color.WHITE))
 	box.add_child(_slider("Sensibilité de la souris", 0.3, 2.5, player.sensitivity_scale, func(v: float) -> void:
 		player.sensitivity_scale = v
 		_save_settings()))
@@ -178,10 +189,8 @@ func _build_menu() -> void:
 	look.add_child(title)
 	look.move_child(title, 0)
 	box.add_child(look)
-	var quit := Button.new()
-	quit.text = "Quitter"
-	quit.pressed.connect(leave_game)
-	box.add_child(quit)
+	box.add_child(_label("F11 : plein écran    F3 : images par seconde\nEn automatique, la qualité baisse toute seule si le jeu rame.", 15, Color("9fb4d8")))
+	return box
 
 
 func _tab(title: String) -> VBoxContainer:

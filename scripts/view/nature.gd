@@ -103,6 +103,25 @@ const MATTERS: Dictionary = {
 }
 
 
+static var _wet: float = 0.0
+
+
+## Sous la pluie, le bois, la pierre et le chaume foncent et luisent un peu.
+static func soak(wet: float) -> void:
+	_wet = wet
+	grass_material().set_shader_parameter("wet", wet)
+	for name: String in MATTERS:
+		if _mats.has("village_" + name):
+			_soak(name, _mats["village_" + name])
+
+
+static func _soak(name: String, m: StandardMaterial3D) -> void:
+	var t: Array = MATTERS[name]
+	var k: float = 2.0 * (1.0 - 0.34 * _wet)
+	m.albedo_color = Color(t[1].r * k, t[1].g * k, t[1].b * k)
+	m.roughness = t[2] * (1.0 - 0.35 * _wet)
+
+
 static func matter(name: String) -> StandardMaterial3D:
 	var key: String = "village_" + name
 	if _mats.has(key):
@@ -114,13 +133,12 @@ static func matter(name: String) -> StandardMaterial3D:
 	if MATTERS.has(name):
 		var t: Array = MATTERS[name]
 		m.albedo_texture = Mats.texture(t[0] + "_couleur")
-		m.albedo_color = Color(t[1].r * 2.0, t[1].g * 2.0, t[1].b * 2.0)
 		m.normal_enabled = true
 		m.normal_texture = Mats.texture(t[0] + "_relief")
 		m.normal_scale = t[3]
 		m.roughness_texture = Mats.texture(t[0] + "_orm")
 		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-		m.roughness = t[2]
+		_soak(name, m)
 		m.metallic = t[4]
 		m.ao_enabled = true
 		m.ao_texture = m.roughness_texture
@@ -557,6 +575,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 varying vec3 tone;
 varying float high;
 uniform float dry_add = 0.0;
+uniform float wet = 0.0;
 uniform sampler2D trample : hint_default_black, filter_linear, repeat_disable;
 """ + WIND + """
 void vertex() {
@@ -573,8 +592,8 @@ void vertex() {
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * sway(w, 0.13 * UV2.x * (1.0 - flat_));
 }
 void fragment() {
-	ALBEDO = tone * mix(0.55, 1.0, high);
-	ROUGHNESS = 0.75;
+	ALBEDO = tone * mix(0.55, 1.0, high) * mix(vec3(1.0), vec3(0.66, 0.60, 0.56), wet);
+	ROUGHNESS = mix(0.75, 0.5, wet);
 	SPECULAR = 0.25;
 	BACKLIGHT = tone * 0.7;
 	AO = mix(0.5, 1.0, high);

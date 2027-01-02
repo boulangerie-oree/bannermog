@@ -15,7 +15,7 @@ var plan: Dictionary
 var beasts: Array[Critter] = []
 
 
-func build(rng: RandomNumberGenerator, village: String = "Orée") -> void:
+func build(rng: RandomNumberGenerator, village: String = "Orée", light: Dictionary = {}) -> void:
 	plan = VillagePlans.of(village)
 	ground = Battlefield.new()
 	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts"}[plan["plan"]])
@@ -24,7 +24,9 @@ func build(rng: RandomNumberGenerator, village: String = "Orée") -> void:
 	ground.heath = plan.get("heath", 0.0) * 5.0
 	add_child(ground)
 	var mood: Dictionary = (Arena.GOLDEN if plan["hour"] == "or" else Arena.HOURS[plan["hour"]]).duplicate()
-	if plan["hour"] == "jour":
+	if not light.is_empty():
+		mood = light
+	elif plan["hour"] == "jour":
 		# Les murs clairs renvoient plus que l'herbe du champ de bataille.
 		mood["energy"] = float(mood["energy"]) * 0.62
 		mood["ambient"] = float(mood["ambient"]) * 1.15
