@@ -148,9 +148,13 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 
 ## Plus tard
 - Autres régions ; Marée Blême et dragons
-- [ ] v0.47 : vue d'ensemble du siège et du champ contre image cible (herbe, lisières, ciel) ; fougères de près trop plastiques
-- [ ] v0.47 : défendre le fort contre la Cohorte : bataille depuis les remparts, porte à tenir
-- [ ] v0.47 : villages de nuit (fenêtres éclairées, lanternes, guet)
-- [ ] v0.47 : le joueur reconnaît ses compagnons en bataille (nom au-dessus, réplique, relève d'un ami)
-- [ ] v0.47 : troisième acte pour les compagnons et rencontres de nuit sur la route
-- [ ] v0.47 : budget d'image : triangles et appels de dessin par scène, niveaux de détail des personnages lointains
+- [x] v0.47 : vue d'ensemble du siège et du champ contre image cible (herbe, lisières, ciel) ; fougères de près trop plastiques
+- [x] v0.47 : défendre le fort contre la Cohorte : bataille depuis les remparts, porte à tenir
+- [x] v0.47 : villages de nuit (fenêtres éclairées, lanternes, guet)
+- [x] v0.47 : le joueur reconnaît ses compagnons en bataille (nom au-dessus, réplique, relève d'un ami)
+- [ ] v0.48 : troisième acte pour les compagnons et rencontres de nuit sur la route
+- [x] v0.47 : budget d'image : triangles et appels de dessin par scène, niveaux de détail des personnages lointains
+- [ ] v0.48 : champ de bataille contre image cible : lisières, ciel, lumière du soir, poussière
+- [ ] v0.48 : au fort tenu, se promener dans la cour au lieu du camp de tentes
+- [ ] v0.48 : noms qui se chevauchent au loin ; ombres des combattants proches encore lourdes (fort : 2,7 M de triangles d'ombre)
+- [ ] v0.48 : chevaux et cavaliers de près contre image cible

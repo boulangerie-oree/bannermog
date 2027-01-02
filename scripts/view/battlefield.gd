@@ -568,7 +568,7 @@ func _grass(rng: RandomNumberGenerator) -> void:
 			var mid := Vector2(cx + 0.5, cz + 0.5) * CHUNK
 			if mid.length() > _radius + 26.0 or mid.length() < _bare - CHUNK:
 				continue
-			var spots: Array[Transform3D] = []
+			var spots := PackedFloat32Array()
 			for i in int(CHUNK * CHUNK * 9.0 * grass_density):
 				var x: float = (cx + rng.randf()) * CHUNK
 				var z: float = (cz + rng.randf()) * CHUNK
@@ -592,12 +592,11 @@ func _grass(rng: RandomNumberGenerator) -> void:
 					s *= 0.5    # fauché pour la fête
 				if off < 2.6 and _bare == 0.0 and lay == null:
 					s *= 0.6
-				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, s, 1.0))
-				spots.append(Transform3D(basis, Vector3(x, height(x, z) - 0.01, z)))
+				_plant(spots, Vector3(x, height(x, z) - 0.01, z), rng.randf() * TAU, 1.0, s)
 			_sow(near, spots, "grass_near", 0.0, GRASS_NEAR)
 			_sow(mid_, spots, "grass", GRASS_NEAR, GRASS_FAR)
 			# Entre les touffes : petites plantes à larges feuilles, plus serrées sous les arbres.
-			var low: Array[Transform3D] = []
+			var low := PackedFloat32Array()
 			for i in int(CHUNK * CHUNK * (5.0 if woods else 1.6) * grass_density):
 				var x: float = (cx + rng.randf()) * CHUNK
 				var z: float = (cz + rng.randf()) * CHUNK
@@ -606,19 +605,26 @@ func _grass(rng: RandomNumberGenerator) -> void:
 					continue
 				if _relief.get_noise_2d(x * 7.0 + 30.0, z * 7.0) < rng.randf_range(-0.1, 0.4):
 					continue
-				low.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.5)), Vector3(x, height(x, z) - 0.01, z)))
+				var size: float = rng.randf_range(0.7, 1.5)
+				_plant(low, Vector3(x, height(x, z) - 0.01, z), rng.randf() * TAU, size, size)
 			_sow(herb, low, "grass_near", 0.0, GRASS_NEAR + 4.0)
 
 
-func _sow(mesh: Mesh, spots: Array[Transform3D], group: String, from: float, to: float) -> void:
+## Une plante tournée de `turn`, au format attendu par MultiMesh.buffer (remplissage d'un coup, bien plus rapide).
+static func _plant(into: PackedFloat32Array, at: Vector3, turn: float, wide: float, tall: float) -> void:
+	var c: float = cos(turn) * wide
+	var s: float = sin(turn) * wide
+	into.append_array([c, 0.0, s, at.x, 0.0, tall, 0.0, at.y, -s, 0.0, c, at.z])
+
+
+func _sow(mesh: Mesh, spots: PackedFloat32Array, group: String, from: float, to: float) -> void:
 	if spots.is_empty():
 		return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
-	mm.instance_count = spots.size()
-	for i in spots.size():
-		mm.set_instance_transform(i, spots[i])
+	mm.instance_count = spots.size() / 12
+	mm.buffer = spots
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

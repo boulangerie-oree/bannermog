@@ -25,3 +25,9 @@
 - La carte est tenue par l'hôte ; les invités envoient leurs clics.
 - Village à pied : chaque joueur visite de son côté (les amis ne s'y voient pas encore) ; la visite se ferme si la troupe repart.
 - Paul : « Calque toi sur bannerlord pour ce genre de mécaniques ». On imite les mécaniques (progression par usage, points d'attribut, grades de troupe, vivres et solde, commandement qui fixe la taille), jamais les noms, textes ni l'interface.
+
+## Siège et budget d'image (v0.47)
+- Le fort se prend et se tient avec les mêmes règles : mêmes échelles, mêmes pierres, seules les valeurs changent (data/units.json, « fort »).
+- Les murs du fort cachent ce qui est derrière (volumes OccluderInstance3D dans battlefield.gd). Le moteur n'écarte les objets qu'après une dizaine d'images dessinées : en tenir compte en mesurant.
+- Herbe : brins fins jusqu'à 13 m, touffes plus simples ensuite ; même semis pour les deux.
+- tests/net.sh : la perte est une fraction (0.02 pour 2 %).
