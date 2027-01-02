@@ -40,7 +40,12 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.31 : duel entre amis (salon À plusieurs)
 - [x] v0.32 : cheval fait par Claude (modèle, pas, trot, galop), d'abord au village et sur la carte
 - [x] v0.32 : six autres rencontres, dont deux qui se terminent en bataille
-- [ ] v0.33 : monter à cheval en bataille, puis cavaliers dans la troupe
+- [x] v0.33 : monter à cheval en bataille, puis cavaliers dans la troupe
+- [ ] v0.34 : lance de cavalerie (arme, charge lance baissée), choisie aussi par les joueurs
+- [ ] v0.34 : bruit des sabots selon l'allure et hennissement (son libre ou calculé), chevaux qui s'enfuient quand le cavalier tombe
+- [ ] v0.34 : ombre simplifiée et détail réduit des chevaux lointains, mesure des triangles avec 12 cavaliers
+- [ ] v0.34 : forme de cavalerie à l'aile visible au déploiement, chemin dégagé devant elle
+- [ ] v0.34 : difficulté de la campagne : automate 2 à 3 victoires sur 4 en 30 batailles (Patrouille et fort trop durs depuis les cavaliers)
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt
 - [x] Villageois qui tournent la tête vers le joueur, gestes pendant la conversation

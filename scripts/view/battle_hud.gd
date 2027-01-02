@@ -54,6 +54,13 @@ func _draw() -> void:
 		_text(Vector2(w * 0.5, 118), "Porte du fort", 15, UiStyle.PALE, 0.5)
 	if mine.alive():
 		_bars(Vector2(40, h - 86), 420.0, mine, ThemeDB.fallback_font)
+		if mine.mounted():
+			var left: float = clampf(mine.steed_health / float(b.balance["horse"]["health"]), 0.0, 1.0)
+			_text(Vector2(318, h - 94), "Cheval", 15, UiStyle.PALE, 1.0)
+			draw_rect(Rect2(326, h - 104, 134, 9), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(327, h - 103, 132 * left, 7), Color("9c7c50"))
+		elif mine.steed == Fighter.Steed.WAITING:
+			_text(Vector2(460, h - 94), "[F] En selle" if mine.pos.distance_to(mine.steed_pos) < float(b.balance["horse"]["near"]) else "Cheval à %d m" % int(mine.pos.distance_to(mine.steed_pos)), 16, Color("ffe9b0"), 1.0)
 		if not b.duel:
 			_orders(b.teams[0], h)
 		var center := Vector2(w * 0.5, h * 0.56)
@@ -141,7 +148,7 @@ func _markers(b: Battle, mine: Unit) -> void:
 			if down != Vector2.INF and friend.revives > 0:
 				_text(down, "%s à terre" % game.names[i], 17, Color("ff9a80"), 0.5)
 			continue
-		var at: Vector2 = _project(_over(friend.pos, 2.5))
+		var at: Vector2 = _project(_over(friend.pos, 3.3 if friend.mounted() else 2.5))
 		if at != Vector2.INF:
 			var share: float = friend.health / float(friend.stats["health"])
 			_text(at, game.names[i], 17, UiStyle.PALE, 0.5)
@@ -150,7 +157,7 @@ func _markers(b: Battle, mine: Unit) -> void:
 	for u in b.units:
 		if u.team != 0 or u == mine or not u.active() or game.names.has(u.index) or u.pos.distance_to(mine.pos) > 30.0:
 			continue
-		var p: Vector2 = _project(_over(u.pos, 2.25))
+		var p: Vector2 = _project(_over(u.pos, 3.1 if u.mounted() else 2.25))
 		if p != Vector2.INF:
 			draw_circle(p, 3.5, Color(0, 0, 0, 0.5))
 			draw_circle(p, 2.5, Color("8fd0ff"))

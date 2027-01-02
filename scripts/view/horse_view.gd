@@ -62,7 +62,11 @@ global uniform float rain;
 uniform vec3 coat;
 uniform float hair;
 varying vec3 at;
-void vertex() { at = VERTEX; }
+void vertex() {
+	at = VERTEX;
+	// La crinière reste au-dessus de l'encolure quand elle plie.
+	VERTEX += NORMAL * 0.014 * hair;
+}
 void fragment() {
 	// Le relief de couleur du modèle est celui d'une robe baie (rouge 0,079 au plus clair).
 	vec3 c = mix(COLOR.rgb * 2.0, coat * COLOR.r * 2.0 / 0.079, COLOR.a);

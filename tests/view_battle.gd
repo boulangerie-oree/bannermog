@@ -146,6 +146,27 @@ func _run(a: PackedStringArray) -> void:
 		var o: PackedFloat64Array = OS.get_environment("OEIL").split_floats(",")
 		main.camera.position = Vector3(o[0], o[1], o[2])
 		main.camera.look_at(Vector3(o[3], o[4], o[5]))
+	if OS.has_environment("SUIVRE"):
+		# SUIVRE=frappe|abattu|galop : au plus près d'un cavalier dans cet état (on attend qu'il y en ait un).
+		var what: String = OS.get_environment("SUIVRE")
+		for i in 1500:
+			g._physics_process(1.0 / 60.0)
+			g._process(1.0 / 60.0)
+			var it: Unit = null
+			for u in g.battle.units:
+				if (what == "frappe" and u.mounted() and u.state == Fighter.State.RELEASE and u.progress() > 0.35 and u.progress() < 0.6) or (what == "galop" and u.mounted() and u.velocity.length() > 9.0) or (what == "abattu" and u.steed == Fighter.Steed.DEAD and u.pos.distance_to(u.steed_pos) < 3.0 and g.battle.time > 9.0 and i > 60):
+					it = u
+			if it != null:
+				if what == "abattu":
+					for k in 50:
+						g._physics_process(1.0 / 60.0)
+						g._process(1.0 / 60.0)
+				_film(g, 0.0)
+				var at: Vector2 = it.steed_pos if what == "abattu" else it.pos
+				var side: Vector2 = Vector2(cos(it.course), -sin(it.course)) * (3.6 if it.index % 2 else -3.6) + it.forward() * 1.6
+				main.camera.position = Vector3(at.x + side.x, 1.7, at.y + side.y)
+				main.camera.look_at(Vector3(at.x, 1.0 if what == "abattu" else 1.5, at.y))
+				break
 	await _save(a[3], false)
 	print("affichage côté processeur : %.2f ms par image ; appels de dessin %d ; triangles %d ; restants %d / %d" % [us / 1000.0 / maxi(n, 1),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),

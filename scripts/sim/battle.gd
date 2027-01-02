@@ -405,7 +405,7 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 	if grove != null:
 		for u in units:
 			if u.present():
-				u.pos = grove.skirt(u.pos)
+				u.pos = grove.detour(u)
 	if fort != null:
 		_step_ram(dt)
 		_walls()

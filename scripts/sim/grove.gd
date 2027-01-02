@@ -75,6 +75,16 @@ func skirt(p: Vector2) -> Vector2:
 	return p
 
 
+## Un cheval est long : son poitrail et sa croupe contournent l'obstacle aussi.
+func detour(u: Fighter) -> Vector2:
+	var p: Vector2 = skirt(u.pos)
+	if u.mounted():
+		for along: float in [1.15, -0.8]:
+			var end: Vector2 = Vector2(sin(u.course), cos(u.course)) * along
+			p += skirt(p + end) - (p + end)
+	return p
+
+
 ## Hauteur de ce qui arrête une flèche ici.
 func solid(p: Vector2) -> float:
 	return near(p, 0.0)
