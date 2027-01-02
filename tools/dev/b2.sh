@@ -1,0 +1,1 @@
+cd /home/claude/bannermog; printf "%s\n" "$@" | xargs -P3 -I{} sh -c '~/bl/bin/python tools/build_characters.py {} 2>&1 | grep -E "Error|NaN|line" | tail -4'; ~/godot/godot --headless --import 2>&1 | grep ERROR | head -3

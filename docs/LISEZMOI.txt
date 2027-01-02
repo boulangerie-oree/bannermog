@@ -1,0 +1,71 @@
+BANNERMOG v0.48
+
+Lancer BannerMog.exe (Windows peut afficher « PC protégé » : Informations complémentaires, puis Exécuter quand même).
+
+ARMES
+Choisis la tienne dans l'onglet Bataille (ou À plusieurs) : épée longue, épée et bouclier, hache lourde, lance de cavalerie (terrible au galop, lente à pied).
+
+CAMPAGNE
+Onglet « Campagne ». Clique sur la carte pour faire marcher la troupe (molette : approcher, clic droit glissé : déplacer la vue). La solde tombe chaque jour.
+Choisis ton personnage (heaume, camail, tête nue ou chevaleresse) avant de partir. Sur la route, la troupe croise parfois des gens : lis, choisis, puis « Reprendre la route ». À plusieurs, le premier qui clique décide pour tous. Certaines rencontres finissent en bataille.
+Dans un village : recrute, achète des vivres, une meilleure arme ou une meilleure armure.
+Chaque village a son plan, sa lumière et son temps ; le lieu et l'heure changent aussi le champ de bataille.
+Le palefrenier, près du cheval sellé, vend trois chevaux : le coursier est rapide, le destrier encaisse, le genet tourne court. Il reprend l'ancien à moitié prix ; d'autres arrivent tous les douze jours.
+« Entrer dans le village » : promène-toi à pied, E pour parler au recruteur, à la marchande ou au forgeron.
+Près de l'entrée, l'ancienne du village confie des quêtes contre pièces et renommée.
+Les bandes vaincues se reforment après une dizaine de jours : il y a toujours de quoi se battre.
+Face à une bande : bataille ou repli. But : vaincre le Percepteur, dont la garde tient le fort : il faut enfoncer la porte sous les flèches, puis prendre la cour et les remparts.
+Les bandes cachées sous les arbres ne se voient que de près.
+Les soldats gagnent de l'expérience : promeus-les contre des pièces (recrue, puis homme d'armes, puis vétéran).
+Ton personnage gagne un point par niveau : Vigueur (dégâts), Endurance (vie et souffle), Commandement (troupe plus grande).
+Ton adresse monte avec l'arme que tu utilises. Sans solde ou sans vivres, des hommes partent.
+Moral : il monte avec les victoires et se sent au combat. Renommée : plus tu gagnes, plus ta troupe peut grandir.
+Prisonniers : au village, rançonne-les ou enrôle-les.
+Chefs de bande : chacun a son nom, son visage et son étendard. Abats-le pour toucher la prime ; s'il s'enfuit, il revient plus dur. « Défier le chef » : un duel règle l'affaire sans la troupe ; perdu, tu paies et tu t'écartes. Un chef qui a déjà fui se bat mieux.
+Estime : rendre service à un village ou gagner une bataille à côté fait baisser ses prix (jusqu'à -30 %), puis il offre des vivres à ton passage.
+Camp des Parjures : des orcs qui ont quitté la Cohorte, au bord de la rivière à l'est. On y commerce comme dans un village, et on y engage des porteurs de pavois orcs.
+Camp : en pleine campagne, « Monter le camp » pour souffler. On y soigne les blessés, on y partage un repas, on y affûte les lames, et « Parcourir le camp » permet d'y marcher, de jour comme de nuit.
+La nuit, une bande peut attaquer le camp : sans sentinelles, les hommes sont surpris et les chevaux dessellés. « Poster des sentinelles » évite la surprise, mais on se repose moins.
+Blessés : tous les hommes à terre ne sont pas morts. Ils suivent au chariot et reviennent après quelques jours, plus vite au camp.
+Trophées : un chef abattu laisse une pièce d'équipement. Un seul joueur la prend (« Prendre »).
+Compagnons : une fois un peu connus, des gens vous attendent à Pont-aux-Saules, Saint-Aubin et Clairval. Chacun aide la troupe à sa façon, et a une affaire à régler.
+Une fois la vallée libre, chaque compagnon vous parle de la suite : il reste et vous aide davantage, ou il s'installe et vous laisse un dernier cadeau.
+La nuit, on ne croise pas les mêmes gens sur la route.
+Après la prise du fort : on juge le Percepteur, puis la partie continue. Le fort rapporte chaque jour, mais la Cohorte du Fer-Serment viendra le reprendre, plus nombreuse à chaque fois.
+Après une bataille : Entrée pour revenir à la carte. La partie est sauvegardée toute seule (chez l'hôte).
+À plusieurs : héberge dans « À plusieurs », attends tes amis, puis lance la campagne. Chacun peut diriger.
+À deux, l'hôte peut aussi lancer un duel : « À plusieurs », puis DUEL. R : revanche (c'est l'hôte qui relance).
+
+BATAILLE
+À cheval : ZQSD dirige la monture, Maj la lance au galop, la souris garde le regard et les coups. Frappe en passant, renverse les hommes à pied, évite les lances tenues face à toi. F : descendre, ou remonter près de ton cheval.
+Cavaliers : engage-les au village. En bataille, touche 5 pour choisir leur groupe, puis 1, 2 ou 3. Devant un fort, tout le monde est à pied.
+Assaut du fort : aussi dans l'onglet Bataille, « Champ de bataille ». Ordonne la charge (3) : tes hommes poussent le bélier couvert jusqu'à la porte.
+Échelles : à l'assaut comme en défense, elles se dressent contre quatre créneaux. Avance dessus pour grimper. En haut, un homme au créneau repousse l'échelle ; les défenseurs jettent des pierres.
+Tenir le fort : « Champ de bataille », « Fort à tenir ». En campagne, une fois le fort pris, « Prendre ses quartiers au fort » y fait passer le temps ; la Cohorte vient l'assiéger. « Parcourir le fort » : la cour à pied, avec le doyen, l'infirmière, le cuistot et le maître d'armes.
+Compagnons : leur prénom s'affiche en doré au-dessus d'eux. À terre, E les relève, une fois par bataille.
+Bataille de nuit : aussi dans l'onglet Bataille, « Camp, la nuit ».
+Troncs, pierres levées, murets et meules arrêtent les flèches : sers-t'en face aux archers.
+Sous le porche, les archers ne t'atteignent plus. Deux escaliers de pierre montent au chemin de ronde.
+ZQSD bouger, Maj courir, Espace esquiver
+Clic gauche maintenu puis relâché : frapper (la souris choisit le côté)
+Clic droit : parer du côté de l'attaque
+1 suivez-moi   2 tenez   3 chargez   4 formation   5 groupe
+E relever un ami à terre
+G planter ou reprendre l'étendard   Tab verrouiller un ennemi
+Échap pause   F3 images par seconde   F11 plein écran
+
+JOUTE
+Onglet Duel, ou À plusieurs quand vous êtes deux. Longe la barrière au galop (Maj), maintiens le clic gauche, relâche quand l'autre arrive au bout de ta lance. Clic droit : se couvrir de l'écu (souris vers le bas). Le premier désarçonné a perdu, personne ne meurt.
+Plus tu galopes et plus tu tiens la lance couchée, plus le coup est lourd. Un cavalier déjà touché tombe plus facilement.
+Tournoi : en campagne, certains villages affichent « jour de tournoi ». Trois adversaires à la suite, 220 pièces et de la renommée. À plusieurs, chacun court à son tour pendant que les autres regardent.
+Si ton cheval est abattu en bataille, il boite huit jours : le palefrenier le soigne pour 30 pièces.
+
+À PLUSIEURS (2 ou 3, chacun avec la même version du jeu)
+Onglet « À plusieurs ». L'un héberge et envoie son code, les autres le collent et cliquent sur Rejoindre.
+Si Windows demande l'autorisation réseau, accepte (réseaux privés et publics).
+L'hôte règle la bataille dans l'onglet Bataille, puis clique sur En bataille.
+
+Si l'image saccade : menu, Qualité graphique, Basse ou Moyenne.
+
+PREMIÈRE BATAILLE
+Cinq conseils s'affichent en haut à gauche, un geste à la fois. H les range ; l'onglet Réglages permet de les revoir.

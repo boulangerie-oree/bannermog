@@ -39,3 +39,32 @@ Opus pour le nouveau rendu et le réseau ; Sonnet pour tout le reste.
 - `tests/game_shot.sh valbrume,fer_serment,14,/tmp/b.png` : vraie partie au bout de 14 s. `duel,knight,8,/tmp/d.png` pour le duel, `menu,0,0,/tmp/m.png` pour l'accueil.
   Avec l'effectif et un angle en plus (`…,20,2.6`) : caméra dans la mêlée, sans interface.
 - Lancer deux ou trois captures en parallèle au plus.
+
+## Passation (2027-01-02, après la v0.48)
+Changement de fil environ une fois par jour, entre deux versions, avec l'accord de Paul. Ce fichier, TODO.md, GDD.md, DECISIONS.md et la note /developpement.md suffisent pour reprendre.
+
+### Demandes de Paul qui tiennent toujours
+- « je trouve le jeu pas beau » : la beauté passe avant les ajouts. Méthode : image cible, une scène à la fois, défauts corrigés un par un, avant / après. Il a validé le village : « On progresse continue ». Rester sur Godot, garder le réalisme.
+- « je veux que tu génères tout toi meme » et « pas question de payer un autre abonnement » : modèles faits par nos programmes, jamais Meshy ni achat. Libre de droits (CC0) seulement pour photos de matières, ciels, sons, musiques.
+- « Calque toi sur bannerlord pour ce genre de mécaniques » : les mécaniques seulement. Une seule troupe commune, chacun son personnage, « Chacun peut diriger ».
+- Peuples et décors : GDD.md, « Peuples et camps », liste à confirmer.
+
+### Ce que Paul a dit sur les actions et les fichiers
+- « Avant toute action irréversible ou visible par d'autres (envoyer un message, supprimer, modifier un fichier existant, payer, publier), résume ce que tu vas faire et demande-moi confirmation. »
+- Il a accepté la suppression des zips v0.1 à v0.43 seulement. Pour une version plus récente, lui demander. Le coordinateur veut être prévenu au-delà de 8 Go dans /mnt/project-files (1,6 Go le 2 janvier).
+- Le PC DESKTOP-FNJVU6F contient les dossiers de la caisse Kezia : ne pas y mettre le jeu.
+
+### Annonces
+v0.45 est la dernière annoncée. v0.46, v0.47 et v0.48 sont livrées sans annonce : les annoncer ensemble le 3 janvier (Paris), une annonce par jour au plus.
+
+### Jamais vérifié
+Démarrage sous Windows depuis la v0.7, images par seconde sur une vraie carte graphique (F3, demandé à Paul), partie entre deux maisons, sons à l'oreille, bataille de nuit du menu à deux, `DEFI=1` en réseau depuis la v0.45.
+
+### Outils de ce fil (chemins de la machine : /home/claude, et non ~)
+- Dépôt `/home/claude/bannermog`, Python de Blender `~/bl/bin/python`, sources CC0 `~/tex/`.
+- `tools/dev/h.py` : `exec(open('tools/dev/h.py').read())` puis `sub(fichier, (ancien, nouveau), …)`, échoue si le texte n'est pas trouvé une seule fois. `tools/dev/stack.py sortie.jpg a.png b.png` empile des images. `tools/dev/b2.sh noms…` refait des personnages. `tools/dev/night.sh "Village1" "Village2"` : deux villages de nuit.
+- Préfixer les captures de `XDG_DATA_HOME=$(mktemp -d)`, deux à la fois au plus. Une capture qui reste muette cache souvent une erreur de syntaxe : `godot --headless --check-only -s fichier.gd`.
+- Variables de `tests/game_shot.sh` : `SITE=<champs|foret|landes|gue|fort|camp>,<jour|matin|soir|pluie|nuit>`, `TENU=1` (fort à nous), `ECHELLE=<m>`, `VILLAGE=<nom|Campement|Fort>`, `HEURE=0..1` (0.9 : nuit), `JOUR=`, `OEIL=x,y,z,x,y,z`, `ATTENTE=<images>` (laisse vivre les particules), `DETAIL=1` (triangles par catégorie, lent), `CHEF=0..6`, `AMIS=1`, `DEFI=1`, `LANCE=1`, `SUIVRE=frappe|abattu|galop`, `TETE=`, `ZOOM=`, `LIBRE=1`, `CAMP=1`, `CONSEILS=1`, `LIMITE=<s>`, `RES=`.
+- Scènes : `village,<à qui l'on parle ou -1>,<s>,image`, `carte,<0|1>,1,image`, `menu,<onglet>,<0|1>,image`, `route,<rencontre 0-25>,<s>,image`, `triomphe,<jugement ou -1>,<s>,image`, `valbrume,<bandits|fer_serment|joute>,<s>,image,<effectif>[,<angle>]`.
+- Autres tests : `TENU=1 SITE=fort,jour LIMIT=80 tests/net.sh 32 2 60 0.02` ; `NUIT=1 tests/net_map.sh` (18 ok, 16 sans NUIT ; jamais en parallèle d'autre chose, sinon de faux échecs) ; `SUITE=1 godot --headless -s tests/sim_campaign.gd -- <graine>` (campagne jouée par l'automate) ; `tests/sim_siege.gd [-- tenu]` ; `tests/test_villages.gd`.
+- Livraison : version dans project.godot et build/LISEZMOI.txt (hors git, copie dans docs/LISEZMOI.txt), export, `zip -1q`, copie dans /mnt/project-files/bannermog/BannerMog-vX.zip, attendre 10 s, `cmp`.

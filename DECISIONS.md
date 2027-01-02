@@ -31,3 +31,8 @@
 - Les murs du fort cachent ce qui est derrière (volumes OccluderInstance3D dans battlefield.gd). Le moteur n'écarte les objets qu'après une dizaine d'images dessinées : en tenir compte en mesurant.
 - Herbe : brins fins jusqu'à 13 m, touffes plus simples ensuite ; même semis pour les deux.
 - tests/net.sh : la perte est une fraction (0.02 pour 2 %).
+
+## v0.48
+- Dernier acte des compagnons : après la prise du fort, chacun choisit avec nous de rester (aide plus forte) ou de s'installer (récompense immédiate, il quitte la troupe). Règles : « act », « vow », « settle », « esteem », « dues » dans data/campaign.json.
+- Rencontres de nuit : « night », « with » (objets de la scène) et « staff » sont dans les données, plus dans roadside.gd.
+- La cour du fort est un plan de village (« cour ») posé dans le décor du siège : `heart` donne le centre du lieu dans ce décor.

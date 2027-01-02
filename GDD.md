@@ -26,3 +26,20 @@ Réaliste et lumineux, fin de journée après l'orage, lune brisée visible en p
 
 ## Coopération (Paul, 2027-01-01)
 Les 2-3 joueurs forment **une seule troupe** sur la carte, chacun avec son personnage dans cette troupe. Chacun peut la diriger.
+
+## Peuples et camps (Paul, 2027-01-02, appel vocal)
+Demande de Paul, mot pour mot : « J'aimerais que les architectures et les décors correspondent à ces races. »
+
+**À confirmer par Paul** (paroles enregistrées pendant l'appel, non vérifiées) :
+
+| Camp | Peuples |
+|---|---|
+| Bleu | humains, elfes, nains, gnomes |
+| Rouge | orcs, morts-vivants, hommes-taureaux, trolls |
+
+Ce que cela changerait : dans le brief, humains et orcs peuvent s'allier, et les morts-vivants (Marée Blême) sont une menace à part. Tant que ce n'est pas confirmé, l'histoire et les alliances actuelles restent.
+
+Prudences (brief : ne reprendre ni nom ni design d'un jeu existant) :
+- « Tauren » (entendu « taurennes ») est un nom propre à Warcraft : notre peuple d'hommes-taureaux aura un nom et une apparence à nous.
+- Même règle pour tous : architecture, armes, couleurs et silhouettes partent de sources historiques ou de nos idées, jamais d'une image d'un autre jeu.
+- Chaque peuple doit se reconnaître à sa seule silhouette de bâtiment, de loin et à contre-jour.

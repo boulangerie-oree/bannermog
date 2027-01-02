@@ -154,7 +154,17 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 - [x] v0.47 : le joueur reconnaît ses compagnons en bataille (nom au-dessus, réplique, relève d'un ami)
 - [x] v0.48 : troisième acte pour les compagnons et rencontres de nuit sur la route
 - [x] v0.47 : budget d'image : triangles et appels de dessin par scène, niveaux de détail des personnages lointains
-- [ ] v0.48 : champ de bataille contre image cible : lisières, ciel, lumière du soir, poussière
-- [ ] v0.48 : au fort tenu, se promener dans la cour au lieu du camp de tentes
-- [ ] v0.48 : noms qui se chevauchent au loin ; ombres des combattants proches encore lourdes (fort : 2,7 M de triangles d'ombre)
-- [ ] v0.48 : chevaux et cavaliers de près contre image cible
+- [x] v0.48 : champ de bataille contre image cible : lisières, ciel, lumière du soir, poussière
+- [x] v0.48 : au fort tenu, se promener dans la cour au lieu du camp de tentes
+- [ ] v0.49 : noms qui se chevauchent au loin ; ombres des combattants proches encore lourdes (fort : 2,7 M de triangles d'ombre)
+- [ ] v0.49 : chevaux et cavaliers de près contre image cible
+
+## v0.49 et suite : les peuples et leurs décors (Paul, 2027-01-02, appel vocal)
+Demande de Paul, mot pour mot : « J'aimerais que les architectures et les décors correspondent à ces races. » Détail et prudences : GDD.md, « Peuples et camps ».
+La liste des peuples par camp est **à confirmer** (entendue pendant l'appel, non vérifiée) : ne pas construire de nouveau peuple ni changer les alliances avant la réponse de Paul, transmise par le coordinateur. Ce qui suit ne dépend pas de sa réponse :
+- [ ] v0.49 : humains (Valbrume) : image cible d'architecture, puis relire Orée, Pont-aux-Saules et le fort avec elle
+- [ ] v0.49 : orcs : image cible d'architecture, puis camp, avant-postes et machines de siège de la Cohorte dans ce style
+- [ ] v0.49 : chaque champ de bataille porte la marque du peuple qui tient la région (clôtures, ruines, bornes, étendards)
+À faire seulement une fois la liste confirmée :
+- [ ] (à confirmer) elfes, nains, gnomes, morts-vivants, hommes-taureaux, trolls : pour chacun une fiche (silhouette, matières, couleurs, toits, portes, lumière), une image cible, un lieu, puis les combattants. Un peuple à la fois.
+- [ ] (à confirmer) deux camps, bleu et rouge : reprendre l'histoire (Camp des Parjures, Cohorte, Marée Blême), les données et les textes
