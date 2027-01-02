@@ -88,7 +88,7 @@ def gable(m, D, y, rise, tone, tint=LIME, hip=0.0, win=True):
         window(m, .0, y + top * .70, .5, .5, tone)
 
 
-def house(m, L, D, h, slope=1.05, hip=None, hip_y=0.0, base=.45, front={}, back={}, left={}, right={}, bays=4, side_bays=3, jetty=0.0, upper=0.0, chimney=None, moss=.5, tint=LIME, tone=DARK, upper_front={}, thick=.34, sag=.10):
+def house(m, L, D, h, slope=1.05, hip=None, hip_y=0.0, base=.45, front={}, back={}, left={}, right={}, bays=4, side_bays=3, jetty=0.0, upper=0.0, chimney=None, moss=.5, tint=LIME, tone=DARK, upper_front={}, thick=.34, sag=.10, roof=True):
     """Maison : soubassement de moellons, pan de bois, étage en encorbellement éventuel, toit de chaume."""
     LL, DD, y = L, D, base
     with m.at((0, 0, 0)):
@@ -110,6 +110,8 @@ def house(m, L, D, h, slope=1.05, hip=None, hip_y=0.0, base=.45, front={}, back=
                             m.beam((x, y - .07, .07), (x, y - .07, -jetty - .1), .12, .14, tone=tone * 1.1, segs=1)
         y += hh + (.02 if k == 0 else 0)
         LL, DD = l, d
+    if not roof:
+        return      # le chapeau d'ardoise vient de build_peoples.py
     rise = DD / 2 * slope
     if hip is None or hip_y > .3:
         for yaw in (np.pi / 2, -np.pi / 2):
@@ -132,11 +134,6 @@ def house(m, L, D, h, slope=1.05, hip=None, hip_y=0.0, base=.45, front={}, back=
         m.lathe("noir", [(.001, yy + .01), (.26, yy + .01)], (x, 0, z), 10, 1.0)
 
 
-def maison_a(m):
-    """Grande maison, pignon sur la place, demi-croupe."""
-    house(m, 9.0, 6.2, 2.5, 1.12, hip=1.3, hip_y=1.9, front={0: "fenetre", 1: "porte", 3: "fenetre"}, back={1: "fenetre"}, right={0: "fenetre", 1: "porte"}, left={1: "fenetre"}, chimney=(-2.0, -.9, 7.0), moss=.7)
-
-
 def maison_b(m):
     """Longère basse à croupes."""
     house(m, 12.5, 5.2, 2.05, 1.0, hip=1.15, hip_y=0.0, bays=7, side_bays=3, front={1: "fenetre", 2: "porte", 4: "fenetre", 6: "fenetre"}, back={2: "fenetre"}, left={}, right={1: "fenetre"}, chimney=(1.6, .2, 5.7), moss=.95, sag=.2)
@@ -145,16 +142,6 @@ def maison_b(m):
 def maison_c(m):
     """Petite chaumière carrée, toit presque en pyramide."""
     house(m, 5.6, 5.0, 2.0, 1.15, hip=1.45, hip_y=0.0, bays=3, side_bays=3, front={0: "fenetre", 1: "porte"}, back={}, left={1: "fenetre"}, right={1: "fenetre"}, chimney=(1.9, -2.3, 5.4), moss=.8, tint=(1.10, .96, .74))
-
-
-def maison_d(m):
-    """Maison à étage en encorbellement."""
-    house(m, 6.6, 5.6, 2.35, 1.2, hip=None, bays=4, side_bays=3, front={0: "porte", 2: "fenetre", 3: "fenetre"}, upper_front={0: "fenetre", 2: "fenetre"}, back={1: "fenetre"}, left={1: "fenetre"}, right={0: "fenetre", 2: "porte"}, jetty=.38, upper=2.15, chimney=(-1.2, -2.0, 8.9), moss=.45, tint=(1.12, 1.06, .95), tone=.36)
-
-
-def maison_e(m):
-    """Maison d'angle : grand pignon, étage bas sous le toit, enduit ocre."""
-    house(m, 8.0, 6.4, 2.3, 1.22, hip=1.5, hip_y=2.6, bays=5, side_bays=4, front={0: "fenetre", 2: "porte", 4: "fenetre"}, upper_front={1: "fenetre", 3: "fenetre"}, back={1: "fenetre"}, left={1: "fenetre", 2: "fenetre"}, right={1: "porte", 3: "fenetre"}, jetty=.28, upper=1.5, chimney=(1.5, -1.2, 8.8), moss=.8, tint=(1.08, .95, .76), tone=.38)
 
 
 def grange(m):
@@ -1152,7 +1139,7 @@ def balluchon(m):
             m.log((x - .012, y, z), (x + .012, y, z + .001), r * 1.05, "chene", tone=.5, sides=18, ends=.5, taper=1.0, bend=0)
 
 
-NAMES = [menhir, bloc, muret, brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, belier, belier_tronc, belier_roue, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+NAMES = [menhir, bloc, muret, brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, belier, belier_tronc, belier_roue, pont, moulin, moulin_ailes, rocher, rocher_b, maison_b, maison_c, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
          "essai_pain": lambda m: [miche(m, (x * .34, 0, 0), .13, x % 2 == 1) for x in range(3)] + [chou(m, (x * .34, 0, .42), .13) for x in range(3)], "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False), "baton": baton, "balluchon": balluchon, "echelle_siege": echelle_siege, "pierre": pierre, "lanterne": lanterne, "lanterne_mat": lanterne_mat}
 # Trop grands pour un seul morceau : découpés, ils sortent de l'image et se simplifient par quartiers.

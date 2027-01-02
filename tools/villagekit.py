@@ -8,7 +8,7 @@ def unit(a):
 
 
 V3 = lambda *a: np.array(a, float)
-TILE = {"chene": .9, "planche": 1.6, "torchis": 2.2, "moellon": 2.1, "roseau": 2.0, "fer": .5, "toile": .3, "lin": .3, "cuir": .35, "bois": .8, "dalles": 1.5}
+TILE = {"chene": .9, "planche": 1.6, "torchis": 2.2, "moellon": 2.1, "roseau": 2.0, "fer": .5, "toile": .3, "lin": .3, "cuir": .35, "bois": .8, "dalles": 1.5, "ardoise": .9, "or": .4, "os": 1.4, "fer_noir": .7}
 
 
 class Model:
@@ -42,7 +42,7 @@ class Model:
         p, n, uv = np.asarray(p, float).reshape(-1, 3), np.asarray(n, float).reshape(-1, 3), np.asarray(uv, float).reshape(-1, 2)
         col = np.asarray(col, float)
         col = np.repeat(col.reshape(-1, 1), 3, 1) if col.size == len(p) else np.broadcast_to(col.reshape(-1, 3), (len(p), 3))
-        self.parts.setdefault(mat, []).append((p @ R.T + t, n @ R.T, uv / TILE.get(mat, 1.0), col))
+        self.parts.setdefault(mat, []).append((p @ R.T + t, unit(n @ R.T), uv / TILE.get(mat, 1.0), col))
 
     def grid(self, mat, P, UV, C, flip=False, smooth=True, N=None):
         """Nappe de points P[i, j] : normales lissées, UV en mètres, couleur par point."""

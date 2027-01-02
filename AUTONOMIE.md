@@ -22,6 +22,7 @@ Donc : apparence et animations d'abord. Bannerlord sert de référence de ressen
 ## Outils (à réinstaller si la machine est neuve)
 - Godot 4.8 : zip Linux et modèles d'export depuis github.com/godotengine/godot/releases, dans `~/godot/godot` et `~/.local/share/godot/export_templates/4.8.stable/`.
 - Blender sans interface : `pip install bpy` dans un environnement Python 3.13 (construction des personnages, `tools/`).
+- Réglages d'import : les sols de village doivent rester sans compression (`compress/mode=0`) et les arbres `_loin` sans niveaux de détail ; leurs fichiers `.import` sont donc dans git, les autres se recréent seuls. Signe d'un oubli : « Can't get_pixel() on compressed image » et ornières en escalier.
 - Export : `godot --headless --export-release Windows build/BannerMog.exe`, zip livré dans `/mnt/project-files/bannermog/`.
 
 ## Modèles de Claude (accord de Paul, 2027-01-01)

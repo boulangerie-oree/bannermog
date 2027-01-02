@@ -57,8 +57,8 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 		var run: Vector2 = f[1] - f[0]
 		var n: int = maxi(1, roundi(run.length() / 2.6))
 		for i in n:
-			# La lisse est à l'intérieur : côté du grand feu.
-			_place("palissade", f[0] + run * (i + 0.5) / n, rad_to_deg(-run.angle()) + 180.0).scale = Vector3(run.length() / n / 2.6, rng.randf_range(0.94, 1.06), 1.0)
+			# Les plaques de fer sont tournées vers l'extérieur.
+			_place("rempart_os", f[0] + run * (i + 0.5) / n, rad_to_deg(-run.angle()) + 180.0).scale = Vector3(run.length() / n / 2.6, rng.randf_range(0.94, 1.06), 1.0)
 		blocks.append([(f[0] + f[1]) * 0.5, Vector2(run.length() * 0.5, 0.25), -run.angle()])
 	for f: Array in plan["fences"]:
 		var run: Vector2 = f[1] - f[0]
@@ -256,6 +256,7 @@ func _place(model: String, at: Vector2, angle: float) -> MeshInstance3D:
 	node.rotation.y = deg_to_rad(angle)
 	add_child(node)
 	Flames.light(model, node)
+	Shard.hang(model, node)
 	return node
 
 
@@ -264,7 +265,7 @@ var _bonfires: Array[OmniLight3D] = []
 
 ## Cheminées : place du conduit dans chaque modèle (tools/build_village.py).
 func _smokes() -> void:
-	var stacks: Dictionary = {"maison_a": Vector3(-2.0, 7.3, -.9), "maison_b": Vector3(1.6, 6.0, .2), "maison_d": Vector3(-1.2, 9.2, -2.0), "maison_e": Vector3(1.5, 9.1, -1.2)}
+	var stacks: Dictionary = {"maison_a": Vector3(-2.5, 9.8, -1.7), "maison_b": Vector3(1.6, 6.0, .2), "maison_d": Vector3(-2.4, 13.0, -1.8), "maison_e": Vector3(2.3, 12.2, -2.2)}
 	for h: Array in plan["houses"]:
 		if stacks.has(h[0]):
 			ground._smoke(self, Vector3(h[1].x, 0, h[1].y) + Basis(Vector3.UP, deg_to_rad(h[2])) * (stacks[h[0]] as Vector3))

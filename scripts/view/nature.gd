@@ -101,6 +101,10 @@ const MATTERS: Dictionary = {
 	"fer": ["fer", Color(0.9, 0.88, 0.88), 1.0, 0.8, 0.85],
 	"toile": ["toile", Color(1.0, 1.0, 1.0), 1.0, 1.0, 0.0],
 	"cuir": ["cuir", Color(1.15, 1.05, 0.95), 1.0, 1.2, 0.0],
+	"ardoise": ["granit", Color(0.20, 0.265, 0.40), 0.85, 1.2, 0.0],
+	"or": ["laiton", Color(0.95, 0.72, 0.32), 0.8, 0.4, 1.0],
+	"os": ["torchis", Color(0.80, 0.71, 0.58), 0.8, 1.0, 0.0],
+	"fer_noir": ["fer", Color(0.50, 0.48, 0.50), 0.85, 1.0, 0.8],
 }
 
 
@@ -162,6 +166,21 @@ static func matter(name: String) -> StandardMaterial3D:
 			m.vertex_color_use_as_albedo = false
 			m.albedo_color = Color(0.02, 0.022, 0.025)
 			m.roughness = 0.12
+		"vitrail":
+			m.albedo_color = Color(0.25, 0.25, 0.25)
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.56, 0.20)
+			m.emission_energy_multiplier = 0.5
+			m.roughness = 0.15
+		"mog", "mog_rouge":
+			# Éclat de lune : il éclaire tout seul.
+			m.albedo_color = Color(0.45, 0.85, 1.3) if name == "mog" else Color(1.5, 0.22, 0.10)
+			m.emission_enabled = true
+			m.emission = Color(0.22, 0.58, 1.0) if name == "mog" else Color(1.0, 0.16, 0.05)
+			m.emission_energy_multiplier = 0.75
+			m.roughness = 0.08
+			m.rim_enabled = true
+			m.rim = 0.8
 		"vitre":
 			m.vertex_color_use_as_albedo = false
 			m.albedo_color = Color(0.05, 0.035, 0.02)

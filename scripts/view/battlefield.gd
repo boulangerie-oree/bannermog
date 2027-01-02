@@ -1069,7 +1069,7 @@ func _strew(mesh: Mesh, count: int, where: Callable, low: float, high: float, rn
 
 ## Hameau au bord du champ : les maisons du village, leurs clos et leurs arbres.
 func _farm(at: Vector3) -> void:
-	for h: Array in [["maison_b", 0.0, 0.0, -2.6], ["grange", 15.0, 6.0, -1.9], ["maison_c", -12.5, 7.0, -3.4], ["maison_a", 3.0, 15.0, -2.9],
+	for h: Array in [["maison_b", 0.0, 0.0, -2.6], ["grange", 15.0, 6.0, -1.9], ["maison_c", -12.5, 7.0, -3.4], ["maison_a_loin", 3.0, 15.0, -2.9], ["maison_d_loin", -17.0, 17.0, -2.4], ["clocher_loin", 13.0, 24.0, -2.9],
 			["foin", -6.5, -6.0, 0.0], ["foin", -3.2, -7.5, 1.0], ["foin", 8.0, -5.5, 2.0], ["charrette", 5.5, -4.8, 0.7], ["bois", -8.5, 1.0, 1.2],
 			["cloture", -9.0, -4.0, 0.2], ["cloture", -11.6, -3.6, 0.1], ["cloture", 11.0, -3.5, -0.2], ["cloture", 13.6, -3.1, -0.1],
 			["chene_a", 9.0, 9.0, 0.4], ["chene_b", -6.0, 11.0, 2.0], ["chene_a", 22.0, 10.0, 3.0], ["buisson_a", -9.5, -1.5, 0.0], ["buisson_b", 10.5, -1.0, 0.0]]:
@@ -1090,7 +1090,7 @@ func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
 	node.mesh = Nature.model(model)
 	# Posé sur le point le plus bas de son emprise : rien ne flotte dans une pente.
 	var low: float = height(at.x, at.y)
-	var reach: float = 2.5 if model.begins_with("maison") or model == "grange" or model == "moulin" else 0.0
+	var reach: float = 2.5 if model.begins_with("maison") or model == "grange" or model == "moulin" or model.begins_with("clocher") else 0.0
 	for k in 4:
 		var p: Vector2 = at + Vector2.from_angle(k * PI / 2.0) * reach
 		low = minf(low, height(p.x, p.y))
@@ -1098,6 +1098,7 @@ func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
 	node.rotation.y = turn
 	add_child(node)
 	Flames.light(model, node)
+	Shard.hang(model, node, false)
 	return node
 
 

@@ -193,7 +193,7 @@ func start(c: Campaign, who: String) -> void:
 	_build_ui()
 	_fov = host.camera.fov
 	host.player.cam_yaw = 0.0
-	host.player.cam_pitch = -0.22
+	host.player.cam_pitch = 0.07    # le regard un peu haut : on arrive en voyant les toits et les tours
 	host.player.lock_on = false
 	_capture(true)
 	_camera(1.0)

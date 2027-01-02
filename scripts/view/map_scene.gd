@@ -353,24 +353,26 @@ func _put(model: String, at: Vector2, turn: float, size: float) -> MeshInstance3
 	node.scale = Vector3.ONE * size
 	add_child(node)
 	Flames.light(model, node)
+	Shard.hang(model, node, false)
 	return node
 
 
 ## Le camp des orcs : huttes en rond derrière leur palissade.
 func _camp(at: Vector2) -> void:
-	_put("longue", at + Vector2(-2.6, -2.2), 0.6, 0.27)
+	_put("salle_echine_loin", at + Vector2(-2.3, -1.7), 0.6, 0.25)
+	_put("tour_fourneau_loin", at + Vector2(2.2, -6.9), 0.0, 0.30)
 	for k in 5:
 		var a: float = 0.1 + k * 0.95
 		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.1
-		_put("hutte", spot, atan2(at.x - spot.x, at.y - spot.y), 0.33)
+		_put("hutte_cornue_loin", spot, atan2(at.x - spot.x, at.y - spot.y), 0.33)
 	_put("foyer", at, 0.0, 0.5)
 	Battlefield._smoke(self, Vector3(at.x, height(at.x, at.y) + 0.6, at.y), 0.3)
-	_put("totem", at + Vector2(1.5, 0.9), 0.4, 0.55)
-	_put("totem", at + Vector2(-1.6, 1.1), -0.3, 0.55)
+	_put("mat_crane_loin", at + Vector2(1.5, 0.9), 0.4, 0.55)
+	_put("mat_crane_loin", at + Vector2(-1.6, 1.1), -0.3, 0.55)
 	for k in 22:
 		var a: float = PI * 0.5 + 0.30 + (TAU - 0.60) * k / 21.0
-		_put("palissade", at + Vector2(cos(a), sin(a)) * 5.2, PI * 0.5 - a, 0.56)
-	_put("portail", at + Vector2(0, 5.2), 0.0, 0.5)
+		_put("rempart_os_loin", at + Vector2(cos(a), sin(a)) * 5.2, PI * 0.5 - a, 0.56)
+	_put("porte_gueule_loin", at + Vector2(0, 5.2), 0.0, 0.5)
 
 
 var _built: Array[Vector2] = []    ## maisons et moulins : rien ne pousse dessous
@@ -389,8 +391,10 @@ func _settle(rng: RandomNumberGenerator) -> void:
 			_camp(at)
 			continue
 		_put("puits", at, 0.3, 0.38)
+		# Le clocher fendu se voit de loin : c'est lui qu'on cherche sur la route.
+		_put("clocher_loin", at + Vector2(0.9, -1.9), 0.0, 0.26)
 		var turn: float = rng.randf() * TAU
-		var houses: Array = ["maison_a", "maison_d", "maison_b", "maison_c", "grange", "maison_e", "maison_c"]
+		var houses: Array = ["maison_a_loin", "maison_d_loin", "maison_b", "maison_c", "grange", "maison_e_loin", "maison_c"]
 		var count: int = 5 + i % 3
 		for k in count:
 			var a: float = turn + TAU * k / count + rng.randf_range(-0.2, 0.2)

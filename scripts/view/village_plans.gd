@@ -16,19 +16,19 @@ const VILLAGES: Dictionary = {
 }
 ## Demi-largeur et demi-profondeur des bâtiments.
 const HALF: Dictionary = {
-	"maison_a": Vector2(4.7, 3.3), "maison_b": Vector2(6.4, 2.8), "maison_c": Vector2(3.0, 2.7), "maison_d": Vector2(3.8, 3.3), "maison_e": Vector2(4.4, 3.6), "grange": Vector2(5.2, 3.5), "hutte": Vector2(2.35, 2.35), "longue": Vector2(4.9, 2.9),
+	"maison_a": Vector2(4.7, 3.3), "maison_b": Vector2(6.4, 2.8), "maison_c": Vector2(3.0, 2.7), "maison_d": Vector2(3.8, 3.3), "maison_e": Vector2(4.4, 3.6), "grange": Vector2(5.2, 3.5), "hutte_cornue": Vector2(2.5, 2.5), "salle_echine": Vector2(5.6, 3.5), "clocher": Vector2(3.1, 3.1), "tour_fourneau": Vector2(3.6, 3.6),
 }
 ## "people" suit l'ordre de VillageVisit.PEOPLE : recruteur, marchande, ancienne, forgeron. "life" suit VillageVisit.LIFE :
 ## la villageoise et le vieux ne bougent pas (place, puis ce qu'ils regardent), le paysan et le voyageur se promènent.
 const PLANS: Dictionary = {
 	"place": {
 		"houses": [
-			["maison_d", Vector2(11.3, 1.6), -84.0], ["maison_b", Vector2(7.6, 15.5), 186.0], ["maison_c", Vector2(-.6, 21.5), 172.0], ["maison_a", Vector2(-9.6, 13.2), 152.0],
+			["maison_d", Vector2(11.3, 1.6), -84.0], ["maison_b", Vector2(7.6, 15.5), 186.0], ["clocher", Vector2(-1.2, 24.5), 176.0], ["maison_a", Vector2(-9.6, 13.2), 152.0],
 			["maison_e", Vector2(-14.2, 4.0), 98.0], ["grange", Vector2(12.5, -12.0), -62.0], ["maison_c", Vector2(-11.5, -11.5), 55.0], ["maison_b", Vector2(-10.0, -21.0), 12.0],
 		],
 		"forge": [Vector2(-7.6, 1.6), 138.0],
 		"props": [
-			["puits", Vector2(.5, 4.2), 8.0, 1.5], ["etal", Vector2(6.3, -1.9), -142.0, 1.2], ["charrette", Vector2(7.0, 7.6), 150.0, 1.1],
+			["puits", Vector2(.5, 4.2), 8.0, 1.5], ["reverbere", Vector2(4.4, 4.4), 250.0, 0.3], ["reverbere", Vector2(-5.0, 4.6), 110.0, 0.3], ["reverbere", Vector2(2.9, -5.4), 200.0, 0.3], ["reverbere", Vector2(1.6, 10.4), 180.0, 0.3], ["etal", Vector2(6.3, -1.9), -142.0, 1.2], ["charrette", Vector2(7.0, 7.6), 150.0, 1.1],
 			["banniere", Vector2(4.6, 11.2), 200.0, 0.3], ["cible", Vector2(2.6, 12.6), 170.0, 0.4], ["cible", Vector2(1.3, 13.0), 190.0, 0.4],
 			["tonneau", Vector2(4.5, -4.0), 10.0, 0.45], ["tonneau_ouvert", Vector2(5.1, -4.5), 70.0, 0.45], ["caisse_choux", Vector2(3.9, -3.4), 24.0, 0.4],
 			["caisse", Vector2(7.9, -3.8), 64.0, 0.4], ["panier_pommes", Vector2(4.35, -2.75), 0.0, 0.35], ["panier", Vector2(-3.4, 10.4), 0.0, 0.3],
@@ -111,27 +111,27 @@ const PLANS: Dictionary = {
 	},
 	"camp": {
 		"houses": [
-			["longue", Vector2(.6, 15.6), 90.0], ["hutte", Vector2(8.0, 11.8), 228.0], ["hutte", Vector2(10.4, 5.4), 265.0], ["hutte", Vector2(-7.4, 12.4), 136.0], ["hutte", Vector2(-10.6, 7.2), 100.0],
-			["hutte", Vector2(-13.5, -10.5), 50.0], ["hutte", Vector2(14.2, -8.8), -50.0],
+			["tour_fourneau", Vector2(1.6, 27.0), 180.0], ["salle_echine", Vector2(.6, 14.5), 90.0], ["hutte_cornue", Vector2(8.0, 11.8), 228.0], ["hutte_cornue", Vector2(10.4, 5.4), 265.0], ["hutte_cornue", Vector2(-7.4, 12.4), 136.0], ["hutte_cornue", Vector2(-10.6, 7.2), 100.0],
+			["hutte_cornue", Vector2(-13.5, -10.5), 50.0], ["hutte_cornue", Vector2(14.2, -8.8), -50.0],
 		],
 		"forge": [Vector2(-8.3, 1.4), 105.0], "forge_model": "forge_orc",
 		"fires": [Vector2(0, 4.6)],
 		"props": [
-			["portail", Vector2(0, -5.3), 180.0, 0.0], ["foyer", Vector2(0, 4.6), 0.0, 1.45], ["totem", Vector2(3.7, -7.0), 190.0, 0.6], ["totem", Vector2(-3.7, -7.0), 170.0, 0.6], ["totem", Vector2(-3.7, 9.9), 165.0, 0.6],
-			["etal_peaux", Vector2(6.9, 1.1), -72.0, 1.3], ["sechoir", Vector2(5.0, 8.2), 215.0, 0.8], ["sechoir", Vector2(-6.2, 8.6), 130.0, 0.8], ["sechoir", Vector2(-7.4, -8.2), 150.0, 0.8],
+			["porte_gueule", Vector2(0, -5.3), 180.0, 0.0], ["foyer", Vector2(0, 4.6), 0.0, 1.45], ["mat_crane", Vector2(3.7, -7.0), 190.0, 0.6], ["mat_crane", Vector2(-3.7, -7.0), 170.0, 0.6], ["mat_crane", Vector2(-3.7, 9.9), 165.0, 0.6],
+			["etal_peaux", Vector2(6.9, 1.1), -72.0, 1.3], ["sechoir", Vector2(5.3, 7.9), 215.0, 0.8], ["sechoir", Vector2(-6.2, 8.6), 130.0, 0.8], ["sechoir", Vector2(-7.4, -8.2), 150.0, 0.8],
 			["bois", Vector2(-4.1, 1.0), 40.0, 0.9], ["tonneau", Vector2(7.6, 8.5), 10.0, 0.45], ["tonneau_ouvert", Vector2(6.9, 8.9), 70.0, 0.45], ["caisse", Vector2(8.4, -1.3), 24.0, 0.4],
 			["sac", Vector2(7.7, -1.5), 20.0, 0.3], ["sac", Vector2(-8.4, 9.6), 80.0, 0.3], ["panier", Vector2(-2.9, 11.6), 0.0, 0.3], ["banc", Vector2(1.9, 6.4), 42.0, 0.6], ["banc", Vector2(-2.0, 6.2), -38.0, 0.6],
 			["cible", Vector2(5.0, -2.9), 200.0, 0.4], ["charrette_vide", Vector2(7.8, -10.4), 120.0, 1.1],
 		],
 		"walls": [
-			[Vector2(2.7, -5.3), Vector2(7.6, -4.3)], [Vector2(7.6, -4.3), Vector2(11.8, -.8)], [Vector2(11.8, -.8), Vector2(14.3, 4.4)], [Vector2(14.3, 4.4), Vector2(13.6, 10.4)], [Vector2(13.6, 10.4), Vector2(10.4, 15.8)], [Vector2(10.4, 15.8), Vector2(5.6, 20.6)],
-			[Vector2(5.6, 20.6), Vector2(-4.4, 20.6)], [Vector2(-4.4, 20.6), Vector2(-9.8, 16.4)], [Vector2(-9.8, 16.4), Vector2(-13.9, 11.2)], [Vector2(-13.9, 11.2), Vector2(-14.3, 4.6)], [Vector2(-14.3, 4.6), Vector2(-11.8, -1.2)], [Vector2(-11.8, -1.2), Vector2(-7.6, -4.3)], [Vector2(-7.6, -4.3), Vector2(-2.7, -5.3)],
+			[Vector2(4.6, -5.1), Vector2(7.6, -4.3)], [Vector2(7.6, -4.3), Vector2(11.8, -.8)], [Vector2(11.8, -.8), Vector2(14.3, 4.4)], [Vector2(14.3, 4.4), Vector2(13.6, 10.4)], [Vector2(13.6, 10.4), Vector2(10.4, 15.8)], [Vector2(10.4, 15.8), Vector2(5.6, 20.6)],
+			[Vector2(5.6, 20.6), Vector2(-4.4, 20.6)], [Vector2(-4.4, 20.6), Vector2(-9.8, 16.4)], [Vector2(-9.8, 16.4), Vector2(-13.9, 11.2)], [Vector2(-13.9, 11.2), Vector2(-14.3, 4.6)], [Vector2(-14.3, 4.6), Vector2(-11.8, -1.2)], [Vector2(-11.8, -1.2), Vector2(-7.6, -4.3)], [Vector2(-7.6, -4.3), Vector2(-4.6, -5.1)],
 		],
-		"posts": [[Vector2(2.3, -5.3), 0.35], [Vector2(-2.3, -5.3), 0.35]],
+		"posts": [[Vector2(2.85, -5.3), 0.6], [Vector2(-2.85, -5.3), 0.6]],
 		"fences": [], "trees": [], "bushes": [],
 		"people": [Vector2(3.3, 7.6), Vector2(5.0, 1.9), Vector2(-2.9, 4.0), Vector2(-6.1, .9)],
 		"life": [
-			[Vector2(4.1, 9.3), Vector2(5.0, 8.2)], [Vector2(.9, -3.2), Vector2(3.1, 1.0), Vector2(3.3, 4.4), Vector2(3.1, 1.0)],
+			[Vector2(4.5, 6.6), Vector2(5.3, 7.9)], [Vector2(.9, -3.2), Vector2(3.1, 1.0), Vector2(3.3, 4.4), Vector2(3.1, 1.0)],
 			[Vector2(-3.5, 7.6), Vector2(0, 4.6)], [Vector2(-1.2, -2.6), Vector2(-2.4, 1.2), Vector2(-4.9, 4.6), Vector2(-4.9, 9.4)],
 		],
 		"hens": [Vector2(-4.2, -10.6)],
@@ -146,7 +146,7 @@ const PLANS: Dictionary = {
 		"forge": [Vector2(-8.4, 2.0), 100.0],
 		"bridge": [Vector2(6.0, 6.0), 90.0],
 		"props": [
-			["puits", Vector2(-4.2, -2.6), 20.0, 1.5], ["etal", Vector2(4.7, -7.9), -90.0, 1.2], ["charrette_vide", Vector2(-4.9, -9.6), 86.0, 1.1],
+			["puits", Vector2(-4.2, -2.6), 20.0, 1.5], ["reverbere", Vector2(-2.6, -6.2), 120.0, 0.3], ["reverbere", Vector2(3.4, 10.2), 240.0, 0.3], ["reverbere", Vector2(2.4, -.2), 200.0, 0.3], ["etal", Vector2(4.7, -7.9), -90.0, 1.2], ["charrette_vide", Vector2(-4.9, -9.6), 86.0, 1.1],
 			["banniere", Vector2(2.7, 11.9), 190.0, 0.3], ["cible", Vector2(2.9, 13.6), 185.0, 0.4], ["cible", Vector2(1.6, 13.9), 175.0, 0.4],
 			["tonneau", Vector2(6.0, -5.6), 10.0, 0.45], ["tonneau", Vector2(6.1, -4.8), 50.0, 0.45], ["caisse_choux", Vector2(3.6, -9.4), 24.0, 0.4], ["panier_pommes", Vector2(3.2, -8.5), 0.0, 0.35],
 			["caisse", Vector2(5.2, -10.0), 15.0, 0.4], ["sac", Vector2(5.9, -9.2), 20.0, 0.3], ["bois", Vector2(-6.2, -4.3), 90.0, 0.9], ["banc", Vector2(-5.0, 9.7), 158.0, 0.6],
@@ -175,7 +175,7 @@ const PLANS: Dictionary = {
 		],
 		"forge": [Vector2(-6.8, -11.2), 60.0],
 		"props": [
-			["puits", Vector2(5.0, -5.6), 40.0, 1.5], ["etal", Vector2(5.2, 1.2), -120.0, 1.2], ["banniere", Vector2(3.5, 7.2), 205.0, 0.3], ["cible", Vector2(-2.3, 11.6), 172.0, 0.4],
+			["puits", Vector2(5.0, -5.6), 40.0, 1.5], ["reverbere", Vector2(2.8, -3.2), 220.0, 0.3], ["reverbere", Vector2(-5.4, 6.4), 130.0, 0.3], ["reverbere", Vector2(4.4, 5.2), 230.0, 0.3], ["etal", Vector2(5.2, 1.2), -120.0, 1.2], ["banniere", Vector2(3.5, 7.2), 205.0, 0.3], ["cible", Vector2(-2.3, 11.6), 172.0, 0.4],
 			["cible", Vector2(-3.6, 11.9), 180.0, 0.4], ["tonneau", Vector2(7.1, -.6), 0.0, 0.45], ["tonneau_ouvert", Vector2(7.1, .4), 50.0, 0.45], ["caisse_choux", Vector2(3.6, .0), 24.0, 0.4],
 			["panier_pommes", Vector2(3.3, .9), 0.0, 0.35], ["bois", Vector2(7.0, -3.4), -82.0, 0.9], ["bois", Vector2(-8.2, 8.6), 20.0, 0.9], ["banc", Vector2(-8.3, 5.6), 110.0, 0.6],
 			["foin", Vector2(-8.4, -6.9), 0.0, 1.5], ["charrette", Vector2(3.9, -11.0), 250.0, 1.1], ["seau", Vector2(3.4, -5.0), 0.0, 0.3], ["sac", Vector2(-9.3, -2.8), 20.0, 0.3],
