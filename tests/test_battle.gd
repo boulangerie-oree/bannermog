@@ -459,6 +459,16 @@ func _rules() -> void:
 	(old53["kin"] as Dictionary).erase("mort")
 	vigil.from_dict(old53)
 	check(int(vigil.kin["mort"]["melee"]) == 0, "une partie de la v0.53 s'ouvre sans morts-vivants")
+	# À Hautes-Jarres, des hommes-taureaux ; une partie de la v0.54 s'ouvre encore.
+	vigil = Campaign.new("fer_serment", 4, "orc")
+	vigil.pos = Vector2(1470, 400)
+	vigil.gold = 500
+	vigil.recruit("melee")
+	check(vigil.folk_here() == "taureau" and vigil.kin["taureau"]["melee"] > 0 and vigil.recruits("ranged") == "archers de corne", "des maillets à côté des orcs")
+	var old54: Dictionary = vigil.to_dict().duplicate(true)
+	(old54["kin"] as Dictionary).erase("taureau")
+	vigil.from_dict(old54)
+	check(int(vigil.kin["taureau"]["melee"]) == 0, "une partie de la v0.54 s'ouvre sans hommes-taureaux")
 	_origins()
 	check(VillageVisit.toward("Le forgeron") == "au forgeron" and VillageVisit.toward("La marchande") == "à la marchande" and VillageVisit.toward("Oshka") == "à Oshka", "à qui l'on parle")
 	# L'estime d'un village fait baisser ses prix et finit par un cadeau.

@@ -93,6 +93,24 @@ const DEAD_LIFE: Array = [
 ]
 const DEAD_TALK: Array = ["Ne me serrez pas la main. Vous repartiriez avec.", "Vous respirez fort. C'est charmant.", "J'avais un métier. Je ne sais plus lequel. Ça revient les soirs de lune.", "Dormir ? J'ai donné."]
 const DEAD_KIDS: Array = ["Je peux enlever ma tête, regarde !", "Toi, t'as encore ta peau ? Chanceux.", "Quand je serai grand, j'aurai un nez !", "On joue à cache-cache ! C'est moi qui ai le meilleur trou !"]
+## À Hautes-Jarres, chez les hommes-taureaux.
+const BULLS: Array = [
+	{"name": "Bramelle, qui porte le maillet", "model": "taureau_massier_d", "tint": "a8642a", "line": "Chez nous, on charge une fois. La deuxième, c'est qu'on a mal visé."},
+	{"name": "Mère Garance", "model": "taureau_marchande", "tint": "8a3a24", "line": "Chou, lentilles, fromage en jarre. Rendez la jarre. Vos prisonniers, je les mets à pétrir l'argile : ils ressortent plus calmes."},
+	{"name": "Le vieux Ombral", "model": "taureau_ancien", "tint": "3f5f66", "line": "On ne bâtit pas une maison, on la tourne. Ensuite on la cuit, et on croise les sabots."},
+	{"name": "Ocran du Grand Four", "model": "taureau_forgeron", "tint": "6a3420", "line": "Mes armures sont en terre, oui. Cuites trois fois. La tienne, tu l'as cuite combien de fois ?"},
+	{"name": "La meneuse aux longues cornes", "model": "taureau_porteuse", "tint": "4f6a5a", "line": "C'est un cheval. Les cornes sont peintes et vissées. Ne lui dites pas, il y tient."},
+]
+const BULL_LIFE: Array = [
+	{"model": "taureau_porteuse", "tint": "8a3a24", "still": true},
+	{"model": "taureau_porteur", "tint": "3f5f66"},
+	{"model": "taureau_marchande", "tint": "b07a30", "still": true},
+	{"model": "taureau_massier_c", "tint": "a8642a"},
+	{"model": "taureau_veau", "tint": "7a4a2c", "run": true},
+	{"model": "taureau_veau_b", "tint": "3f6a66", "run": true},
+]
+const BULL_TALK: Array = ["Attention au mur. Il résonne, et le voisin dort.", "Non, le rouge ne nous énerve pas. Les questions, si.", "J'habite le grand pot, là-bas. Celui avec la fenêtre.", "Baissez la voix, il y a une fournée en cours."]
+const BULL_KIDS: Array = ["Mes cornes ont poussé d'un doigt !", "On joue à charger ! Toi, tu fais la barrière !", "J'ai fait un pot ! Il est raté, mais il est à moi.", "Tu n'as pas de queue ? Comment tu chasses les mouches ?"]
 ## À Sonnebraise, chez les nains.
 const DWARVES: Array = [
 	{"name": "Hroda, première au marteau", "model": "nain_battant_b", "tint": "8a5a1e", "line": "Mes battants ne courent pas. Ils n'ont jamais eu besoin : on ne leur a pas appris à reculer non plus."},
@@ -147,6 +165,7 @@ const HOMECOMING: Dictionary = {
 	"nain": ["Ceux-là te connaissent depuis le berceau. Ils viennent quand même.", ["Tu as maigri. C'est l'air d'en haut.", "Ta place est gardée, près du bassin.", "Le Bourdon a bougé, cette nuit. Il savait.", "Essuie tes bottes. Oui, même toi."]],
 	"gnome": ["Ah, c'est toi ! On a parié sur ton retour. J'ai perdu. Combien tu en veux ?", ["Ta maison a tourné d'un demi-tour. C'est le vent.", "J'ai nourri ta luciole. Elle a pris du ventre.", "Raconte encore le coup du genou !", "Tu n'as pas grandi. Bien. Continue."]],
 	"mort": ["Ils t'ont vu partir, ils t'ont vu revenir. Ici, c'est déjà beaucoup. Je t'en réveille quelques-uns ?", ["Tu as raccourci d'un pouce. Ménage-toi.", "On a gardé ta place au chaud. Enfin, au tiède.", "Les petits ont trouvé ton tibia. Ils te le rendront.", "Reviens entier. Ou reviens en morceaux, on a de la ficelle."]],
+	"taureau": ["Tu as laissé ton tour en plan. On te l'a fini. Prends qui tu veux, mais ramène-les sans fêlure.", ["Ta jarre est libre. On a mis des oignons dedans, mais elle est libre.", "Tes cornes ont pris la pluie. Passe me voir, je les vernis.", "Le Grand Four a demandé après toi. Enfin, il a fumé.", "Tu as mangé, au moins ?"]],
 	"orc": ["Ceux-là ont faim, froid, et de bonnes épaules. Ils marchent si tu marches devant.", ["Chef.", "Ici, pas de chaînes. Là-bas, casses-en.", "Ta bannière sent la pluie. C'est bon signe.", "Rapporte du sel. Et ta tête."]],
 }
 ## Un orc chez ceux de la Droite : on vend, on surveille ses mains, et personne ne s'engage.
@@ -164,6 +183,15 @@ const UNWELCOME_DEAD: Dictionary = {
 	"gnome": ["Mes gars ont une règle : on ne suit pas quelqu'un qui perd des morceaux.", ["Je peux taper dessus ? Ça doit faire xylophone.", "Il cliquette ! Il cliquette !", "Ne le mets pas près du chien."]],
 }
 const UNWELCOME_DEAD_KIDS: Array = ["T'as froid aux côtes ?", "Tu la manges par où, la soupe ?", "Maman, on voit dedans !"]
+## Les mêmes, devant une troupe d'hommes-taureaux.
+const UNWELCOME_BULL: Dictionary = {
+	"humain": ["Mes gars ont déjà peur de mes vaches. Achète, paie, et ne t'appuie pas sur la clôture.", ["Ne cours pas. Surtout, ne cours pas.", "Cachez le linge rouge.", "Il a regardé mon foin.", "Bonjour… monsieur ?"]],
+	"elfe": ["Tes pas réveillent les racines. Nos lames resteront sous leurs branches.", ["Tu broutes ? Ne broute pas.", "Les fleurs, non. Les fleurs, jamais.", "Il y a de la douceur dans ses yeux. C'est dommage."]],
+	"nain": ["De la terre cuite. Contre des marteaux. Non, on ne te suivra pas, on tient à nos oreilles.", ["Les cornes ne passeront pas la porte.", "C'est du beau travail, cet émail. Je ne l'ai pas dit.", "Une armure en vaisselle. J'aurai tout vu."]],
+	"gnome": ["Derrière toi, on ne voit rien. Devant toi, on se fait marcher dessus. C'est non.", ["Une vache debout ! Elle est debout !", "Attention à la coquille. Attention à la… trop tard.", "Je peux suspendre ma lanterne à ta corne ?"]],
+}
+const UNWELCOME_BY: Dictionary = {"mort": UNWELCOME_DEAD, "taureau": UNWELCOME_BULL}
+const UNWELCOME_BULL_KIDS: Array = ["Meuh ?", "Je peux monter sur ton dos ?", "Il a un anneau dans le nez, comme tonton !"]
 const UNWELCOME_KIDS: Array = ["C'est des vraies dents ?", "Maman a dit que tu n'existais pas.", "Tu manges quoi ? Pas nous ?"]
 ## Les mêmes métiers chez chaque peuple : qui remplace qui, au camp de la troupe comme à la fête du fort.
 const DOUBLES: Dictionary = {
@@ -171,6 +199,7 @@ const DOUBLES: Dictionary = {
 	"nain": {"homme_armes": "nain_battant", "arbaletrier": "nain_tireur", "paysan": "nain_mineur", "marchande": "nain_marchande", "vieux": "nain_ancien", "forgeron": "nain_forgeron", "voyageur": "nain_mineuse"},
 	"gnome": {"homme_armes": "gnome_crochet", "arbaletrier": "gnome_tireur", "paysan": "gnome_meunier", "marchande": "gnome_marchande", "vieux": "gnome_ancien", "forgeron": "gnome_forgeron", "voyageur": "gnome_meuniere"},
 	"mort": {"homme_armes": "mort_veilleur", "arbaletrier": "mort_archer", "paysan": "mort_porteur", "marchande": "mort_marchande", "vieux": "mort_ancien", "ancienne": "mort_ancien", "forgeron": "mort_forgeron", "voyageur": "mort_porteuse", "villageoise": "mort_porteuse", "garcon": "mort_bougeon", "fillette": "mort_bougeon_b"},
+	"taureau": {"homme_armes": "taureau_massier", "arbaletrier": "taureau_archer", "paysan": "taureau_porteur", "marchande": "taureau_marchande", "vieux": "taureau_ancien", "ancienne": "taureau_ancien", "forgeron": "taureau_forgeron", "voyageur": "taureau_porteuse", "villageoise": "taureau_porteuse", "garcon": "taureau_veau", "fillette": "taureau_veau_b"},
 	"orc": {"homme_armes": "legionnaire", "arbaletrier": "lanceur", "paysan": "orc_chasseur", "marchande": "orc_marchande", "vieux": "orc_chaman", "ancienne": "orc_chaman", "forgeron": "orc_forgeron", "voyageur": "orc_chasseur", "villageoise": "orc_marchande", "garcon": "orc_petit", "fillette": "orc_petit"},
 }
 
@@ -249,6 +278,11 @@ func start(c: Campaign, who: String) -> void:
 		people = []
 		for i in PEOPLE.size():
 			people.append((PEOPLE[i] as Dictionary).merged(DEAD[i], true))
+	elif scene.plan.get("folk", "") == "taureau":
+		life = BULL_LIFE
+		people = []
+		for i in PEOPLE.size():
+			people.append((PEOPLE[i] as Dictionary).merged(BULLS[i], true))
 	elif scene.plan.get("folk", "") == "nain":
 		life = DWARF_LIFE
 		people = []
@@ -271,7 +305,7 @@ func start(c: Campaign, who: String) -> void:
 	if folk == c.folk_of(who) and HOMECOMING.has(folk):
 		_words = HOMECOMING[folk]
 	elif not _camp and c.foreign() and UNWELCOME.has(folk):
-		_words = UNWELCOME_DEAD[folk] if c.origin == "mort" else UNWELCOME[folk]
+		_words = (UNWELCOME_BY.get(c.origin, UNWELCOME) as Dictionary)[folk]
 	if not _words.is_empty():
 		people = people.duplicate(true)
 		people[0]["line"] = _words[0]
@@ -279,7 +313,7 @@ func start(c: Campaign, who: String) -> void:
 	if dark:
 		# Les enfants dorment ; un veilleur fait la ronde, flambeau au poing.
 		life = life.slice(0, 4).duplicate(true)
-		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "elfe_lame" if life[0]["model"].begins_with("elfe") else "nain_battant" if life[0]["model"].begins_with("nain") else "gnome_crochet" if life[0]["model"].begins_with("gnome") else "mort_veilleur" if life[0]["model"].begins_with("mort") else "homme_armes", "tint": "3a4658"}
+		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "elfe_lame" if life[0]["model"].begins_with("elfe") else "nain_battant" if life[0]["model"].begins_with("nain") else "gnome_crochet" if life[0]["model"].begins_with("gnome") else "mort_veilleur" if life[0]["model"].begins_with("mort") else "taureau_massier_b" if life[0]["model"].begins_with("taureau") else "homme_armes", "tint": "3a4658"}
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
@@ -290,7 +324,7 @@ func start(c: Campaign, who: String) -> void:
 	_add_view(me, crowd.teams[0].color)
 	var cast: Array[Unit] = []
 	# Le recruteur porte les couleurs du lieu, pas celles de la troupe.
-	var locals := Battle.new([{"horses": false, "army": Battle.FOLK_ARMIES[c.origin] if _camp else "fer_serment" if folk in ["orc", "mort"] else "valbrume", "count": 3, "ranged": 1}, {"horses": false, "army": "bandits", "count": 2}], 7)
+	var locals := Battle.new([{"horses": false, "army": Battle.FOLK_ARMIES[c.origin] if _camp else "fer_serment" if folk in ["orc", "mort", "taureau"] else "valbrume", "count": 3, "ranged": 1}, {"horses": false, "army": "bandits", "count": 2}], 7)
 	for u in locals.units:
 		if u.group != "hero":
 			cast.append(u)
@@ -650,7 +684,7 @@ func _greet(delta: float) -> void:
 		if _hailed.has(i) or me.pos.distance_to(u.pos) > 2.9:
 			continue
 		_hailed[i] = true
-		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if _camp else ((UNWELCOME_DEAD_KIDS if campaign.origin == "mort" else UNWELCOME_KIDS) if life[i].has("run") and campaign.foreign() else _words[1]) if not _words.is_empty() and not (life[i].has("run") and not campaign.foreign()) else ORC_TALK if people[0]["model"] == "orc_chasseur" else (ELF_KIDS if life[i].has("run") else ELF_TALK) if people[0]["model"] == "elfe_lame_c" else (DWARF_KIDS if life[i].has("run") else DWARF_TALK) if people[0]["model"] == "nain_battant_b" else (GNOME_KIDS if life[i].has("run") else GNOME_TALK) if people[0]["model"] == "gnome_crochet_b" else (DEAD_KIDS if life[i].has("run") else DEAD_TALK) if people[0]["model"] == "mort_veilleur_b" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
+		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if _camp else ((UNWELCOME_DEAD_KIDS if campaign.origin == "mort" else UNWELCOME_BULL_KIDS if campaign.origin == "taureau" else UNWELCOME_KIDS) if life[i].has("run") and campaign.foreign() else _words[1]) if not _words.is_empty() and not (life[i].has("run") and not campaign.foreign()) else ORC_TALK if people[0]["model"] == "orc_chasseur" else (ELF_KIDS if life[i].has("run") else ELF_TALK) if people[0]["model"] == "elfe_lame_c" else (DWARF_KIDS if life[i].has("run") else DWARF_TALK) if people[0]["model"] == "nain_battant_b" else (GNOME_KIDS if life[i].has("run") else GNOME_TALK) if people[0]["model"] == "gnome_crochet_b" else (DEAD_KIDS if life[i].has("run") else DEAD_TALK) if people[0]["model"] == "mort_veilleur_b" else (BULL_KIDS if life[i].has("run") else BULL_TALK) if people[0]["model"] == "taureau_massier_d" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
 		_hail.text = "« %s »" % words[(i + int(campaign.day)) % words.size()]
 		_hail_for = 3.6
 		return

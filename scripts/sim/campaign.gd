@@ -14,6 +14,7 @@ const ORC_KINDS: Dictionary = {"melee": "cogneurs", "ranged": "lanceurs", "rider
 const FOLKS: Dictionary = {
 	"elfe": {"army": "ramelune", "melee": "lames elfes", "ranged": "archers elfes", "riders": "cavaliers elfes", "one": "elfe", "many": "elfes", "join": "%d elfes de Ramelune prennent place à côté des vôtres."},
 	"mort": {"army": "mille_veilles", "melee": "veilleurs", "ranged": "archers d'os", "riders": "cavaliers d'os", "one": "mort-vivant", "many": "morts-vivants", "join": "%d morts de Mille-Veilles secouent la terre et prennent le rang. Ils ne demandent pas quand on rentre."},
+	"taureau": {"army": "hautes_jarres", "melee": "maillets", "ranged": "archers de corne", "riders": "cavaliers cornus", "one": "homme-taureau", "many": "hommes-taureaux", "join": "%d gaillards de Hautes-Jarres posent leur tour et prennent leur maillet. Prévoyez plus de soupe."},
 	"nain": {"army": "sonnebraise", "melee": "battants nains", "ranged": "tireurs nains", "riders": "cavaliers nains", "one": "nain", "many": "nains", "join": "%d nains de Sonnebraise posent leur marteau près de votre feu."},
 	"gnome": {"army": "tournecoque", "melee": "crocheteurs gnomes", "ranged": "tireurs gnomes", "riders": "cavaliers gnomes", "one": "gnome", "many": "gnomes", "join": "%d gnomes de Tournecoque se glissent dans la troupe. Comptez vos cuillères."},
 }

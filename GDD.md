@@ -54,6 +54,8 @@ Fait en v0.54 : les morts-vivants, à Mille-Veilles. Fiche : un mort dure tant q
 
 Refait en v0.54.1 (Paul, 2027-01-02, sur les morts-vivants : « pas bien réussis on dirait des bougies ») : les gens et les combattants ne sont plus en cire. De vrais morts : crâne aux orbites creuses et regard bleu, dents une à une, côtes à l'air sur un corps desséché, mains d'os, fer rouillé, mailles et linceuls troués ; cheffe couronnée ; cheval au crâne et aux côtes à nu ; étendard au crâne ; les petits sont des squelettes dans des chemises trop grandes. La ville reste de cire et de flammes froides : les bougies veillent les morts, elles ne sont plus les morts.
 
+Fait en v0.55 : les hommes-taureaux, à Hautes-Jarres. Fiche : on ne bâtit pas, on tourne. Maisons-jarres peintes à anses en cornes, Grand Four en tête de taureau, terre rouge, émail turquoise. Gens : têtes de bœuf à longs poils, cornes coiffées d'émail, sabots, écailles vernissées, épaulières en bols peints ; maillet de grès, arc de cornes, plat peint en bouclier ; cheval roux à chanfrein cornu.
+
 Fait en v0.53 (Paul, 2027-01-02 : « en créant son personnage on puisse choisir droite ou gauche, et aussi qu'on puisse choisir sa race, en fonction de ça on spawn dans une ville de départ différente ») : humain à Orée, elfe à Ramelune, nain à Sonnebraise, gnome à Tournecoque, orc au Camp de la Trêve. Premiers hommes, couleurs et étendard de son peuple ; une bande facile et une première quête près de chaque ville. Côté Gauche : Valbrume est l'ennemi, les villages de la Droite vendent mais n'engagent pas, quêtes, compagnons et rencontres à eux (data/gauche.json). À plusieurs : l'hôte fixe le camp et la ville, chacun prend sa race dans ce camp.
 
 Prudences (brief : ne reprendre ni nom ni design d'un jeu existant) :

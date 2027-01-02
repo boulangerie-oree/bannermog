@@ -180,6 +180,14 @@
 			"text": "Nous ne voulons pas de mal à tes prisonniers. Cinq paires de bras chauds, pour relever les tombes avant l'hiver. Après, ils rentrent chez eux. Vivants, même.",
 			"gold": 90,
 			"renown": 9
+		},
+		{
+			"village": "Hautes-Jarres",
+			"kind": "band",
+			"target": 2,
+			"text": "Les Écorcheurs ont brûlé notre argile fine. De l'argile, brûlée ! Par des gens sans four ! Explique-leur la cuisson.",
+			"gold": 130,
+			"renown": 10
 		}
 	],
 	"companions": {

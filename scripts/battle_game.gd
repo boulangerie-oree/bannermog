@@ -55,7 +55,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 		var orcs: bool = setups.any(func(s: Dictionary) -> bool: return s["army"] == "fer_serment")
 		var folk: String = "humain"
 		for s: Dictionary in setups:
-			folk = {"ramelune": "elfe", "sonnebraise": "nain", "tournecoque": "gnome", "mille_veilles": "mort"}.get(s["army"], folk)
+			folk = {"ramelune": "elfe", "sonnebraise": "nain", "tournecoque": "gnome", "mille_veilles": "mort", "hautes_jarres": "taureau"}.get(s["army"], folk)
 		setups[0]["site"]["folk"] = OS.get_environment("PEUPLE") if OS.has_environment("PEUPLE") else ("orc" if orcs and absi(battle_seed / 3) % 2 == 0 else folk)
 	setups[0]["site"]["lists"] = setups[0].get("joust", false)
 	battle = Battle.new(setups, battle_seed)
