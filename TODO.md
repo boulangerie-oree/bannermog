@@ -45,7 +45,7 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [ ] v0.34 : bruit des sabots selon l'allure et hennissement (son libre ou calculé), chevaux qui s'enfuient quand le cavalier tombe
 - [ ] v0.34 : ombre simplifiée et détail réduit des chevaux lointains, mesure des triangles avec 12 cavaliers
 - [ ] v0.34 : forme de cavalerie à l'aile visible au déploiement, chemin dégagé devant elle
-- [ ] v0.34 : difficulté de la campagne : automate 2 à 3 victoires sur 4 en 30 batailles (Patrouille et fort trop durs depuis les cavaliers)
+- [x] v0.34 : difficulté de la campagne : automate 2 à 3 victoires sur 4 en 30 batailles (Patrouille et fort trop durs depuis les cavaliers)
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt
 - [x] Villageois qui tournent la tête vers le joueur, gestes pendant la conversation
