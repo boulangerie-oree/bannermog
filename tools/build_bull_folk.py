@@ -16,7 +16,7 @@ BODIES |= {
 
 class Boeuf(Maker):
     def __init__(self, body):
-        super().__init__(body); self.calf = body.startswith("veau"); self.lady = body.startswith("vache")
+        super().__init__(body, hero=dict(hand=1.10, forearm=1.05, foot=1.0, shin=1.0, chest=1.0) if body.startswith("veau") else dict(hand=1.32, forearm=1.22, foot=1.0, shin=1.04, chest=1.04)); self.calf = body.startswith("veau"); self.lady = body.startswith("vache")
         self.h = (1.02 if self.calf else 1.24 if self.lady else 1.32)     # échelle de la tête
         c = E.head_axes(self)[0]; self.o = np.array([0, c[1] + (.02 if self.calf else .035), c[2] + .010])
         self.at = lambda p: self.o + np.array(p, float) * self.h
@@ -246,17 +246,17 @@ def tour(path_c, prof, u, v, mat, band=None, M_=30, arc=None, reps=1.0):
 
 def spalliere(m, s, band=4, big=1.0, horn=False):
     """Un grand bol peint retourné sur l'épaule, une lame d'émail dessous."""
-    b, k = m.b, m.k; g = 1 if s == "L" else -1; o = b.p(f"upper_arm.{s}") + np.array([.012 * g, .012, 0]) * k; ax = norm(np.array([g * .80, .60, 0])); u = Z; v = norm(np.cross(ax, u)); R = .155 * k * big; W = {f"shoulder__{s}": .55, f"upper_arm__{s}": .45}
+    b, k = m.b, m.k; g = 1 if s == "L" else -1; o = b.p(f"upper_arm.{s}") + np.array([.012 * g, .012, 0]) * k; ax = norm(np.array([g * .80, .60, 0])); u = Z; v = norm(np.cross(ax, u)); R = .198 * k * big; W = {f"shoulder__{s}": .55, f"upper_arm__{s}": .45}
     dome = [(-.035, .99), (.02, 1.0), (.25, .965), (.45, .87), (.60, .74)]; cap = [(.60, .74), (.72, .58), (.80, .38), (.84, .14), (.843, .01)]
     m.add(tour((o, ax * R), [(a, r * R) for a, r in dome], u, v, "frise", band, 34, reps=.75).solid(.005), **W); m.add(tour((o, ax * R), [(a, r * R) for a, r in cap], u, v, "glaze", None, 34), **W)
-    for a, r, t in ((-.035, 1.0, .0085), (.60, .745, .0058)):
-        m.add(cord([o + ax * R * a + R * r * (u * math.cos(q) + v * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 35)], t * k, "glaze_noir" if a < 0 else "brass", 7), **W)
+    for a, r, t in ((-.035, 1.0, .0160), (.60, .745, .0095)):
+        m.add(cord([o + ax * R * a + R * r * (u * math.cos(q) + v * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 35)], t * k, "brass", 9), **W)
     d = norm(b.p(f"forearm.{s}") - b.p(f"upper_arm.{s}"))
     for i in range(2):
-        m.add(tour((b.p(f"upper_arm.{s}") + d * (.075 + .050 * i) * k, d), [(0, .098 * k), (.03 * k, .102 * k), (.062 * k, .100 * k)], Z, np.cross(d, Z), "glaze", None, 24, arc=(-2.0, 2.0) if g > 0 else (-2.0, 2.0)).solid(.004), **{f"upper_arm__{s}": 1})
+        m.add(tour((b.p(f"upper_arm.{s}") + d * (.075 + .050 * i) * k, d), [(0, .112 * k), (.03 * k, .122 * k), (.066 * k, .132 * k)], Z, np.cross(d, Z), "glaze", None, 24, arc=(-2.0, 2.0) if g > 0 else (-2.0, 2.0)).solid(.004), **{f"upper_arm__{s}": 1})
     if horn:
         for z in (-.055, .055):
-            m.add(cordcone([o + ax * R * .70 + [0, 0, z * k], o + ax * R * 1.05 + np.array([.02 * g, .02, z * 1.3]) * k, o + ax * R * 1.25 + np.array([.0, .09, z * 1.5]) * k], .020 * k, "corne", 10), **W)
+            m.add(cordcone([o + ax * R * .70 + [0, 0, z * k], o + ax * R * 1.05 + np.array([.02 * g, .02, z * 1.3]) * k, o + ax * R * 1.25 + np.array([.0, .14, z * 1.5]) * k], .032 * k, "corne", 12), **W)
 
 
 def colliers(m, skin, seed=1, n=2):
@@ -273,13 +273,13 @@ def colliers(m, skin, seed=1, n=2):
             r = .0105 * k * (1.7 if i == len(G_) // 2 else 1.25 if i % 4 == 0 else 1); q = ball(p + np.array([0, 0, r * .6]), [r, r, r], ("glaze", "clay", "glaze_noir", "glaze_ocre")[i % 4], 6, 9); q.W = np.repeat(b.weights_at(q.V).mean(0)[None], len(q.V), 0); m.parts.append(q)
 
 
-def ceinture(m, y, band=2, h=.085, grow=.030):
+def ceinture(m, y, band=2, h=.105, grow=.036):
     b, k = m.b, m.k; z = b.p("hips")[2] - .005; n = 5
     p = loft([(0, y + h * k * (t - .5), z) for t in np.linspace(0, 1, n)], Z, X, m.trunk[0], M=44, grow=lambda t, a: grow * k + .004 * math.sin(t * math.pi), mat="frise", soft=(3, 1)); w = 44; UV = []
     for f in p.F:
         js = [i % w for i in f]; wr = max(js) - min(js) > w / 2; UV.append([((j + (w if wr and j < w / 2 else 0)) / w * 1.75, (band + .012 + .976 * (1 - (i // w) / (n - 1))) / 8) for i, j in zip(f, js)])
     p.UV = UV; W = {"hips": .7, "spine__001": .3}; front = p.V[2 * w].copy(); m.add(p.solid(.005), **W)
-    m.add(tour((front + [0, 0, -.006], Z), [(0, .062 * k), (.010, .060 * k), (.018, .048 * k)], X, U, "frise", 7, 26), **W); m.add(tour((front + [0, 0, .012], Z), [(0, .048 * k), (.010, .042 * k), (.017, .024 * k), (.019, .001)], X, U, "glaze", None, 26), **W)
+    m.add(tour((front + [0, 0, -.006], Z), [(0, .088 * k), (.014, .085 * k), (.026, .066 * k)], X, U, "frise", 7, 26), **W); m.add(tour((front + [0, 0, .012], Z), [(0, .066 * k), (.016, .058 * k), (.028, .032 * k), (.031, .001)], X, U, "glaze", None, 26), **W)
 
 
 def pagne(m, y, lo, mat="cloth", seed=3, band=6, flare=.09, pan=True):
@@ -312,12 +312,12 @@ def cuirasse(m, rows=6, gold=False):
 
 def brassards(m, band=3, t0=.18, t1=.86):
     for s in "LR":
-        n = 5; w = 24; v = m.sleeve(s, t0, t1, lambda t, a: (.018 + .012 * (1 - t)) * m.k, "frise", src=("forearm", "hand"), M=w, soft=(2.5, 1.5), n=n); UV = []
+        n = 5; w = 24; v = m.sleeve(s, t0, t1, lambda t, a: (.020 + .024 * (1 - t)) * m.k, "frise", src=("forearm", "hand"), M=w, soft=(2.5, 1.5), n=n); UV = []
         for f in v.F:
             js = [i % w for i in f]; wr = max(js) - min(js) > w / 2; UV.append([((j + (w if wr and j < w / 2 else 0)) / w * .5, (band + .012 + .976 * (i // w) / (n - 1)) / 8) for i, j in zip(f, js)])
         v.UV = UV; ed = [v.V[:w].copy(), v.V[-w:].copy()]; m.add(v.solid(.004), **{f"forearm__{s}": 1})
         for e in ed:
-            m.add(cord(list(e) + [e[0]], .0062 * m.k, "glaze_noir", 7), **{f"forearm__{s}": 1})
+            m.add(cord(list(e) + [e[0]], .0115 * m.k, "brass", 9), **{f"forearm__{s}": 1})
 
 
 def combattant(name, body, kind="massier", seed=3, helm=True, **tt):
@@ -395,23 +395,23 @@ def arms():
     W = {}; shaft = lambda a, c, r=.016, mat="wood": loft([(0, y, 0) for y in np.linspace(a, c, 8)], X, Z, None, M=10, radius=lambda t, q: r, grow=0, mat=mat); ring = lambda y, r, mat="brass", h=.016: N.ring_at((0, y, 0), (0, 1, 0), r, h, mat)
     plume = lambda y, n=12, L=.13, r=.018: [N.strand(np.array([[math.sin(i * 2.4) * (r + .03 * t), y - L * t, math.cos(i * 2.4) * (r + .03 * t)] for t in np.linspace(0, 1, 6)]), .009, "hair_nain", lambda t: 1 - .7 * t, .6, 4) for i in range(n)]
     # Maillet : un tambour de grès peint couché dans des frettes de laiton.
-    ax = np.array([0, 0, 1.0]); head = tour(((0, .60, 0), ax), [(-.105, .070), (-.06, .079), (0, .082), (.06, .079), (.105, .070)], X, U, "frise", 2, 26, reps=.5)
-    W["maillet"] = [shaft(-.17, .66, .0165), grip(-.14, .12, .0205), head, ball((0, -.19, 0), (.026, .030, .026), "glaze", 7, 10), ring(.13, .024), ring(.30, .022), ring(.50, .024)] + plume(.49, 10, .11)
+    ax = np.array([0, 0, 1.0]); head = tour(((0, .60, 0), ax), [(-.145, .098), (-.08, .112), (0, .116), (.08, .112), (.145, .098)], X, U, "frise", 2, 26, reps=.5)
+    W["maillet"] = [shaft(-.17, .66, .0205), grip(-.14, .12, .0205), head, ball((0, -.19, 0), (.026, .030, .026), "glaze", 7, 10), ring(.13, .024), ring(.30, .022), ring(.50, .024)] + plume(.49, 10, .11)
     for g in (1, -1):
-        W["maillet"] += [tour(((0, .60, g * .105), ax * g), [(-.004, .078), (.022, .080), (.026, .070), (.050, .052), (.058, .020), (.060, .001)], X, U * g, "brass", None, 26)]
+        W["maillet"] += [tour(((0, .60, g * .145), ax * g), [(-.006, .110), (.030, .113), (.036, .098), (.066, .072), (.076, .028), (.078, .001)], X, U * g, "brass", None, 26)]
     W["maillet"] += [blade([(.68, -.016, .016), (.74, -.012, .012), (.80, -.001, .001)], .010, "blade_dark")]
     # Hache : deux croissants d'acier, cornes vers le haut, oeil d'émail.
-    def crescent(g, R=.27, c=1.10, dep=.20):
+    def crescent(g, R=.33, c=1.08, dep=.26):
         a = np.linspace(-1.28, 1.12, 21); V = []
         for x in a:
             tip = (1 - (abs(x + .08) / 1.20) ** 4) ** .5 if abs(x + .08) < 1.2 else 0; o_ = np.array([0, c + R * math.sin(x), g * (R * math.cos(x) + .0)]); d = norm(np.array([0, math.sin(x), g * math.cos(x)])); q = dep * (.16 + .84 * math.exp(-(x / .55) ** 2)) * tip
-            for s_, t_ in ((0, 0), (.022, .0035), (min(.07, q), .0060), (max(q, .004), .0075 if abs(x) < .5 else .003), (min(.07, q), -.0060), (.022, -.0035)):
+            for s_, t_ in ((0, 0), (.022, .0060), (min(.07, q), .0100), (max(q, .004), .0125 if abs(x) < .5 else .003), (min(.07, q), -.0100), (.022, -.0060)):
                 V.append(o_ - d * min(s_, max(q, .004)) + [t_, 0, 0])
         F = [[i * 6 + j, i * 6 + (j + 1) % 6, (i + 1) * 6 + (j + 1) % 6, (i + 1) * 6 + j] for i in range(20) for j in range(6)]; V = np.array(V); p = Part(V, F, [[(V[q][2], V[q][1]) for q in f] for f in F], "blade", angle=16)
         if p.face_normals()[10 * 6 + 1][0] < 0:
             p.F = [f[::-1] for f in p.F]; p.UV = [u_[::-1] for u_ in p.UV]
         return p
-    W["hache_croissant"] = [crescent(1), crescent(-1, .17, 1.12, .12), shaft(-.50, 1.30, .0185), grip(-.14, .12, .0225), grip(-.46, -.24, .0225), box((0, 1.11, .01), (.046, .15, .10), "brass", bevel=.3), ring(.95, .026), ring(1.22, .026), ball((0, -.52, 0), (.028, .034, .028), "glaze", 7, 10), ball((0, 1.33, 0), (.024, .034, .024), "glaze", 7, 10)]
+    W["hache_croissant"] = [crescent(1), crescent(-1, .21, 1.11, .15), shaft(-.50, 1.30, .0230), grip(-.14, .12, .0225), grip(-.46, -.24, .0225), box((0, 1.11, .01), (.046, .15, .10), "brass", bevel=.3), ring(.95, .026), ring(1.22, .026), ball((0, -.52, 0), (.028, .034, .028), "glaze", 7, 10), ball((0, 1.33, 0), (.024, .034, .024), "glaze", 7, 10)]
     W["hache_croissant"] += [ball((g * .024, 1.11, .01), (.010, .026, .026), "glaze", 7, 12) for g in (1, -1)] + plume(.94, 14, .17)
     # Lance : fer en feuille, deux petites cornes en arrêt.
     W["lance_taureau"] = [shaft(-.70, 1.98, .0175), grip(-.12, .10, .0215), tour(((0, .17, 0), U), [(0, .030), (.02, .085), (.045, .098), (.06, .090), (.10, .026)], X, Z, "frise", 6, 24, reps=.5), ball((0, -.72, 0), (.022, .032, .022), "brass", 6, 9), ring(1.96, .024), ring(1.74, .022), ball((0, 1.90, 0), (.026, .044, .026), "glaze", 8, 12),
@@ -419,17 +419,17 @@ def arms():
     # Arc : deux cornes dos à dos, poignée de cuir, bouts d'émail.
     parts = []; L = []
     for g in (1, -1):
-        t = np.linspace(0, 1, 22); y = g * (.05 + .74 * t ** .95); z = .030 + .085 * np.sin(t * 2.5) - .26 * t ** 2.4; P = np.stack([t * 0, y, z], 1); R = .0265 * (1 - t) ** .55 * (1 + .05 * np.sin(t * 70) * (t < .55)) + .0065; parts.append(tuyau(P, R, "corne", 10)); parts.append(tuyau(P[16:], R[16:] + .0022, "glaze", 10)); parts += [N.ring_at(P[i], P[i + 1] - P[i - 1], R[i] + .004, .014) for i in (2, 16)]; L.append(P[-2])
+        t = np.linspace(0, 1, 22); y = g * (.05 + .74 * t ** .95); z = .030 + .085 * np.sin(t * 2.5) - .26 * t ** 2.4; P = np.stack([t * 0, y, z], 1); R = .0350 * (1 - t) ** .55 * (1 + .05 * np.sin(t * 70) * (t < .55)) + .0065; parts.append(tuyau(P, R, "corne", 10)); parts.append(tuyau(P[16:], R[16:] + .0022, "glaze", 10)); parts += [N.ring_at(P[i], P[i + 1] - P[i - 1], R[i] + .004, .014) for i in (2, 16)]; L.append(P[-2])
     hold = grip(-.085, .085, .0245); hold.V[:, 2] += .034; W["arc_corne"] = parts + [hold, cord([L[0], L[1]], .0019, "linen")]
     # Plat : grand plat creux, trois frises concentriques, soleil d'émail au centre.
     pz = lambda r: .075 - .62 * r * r; rim = .345; pr = lambda a, b, n: [(pz(r), r) for r in np.linspace(a, b, n)]
     W["plat"] = [disque((0, 0, 0), pr(rim, .235, 4), "frise", 1, 1.5, 48), disque((0, 0, 0.0), pr(.235, .155, 3), "frise", 6, 1.5, 48), disque((0, 0, 0), pr(.155, .085, 3), "glaze_noir", None, 1, 40), disque((0, 0, .004), pr(.100, .002, 5), "glaze", None, 1, 40)]
-    for r, w_, mat in ((rim, .0135, "glaze_noir"), (.235, .0060, "brass"), (.155, .0060, "brass")):
+    for r, w_, mat in ((rim, .0230, "brass"), (.235, .0060, "brass"), (.155, .0060, "brass")):
         W["plat"].append(cord([(r * math.sin(a), r * math.cos(a), pz(r)) for a in np.linspace(0, 2 * math.pi, 49)], w_, mat, 7))
     for i in range(12):
         a = i * math.pi / 6; d = np.array([math.sin(a), math.cos(a), 0]); W["plat"].append(cordcone([d * .088 + Z * (pz(.088) + .004), d * .118 + Z * (pz(.118) + .008), d * .146 + Z * (pz(.146) + .004)], .010, "glaze_ocre", 6))
     for g in (1, -1):      # deux cornes sur le marli
-        W["plat"].append(cordcone([(g * .10, rim - .030, pz(.33) + .006), (g * .19, rim + .020, pz(.3) + .03), (g * .20, rim + .115, .035)], .024, "corne", 10)); W["plat"].append(ball((g * .10, rim - .030, pz(.33)), [.027] * 3, "brass", 7, 10))
+        W["plat"].append(cordcone([(g * .10, rim - .030, pz(.33) + .006), (g * .19, rim + .020, pz(.3) + .03), (g * .20, rim + .115, .035)], .034, "corne", 12)); W["plat"].append(ball((g * .10, rim - .030, pz(.33)), [.027] * 3, "brass", 7, 10))
     back = disque((0, 0, -.012), pr(rim, .002, 7), "clay", None, 1, 48); back.F = [f[::-1] for f in back.F]; back.UV = [u_[::-1] for u_ in back.UV]; W["plat"].append(back)
     W["plat"] += [cord([(x, y_, -.010 + pz(.15) - .060 * math.sin((y_ + .13) / .26 * math.pi)) for y_ in np.linspace(-.13, .13, 9)], .013, "leather_dark", 6) for x in (-.07, .07)]
     for p in W["plat"][:4]:

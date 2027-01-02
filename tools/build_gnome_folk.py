@@ -2,6 +2,7 @@
 Hauts comme un enfant de huit ans, grosse tête, oreilles rondes, long nez, cheveux en aigrette de pissenlit ; casques et boucliers en coquille."""
 import build_dwarf_folk as N
 import build_elf_folk as E
+import heroique as H
 from build_dwarf_folk import *
 from build_characters import _kin
 
@@ -23,8 +24,8 @@ N.SHAPE |= {"gnome_a": (1.10, 1.16, 1.62, .70, .80, .84), "gnome_b": (1.22, 1.34
 
 
 class Gnome(Nain):
-    def __init__(self, body):
-        super().__init__(body)
+    def __init__(self, body, hero=None):
+        super().__init__(body, hero)
         kid = body in ("gnome_boy", "gnome_girl")
         self.k = .74 if kid else 1.06
         b = self.b
@@ -78,17 +79,17 @@ def shell_helm(m, tall=1.0, mat="shell", crown=False):
     k = m.k
     prof = [(.018, 1.10), (.030, 1.13), (.060, 1.12), (.090, 1.02), (.115, .84), (.13, .5), (.135, .05)]
     p, c, R, ring = skull(m, prof, mat, grow=.010, M_=32)
-    ring(.018, 0, .0075, "brass"); ring(.034, 1, .0040, "brass")
+    ring(.018, 0, .0120, "brass"); ring(.034, 1, .0065, "brass")
     r0 = (R(1, 0) + R(1, math.pi / 2)) / 2
-    m.add(spire((0, c[1] + .070 * k, c[2] - .004), r0 * 1.16, .175 * k * tall, mat, lean=(0, 0, -.035 * k)), head=1)
+    m.add(spire((0, c[1] + .070 * k, c[2] - .004), r0 * 1.16, .215 * k * tall, mat, lean=(0, 0, -.035 * k)), head=1)
     m.add(box((0, c[1] - .004 * k, c[2] + R(0, 0) + .006), (.018 * k, .060 * k, .007), "brass", bevel=.25), head=1)
-    top = np.array([0, c[1] + (.070 + .175 * tall * .80) * k, c[2] - .028 * k])
+    top = np.array([0, c[1] + (.070 + .215 * tall * .80) * k, c[2] - .028 * k])
     if crown:
-        m.add(cord([top - [0, .03, 0], top + [0, .075 * k, 0]], .0055 * k, "wood"), head=1)
-        for q in vanes(top + np.array([0, .075 * k, .016]), .100 * k, 6):
+        m.add(cord([top - [0, .03, 0], top + [0, .075 * k, 0]], .0085 * k, "wood"), head=1)
+        for q in vanes(top + np.array([0, .075 * k, .016]), .145 * k, 6):
             m.add(q, head=1)
     else:
-        m.add(ball(top + [0, .006, 0], [.011 * k] * 3, "brass", 5, 8), head=1)
+        m.add(ball(top + [0, .006, 0], [.019 * k] * 3, "brass", 6, 10), head=1)
 
 
 def vanes(c, R, n=6, mats=("cloth", "linen"), z=(0, 0, 1)):
@@ -240,7 +241,7 @@ def toes(m, mat):
 
 def fighter(name, body, kind="crochet", helm=True, lady=False, seed=3, shell_="shell"):
     """Crocheteur (sabre et rondache), tireur (arbalète à ressort) ou Grande Moulinière (capitaine)."""
-    m = Gnome(body); b, k = m.b, m.k
+    m = Gnome(body, dict(hand=1.36, forearm=1.20, foot=1.30, shin=1.10, chest=1.04)); b, k = m.b, m.k
     captain, bow = kind == "garde", kind == "tir"
     waist = b.p("spine.001")[1] - .002
     face(m, beard=1.0, brow=.6, lash="hair_gnome", scalp=0)
@@ -260,7 +261,7 @@ def fighter(name, body, kind="crochet", helm=True, lady=False, seed=3, shell_="s
         valves(m, hem, waist - .004, 12, .085, .038, .006, "leather", legs=True, zc=b.p("hips")[2], lift=.02)
     ruff(m)
     sleeves(m, "cloth2", fore="cloth2", grow=.012)
-    m.belt(waist + .004, .034, "leather_dark", h=.036)
+    H.ceinturon(m, waist + .004, "leather_dark", "brass", h=.066, grow=.036, boss=.054, device="nacre")
     if helm:
         shell_helm(m, 1.25 if captain else 1.0 if not bow else .72, shell_, crown=captain)
         puff(m, count=100, rim=.020, length=.075, lift=-.25, seed=seed)
@@ -272,11 +273,17 @@ def fighter(name, body, kind="crochet", helm=True, lady=False, seed=3, shell_="s
             puff(m, seed=seed, length=.105 if captain else .085)
     goatee(m, L=0 if lady else .085 + .02 * (seed % 3), seed=seed)
     for s in "LR":
-        if not bow:    # épaulière : une valve bombée
-            g = 1 if s == "L" else -1; o = b.p(f"upper_arm.{s}")
-            S = [o + np.array([-.045 * g, .040, 0]), o + np.array([.000, .062, 0]), o + np.array([.050 * g, .042, 0]), o + np.array([.088 * g, -.012, 0])]
-            for q in valve_plate(S, (0, 0, g), .066, shell_ if False else "nacre", c=11):
-                m.add(q.solid(.003), **{f"shoulder__{s}": .45, f"upper_arm__{s}": .55})
+        if not bow or s == "L":    # épaule en coquille d'escargot, ourlée de laiton
+            g = 1 if s == "L" else -1; o = b.p(f"upper_arm.{s}") + np.array([.030 * g, .006, 0]); ax = norm(np.array([g * .95, .62, .10])); R = (.158 if captain else .142 if not bow else .122) * k
+            W0 = {f"shoulder__{s}": .55, f"upper_arm__{s}": .45}; u = norm(np.cross(ax, Z)); v = np.cross(u, ax); B = np.stack([u, ax, v], 1)
+            if np.linalg.det(B) < 0:
+                B[:, 0] *= -1
+            q = spire((0, 0, 0), R, R * (1.55 if captain else 1.25), shell_, turns=3.2); q.V = q.V @ B.T + o - ax * R * .18; m.add(q, **W0)
+            c = lambda rr, h: [o + ax * R * h + B @ np.array([rr * math.cos(t), 0, rr * math.sin(t)]) for t in np.linspace(0, 2 * math.pi, 41)]
+            m.add(H.jonc(c(R * 1.10, -.20), .0115 * k, "brass", 9, True), **W0)
+            d = norm(b.p(f"forearm.{s}") - o)
+            S = [[o + d * (t * .11 + .035) * k + (.088 + .030 * t * t) * k * (norm(np.cross(Z, d)) * g * math.cos(a_) + Z * math.sin(a_)) * (1 + .05 * abs(math.cos(a_ * 4))) for a_ in np.linspace(-1.9, 1.9, 31)] for t in np.linspace(0, 1, 6)]
+            G = np.array(S); W1 = {f"shoulder__{s}": .15, f"upper_arm__{s}": .85}; m.add(H.coque(G, "nacre" if not bow else "leather", .005, out=o + d * .08), **W1); m.add(H.jonc(G[-1], .0085 * k, "brass", 8), **W1)
         m.boots(s, "leather", tall=.35)
     toes(m, "leather")
     bracers(m, "leather_dark", "brass", .15, .92, .012)
@@ -331,25 +338,25 @@ def folk(name, body, kind="robe", grey=False, hat_=True, lady=False, seed=3):
 def arms():
     """Sabre à crochet, arbalète à ressort, perche à moulinet tranchant, lance, rondache en coquille."""
     W = {}
-    guard = spire((0, .055, 0), .046, .022, "shell", turns=2.6, sides=8, per=14, flat=.7)
+    guard = spire((0, .055, 0), .066, .034, "shell", turns=2.6, sides=8, per=14, flat=.7)
     bend = lambda y: .18 * max(0, y - .15) ** 2
-    prof = [(y, bend(y) - w, bend(y) + w * .9) for y, w in ((.08, .013), (.25, .017), (.45, .020), (.60, .023), (.72, .020))]
-    hook = [(.72, bend(.72) - .020, bend(.72) + .018), (.79, bend(.79) - .034, bend(.79) + .010), (.84, bend(.84) - .065, bend(.84) - .010), (.865, bend(.865) - .105, bend(.865) - .050), (.868, bend(.868) - .135, bend(.868) - .130)]
-    W["crochet_gnome"] = [blade(prof, .0045, "blade"), blade(hook, .0045, "blade"), guard, grip(-.10, .05, .0125, "leather"), ball((0, -.115, 0), (.017, .017, .017), "nacre", 6, 10)]
+    prof = [(y, bend(y) - w, bend(y) + w * .9) for y, w in ((.08, .024), (.25, .032), (.45, .038), (.60, .042), (.72, .036))]
+    hook = [(.72, bend(.72) - .036, bend(.72) + .032), (.79, bend(.79) - .055, bend(.79) + .022), (.85, bend(.85) - .100, bend(.85) - .008), (.890, bend(.890) - .155, bend(.890) - .065), (.898, bend(.898) - .200, bend(.898) - .190)]
+    W["crochet_gnome"] = [blade(prof, .0085, "blade"), blade(hook, .0085, "blade"), guard, grip(-.10, .05, .0155, "leather"), ball((0, -.115, 0), (.030, .030, .030), "nacre", 6, 10)]
     shaft = lambda a, c, r=.014, mat="wood": loft([(0, y, 0) for y in np.linspace(a, c, 8)], X, Z, None, M=10, radius=lambda t, q: r, grow=0, mat=mat)
     # Perche : six pales d'acier en moulinet derrière un fer de pique.
     steel = []
     for i in range(6):
         a = i * math.pi / 3
         q, u = np.meshgrid(np.linspace(0, 1, 5), np.linspace(0, 1, 4), indexing="ij")
-        an = a + u * .72 * (.4 + .6 * q); r = .030 + .150 * q * (1 - .15 * u)
+        an = a + u * .72 * (.4 + .6 * q); r = .030 + .185 * q * (1 - .15 * u)
         P = np.stack([.05 * u ** 1.3 * np.sin(q * 2.4) + .004, 1.06 + np.sin(an) * r, np.cos(an) * r], 2)
         steel.append(sheet(P, np.stack([q * .2, u * .1], 2), "blade", (1, 0, 0)).solid(.003))
     W["perche_moulinet"] = [shaft(-.36, 1.22, .0165), grip(-.30, .12, .020, "leather"), ball((0, -.37, 0), (.022, .03, .022), "brass", 6, 10), ball((.016, 1.06, 0), (.030, .036, .036), "brass", 6, 12),
                             blade([(1.20, -.010, .010), (1.26, -.030, .030), (1.36, -.020, .020), (1.50, -.001, .001)], .009, "blade"), cord([(0, .14, 0), (0, .17, 0)], .024, "brass", 10)] + steel
     W["lance_gnome"] = [shaft(-.70, 1.10, .0165), shaft(1.05, 2.12, .0130), grip(-.12, .10, .020, "leather"), spire((0, .15, 0), .070, .045, "shell", turns=3, sides=8, per=14, flat=.7), ball((0, -.70, 0), (.020, .028, .020), "brass", 6, 8),
                         blade([(2.12, -.008, .008), (2.19, -.024, .024), (2.28, -.017, .017), (2.40, -.001, .001)], .009, "blade"), ball((0, 2.10, 0), (.017, .03, .017), "brass", 6, 8)] + vanes((0, 1.86, .030), .15, 6)
-    lath = lambda y, L, r: cord([np.array([x, y - .12 * (abs(x) / L) ** 1.6, .0]) for x in np.linspace(-L, L, 15)], r, "brass")
+    lath = lambda y, L, r: cord([np.array([x, y - .12 * (abs(x) / L) ** 1.6, .0]) for x in np.linspace(-L, L, 15)], r * 1.5, "brass")
     tip = [.25, .36 - .0]
     W["arbalete_gnome"] = [box((0, .07, 0), (.042, .70, .046), "wood", bevel=.25), box((0, -.25, -.03), (.038, .16, .08), "wood", bevel=.3), lath(.36, .26, .009), lath(.31, .20, .008),
                            cord([np.array([-.26, .24, 0]), np.array([0, .10, .032]), np.array([.26, .24, 0])], .0022, "bone"), box((0, .10, .030), (.028, .03, .02), "brass"), box((0, .02, -.045), (.012, .14, .012), "iron"),
@@ -372,7 +379,7 @@ def arms():
     B = P.copy(); B[..., 2] = .085 * (1 - (rho / R) ** 2) + .004
     back = sheet(B, np.stack([P[..., 0], P[..., 1]], 2), "wood_dark", (0, 0, -1))
     a = np.linspace(0, 2 * math.pi, 49)
-    W["rondache_gnome"] = [disc, back, cord(np.stack([np.cos(a) * R, np.sin(a) * R, a * 0 + .014], 1), .0095, "brass", 8), ball((0, 0, .118), (.030, .030, .020), "brass", 6, 12)]
+    W["rondache_gnome"] = [disc, back, cord(np.stack([np.cos(a) * R, np.sin(a) * R, a * 0 + .014], 1), .0175, "brass", 9), ball((0, 0, .118), (.046, .046, .030), "brass", 6, 12)]
     for y in (-.11, .11):
         W["rondache_gnome"].append(cord([(x, y, .085 * (1 - (x * x + y * y) / R ** 2) - .004) for x in np.linspace(-.23, .23, 9)], .011, "wood", 6))
     W["rondache_gnome"] += [cord([(x, y, .050 - .055 * math.sin((y + .11) / .22 * math.pi)) for y in np.linspace(-.11, .11, 9)], .011, "leather_dark", 6) for x in (-.06, .06)]
