@@ -199,6 +199,21 @@ static func matter(name: String) -> StandardMaterial3D:
 			m.emission_enabled = true
 			m.emission = Color(0.62, 1.0, 0.42)
 			m.emission_energy_multiplier = 1.6
+		"creux":
+			# Dedans de l'arbre-cœur : vif au fond, presque noir contre l'écorce.
+			var glow := GradientTexture2D.new()
+			glow.fill = GradientTexture2D.FILL_RADIAL
+			glow.fill_from = Vector2(0.5, 0.62)
+			glow.fill_to = Vector2(0.5, 0.04)
+			glow.gradient = Gradient.new()
+			glow.gradient.colors = PackedColorArray([Color(1.0, 0.90, 0.58), Color(0.80, 0.66, 0.30), Color(0.16, 0.17, 0.06), Color(0.02, 0.03, 0.02)])
+			glow.gradient.offsets = PackedFloat32Array([0.0, 0.34, 0.80, 1.0])
+			m.albedo_color = Color(0.02, 0.03, 0.02)
+			m.emission_enabled = true
+			m.emission = Color.WHITE
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			m.emission_texture = glow
+			m.emission_energy_multiplier = 1.3
 		"eau_elfe":
 			m.albedo_color = Color(0.10, 0.35, 0.28)
 			m.emission_enabled = true

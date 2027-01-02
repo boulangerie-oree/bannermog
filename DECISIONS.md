@@ -41,3 +41,8 @@
 - architecture des peuples dessinée directement dans les programmes de `tools/` (fantasykit, build_peoples), sans image cible générée. Les bâtiments existants (chaumières, murs du fort) restent, leurs toits et leurs marques changent.
 - une nouvelle campagne commence toujours avec Valbrume (les orcs sont ennemis des villages). Les parties sauvegardées avec une troupe orc s'ouvrent encore ; les orcs restent jouables en bataille et en duel. Une campagne côté Gauche viendra avec ses propres lieux.
 - le rempart du fort est découpé en `rempart_0…` : le nettoyage de `build_village.py` ne vise que ces numéros (il effaçait `rempart_os`).
+
+## v0.50
+- Les elfes servent dans la troupe commune : `elves` (par groupe) dans la partie sauvegardée, `elves` dans la mise en place d'une bataille (les premiers de chaque groupe prennent les fiches de l'armée « ramelune »). Même prix et mêmes grades que les humains.
+- Humains renforcés (homme d'armes : vie 65, dégâts 14,5, armure 0,17) : ils perdaient sept batailles sur huit contre la Cohorte.
+- Vêtements presque cachés sous des plates taillés sans subdivision (`coarse`), plates du torse sans revers : un combattant elfe tient en 64 000 triangles.

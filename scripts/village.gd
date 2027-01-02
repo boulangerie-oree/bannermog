@@ -84,6 +84,7 @@ const CAMP_TALK: Array = ["Capitaine.", "La soupe est claire, mais elle est chau
 const HOME_TALK: Array = ["D'ici, on voit arriver l'orage. Et les autres.", "J'ai dormi sous un toit, capitaine. Un vrai.", "Le Percepteur avait douze cheminées. Douze !", "Qu'ils viennent. On a de la pierre à revendre."]
 const ORC_TALK: Array = ["Marche devant, humain. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Troque, et repars avant la neige."]
 const ELF_TALK: Array = ["Vos bottes parlent plus fort que vous.", "L'arbre-cœur vous a vu venir hier.", "Marchez à côté des fleurs, pas dessus.", "Un été, chez vous, c'est long ? Ici, c'est un battement de cils."]
+const ELF_KIDS: Array = ["Tu as de toutes petites oreilles !", "C'est lourd, tout ce fer ?", "L'arbre m'a dit bonjour. À toi aussi ?", "Attrape-moi ! Non, pas avec l'épée !"]
 const STROLL: float = 1.05
 
 const NIGHT_TALK: Array = ["Il est tard pour marcher en armes, capitaine.", "Tout est calme. Pourvu que ça dure.", "Parlez bas, les petits dorment.", "J'ai cru voir des feux, du côté du fort."]
@@ -157,7 +158,7 @@ func start(c: Campaign, who: String) -> void:
 	if dark:
 		# Les enfants dorment ; un veilleur fait la ronde, flambeau au poing.
 		life = life.slice(0, 4).duplicate(true)
-		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "elfe_lame" if life == ELF_LIFE else "homme_armes", "tint": "3a4658"}
+		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "elfe_lame" if life[0]["model"].begins_with("elfe") else "homme_armes", "tint": "3a4658"}
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
@@ -335,7 +336,7 @@ func _refresh() -> void:
 	_title.text = "%s   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d" % [("Le fort" if c.at_home() else "Campement") if c.camping else "%s, %s" % [c.place_here().get("name", ""), c.rank_text(c.place_here().get("name", ""))], c.gold, int(c.food), c.soldiers(), c.max_soldiers()]
 	var near: int = nearest()
 	_prompt.visible = talking < 0
-	_prompt.text = "E : parler à %s" % (people[near]["name"] if people[near].has("mate") and campaign.fit(people[near]["mate"]) else people[near]["name"].to_lower()) if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
+	_prompt.text = "E : parler %s" % toward(people[near]["name"]) if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
 	_panel.visible = talking >= 0
 	if talking < 0:
 		return
@@ -372,6 +373,13 @@ func _refresh() -> void:
 		b.disabled = not state[1]
 		_prices[id].text = tail
 		_prices[id].modulate.a = 1.0 if state[1] else 0.45
+
+
+## « au forgeron », « à la marchande », « à Oshka ».
+static func toward(who: String) -> String:
+	if who.begins_with("Le "):
+		return "au " + who.trim_prefix("Le ")
+	return "à " + (who.left(1).to_lower() + who.substr(1) if who.begins_with("La ") or who.begins_with("L'") else who)
 
 
 ## Texte d'une offre et si on peut la prendre ; texte vide : rien à proposer.
@@ -517,7 +525,7 @@ func _greet(delta: float) -> void:
 		if _hailed.has(i) or me.pos.distance_to(u.pos) > 2.9:
 			continue
 		_hailed[i] = true
-		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else ELF_TALK if people[0]["model"] == "elfe_lame_c" and not life[i].has("run") else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
+		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else (ELF_KIDS if life[i].has("run") else ELF_TALK) if people[0]["model"] == "elfe_lame_c" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
 		_hail.text = "« %s »" % words[(i + int(campaign.day)) % words.size()]
 		_hail_for = 3.6
 		return

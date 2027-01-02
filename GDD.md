@@ -44,6 +44,8 @@ Noms : Paul, 2027-01-02, « appelle tout simplement les rouges gauche et les ble
 Ce que cela change : humains et orcs sont ennemis, et les morts-vivants rejoignent les rouges (le brief les disait alliables pour les premiers, menace à part pour les seconds).
 Fait en v0.49 : plus aucun orc ne sert la troupe. Le « Camp des Parjures » est devenu le « Camp de la Trêve » : un camp orc où l'on troque sous une trêve ancienne, sans recrues. Noms des camps : une seule entrée, `camps` dans data/units.json. Architecture : humains, ardoise bleue en chapeau, or, éclats de lune bleus ; orcs, os de géants, fer noir, chaînes, éclats rouges. Chaque champ de bataille porte les bornes et les ruines du peuple le plus proche.
 
+Fait en v0.50 : les elfes, à Ramelune. Fiche : rien n'est taillé ni cloué, des troncs pâles tressés en murs, des toits de feuilles géantes jade et cuivre, la lumière vient de fleurs-lanternes (vert d'eau), un arbre-cœur creux qui dépasse la forêt. Gens : grands, minces, longues oreilles, cheveux clairs jusqu'au milieu du dos. Armes : lame courbe, arc long à volutes, écu en feuille, plates en feuilles de métal vert pâle. Monture : gris de lune, un bois d'argent sur le front. Au combat : humains solides, elfes rapides et bons archers, orcs lourds ; en moyenne les humains battent les elfes, les elfes battent les orcs, les orcs battent les humains (environ deux fois sur trois).
+
 Prudences (brief : ne reprendre ni nom ni design d'un jeu existant) :
 - « Tauren » (entendu « taurennes ») est un nom propre à Warcraft : notre peuple d'hommes-taureaux aura un nom et une apparence à nous.
 - Même règle pour tous : architecture, armes, couleurs et silhouettes partent de sources historiques ou de nos idées, jamais d'une image d'un autre jeu.

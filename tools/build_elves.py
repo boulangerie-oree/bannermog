@@ -261,7 +261,7 @@ def arbre_coeur(m):
     # Cœur creux : porte en amande et lumière dedans.
     g = np.stack(np.meshgrid(np.linspace(-1, 1, 7), np.linspace(0, 1, 9), indexing="ij"), -1)
     P = np.stack([g[..., 0] * 1.0 * np.sin(PI * (.25 + .75 * g[..., 1])) ** .7, 3.5 * g[..., 1], np.full((7, 9), 2.9) - .9 * g[..., 1]], 2)
-    m.grid("lueur", P, P[..., :2], np.full((7, 9), .55), N=np.broadcast_to(V3(0, 0, 1), P.shape))
+    m.grid("creux", P, np.stack([g[..., 0] * .5 + .5, 1 - g[..., 1]], 2), np.full((7, 9), .55), N=np.broadcast_to(V3(0, 0, 1), P.shape))
     q = np.linspace(0, 1, 20)
     for s in (-1, 1):
         for k in range(2):
