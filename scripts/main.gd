@@ -32,7 +32,7 @@ var arena: Arena
 var battle_game: BattleGame
 var army: String = "valbrume"
 var enemy: String = "bandits"
-var siege: bool = false            ## bataille rapide : assaut du fort plutôt que rase campagne
+var terrain: String = ""           ## bataille rapide : lieu choisi, vide pour le hasard
 var army_size: int = 20
 var boon: String = "fer"
 var army_color: String = ""
@@ -421,7 +421,7 @@ func _battle_tab() -> VBoxContainer:
 	box.add_child(_label("Adversaire", 18, Color.WHITE))
 	box.add_child(_choice([["bandits", "Bandits du Percepteur"], ["rival", "L'autre peuple de la Couronne"]], enemy, func(v: String) -> void: enemy = v))
 	box.add_child(_label("Champ de bataille", 18, Color.WHITE))
-	box.add_child(_choice([[false, "Rase campagne, au hasard"], [true, "Assaut du fort : porte à enfoncer"]], siege, func(v: bool) -> void: siege = v))
+	box.add_child(_choice([["", "Au hasard"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Assaut du fort"]], terrain, func(v: String) -> void: terrain = v))
 	box.add_child(_label("Éclat de ton étendard", 18, Color.WHITE))
 	box.add_child(_choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v))
 	box.add_child(_label("Ton arme", 18, Color.WHITE))
@@ -491,8 +491,9 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 		mine["captains"] = friends
 		theirs += friends * 3
 	var setups: Array = [mine, {"army": foe, "count": theirs, "boon": ["fer", "braise", "vigie"].pick_random()}]
-	if siege:
-		mine["site"] = {"place": "fort", "hour": ["soir", "matin", "jour", "pluie"].pick_random()}
+	if terrain != "":
+		mine["site"] = {"place": terrain, "hour": ["soir", "matin", "jour", "pluie"].pick_random()}
+	if terrain == "fort":
 		setups[1]["count"] = roundi(theirs * 0.75)    # les murs comptent pour des hommes
 	if friends > 0:
 		net.launch(setups, seed_value if seed_value != 0 else randi())

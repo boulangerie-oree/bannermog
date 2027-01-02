@@ -54,6 +54,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 			puppet.me_peer = multiplayer.get_unique_id()
 			net.puppet = puppet
 			net.finished.connect(_finish)
+	Battlefield.woods = battle.grove
 	field = Battlefield.new()
 	add_child(field)
 	field.build(battle.rules["battle"]["radius"], setups[0]["site"])
@@ -510,6 +511,14 @@ func _move_camera(delta: float) -> void:
 		for k in 12:
 			if battle.fort.blind(chest.lerp(wanted, (k + 1) / 12.0)):
 				wanted = chest.lerp(wanted, k / 12.0)
+				break
+	if battle.grove != null:
+		# Ni au travers des troncs : elle se rapproche.
+		var head := Vector3(at.x, 1.9, at.y)
+		for k in 12:
+			var p: Vector3 = head.lerp(wanted, (k + 1) / 12.0)
+			if battle.grove.near(Vector2(p.x, p.z), 0.25) > p.y:
+				wanted = head.lerp(wanted, maxf(k, 2.0) / 12.0)
 				break
 	camera.position = camera.position.lerp(wanted, 1.0 - exp(-18.0 * delta))
 	camera.look_at(pivot + forward * 3.0 + Vector3(0, sin(player.cam_pitch) * 3.0, 0))

@@ -17,6 +17,7 @@ var rng := RandomNumberGenerator.new()
 var pressure: PackedInt32Array = []   ## nombre d'ennemis en train de frapper chaque unité
 var _grid: Dictionary = {}
 var _arrow_id: int = 0
+var grove: Grove = null               ## nul hors des bois
 var fort: Fort = null                 ## nul en rase campagne
 var puppet: bool = false              ## copie chez un invité : l'état vient de l'hôte
 
@@ -37,6 +38,8 @@ func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> v
 	(balance["ai"] as Dictionary).merge(rules["ai"])
 	if setups[0].get("site", {}).get("place", "") == "fort":
 		fort = Fort.new(rules["fort"])
+	elif setups[0].get("site", {}).get("place", "") == "foret":
+		grove = Grove.new(seed_value, rules["battle"]["radius"])
 	for i in setups.size():
 		_deploy(i, setups[i])
 	if fort != null:
@@ -186,7 +189,8 @@ func slot_of(u: Unit) -> Vector2:
 	var col: float = u.slot % columns - (in_row - 1) * 0.5
 	var forward := Vector2(sin(facing), cos(facing))
 	var right := Vector2(-forward.y, forward.x)
-	return anchor + right * col * spacing - forward * (back + row * spacing * 1.15)
+	var spot: Vector2 = anchor + right * col * spacing - forward * (back + row * spacing * 1.15)
+	return spot if grove == null else grove.skirt(spot)
 
 
 ## Redistribue les places : les morts et les fuyards libèrent la leur.
@@ -368,6 +372,10 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 			u.cmd = u.brain.think(u, self, dt * 3.0)
 		u.step(u.cmd, dt, balance)
 	_separate()
+	if grove != null:
+		for u in units:
+			if u.present():
+				u.pos = grove.skirt(u.pos)
 	if fort != null:
 		_step_ram(dt)
 		_walls()
@@ -675,6 +683,8 @@ func _fly(a: Dictionary, dt: float) -> void:
 func _lands(a: Dictionary) -> bool:
 	var p: Vector3 = a["pos"]
 	if fort == null:
+		if grove != null and p.y > 0.0 and p.y < grove.solid(Vector2(p.x, p.z)):
+			return true
 		if p.y > 0.0:
 			return false
 		a["pos"] = Vector3(p.x, 0.05, p.z)
