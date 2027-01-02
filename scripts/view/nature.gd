@@ -534,6 +534,33 @@ static func tuft(rng: RandomNumberGenerator, blades: int, spread: float, thick: 
 	return mesh
 
 
+## Pied de culture, un mètre de haut : tiges fines, avec un épi au bout pour le blé.
+static func crop(rng: RandomNumberGenerator, low: Color, high: Color, ear: bool) -> ArrayMesh:
+	var b := Builder.new()
+	for i in 7:
+		var root := Vector3(rng.randf_range(-0.34, 0.34), 0, rng.randf_range(-0.34, 0.34))
+		var a: float = rng.randf() * TAU
+		var side := Vector3(cos(a), 0, sin(a))
+		var top: Vector3 = root + side.cross(Vector3.UP) * rng.randf_range(0.05, 0.35) + Vector3(0, rng.randf_range(0.75, 1.0), 0)
+		var tone: float = rng.randf_range(0.8, 1.2)
+		var steps: Array = [[0.0, 0.035, 0.0], [0.62, 0.030, 0.6], [0.72, 0.085, 1.0], [1.0, 0.02, 1.15]] if ear else [[0.0, 0.05, 0.0], [0.5, 0.11, 0.6], [1.0, 0.01, 1.0]]
+		var q: Array[int] = []
+		for s: Array in steps:
+			for e: float in [-1.0, 1.0]:
+				q.append(b.vert(root.lerp(top, s[0]) + side * e * float(s[1]), (Vector3.UP * 1.3 + side * e * 0.5).normalized(), (low.lerp(high, minf(1.0, s[2])) * tone * maxf(1.0, s[2])).clamp(), Vector2.ZERO))
+		for k in steps.size() - 1:
+			b.quad(q[k * 2], q[k * 2 + 1], q[k * 2 + 3], q[k * 2 + 2])
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.85
+	m.backlight_enabled = true
+	m.backlight = high * 0.4
+	var mesh := ArrayMesh.new()
+	b.commit(mesh, m)
+	return mesh
+
+
 ## Petite plante fleurie : tiges fines, corolles de quelques pétales.
 static func flower(rng: RandomNumberGenerator, color: Color) -> ArrayMesh:
 	var b := Builder.new()

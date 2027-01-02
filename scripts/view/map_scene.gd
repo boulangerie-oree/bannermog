@@ -42,6 +42,8 @@ func build(c: Campaign) -> void:
 	_forest(rng)
 	_settle(rng)
 	_countryside(rng)
+	_crops(rng)
+	_lamps()
 	_clouds()
 	_birds(rng)
 	camera = Camera3D.new()
@@ -143,7 +145,7 @@ void fragment() {
 	for (int i = 0; i < place_count; i++) near = min(near, distance(p, places[i]));
 	float farm = smoothstep(12.5, 10.5, near + UV.x * 22.0);
 	vec2 cell = vec2(p.x * 0.80 + p.y * 0.60, p.y * 0.80 - p.x * 0.60) / vec2(3.6, 2.1) + UV.x;
-	float id = fract(sin(dot(floor(cell), vec2(127.1, 311.7))) * 43758.5);
+	float id = fract(dot(floor(cell), vec2(0.754878, 0.569840)) + 0.5);   // même calcul que _crops()
 	float rows = 0.5 + 0.5 * sin(cell.y * 6.2832 * 7.0);
 	vec2 rim = abs(fract(cell) - 0.5);
 	vec3 crop = id > 0.62 ? mix(vec3(0.33, 0.24, 0.09), vec3(0.25, 0.18, 0.07), rows) : (id > 0.38 ? mix(vec3(0.13, 0.085, 0.05), vec3(0.085, 0.056, 0.034), rows) : mix(vec3(0.085, 0.13, 0.03), vec3(0.06, 0.10, 0.024), rows));
@@ -167,7 +169,7 @@ void fragment() {
 	col = mix(col, rock, stone);
 	col = mix(col, vec3(0.78, 0.80, 0.84), smoothstep(17.5, 20.0, w.y + (small - 0.5) * 5.0) * smoothstep(0.55, 0.30, slope));
 	// Rives : galets puis vase.
-	col = mix(col, vec3(0.30, 0.26, 0.19) * (0.7 + 0.6 * small), smoothstep(0.28, 0.02, w.y));
+	col = mix(col, vec3(0.17, 0.145, 0.10) * (0.5 + 1.0 * small), smoothstep(0.24, 0.0, w.y + (mid - 0.5) * 0.25));
 	ALBEDO = col;
 	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), texture(rock_n, p / 5.0).rgb, 0.35 + 0.65 * stone);
 	TANGENT = normalize((VIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
@@ -243,7 +245,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float side = abs(UV.y) / 3.4;
 	float foam = smoothstep(0.60, 0.72, side + (wave(p * 2.0) - 0.8) * 0.35);
-	ALBEDO = mix(mix(vec3(0.018, 0.050, 0.055), vec3(0.05, 0.095, 0.075), side), vec3(0.35, 0.40, 0.38), foam * 0.25);
+	ALBEDO = mix(mix(vec3(0.018, 0.050, 0.055), vec3(0.05, 0.095, 0.075), side), vec3(0.35, 0.40, 0.38), foam * 0.12);
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.6;
 }"""
@@ -311,6 +313,9 @@ func _put(model: String, at: Vector2, turn: float, size: float) -> MeshInstance3
 	return node
 
 
+var _built: Array[Vector2] = []    ## maisons et moulins : rien ne pousse dessous
+
+
 func _settle(rng: RandomNumberGenerator) -> void:
 	var i: int = 0
 	for p: Dictionary in campaign.rules["places"]:
@@ -328,6 +333,7 @@ func _settle(rng: RandomNumberGenerator) -> void:
 			var spot: Vector2 = at + Vector2(cos(a), sin(a)) * rng.randf_range(3.3, 4.6)
 			if _road_gap(spot) < 0.9:
 				spot += Vector2(-sin(a), cos(a)) * 1.5
+			_built.append(spot)
 			_put(houses[(k + i) % houses.size()], spot, atan2(at.x - spot.x, at.y - spot.y) + rng.randf_range(-0.25, 0.25), 0.25)
 			if k % 3 == 0:
 				Battlefield._smoke(self, Vector3(spot.x, height(spot.x, spot.y) + 1.9, spot.y), 0.22)
@@ -336,6 +342,7 @@ func _settle(rng: RandomNumberGenerator) -> void:
 			_put(["foin", "mini_chene", "foin", "mini_hetre"][k], at + Vector2(cos(a), sin(a)) * rng.randf_range(5.4, 6.8), a, 0.24)
 		if i % 2 == 0:
 			var hill: Vector2 = at + Vector2.from_angle(turn + 0.6) * 7.6
+			_built.append(hill)
 			var mill: MeshInstance3D = _put("moulin", hill, PI * 0.9, 0.30)
 			var sails := MeshInstance3D.new()
 			sails.mesh = Nature.model("moulin_ailes")
@@ -398,6 +405,92 @@ func _countryside(rng: RandomNumberGenerator) -> void:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		add_child(node)
+
+
+## De près, les champs portent leurs épis et les prés leur herbe ; de loin le sol peint suffit.
+func _crops(rng: RandomNumberGenerator) -> void:
+	var wheat: Mesh = Nature.crop(rng, Color(0.20, 0.15, 0.05), Color(0.46, 0.335, 0.125), true)
+	var green: Mesh = Nature.crop(rng, Color(0.035, 0.065, 0.015), Color(0.13, 0.21, 0.05), false)
+	for i in _places.size():
+		if campaign.rules["places"][i]["kind"] == "fort":
+			continue
+		var at: Array = [[], []]
+		var c: Vector2 = _places[i]
+		var mid := Vector2(c.x * 0.80 + c.y * 0.60, c.y * 0.80 - c.x * 0.60) / Vector2(3.6, 2.1)
+		for cy in range(floori(mid.y) - 7, floori(mid.y) + 8):
+			for cx in range(floori(mid.x) - 4, floori(mid.x) + 5):
+				var id: float = fposmod(cx * 0.754878 + cy * 0.569840 + 0.5, 1.0)
+				if id < 0.16 or (id > 0.37 and id < 0.63):
+					continue
+				for row in 7:
+					for k in 17:
+						var q := Vector2(cx + 0.06 + 0.88 * (k + rng.randf()) / 17.0, cy + (row + 0.25 + rng.randf_range(-0.12, 0.12)) / 7.0)
+						if absf(q.y - cy - 0.5) > 0.44:
+							continue
+						var p: Vector2 = c
+						for turn in 2:
+							var b: Vector2 = (q - Vector2.ONE * _warp(p)) * Vector2(3.6, 2.1)
+							p = Vector2(b.x * 0.80 - b.y * 0.60, b.x * 0.60 + b.y * 0.80)
+						var near: float = p.distance_to(c)
+						if near < 2.6 or near + _warp(p) * 22.0 > 11.2 or _road_gap(p) < 0.62 or absf(p.y - river(p.x)) < 3.9 or _built.any(func(h: Vector2) -> bool: return h.distance_to(p) < 1.75):
+							continue
+						at[0 if id > 0.62 else 1].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.30, 0.40) * (1.0 if id > 0.62 else 0.7)), Vector3(p.x, height(p.x, p.y) - 0.02, p.y)))
+		_sow(wheat, at[0])
+		_sow(green, at[1])
+	# Prés et roseaux, par carrés de la carte pour n'afficher que les plus proches.
+	var grass: Mesh = Nature.tuft(rng, 9, 0.9, 3.2)
+	var beds: Dictionary = {}
+	for k in 34000:
+		var p := Vector2(rng.randf_range(0.0, _w), rng.randf_range(0.0, _h))
+		var size: float = rng.randf_range(0.14, 0.26)
+		if k % 6 == 0:
+			p.y = river(p.x) + rng.randf_range(3.35, 4.3) * (1.0 if k % 12 == 0 else -1.0)
+			size *= 1.9
+			if _noise.get_noise_2d(p.x * 9.0, 40.0) < 0.0:
+				continue
+		elif absf(p.y - river(p.x)) < 4.0 or _noise.get_noise_2d(p.x * 7.0 + 300.0, p.y * 7.0) < -0.04:
+			continue
+		var h: float = height(p.x, p.y)
+		if h > 9.0 or _road_gap(p) < 0.6 or _places.any(func(v: Vector2) -> bool: return v.distance_to(p) < 11.0):
+			continue
+		var key := Vector2i(p / 20.0)
+		if not beds.has(key):
+			beds[key] = []
+		beds[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, h - 0.02, p.y)))
+	for key: Vector2i in beds:
+		_sow(grass, beds[key])
+
+
+func _sow(mesh: Mesh, at: Array) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = at.size()
+	for i in at.size():
+		mm.set_instance_transform(i, at[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 78.0
+	add_child(node)
+
+
+var _glow: Array[OmniLight3D] = []
+
+
+## Le soir, chaque village s'éclaire.
+func _lamps() -> void:
+	for i in _places.size():
+		for off: Vector2 in [Vector2(1.9, 1.4), Vector2(-2.2, -0.6)]:
+			var p: Vector2 = _places[i] + off
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color("ff9a48")
+			lamp.omni_range = 6.5
+			lamp.omni_attenuation = 1.4
+			lamp.position = Vector3(p.x, height(p.x, p.y) + 1.3, p.y)
+			lamp.light_specular = 0.2
+			add_child(lamp)
+			_glow.append(lamp)
 
 
 ## Ombres de nuages : un voile sur toute l'image, qui retrouve le point du sol par la profondeur et l'assombrit.
@@ -603,8 +696,8 @@ var _env: Environment
 
 ## La journée sur la carte : aube rose, plein jour, couchant, crépuscule bleuté. [heure, soleil, force, ambiance, exposition]
 const DAY: Array = [
-	[0.00, Color("9fb0d6"), 1.1, 0.72, 0.90], [0.08, Color("ffb48c"), 1.7, 0.70, 0.90], [0.25, Color("ffe6c4"), 2.5, 0.80, 0.95],
-	[0.55, Color("fff0d8"), 2.6, 0.80, 0.95], [0.78, Color("ffc07c"), 2.6, 0.78, 0.95], [0.92, Color("ffa06c"), 1.9, 0.72, 0.92], [1.00, Color("9fb0d6"), 1.1, 0.72, 0.90],
+	[0.00, Color("7d9de8"), 1.9, 0.80, 1.12], [0.08, Color("ffb48c"), 1.7, 0.70, 0.90], [0.25, Color("ffe6c4"), 2.5, 0.80, 0.95],
+	[0.55, Color("fff0d8"), 2.6, 0.80, 0.95], [0.78, Color("ffc07c"), 2.6, 0.78, 0.95], [0.92, Color("ffa06c"), 1.9, 0.72, 0.92], [1.00, Color("7d9de8"), 1.9, 0.80, 1.12],
 ]
 
 
@@ -627,6 +720,10 @@ func _light() -> void:
 	_sun.light_energy = lerpf(a[2], b[2], k)
 	_env.ambient_light_energy = lerpf(a[3], b[3], k)
 	_env.tonemap_exposure = lerpf(a[4], b[4], k)
+	var dark: float = maxf(smoothstep(0.07, 0.01, t), smoothstep(0.88, 0.97, t))
+	for lamp in _glow:
+		lamp.visible = dark > 0.01
+		lamp.light_energy = 2.6 * dark
 	# D'est en ouest, jamais plus bas que 20 degrés : la carte reste lisible.
 	var turn: float = lerpf(-1.25, 1.25, t)
 	var high: float = lerpf(0.38, 0.95, sin(t * PI))

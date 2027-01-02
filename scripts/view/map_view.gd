@@ -432,11 +432,11 @@ func _draw() -> void:
 		if b["beaten"] or not c.seen(b):
 			continue
 		var r: Dictionary = c.band_rules(b["id"])
-		var at: Vector2 = scene.spot(b["at"] + (Vector2(0, 48) if r.get("boss", false) else Vector2.ZERO), 5.6)
+		var at: Vector2 = scene.spot(b["at"] + (Vector2(0, 48) if r.get("boss", false) else Vector2.ZERO), 6.7)
 		if at == Vector2.INF:
 			continue
 		_label(at, "%s  ·  %d" % [r["name"], c.band_size(b["id"]) + 1], 17, Color("ffab95") if r["army"] == "bandits" else Color("cfe0a0"))
-	_label(scene.spot(c.pos, 5.6), "%d" % (c.soldiers() + c.party.size()), 20, Color("b9d2ff"))
+	_label(scene.spot(c.pos, 6.7), "%d" % (c.soldiers() + c.party.size()), 20, Color("b9d2ff"))
 	if c.moving():
 		# Le trajet : des points qui épousent le relief.
 		var way: Vector2 = c.goal - c.pos
