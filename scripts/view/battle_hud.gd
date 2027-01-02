@@ -59,9 +59,9 @@ func _draw() -> void:
 	_markers(b, mine)
 	if b.fort != null and b.fort.shut():
 		var k: float = b.fort.gate / b.fort.gate_max
-		UiStyle.frame(self, Rect2(w * 0.5 - 135, 100, 270, 24))
-		draw_rect(Rect2(w * 0.5 - 130, 104, 260 * k, 16), Color("8a6a44"))
-		_text(Vector2(w * 0.5, 118), "Porte du fort", 15, UiStyle.PALE, 0.5)
+		UiStyle.frame(self, Rect2(w * 0.5 - 135, 72, 270, 24))
+		draw_rect(Rect2(w * 0.5 - 130, 76, 260 * k, 16), Color("8a6a44"))
+		_text(Vector2(w * 0.5, 90), "Porte du fort", 15, UiStyle.PALE, 0.5)
 	if mine.alive():
 		_bars(Vector2(40, h - 86), 420.0, mine, ThemeDB.fallback_font)
 		if mine.mounted():
@@ -106,46 +106,63 @@ func _revive(b: Battle, mine: Unit, w: float, h: float) -> void:
 
 
 func _armies(b: Battle, w: float) -> void:
+	# Un seul bandeau : noms et effectifs sur une ligne, puis les hommes debout, puis le moral.
+	var half: float = 372.0
+	UiStyle.frame(self, Rect2(w * 0.5 - half, 10, half * 2.0, 52), 0.58)
 	for i in 2:
 		var t: Team = b.teams[i]
 		var side: float = -1.0 if i == 0 else 1.0
-		var width: float = 330.0
-		var x: float = w * 0.5 + (14.0 if i else -14.0 - width)
-		var alive: int = b.active_count(i)
-		UiStyle.frame(self, Rect2(x - 5, 26, width + 10, 37))
-		var fill: float = width * alive / float(t.start_count)
-		draw_rect(Rect2(x + (width - fill if i == 0 else 0.0), 30, fill, 18), t.color.lightened(0.15))
-		var morale: float = width * b.average_morale(i) / 100.0
-		draw_rect(Rect2(x + (width - morale if i == 0 else 0.0), 51, morale, 7), Color("e0b94a"))
-		_text(Vector2(w * 0.5 + side * (width + 14), 19), t.name, 17, UiStyle.PALE, 1.0 if i else 0.0, true)
-		_text(Vector2(w * 0.5 + side * 24, 46), str(alive), 18, Color.WHITE, 0.0 if i else 1.0)
-		var state: String = ["porté", "planté  %d %%" % ceili(t.banner_health), "à terre"][t.banner]
-		_text(Vector2(w * 0.5 + side * (width + 14), 82), "Étendard %s" % state, 15, [INK, Color("9fe8ff"), Color("ff7a66")][t.banner], 1.0 if i else 0.0)
-	_text(Vector2(w * 0.5, 82), "moral", 14, Color("e0b94a"), 0.5)
+		var inner: float = w * 0.5 + side * 12.0
+		var width: float = half - 24.0
+		_text(Vector2(w * 0.5 + side * (half - 12.0), 31), t.name, 16, UiStyle.PALE, 1.0 if i else 0.0, true)
+		_text(Vector2(w * 0.5 + side * 14.0, 33), str(b.active_count(i)), 23, Color.WHITE, 0.0 if i else 1.0)
+		for bar: Array in [[39.0, 9.0, t.color.lightened(0.22), float(b.active_count(i)) / t.start_count], [51.0, 4.0, UiStyle.GOLD, b.average_morale(i) / 100.0]]:
+			var full: float = width * clampf(bar[3], 0.0, 1.0)
+			draw_rect(Rect2(inner if i else inner - width, bar[0], width, bar[1]), Color(0, 0, 0, 0.45))
+			draw_rect(Rect2(inner if i else inner - full, bar[0], full, bar[1]), bar[2])
+		if t.banner != Team.Banner.CARRIED:
+			var state: String = "Étendard planté, %d %%" % ceili(t.banner_health) if t.banner == Team.Banner.PLANTED else "Étendard à terre"
+			_text(Vector2(w * 0.5 + side * (half - 4.0), 80), state, 16, Color("9fe8ff") if t.banner == Team.Banner.PLANTED else Color("ff7a66"), 1.0 if i else 0.0)
+
+
+## Une touche dessinée, puis ce qu'elle fait. Rend l'abscisse suivante.
+func _key(at: Vector2, key: String, what: String, color: Color) -> float:
+	var cap := Rect2(at + Vector2(0, -15), Vector2(21, 20))
+	draw_rect(cap, Color(0.9, 0.86, 0.74, 0.14))
+	draw_rect(cap, Color(UiStyle.GOLD, 0.75), false, 1.2)
+	_text(at + Vector2(10.5, 0), key, 15, UiStyle.PALE, 0.5)
+	_text(at + Vector2(29, 0), what, 17, color)
+	return at.x + 29.0 + ThemeDB.fallback_font.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 18.0
 
 
 func _orders(t: Team, h: float) -> void:
-	var lines: Array = []
-	for g: Array in BattleGame.GROUPS:
-		lines.append(g[0])
-	var x: float = 40.0
-	var y: float = h - 250.0
-	UiStyle.frame(self, Rect2(x - 12, y - 24, 400, 122), 0.5)
-	_text(Vector2(x, y), "[5] %s" % lines[game.group_choice], 20, Color("ffe9b0"))
-	var order: int = t.orders[BattleGame.GROUPS[game.group_choice][1][0]]
-	var names: Array[String] = ["[1] Suivre", "[2] Tenir", "[3] Charger"]
+	var x: float = 46.0
+	var y: float = h - 196.0
+	UiStyle.frame(self, Rect2(35, y - 23, 430, 84), 0.5)
+	var group: Array = BattleGame.GROUPS[game.group_choice]
+	_key(Vector2(x, y), "5", group[0], UiStyle.PALE)
+	_key(Vector2(x + 190, y), "4", str(game.battle.rules["formations"][t.formation]["name"]), INK)
+	var order: int = t.orders[group[1][0]]
+	var names: Array[String] = ["Suivre", "Tenir", "Charger"]
 	for i in 3:
-		_text(Vector2(x + i * 128, y + 30), names[i], 18, Color("ffcc55") if order == i else Color(1, 1, 1, 0.65))
-	_text(Vector2(x, y + 58), "[4] %s" % game.battle.rules["formations"][t.formation]["name"], 18, INK)
-	var action: String = {Team.Banner.CARRIED: "[G] Planter l'étendard", Team.Banner.PLANTED: "[G] Reprendre l'étendard (de près)", Team.Banner.FALLEN: "Étendard perdu"}[t.banner]
+		# L'ordre en cours est souligné.
+		if order == i:
+			draw_rect(Rect2(x + i * 128 + 29, y + 31, ThemeDB.fallback_font.get_string_size(names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, 2), UiStyle.GOLD)
+		_key(Vector2(x + i * 128, y + 26), str(i + 1), names[i], Color("ffd98a") if order == i else Color(1, 1, 1, 0.62))
 	if t.banner == Team.Banner.CARRIED and t.bearer != game.me.index:
-		action = "Étendard porté par %s" % game.names.get(t.bearer, "un autre chef")
-	_text(Vector2(x, y + 86), action, 18, Color("9fe8ff") if t.banner != Team.Banner.FALLEN else Color("ff7a66"))
+		_text(Vector2(x, y + 52), "Étendard porté par %s" % game.names.get(t.bearer, "un autre chef"), 17, Color("9fe8ff"))
+	elif t.banner == Team.Banner.FALLEN:
+		_text(Vector2(x, y + 52), "Étendard perdu", 17, Color("ff7a66"))
+	else:
+		_key(Vector2(x, y + 52), "G", "Planter l'étendard" if t.banner == Team.Banner.CARRIED else "Reprendre l'étendard, de près", Color("9fe8ff"))
 	if t.planting > 0.0 and t.bearer == game.me.index:
 		var k: float = 1.0 - t.planting / float(game.battle.rules["banner"]["plant_time"])
 		draw_rect(Rect2(size.x * 0.5 - 120, h * 0.68, 240, 12), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(size.x * 0.5 - 118, h * 0.68 + 2, 236 * k, 8), Color("9fe8ff"))
-	_text(Vector2(size.x - 24, h - 14), "ZQSD bouger · Maj courir · Espace esquiver · Clic gauche frapper · Clic droit parer · Tab verrouiller · E relever · F cheval · Échap pause", 15, Color(1, 1, 1, 0.7), 1.0)
+	# Le rappel des touches s'efface une fois la bataille lancée ; la pause le remontre.
+	var left: float = clampf((24.0 - game.battle.time) / 3.0, 0.0, 1.0)
+	if left > 0.0:
+		_text(Vector2(size.x - 24, h - 14), "ZQSD bouger · Maj courir · Espace esquiver · Clic gauche frapper · Clic droit parer · Tab verrouiller · E relever · F cheval · Échap pause", 15, Color(1, 1, 1, 0.7 * left), 1.0)
 
 
 func _markers(b: Battle, mine: Unit) -> void:

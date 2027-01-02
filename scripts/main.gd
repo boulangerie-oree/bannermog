@@ -53,7 +53,7 @@ var _duel_marks: Impacts
 var _music_level: float = 0.6
 
 
-const PAUSE_TEXT: String = "PAUSE\n\nÉchap : reprendre\nR : recommencer\nM : menu\nF11 : plein écran\nF3 : images par seconde"
+const PAUSE_TEXT: String = "PAUSE\n\nÉchap : reprendre\nR : recommencer\nM : menu\nF11 : plein écran\nF3 : images par seconde\n\nZQSD bouger · Maj courir · Espace esquiver · F cheval\nClic gauche frapper · Clic droit parer · Tab verrouiller · E relever"
 
 
 func _ready() -> void:

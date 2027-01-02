@@ -179,7 +179,42 @@ func _run(a: PackedStringArray) -> void:
 	print("affichage côté processeur : %.2f ms par image ; appels de dessin %d ; triangles %d ; restants %d / %d" % [us / 1000.0 / maxi(n, 1),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		g.battle.active_count(0), g.battle.active_count(1)])
+	if OS.has_environment("DETAIL"):
+		await _detail(g)
 	OS.kill(OS.get_process_id())
+
+
+## DETAIL=1 : ce que coûte chaque partie de l'image, en la cachant.
+func _detail(g: BattleGame) -> void:
+	var tell := func(label: String, nodes: Array) -> void:
+		var before: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		var calls: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		for n: Node3D in nodes:
+			n.visible = false
+		for i in 3:
+			await get_tree().process_frame
+		print("  %-22s %8d triangles %5d appels" % [label, before - RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), calls - RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		for n: Node3D in nodes:
+			n.visible = true
+		for i in 3:
+			await get_tree().process_frame
+	var views: Array = g.find_children("*", "FighterView", true, false)
+	await tell.call("combattants", g._army.views.values() + g._heroes.values())
+	await tell.call("dont chevaux", g.find_children("*", "HorseView", true, false))
+	var big: Dictionary = {}
+	for it: Node in g.field.get_children():
+		if it is Node3D and it.visible:
+			var key: String = it.name if not it.name.begins_with("@") else it.get_class()
+			if it is MultiMeshInstance3D and (it as MultiMeshInstance3D).multimesh.mesh != null:
+				key += " " + str((it as MultiMeshInstance3D).multimesh.mesh.resource_path.get_file()) + str((it as Node).get_groups())
+			if not big.has(key):
+				big[key] = []
+			big[key].append(it)
+	for key: String in big:
+		await tell.call(key.left(60), big[key])
+	for sun: DirectionalLight3D in get_tree().get_nodes_in_group("sun"):
+		sun.shadow_enabled = false
+	await tell.call("(sans ombres ensuite)", [])
 
 
 func _save(path: String, leave: bool = true) -> void:

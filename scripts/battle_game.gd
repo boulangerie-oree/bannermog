@@ -476,7 +476,7 @@ func _on_event(e: Dictionary) -> void:
 			var view: FighterView = _heroes[to.index] if _heroes.has(to.index) else _army.views[to.index]
 			view.flash()
 			# Un coup venu de loin est un projectile.
-			if e["kind"] == "arrow_hit" or (e["kind"] == "kill" and from.pos.distance_to(to.pos) > 4.0):
+			if e["kind"] == "arrow_hit" or (e["kind"] == "kill" and int(e.get("arrow", 0)) > 0):
 				_stick(view, from, to, false)
 			if low < 0.1 and e["kind"] != "glance" and randf() < (1.0 if e["kind"] == "kill" else 0.4):
 				_impacts.stain(to.pos, randf_range(1.2, 1.9) if e["kind"] == "kill" else randf_range(0.5, 0.9))
@@ -624,7 +624,11 @@ func _on_event(e: Dictionary) -> void:
 
 func _stick(view: FighterView, from: Unit, to: Unit, on_shield: bool) -> void:
 	var d: Vector2 = to.pos - from.pos
-	view.stick((_arrows[from.stats["look"]["weapon"]] as MultiMesh).mesh, Vector3(d.x, 0, d.y).normalized(), on_shield)
+	# Le tireur a pu reprendre son épée entre-temps : on regarde son arme de tir.
+	var kind: String = (from.ranged_stats if from.ranged_stats.has("look") else from.stats)["look"]["weapon"]
+	if not _arrows.has(kind):
+		return
+	view.stick((_arrows[kind] as MultiMesh).mesh, Vector3(d.x, 0, d.y).normalized(), on_shield)
 
 
 ## Le joueur est à terre : ses hommes continuent seuls.

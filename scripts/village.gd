@@ -42,6 +42,9 @@ var _title: Label
 var _prompt: Label
 var _panel: PanelContainer
 var _line: Label
+var _who: Label
+var _state: Label
+var _prices: Dictionary = {}     ## offre -> étiquette du prix
 var _buttons: Dictionary = {}
 var _ui: Control
 var _fov: float = 70.0
@@ -168,17 +171,35 @@ func _build_ui() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	_panel.add_child(box)
-	_line = _text(20, UiStyle.PALE)
+	_who = _text(23, UiStyle.PALE)
+	_who.add_theme_font_override("font", UiStyle.title)
+	_who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(_who)
+	_line = _text(20, UiStyle.INK)
 	_line.custom_minimum_size.x = 430
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_line)
+	_state = _text(17, Color(UiStyle.PALE, 0.65))
+	_state.custom_minimum_size.x = 430
+	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(_state)
 	for id: String in ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "care", "horse0", "horse1", "horse2"]:
 		var b := Button.new()
 		if id.begins_with("horse"):
 			b.mouse_entered.connect(_show_horse.bind(int(id.right(1))))
 		b.add_theme_font_size_override("font_size", 18)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(func() -> void: host._steer(id))
+		# Le prix, aligné à droite comme sur une ardoise.
+		var price := _text(18, Color("ffd98a"))
+		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		price.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		price.offset_right = -14
+		b.add_child(price)
+		_prices[id] = price
 		box.add_child(b)
 		_buttons[id] = b
 	var bye := Button.new()
@@ -223,14 +244,21 @@ func _refresh() -> void:
 	if "horse0" in PEOPLE[talking]["ids"]:
 		var own: Dictionary = c.steed_of(player_name)
 		last = ("Votre cheval : %s. Je le reprends à moitié prix." % c.steed_name(own)) if not own.is_empty() else "Vous montez un cheval de la troupe, sans qualité ni défaut."
-	_line.text = "%s : « %s »\n%s" % [PEOPLE[talking]["name"], said, last]
+	_who.text = PEOPLE[talking]["name"]
+	_line.text = "« %s »" % said
+	_state.text = last
 	var ids: Array = PEOPLE[talking]["ids"]
 	for id: String in _buttons:
 		var state: Array = offer(c, player_name, id)
 		var b: Button = _buttons[id]
 		b.visible = id in ids and state[0] != ""
-		b.text = state[0]
+		var text: String = state[0]
+		var cut: int = text.rfind(" (")
+		var tail: String = text.substr(cut + 2).trim_suffix(")") if cut > 0 and text.ends_with(")") else ""
+		b.text = text.left(cut) if tail != "" else text
 		b.disabled = not state[1]
+		_prices[id].text = tail
+		_prices[id].modulate.a = 1.0 if state[1] else 0.45
 
 
 ## Texte d'une offre et si on peut la prendre ; texte vide : rien à proposer.
@@ -245,7 +273,9 @@ static func offer(c: Campaign, who: String, id: String) -> Array:
 			if tier < 0:
 				return ["", false]
 			var u: Dictionary = c.rules["upgrade"]
-			return ["Promouvoir en %s (%d pièces, expérience %d/%d)" % [c.rules["tiers"][kind][tier + 1], u["price"], c.troop_xp[kind], int(u["xp"]) * mini(int(u["count"]), int(c.troops[kind][tier]))], c.can_upgrade(kind)]
+			var need: int = int(u["xp"]) * mini(int(u["count"]), int(c.troops[kind][tier]))
+			var cost_: String = "%d pièces" % u["price"] if int(c.troop_xp[kind]) >= need else "expérience %d/%d" % [c.troop_xp[kind], need]
+			return ["Promouvoir : %s (%s)" % [str(c.rules["tiers"][kind][tier + 1]).to_lower(), cost_], c.can_upgrade(kind)]
 		"enlist":
 			return ["Enrôler les prisonniers (%d)" % c.prisoners if c.prisoners > 0 else "", c.can_enlist()]
 		"ransom":
