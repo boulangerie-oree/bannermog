@@ -104,10 +104,9 @@ var _horses: Array[HorseView] = []
 
 ## Chevaux au bord de la place, en vue de l'arrivée : l'un broute, l'autre attend son cavalier.
 func _stable(rng: RandomNumberGenerator) -> void:
-	var near: Vector2 = plan["people"][0] * 0.6
 	for k in 2:
-		for tries in 60:
-			var at: Vector2 = near + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 2.5 + tries * 0.1)
+		for tries in 120:
+			var at: Vector2 = [Vector2(-3.0, 2.0), Vector2(3.4, 4.0)][k] + Vector2.from_angle(rng.randf() * TAU) * rng.randf() * (0.5 + tries * 0.07)
 			var yaw: float = rng.randf() * TAU
 			var way := Vector2(sin(yaw), cos(yaw))
 			# Il faut de la place du nez à la croupe.
@@ -116,6 +115,13 @@ func _stable(rng: RandomNumberGenerator) -> void:
 				free = free and slide(at + way * step, 0.75).distance_to(at + way * step) < 0.05
 			for who: Vector2 in plan["people"]:
 				free = free and who.distance_to(at) > 2.4
+			# Ni au milieu d'une promenade de villageois.
+			for walk: Array in plan["life"]:
+				for i in walk.size():
+					for step: float in [-0.7, 0.0, 0.7, 1.5]:
+						var on: Vector2 = at + way * step
+						if walk[i] is Vector2 and walk[(i + 1) % walk.size()] is Vector2:
+							free = free and Geometry2D.get_closest_point_to_segment(on, walk[i], walk[(i + 1) % walk.size()]).distance_to(on) > 1.0
 			if not free:
 				continue
 			var h := HorseView.new()
@@ -125,6 +131,7 @@ func _stable(rng: RandomNumberGenerator) -> void:
 			h.position = Vector3(at.x, 0, at.y)
 			h.rotation.y = yaw
 			_horses.append(h)
+			print_verbose("cheval en ", at)
 			for step: float in [-0.7, 0.0, 0.7]:
 				blocks.append([at + way * step, 0.55])
 			break

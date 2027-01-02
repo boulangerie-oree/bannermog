@@ -20,6 +20,7 @@ var bands: Array[Dictionary] = []   ## {id, at: Vector2, to: Vector2, beaten}
 var meet: int = -1                  ## bande rencontrée : voyage suspendu
 var away_from: int = -1             ## bande qu'on vient de fuir : pas de nouvelle rencontre tant qu'on reste près
 var met: int = -1                   ## gens croisés sur la route (indice dans les règles), -1 sinon
+var fight: int = -1                 ## bande à affronter en quittant la rencontre, -1 sinon
 var reply: String = ""              ## leur réponse, une fois le choix fait
 var next_met: float = 4.0           ## jour à partir duquel on peut croiser quelqu'un
 var last_met: Array = []            ## dernières rencontres : on ne recroise pas les mêmes tout de suite
@@ -45,7 +46,7 @@ func _init(army_id: String = "valbrume", seed_value: int = 1) -> void:
 	food = s["food"]
 	for i in rules["bands"].size():
 		var at: Vector2 = _point(rules["bands"][i]["at"])
-		bands.append({"id": i, "at": at, "to": at, "beaten": false, "back": 0.0, "more": 0})
+		bands.append({"id": i, "at": at, "to": at, "beaten": rules["bands"][i].get("road", false), "back": 0.0, "more": 0})
 	news = "Le Percepteur rançonne la vallée. Rassemble des hommes, puis prends son fort."
 
 
@@ -164,6 +165,9 @@ func choose(k: int) -> void:
 	if met >= 0 and k < 0 and reply != "":
 		met = -1
 		reply = ""
+		if fight >= 0:
+			_spring(fight)
+			fight = -1
 		return
 	if not can_choose(k):
 		return
@@ -175,6 +179,8 @@ func choose(k: int) -> void:
 	prisoners += int(o.get("prisoners", 0))
 	troops["melee"][0] += int(o.get("melee", 0))
 	troops["melee"][1] += int(o.get("veteran", 0))
+	troop_xp["melee"] += int(o.get("drill", 0))
+	fight = int(o.get("fight", -1))
 	reply = o["said"]
 	news = "%s : « %s »" % [rules["encounters"][met]["who"], reply]
 	# Le détour coûte des jours, donc de la solde et des vivres.
@@ -182,6 +188,18 @@ func choose(k: int) -> void:
 	day += float(o.get("days", 0.0))
 	for i in int(day) - before:
 		_pay()
+
+
+## La rencontre tourne mal : ceux du chemin barrent la route, d'autant plus nombreux que la troupe est grosse.
+func _spring(i: int) -> void:
+	var b: Dictionary = bands[i]
+	b["beaten"] = false
+	b["more"] = maxi(0, soldiers() * 6 / 10 - int(rules["bands"][i]["count"]))
+	b["at"] = pos + Vector2(26, -8)
+	b["to"] = b["at"]
+	meet = i
+	goal = pos
+	news = "%s : %d hommes en armes." % [rules["bands"][i]["name"], band_size(i) + 1]
 
 
 ## Une bande sous les arbres ne se voit que de près, sauf celle qu'une quête désigne.
@@ -199,7 +217,7 @@ func band_size(i: int) -> int:
 ## Une bande vaincue se reforme loin de la troupe, sauf la garde du fort
 ## et celle qu'une quête en cours demande de vaincre.
 func _come_back(b: Dictionary, r: Dictionary) -> void:
-	if r.get("boss", false) or day < float(b.get("back", 0.0)) or pos.distance_to(_point(r["at"])) < 220.0:
+	if r.get("boss", false) or r.get("road", false) or day < float(b.get("back", 0.0)) or pos.distance_to(_point(r["at"])) < 220.0:
 		return
 	if quest >= 0 and rules["quests"][quest]["kind"] == "band" and int(rules["quests"][quest]["target"]) == b["id"]:
 		return
@@ -460,6 +478,10 @@ func flee() -> void:
 	var lost: int = mini(gold, 25)
 	gold -= lost
 	away_from = meet
+	if band_rules(meet).get("road", false):
+		# Une bande de passage ne reste pas sur la carte.
+		bands[meet]["beaten"] = true
+		away_from = -1
 	meet = -1
 	news = "Vous rompez le combat en abandonnant %d pièces." % lost
 
@@ -552,7 +574,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1) -> void:
 		bands[meet]["beaten"] = true
 		bands[meet]["back"] = day + float(rules["band_back_days"])
 		gold += int(r["gold"])
-		food += band_size(meet) / 2
+		food += band_size(meet) / 2 + int(r.get("food", 0))
 		morale = minf(100.0, morale + 10.0)
 		renown += band_size(meet)
 		prisoners += maxi(2, band_size(meet) / int(rules["prisoners"]["one_in"]))
@@ -576,6 +598,8 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1) -> void:
 			troops["melee"][0] += int(floor_["soldiers"]) - soldiers()
 		food = maxf(food, float(floor_["food"]))
 		news = "Défaite. Vous vous repliez à Orée avec %d hommes." % soldiers()
+		if r.get("road", false):
+			bands[meet]["beaten"] = true
 	meet = -1
 	away_from = -1
 
@@ -583,7 +607,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1) -> void:
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "next_met": next_met, "last_met": last_met, "won": won, "heroes": heroes, "party": party}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "heroes": heroes, "party": party}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -600,12 +624,16 @@ func from_dict(d: Dictionary) -> void:
 	prisoners = d.get("prisoners", 0)
 	quest = d.get("quest", -1)
 	quests_done = d.get("quests_done", []).duplicate()
-	bands.assign(d["bands"])
+	# Une partie d'une version plus ancienne ne connaît pas les dernières bandes : on garde celles du départ.
+	var known: int = (d["bands"] as Array).size()
+	var fresh: Array = bands.slice(known)
+	bands.assign(d["bands"] + fresh)
 	meet = d["meet"]
 	away_from = d["away"]
 	news = d["news"]
 	met = d.get("met", -1)
 	reply = d.get("reply", "")
+	fight = d.get("fight", -1)
 	next_met = d.get("next_met", day + 3.0)
 	last_met = d.get("last_met", []).duplicate()
 	won = d["won"]

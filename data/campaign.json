@@ -52,7 +52,37 @@
     {"who": "La fillette", "cast": ["fillette", "garcon"], "line": "On cherche notre chèvre. On est partis de chez nous hier. Ou avant-hier.",
       "choices": [
         {"text": "Les ramener chez eux (un jour, renommée +4)", "days": 1.0, "renown": 4, "morale": 3, "said": "On pourra monter sur le cheval ? Vous n'avez pas de cheval ?"},
-        {"text": "Leur donner du pain et la bonne direction (2 vivres)", "food": -2, "renown": 1, "said": "Merci. Si vous voyez une chèvre, elle s'appelle Duchesse."}]}
+        {"text": "Leur donner du pain et la bonne direction (2 vivres)", "food": -2, "renown": 1, "said": "Merci. Si vous voyez une chèvre, elle s'appelle Duchesse."}]},
+    {"who": "Le convoyeur", "cast": ["brigand_d", "brigand_e", "brigand_b"], "line": "Grain du Percepteur. Il y en a douze autres derrière le talus. Alors on range les mains et on laisse rouler.",
+      "choices": [
+        {"text": "Prendre le chariot (bataille)", "fight": 5, "said": "Aux armes ! Ils en veulent au grain !"},
+        {"text": "Racheter trois sacs sous le manteau (20 pièces, 24 vivres)", "gold": -20, "food": 24, "said": "Il manquera trois sacs. Les rats, on dira."},
+        {"text": "Laisser rouler (moral -3)", "morale": -3, "said": "Bien. Le fort a faim, lui aussi."}]},
+    {"who": "Les fuyards", "cast": ["villageoise", "paysan", "garcon"], "line": "Ils portent le fer rouge. Ils ont pris la ferme, et maintenant ils nous suivent. Vous les entendez ?",
+      "choices": [
+        {"text": "Faire face avec eux (bataille, renommée +3)", "renown": 3, "fight": 6, "said": "Là, derrière les arbres. Oh, merci. Merci."},
+        {"text": "Leur donner de quoi fuir (6 vivres, renommée +1)", "food": -6, "renown": 1, "said": "On courra toute la nuit. Gardez-vous, vous aussi."},
+        {"text": "Serrer les rangs et partir (moral -6)", "morale": -6, "said": "Ne regarde pas, petit. Marche."}]},
+    {"who": "Le chanteur", "cast": ["voyageur", "fillette"], "line": "Une pièce, et j'invente votre légende. Deux, et elle finit bien.",
+      "choices": [
+        {"text": "Payer la fin heureuse (12 pièces, moral +12)", "gold": -12, "morale": 12, "said": "Alors le capitaine leva sa coupe, et l'aube eut honte d'être en retard."},
+        {"text": "Payer pour qu'il la chante ailleurs (20 pièces, renommée +4)", "gold": -20, "renown": 4, "said": "Dans chaque auberge jusqu'au col. Et je changerai votre nez."},
+        {"text": "Passer sans musique", "said": "Je ferai de vous le méchant. C'est un beau rôle aussi."}]},
+    {"who": "Le rémouleur", "cast": ["forgeron"], "line": "Vos lames chantent faux. Je les entends d'ici. Laissez-moi la matinée et un peu de monnaie.",
+      "choices": [
+        {"text": "Affûter et s'exercer (18 pièces, expérience des fantassins +30)", "gold": -18, "drill": 30, "days": 0.5, "said": "Voilà. Maintenant ça coupe. Tenez-les loin des enfants."},
+        {"text": "Échanger du pain contre un conseil (3 vivres, moral +4)", "food": -3, "morale": 4, "said": "Frappez la jambe, pas le bouclier. Le bouclier, lui, s'y attend."},
+        {"text": "Décliner", "said": "Comme vous voudrez. L'ennemi vous remerciera."}]},
+    {"who": "Le maquignon", "cast": ["vieux", "voyageur"], "line": "Elle a dix-neuf ans et un œil qui boude. Mais elle tire, elle porte, et elle ne parle pas de politique.",
+      "choices": [
+        {"text": "Lui faire porter les sacs (25 pièces, 10 vivres, moral +6)", "gold": -25, "food": 10, "morale": 6, "said": "Appelez-la Madame. Elle ne répond pas au reste."},
+        {"text": "L'aider à passer le col (un jour, renommée +4)", "days": 1.0, "renown": 4, "said": "Vous avez de bonnes mains. Les bêtes le sentent."},
+        {"text": "Continuer à pied", "said": "Vos bottes, votre affaire."}]},
+    {"who": "Le fossoyeur", "cast": ["vieux", "ancienne"], "line": "Onze hommes à mettre en terre, et deux bras. Personne n'a dit de quel camp ils étaient. Moi, je n'ai pas demandé.",
+      "choices": [
+        {"text": "Creuser avec lui (une demi-journée, renommée +3)", "days": 0.5, "renown": 3, "morale": 2, "said": "Maintenant ils sont du même camp."},
+        {"text": "Fouiller les morts (30 pièces, moral -8)", "gold": 30, "morale": -8, "said": "Prenez. Ils n'achèteront plus rien."},
+        {"text": "Saluer et passer", "said": "C'est déjà ça. Beaucoup ne saluent pas."}]}
   ],
   "places": [
 		{"name": "Orée", "kind": "village", "at": [210, 690]},
@@ -72,6 +102,8 @@
 		{"name": "Coupe-jarrets", "army": "bandits", "at": [430, 340], "count": 22, "gold": 90, "roam": 100},
 		{"name": "Écorcheurs", "army": "bandits", "at": [900, 330], "count": 34, "gold": 140, "roam": 110, "tier": 1},
 		{"name": "Patrouille du Fer-Serment", "army": "fer_serment", "at": [1000, 680], "count": 44, "gold": 220, "roam": 170, "tier": 1},
-		{"name": "Garde du Percepteur", "army": "bandits", "at": [1390, 190], "count": 58, "gold": 500, "roam": 0, "boss": true, "tier": 2}
+		{"name": "Garde du Percepteur", "army": "bandits", "at": [1390, 190], "count": 58, "gold": 500, "roam": 0, "boss": true, "tier": 2},
+		{"name": "Escorte du convoi", "army": "bandits", "at": [0, 0], "count": 13, "gold": 70, "food": 30, "roam": 0, "road": true},
+		{"name": "Traqueurs du Fer-Serment", "army": "fer_serment", "at": [0, 0], "count": 12, "gold": 60, "roam": 0, "road": true}
 	]
 }

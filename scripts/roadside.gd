@@ -24,10 +24,16 @@ const THINGS: Array[Array] = [
 	[["balluchon", -0.8, 0.5, 0.7], ["cheval", -2.3, 2.6, -2.2]],
 	[["muret", -1.6, 2.6, 0.5], ["caisse", 1.5, 2.6, 0.5], ["tonneau", 2.3, 2.9, 0.0]],
 	[["panier", -0.6, 0.25, 0.0]],
+	[["charrette", -2.6, 3.4, -1.0], ["sac", 0.75, 0.9, 0.4], ["cheval", -0.6, 5.0, -1.9]],
+	[["balluchon", -0.75, 0.45, 0.5], ["panier", 0.7, 0.3, 0.0]],
+	[["balluchon", -0.75, 0.5, 0.2], ["banc", -2.0, 2.2, 0.4]],
+	[["brasero", -1.5, 1.2, 0.0], ["caisse", -0.95, 0.5, 0.4], ["charrette_vide", -2.9, 3.6, -0.9]],
+	[["cheval", 0.5, 3.6, -1.9], ["cheval", -1.5, 7.0, -1.2], ["sac", 0.8, 0.5, 0.0]],
+	[["charrette_vide", -2.6, 4.8, -1.1], ["menhir", 1.0, 7.5, 0.3]],
 ]
-const STAFF: Array[int] = [2]        ## rencontres où la première personne s'appuie sur un bâton
+const STAFF: Array[int] = [2, 10, 11]        ## rencontres où la première personne s'appuie sur un bâton
 var _staff: Node3D
-var _horse: HorseView
+var _horses: Array[HorseView] = []
 
 
 func start(c: Campaign) -> void:
@@ -69,11 +75,14 @@ func start(c: Campaign) -> void:
 	for t: Array in THINGS[c.met] if c.met < THINGS.size() else []:
 		var spot: Vector2 = at + Vector2(t[1], t[2])
 		if t[0] == "cheval":
-			_horse = HorseView.new()
-			add_child(_horse)
-			_horse.setup(Color("2c437c"), c.met % 5, true, 0.4)
-			_horse.position = Vector3(spot.x, field.height(spot.x, spot.y), spot.y)
-			_horse.rotation.y = t[3]
+			var h := HorseView.new()
+			add_child(h)
+			# Le maquignon mène des bêtes sans selle.
+			h.setup(Color("2c437c"), (c.met + _horses.size() * 2) % 5, c.met != 10, 0.4 + _horses.size() * 0.3)
+			h.graze = float(_horses.size())
+			_horses.append(h)
+			h.position = Vector3(spot.x, field.height(spot.x, spot.y), spot.y)
+			h.rotation.y = t[3]
 			continue
 		var thing: MeshInstance3D = _thing(t[0])
 		thing.position = Vector3(spot.x, field.height(spot.x, spot.y), spot.y)
@@ -168,6 +177,7 @@ func _refresh() -> void:
 		_buttons[i].visible = not done
 		_buttons[i].disabled = not c.can_choose(i)
 	_go.visible = done
+	_go.text = "Aux armes !" if c.fight >= 0 else "Reprendre la route"
 	_purse.text = "%d pièces   ·   vivres %d   ·   %d hommes sur %d   ·   moral %d   ·   renommée %d" % [c.gold, int(c.food), c.soldiers(), c.max_soldiers(), int(c.morale), c.renown]
 
 
@@ -182,8 +192,8 @@ func _process(delta: float) -> void:
 		v.gaze = wrapf(atan2(way.x, way.y) - v.fighter.yaw, -PI, PI)
 		v.chat = 1.0 if i == 0 else 0.0
 		v.update_view(delta)
-	if _horse != null:
-		_horse.pose(delta)
+	for h in _horses:
+		h.pose(delta)
 	if _staff != null:
 		# Planté au sol, tenu dans la main gauche.
 		var hand: Vector3 = _views[0].hand_at("L")

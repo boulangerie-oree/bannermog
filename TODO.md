@@ -38,8 +38,8 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.31 : casques et coiffes variés dans les rangs (trois par troupe au moins), une capture de près de chaque armée
 - [x] v0.31 : chemin qui s'use là où l'armée passe
 - [x] v0.31 : duel entre amis (salon À plusieurs)
-- [ ] v0.32 : cheval fait par Claude (modèle, pas, trot, galop), d'abord au village et sur la carte
-- [ ] v0.32 : six autres rencontres, dont deux qui se terminent en bataille
+- [x] v0.32 : cheval fait par Claude (modèle, pas, trot, galop), d'abord au village et sur la carte
+- [x] v0.32 : six autres rencontres, dont deux qui se terminent en bataille
 - [ ] v0.33 : monter à cheval en bataille, puis cavaliers dans la troupe
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt

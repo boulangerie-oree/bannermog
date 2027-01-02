@@ -116,6 +116,16 @@ func _rules() -> void:
 			check(road.reply != "" and not road.moving(), "rencontre %d, choix %d : réponse" % [i, j])
 			road.choose(-1)
 			check(road.met < 0 and road.gold >= 0 and road.food >= 0.0, "rencontre %d, choix %d : on repart" % [i, j])
+			if road.rules["encounters"][i]["choices"][j].has("fight"):
+				check(road.meet >= 5 and not road.bands[road.meet]["beaten"] and road.setups()[1]["count"] >= 12, "rencontre %d : bataille" % i)
+				var copy := Campaign.new("valbrume", 6)
+				copy.from_dict(road.to_dict())
+				check(copy.meet == road.meet, "bataille de passage relue")
+				if j == 0 and i == 6:
+					road.settle(true, {"melee": [9, 9, 9], "ranged": [9, 9, 9]})
+				else:
+					road.flee()
+				check(road.meet < 0 and road.bands[5]["beaten"] and road.bands[6]["beaten"], "bande de passage partie")
 	# La troupe sur la carte.
 	var k := Campaign.new("valbrume", 5)
 	check(k.soldiers() == 20 and k.place_here().get("name", "") == "Orée", "départ à Orée avec vingt hommes")
