@@ -61,9 +61,8 @@ var _shade: MeshInstance3D
 
 ## 0 : pas d'ombre, 1 : celle du modèle complet, 2 : silhouette allégée. Comme pour les hommes.
 func set_shadow(kind: int) -> void:
-	if kind == 2 and _shade == null:
+	if kind >= 2 and _shade == null:
 		_shade = MeshInstance3D.new()
-		_shade.mesh = Shade.of(_mesh.mesh)
 		_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		_shade.custom_aabb = _mesh.custom_aabb
 		_mesh.get_parent().add_child(_shade)
@@ -71,7 +70,9 @@ func set_shadow(kind: int) -> void:
 		_shade.skin = _mesh.skin
 		_shade.skeleton = _shade.get_path_to(_skeleton)
 	if _shade != null:
-		_shade.visible = kind == 2
+		_shade.visible = kind >= 2
+		if kind >= 2:
+			_shade.mesh = Shade.of(_mesh.mesh, Shade.KEEP if kind == 2 else Shade.FAR)
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

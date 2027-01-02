@@ -4,18 +4,21 @@ class_name Shade
 ## Ici : un seul morceau, tiré des niveaux de détail que Godot a déjà calculés à l'import.
 
 const SHRINK: float = 0.008   ## rentrée sous la peau, pour que l'ombre ne tache pas le corps lui-même
-const KEEP: float = 0.05      ## part des triangles gardée, environ
+const KEEP: float = 0.05
+const FAR: float = 0.018      ## au loin, où l'ombre ne fait plus que quelques pixels
 
 static var _made: Dictionary = {}   ## maillage complet -> silhouette
 
 
-static func of(mesh: Mesh) -> ArrayMesh:
-	if not _made.has(mesh):
-		_made[mesh] = _build(mesh)
-	return _made[mesh]
+## `keep` : part des triangles gardée, environ.
+static func of(mesh: Mesh, keep: float = KEEP) -> ArrayMesh:
+	var key: Array = [mesh, keep]
+	if not _made.has(key):
+		_made[key] = _build(mesh, keep)
+	return _made[key]
 
 
-static func _build(mesh: Mesh) -> ArrayMesh:
+static func _build(mesh: Mesh, keep: float) -> ArrayMesh:
 	var pos := PackedVector3Array()
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
@@ -28,7 +31,7 @@ static func _build(mesh: Mesh) -> ArrayMesh:
 		var w: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 		var per: int = b.size() / v.size()
 		var used: Dictionary = {}
-		for i in _light_index(mesh, s, arrays[Mesh.ARRAY_INDEX], v.size()):
+		for i in _light_index(mesh, s, arrays[Mesh.ARRAY_INDEX], v.size(), keep):
 			if not used.has(i):
 				used[i] = pos.size()
 				pos.append(v[i] - n[i] * SHRINK)
@@ -51,13 +54,13 @@ static func _build(mesh: Mesh) -> ArrayMesh:
 
 
 ## Le niveau de détail le plus proche de la part voulue, ou le maillage complet s'il n'y en a pas.
-static func _light_index(mesh: Mesh, s: int, full: PackedInt32Array, vertices: int) -> PackedInt32Array:
+static func _light_index(mesh: Mesh, s: int, full: PackedInt32Array, vertices: int, keep: float) -> PackedInt32Array:
 	var best: PackedInt32Array = full
 	for lod: Dictionary in RenderingServer.mesh_get_surface(mesh.get_rid(), s).get("lods", []):
 		var raw: PackedByteArray = lod["index_data"]
 		var wide: int = 2 if vertices <= 65536 else 4
 		var count: int = raw.size() / wide
-		if count < full.size() * KEEP * 0.6 or count >= best.size():
+		if count < full.size() * keep * 0.6 or count >= best.size():
 			continue
 		best = PackedInt32Array()
 		best.resize(count)

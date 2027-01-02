@@ -735,8 +735,7 @@ func _trodden(x: float, z: float) -> float:
 
 ## Le fort du Percepteur, derrière l'ennemi : remparts, étendards aux murs, feux de part et d'autre de la porte.
 func _fort() -> void:
-	var node: MeshInstance3D = _put("rempart", FORT, PI)
-	node.position.y = 0.0
+	_pieces("rempart")
 	var colours: Array = [Color("5f5a3c"), "piece"] if keeper.is_empty() else keeper
 	for x: float in [-15.0, 15.0, -35.0, 35.0]:
 		var flag: MeshInstance3D = BannerView.cloth(colours[0], colours[1], Vector2(2.2, 4.6))
@@ -760,7 +759,7 @@ func _fort() -> void:
 		add_child(l)
 	for p: Array in [["foin", -28.5, 0.4], ["charrette_vide", 30.0, 2.4], ["tonneau", 14.2, 0.0], ["tonneau", 15.0, 1.0], ["caisse", 14.6, 0.6], ["bois", -14.5, 1.5]]:
 		_put(p[0], Vector2(FORT.x + p[1], FORT.y - 2.9), p[2])
-	_put("cour", FORT, PI).position.y = 0.0
+	_pieces("cour")
 	# Vie de la cour, rangée contre les murs : rien au milieu, on s'y bat.
 	for p: Array in [["foin", 42.5, 13.0, 0.3], ["foin", 42.8, 16.5, 1.9], ["bois", -43.5, 12.0, 1.57], ["forge", -41.5, 33.0, 1.57], ["charrette", 41.5, 32.0, 2.0], ["tonneau", 23.4, 5.0, 0.2], ["tonneau", 24.2, 5.1, 1.2], ["tonneau", 23.8, 5.8, 2.1], ["caisse", 25.3, 5.0, 0.3], ["caisse", -23.4, 5.0, 0.1], ["sac", -24.2, 5.2, 1.0], ["sac", -24.7, 4.9, 2.0], ["cible", -38.0, 5.6, 0.0], ["cible", -35.5, 5.5, 0.0], ["banc", 18.0, 16.6, 0.0], ["tonneau", 30.3, 16.7, 0.0], ["echelle", -28.0, 3.2, PI], ["puits", -27.0, 24.0, 0.4]]:
 		_put(p[0], FORT + Vector2(p[1], p[2]), p[3])
@@ -791,7 +790,34 @@ func _fort() -> void:
 		leaf.position.y = 0.02
 		leaf.basis = Basis(Vector3.UP, PI).scaled(Vector3(s, 1, 1))
 		_leaves.append(leaf)
+	_occluders()
 
+
+## Ce que les murs cachent n'est pas dessiné : volumes grossiers, tous à l'intérieur de la maçonnerie.
+func _occluders() -> void:
+	var boxes: Array = [[Vector3(-9.0, 12.0, 27.0), Vector3(14.2, 24.0, 14.2)], [Vector3(0.0, 8.05, -1.0), Vector3(5.4, 5.3, 0.4)]]
+	for s: float in [-1.0, 1.0]:
+		boxes.append([Vector3(s * 27.2, 3.6, 1.1), Vector3(39.2, 9.0, 1.6)])
+		boxes.append([Vector3(s * 46.9, 3.6, 23.0), Vector3(0.2, 9.0, 43.0)])
+		boxes.append([Vector3(s * 5.6, 5.0, -0.8), Vector3(6.4, 12.0, 0.4)])
+	boxes.append([Vector3(0.0, 2.4, Fort.DOOR), Vector3(4.8, 5.9, 0.1)])
+	for b: Array in boxes:
+		var o := OccluderInstance3D.new()
+		var box := BoxOccluder3D.new()
+		box.size = b[1]
+		o.occluder = box
+		o.position = b[0] + Vector3(FORT.x, 0.0, FORT.y)
+		add_child(o)
+		_shut = o
+	var on := func(value: bool) -> void:
+		if is_inside_tree():
+			get_viewport().use_occlusion_culling = value
+	tree_entered.connect(on.bind(true))
+	tree_exiting.connect(on.bind(false))
+	on.call(true)
+
+
+var _shut: OccluderInstance3D = null   ## la porte fermée, qui ne cache plus rien une fois abattue
 
 var _leaves: Array[MeshInstance3D] = []
 var _jolt: float = 0.0
@@ -865,6 +891,8 @@ func _move_ram() -> void:
 
 
 func gate_fall() -> void:
+	if _shut != null:
+		_shut.visible = false
 	_falling = maxf(_falling, 0.0)
 
 
@@ -1015,6 +1043,14 @@ func _farm(at: Vector3) -> void:
 			["chene_a", 9.0, 9.0, 0.4], ["chene_b", -6.0, 11.0, 2.0], ["chene_a", 22.0, 10.0, 3.0], ["buisson_a", -9.5, -1.5, 0.0], ["buisson_b", 10.5, -1.0, 0.0]]:
 		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
 	_smoke(self, Vector3(at.x, height(at.x, at.z) + 6.0, at.z) + Basis(Vector3.UP, -2.6) * Vector3(1.6, 0, 0.2))
+
+
+## Grand ouvrage livré en quartiers (tools/build_village.py, « cut »).
+func _pieces(model: String) -> void:
+	var k: int = 0
+	while ResourceLoader.exists("res://assets/nature/%s_%d.glb" % [model, k]):
+		_put("%s_%d" % [model, k], FORT, PI).position.y = 0.0
+		k += 1
 
 
 func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:

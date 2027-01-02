@@ -264,6 +264,20 @@ func _run(a: PackedStringArray) -> void:
 
 ## DETAIL=1 : ce que coûte chaque partie de l'image, en la cachant.
 func _detail(g: BattleGame) -> void:
+	# Le moteur n'écarte ce que les murs cachent qu'au bout de une dizaine d'images dessinées.
+	if g.battle.fort != null:
+		var vp: Viewport = g.get_viewport()
+		var scale: float = vp.scaling_3d_scale
+		vp.scaling_3d_scale = 0.1
+		vp.debug_draw = Viewport.DEBUG_DRAW_UNSHADED
+		for i in 12:
+			await get_tree().process_frame
+		vp.scaling_3d_scale = scale
+		vp.debug_draw = Viewport.DEBUG_DRAW_DISABLED
+		for i in 2:
+			await get_tree().process_frame
+		print("affichage murs compris : appels de dessin %d ; triangles %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		g.get_viewport().get_texture().get_image().save_png("/tmp/murs.png")
 	var tell := func(label: String, nodes: Array) -> void:
 		var before: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 		var calls: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)

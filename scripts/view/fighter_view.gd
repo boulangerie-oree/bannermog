@@ -163,16 +163,15 @@ func _is_finger(bone: String) -> bool:
 	return bone.begins_with("f_") or bone.begins_with("thumb")
 
 
-## 0 : aucune ombre, 1 : ombre du modèle complet, 2 : ombre de la silhouette allégée.
+## 0 : aucune ombre, 1 : ombre du modèle complet, 2 : ombre de la silhouette allégée, 3 : encore plus légère.
 func set_shadow(kind: int) -> void:
 	if kind == _shadow:
 		return
 	_shadow = kind
 	if steed != null:
 		steed.set_shadow(kind)
-	if kind == 2 and _shade == null:
+	if kind >= 2 and _shade == null:
 		_shade = MeshInstance3D.new()
-		_shade.mesh = Shade.of(_mesh.mesh)
 		_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		_shade.custom_aabb = _mesh.custom_aabb
 		_mesh.get_parent().add_child(_shade)
@@ -180,10 +179,25 @@ func set_shadow(kind: int) -> void:
 		_shade.skin = _mesh.skin
 		_shade.skeleton = _shade.get_path_to(_skeleton)
 	if _shade != null:
-		_shade.visible = kind == 2
+		_shade.visible = kind >= 2
+		if kind >= 2:
+			_shade.mesh = Shade.of(_mesh.mesh, Shade.KEEP if kind == 2 else Shade.FAR)
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Simplification avec la distance : le moteur compte en pixels, trop prudemment pour des corps en mouvement.
+func set_detail(distance: float) -> void:
+	var k: int = 0 if distance < 7.0 else 1 if distance < 15.0 else 2 if distance < 30.0 else 3
+	if k == _detail:
+		return
+	_detail = k
+	for n: GeometryInstance3D in [_mesh] + weapon.find_children("*", "MeshInstance3D", true, false) + (shield.find_children("*", "MeshInstance3D", true, false) if shield != null else []):
+		n.lod_bias = [1.0, 0.55, 0.3, 0.16][k]
+		if n != _mesh:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if k < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+var _detail: int = -1
 var _shadow: int = 1
 var _shade: MeshInstance3D
 

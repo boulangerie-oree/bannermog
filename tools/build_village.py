@@ -1,5 +1,5 @@
 """Maisons et objets du village, entièrement modelés ici. Usage : ~/bl/bin/python tools/build_village.py [nom…]"""
-import os, sys
+import glob, os, sys
 import numpy as np
 from villagekit import Model, V3, unit
 from build_trees import save
@@ -1155,6 +1155,25 @@ def balluchon(m):
 NAMES = [menhir, bloc, muret, brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, belier, belier_tronc, belier_roue, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
          "essai_pain": lambda m: [miche(m, (x * .34, 0, 0), .13, x % 2 == 1) for x in range(3)] + [chou(m, (x * .34, 0, .42), .13) for x in range(3)], "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False), "baton": baton, "balluchon": balluchon, "echelle_siege": echelle_siege, "pierre": pierre, "lanterne": lanterne, "lanterne_mat": lanterne_mat}
+# Trop grands pour un seul morceau : découpés, ils sortent de l'image et se simplifient par quartiers.
+CUT = {"rempart": 24.0, "cour": 24.0}
+
+
+def cut(name, surfaces):
+    """Un fichier par carré de terrain : nom_0, nom_1…"""
+    cells = {}
+    for mat, *arrays in surfaces:
+        mid = arrays[0].reshape(-1, 3, 3).mean(1)
+        where = np.floor(mid[:, [0, 2]] / CUT[name] + .5).astype(int)
+        for cell in {tuple(c) for c in where}:
+            pick = np.repeat((where == cell).all(1), 3)
+            cells.setdefault(cell, []).append((mat, *[a[pick] for a in arrays]))
+    for old in glob.glob(OUT + name + "_*.glb*") + glob.glob(OUT + name + ".glb*"):
+        os.remove(old)
+    for k, cell in enumerate(sorted(cells)):
+        save(OUT + f"{name}_{k}.glb", cells[cell])
+
+
 if __name__ == "__main__":
     todo = {f.__name__: f for f in NAMES} | EXTRA
     for i, (name, f) in enumerate(todo.items()):
@@ -1162,4 +1181,7 @@ if __name__ == "__main__":
             continue
         m = Model(11 + i)
         f(m)
-        save(OUT + name + ".glb", m.surfaces())
+        if name in CUT:
+            cut(name, m.surfaces())
+        else:
+            save(OUT + name + ".glb", m.surfaces())

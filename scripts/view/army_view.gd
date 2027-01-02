@@ -47,7 +47,8 @@ func update_army(dt: float, eye: Vector3) -> void:
 			# Position toujours exacte, seule la pose attend.
 			v.settle()
 			continue
-		v.set_shadow(1 if distance < CLOSE else (2 if distance < FAR else 0))
+		v.set_detail(distance)
+		v.set_shadow(1 if distance < CLOSE else 2 if distance < NEAR else (3 if distance < FAR else 0))
 		var free: bool = u.group == "hero" or u.routed or _battle.teams[u.team].orders.get(u.group, Team.Order.CHARGE) == Team.Order.CHARGE
 		v.beat = -1.0 if free else fposmod(_beat[u.team] + (u.index % 7 - 3) * 0.012, 1.0)
 		# Ceux qui attendent cherchent l'ennemi des yeux ; les bandes brandissent leurs armes pour se donner du cœur.
