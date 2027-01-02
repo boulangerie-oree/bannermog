@@ -6,6 +6,7 @@ const SIDE: float = Battle.FENCE          ## distance de la clôture des badauds
 const FOLK: Array[String] = ["paysan", "villageoise", "vieux", "marchande", "voyageur", "garcon", "ancienne", "homme_armes", "fillette", "forgeron"]
 const CLOTHES: Array[String] = ["8a6a34", "6b7a4a", "5d5348", "7d3b26", "3f5260", "7a5a2c", "4c4a55", "2c437c", "7a4038", "5a4632"]
 
+var _murmur: Array[AudioStreamPlayer3D] = []
 var _field: Battlefield
 var _crowd: Array[FighterView] = []
 var _high: Array[FighterView] = []    ## ceux de la tribune
@@ -14,6 +15,8 @@ var _tick: int = 0
 
 func build(field: Battlefield, tints: Array[Color]) -> void:
 	_field = field
+	for side: float in [-1.0, 1.0]:
+		_murmur.append(Sfx.spot(self, "crowd", Vector3(SIDE * side, 1.6, 0.0), -13.0, 60.0, true))
 	_barrier(tints)
 	for side: float in [-1.0, 1.0]:
 		for i in 11:
@@ -217,5 +220,8 @@ func watch(riders: Array, delta: float) -> void:
 
 
 func cheer(seconds: float) -> void:
+	for p in _murmur:
+		p.volume_db = -3.0
+		create_tween().tween_property(p, "volume_db", -13.0, seconds + 1.0)
 	for v in _crowd:
 		v.cheer = seconds * randf_range(0.5, 1.2)

@@ -312,6 +312,17 @@ func _replace_chief() -> void:
 	battle.teams[0].commander = CommanderAi.new()
 
 
+## Combien d'hommes se battent hors de portée d'oreille : les coups proches ont déjà leurs propres sons.
+func fray() -> float:
+	if ended or battle.duel:
+		return 0.0
+	var n: int = 0
+	for u in battle.units:
+		if u.alive() and not u.shooting and u.state in [Fighter.State.WINDUP, Fighter.State.RELEASE, Fighter.State.BLOCK, Fighter.State.STAGGER] and u.pos.distance_squared_to(me.pos) > 36.0:
+			n += 1
+	return clampf(n / 24.0, 0.0, 1.0)
+
+
 ## Les hommes debout d'un camp brandissent leurs armes.
 func _cheer(team: int, seconds: float) -> void:
 	for u in battle.units:

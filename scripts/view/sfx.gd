@@ -93,6 +93,22 @@ func ambience() -> void:
 	_birds.play()
 
 
+var _fray: AudioStreamPlayer
+
+
+## Rumeur de la mêlée au loin : 0 silence, 1 deux lignes qui se battent.
+func fray(level: float, delta: float) -> void:
+	if _fray == null:
+		if level <= 0.0:
+			return
+		_fray = _loop("fray", -60.0)
+	if level > 0.0 and not _fray.playing:
+		_fray.play(randf() * 12.0)
+	_fray.volume_db = lerpf(_fray.volume_db, linear_to_db(maxf(level, 0.001)) - 15.0, 1.0 - exp(-1.5 * delta))
+	if level <= 0.0 and _fray.volume_db < -55.0:
+		_fray.stop()
+
+
 func play(sound: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
 	var p: AudioStreamPlayer = _horn
 	if sound != "horn":

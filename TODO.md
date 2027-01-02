@@ -69,11 +69,15 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.41 : village vu de près au matin : reprendre les trois défauts les plus visibles (sol, façades, accessoires)
 - [x] v0.41 : écrans du menu et À plusieurs relus au style des panneaux ; messages d'erreur réseau compréhensibles
 - [x] v0.41 : revue de code complète du réseau (déconnexion en bataille, rejoindre en cours, sauvegarde partagée)
-- [ ] v0.42 : bataille du matin trop blanche : ciel et brume moins brûlés, ombres visibles
-- [ ] v0.42 : épaules et emmanchures des cuirasses (jour entre manche et plastron bras levés)
-- [ ] v0.42 : voix et cris de bataille synthétisés moins répétitifs ; bruit de foule à la joute
-- [ ] v0.42 : tutoriel court au premier lancement (se battre, commander, étendard)
-- [ ] v0.42 : village : animer les métiers (forgeron qui frappe, marchande qui range, puits)
+- [x] v0.42 : bataille du matin trop blanche : ciel et brume moins brûlés, ombres visibles
+- [x] v0.42 : épaules et emmanchures des cuirasses (jour entre manche et plastron bras levés)
+- [x] v0.42 : voix et cris de bataille synthétisés moins répétitifs ; bruit de foule à la joute
+- [x] v0.42 : tutoriel court au premier lancement (se battre, commander, étendard)
+- [x] v0.42 : village : animer les métiers (forgeron qui frappe, marchande qui range, puits)
+- [ ] v0.43 : capitaines ennemis nommés qui reviennent en campagne (rival récurrent, visage et bannière propres)
+- [ ] v0.43 : carte de campagne vue de près : comparer à une image cible, trois défauts
+- [ ] v0.43 : Fer-Serment : village orc propre (huttes, palissade, totems) au lieu du village humain
+- [ ] v0.43 : objets posés au village qui flottent de quelques centimètres (caisse près de la forge)
 - [x] v0.34 : difficulté de la campagne : automate 2 à 3 victoires sur 4 en 30 batailles (Patrouille et fort trop durs depuis les cavaliers)
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt

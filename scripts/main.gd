@@ -467,6 +467,7 @@ func _on_map_state(data: Dictionary) -> void:
 
 
 func _process_map(delta: float) -> void:
+	sfx.fray(battle_game.fray() if battle_game != null else 0.0, delta)
 	# La troupe repart (un ami la dirige) : la visite se termine.
 	if village != null and (campaign.meet >= 0 or campaign.place_here().get("kind", "") != "village"):
 		leave_village()
