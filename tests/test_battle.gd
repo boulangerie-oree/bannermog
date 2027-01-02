@@ -159,6 +159,21 @@ func _rules() -> void:
 	k2.settle(false, {"melee": [3, 0, 0], "ranged": [2, 0, 0]}, 2)
 	check(k2.soldiers() == int(k2.rules["after_defeat"]["soldiers"]) and k2.gold >= int(k2.rules["after_defeat"]["gold"]) and k2.band_size(0) < 14, "défaite : de quoi repartir, et la bande affaiblie")
 	k2.meet = 0
+	# Un chef nommé : enfui il revient plus dur, pris il laisse la place un temps.
+	var k3 := Campaign.new("valbrume", 3)
+	k3.meet = 0
+	k3.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0]}, 0, false)
+	k3.meet = 0
+	check(k3.bands[0]["grudge"] == 1 and k3.greeting(0) == k3.chief_of(0)["scar"] and Battle.new(k3.setups(), 3).units.any(func(u: Unit) -> bool: return u.stats["name"] == "Maheut la Pie"), "le chef enfui garde rancune")
+	var saved: Dictionary = k3.to_dict()
+	k3 = Campaign.new("valbrume", 3)
+	k3.from_dict(saved)
+	check(k3.bands[0]["grudge"] == 1, "la rancune est sauvegardée")
+	k3.meet = 0
+	k3.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0]}, 0, true)
+	check(k3.chief_of(0).is_empty() and "prise" in k3.news, "le chef pris disparaît")
+	k3.day += 30.0
+	check(not k3.chief_of(0).is_empty(), "puis il revient")
 	k2.settle(true, {"melee": [0, 0, 0], "ranged": [0, 0, 0]})
 	check(k2.soldiers() == int(k2.rules["after_defeat"]["soldiers"]) / 2, "la moitié des hommes à terre ne sont que blessés")
 	k.rules = k.rules.duplicate(true)

@@ -1004,6 +1004,79 @@ def bandit(name, captain=False, archer=False, bare=False, style=0, helm=None):
     m.write(name)
 
 
+def pelt(m, under, rows=9, seed=4):
+    """Fourrure : mèches aplaties couchées vers le bas, semées sur la pièce du dessous."""
+    rng = np.random.default_rng(seed)
+    V = np.asarray(under.V); c = V.mean(0)
+    y0, y1 = V[:, 1].max(), V[:, 1].min()
+    out = V[np.linalg.norm((V - c)[:, [0, 2]], axis=1) > .05]
+    P, F, UV, AO = [], [], [], []
+    for v in out[rng.permutation(len(out))][:900]:
+        t = (y0 - v[1]) / (y0 - y1)
+        d = norm((v - [0, v[1], m.b.p("neck")[2]]) * [1, 0, 1])
+        d = norm(d + rng.normal(0, .18, 3) * [1, 0, 1])
+        side = np.cross(U, d); L = rng.uniform(.035, .062) * m.k; w = rng.uniform(.006, .011) * m.k
+        fall = norm(-U * 1.0 + d * (.25 + .9 * t) + side * rng.normal(0, .35))
+        root = v + d * rng.uniform(-.002, .006)
+        i = len(P); s = rng.uniform(0, 3)
+        P += [root - side * w, root + side * w, root + fall * L * .5 + d * .012 + side * w * .8, root + fall * L * .5 + d * .012 - side * w * .8, root + fall * L + d * .004]
+        AO += [.45, .45, .85, .85, 1]
+        for q in ([0, 1, 2, 3], [3, 2, 4]):
+            F.append([i + e for e in q]); UV.append([(s + [0, .02, .02, 0, .01][e], [0, 0, .05, .05, .1][e]) for e in q])
+            F.append([i + e for e in q[::-1]]); UV.append(UV[-1][::-1])
+    m.add(Part(np.array(P), F, UV, "hair", ao=np.array(AO)))
+
+
+def chief(name, body, kind):
+    """Chefs de bande : chacun sa tête et sa carrure, qu'on reconnaît d'une bataille à l'autre."""
+    m = Maker(body); b, k = m.b, m.k
+    waist = b.p("spine.001")[1] - .01
+    if kind != "pie":
+        hauberk(m)
+    surcoat(m, "leather_dark" if kind == "pie" else "leather", low=b.p("shin.L")[1] + (.16 if kind == "pie" else .08), trim="leather_dark", grow=.026, shoulders=-.005, flare=.08)
+    sleeves(m, "cloth" if kind == "pie" else ("mail" if kind == "ferrant" else "padding"), fore="cloth" if kind == "pie" else "padding", grow=.013)
+    m.belt(waist - .012, .040, "leather_dark")
+    bracers(m, "leather_dark" if kind != "ferrant" else "iron", "brass", .22, .92, .016)
+    trousers(m, "leather_dark"); hands(m, "leather_dark", .003)
+    cape(m)
+    if kind == "pie":
+        # Maheut la Pie : tresse, bandeau, foulard rouge, une seule épaulière.
+        face(m, beard=1.0, brow=.8); hair(m, "hair", grow=.009); tresses(m, over=.050)
+        coif(m, "cloth", low=-.10, grow=.022, high=-.085)
+        c, rx, rz, top = head_axes(m)
+        band = [(0, c[1] + .052 * k - .012 * k * math.cos(a), c[2]) + 1.13 / math.sqrt((math.sin(a) / rx) ** 2 + (math.cos(a) / rz) ** 2) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 49)]
+        m.add(cord(band, .0085 * k, "cloth"), head=1)
+        m.pauldron("L", lames=4, mat="leather_dark", trim="brass")
+    elif kind == "borgne":
+        # Gaspard le Borgne : barbe drue, bonnet, bandeau sur l'œil gauche.
+        e = face(m, beard=.0, brow=.2); hair(m, "hair", low=-.095, grow=.016); bonnet(m, "cloth")
+        c, rx, rz, top = head_axes(m)
+        x, y = abs(e[0]), e[1]
+        hit = lambda px, py, lift: (lambda h: np.array(h[0]) + np.array(h[1]) * lift)(b.bvh.find_nearest(Vector((px, py, e[2] + .03))))
+        patch = hit(x, y, .004)
+        m.add(ball(patch + [0, .001, .004], np.array([.023, .019, .007]) * k, "leather_dark", n=7, m=14), head=1)
+        strap = []
+        for a in np.linspace(0, 2 * math.pi, 49):
+            r = 1.10 / math.sqrt((math.sin(a) / rx) ** 2 + (math.cos(a) / rz) ** 2)
+            p = np.array([r * math.sin(a), c[1] + (.030 - .050 * math.sin(a - .15)) * k, c[2] + r * math.cos(a)])
+            q = b.bvh.find_nearest(Vector(p))
+            strap.append(np.array(q[0]) + np.array(q[1]) * .005)
+        m.add(cord(strap, .0042 * k, "leather_dark"), head=1)
+        for s in "LR":
+            m.pauldron(s, lames=2, mat="leather", trim="iron")
+    else:
+        # Le Grand Ferrant : crâne nu, barbe noire, mantelet de fourrure, épaules de fer.
+        face(m, beard=.0, brow=.1, scalp=1)
+        for s in "LR":
+            m.pauldron(s, lames=5, mat="iron", trim="brass")
+        coif(m, "leather_dark", low=-.15, grow=.030, high=-.080)
+        pelt(m, m.parts[-1])
+        greaves(m, "iron", "brass")
+    for s in "LR":
+        m.boots(s, tall=.7)
+    m.write(name)
+
+
 def legion_helm_human(m):
     """Casque conique à nasal, cerclé d'une couronne de pièces volées."""
     c, rx, rz, top = head_axes(m)
@@ -1449,6 +1522,7 @@ ALL = {"chevalier": knight, "chevalier_camail": lambda: knight("chevalier_camail
        "forgeron": lambda: peasant("forgeron", "man_strong", "cloth", apron_="leather_dark", beard=.35, rolled=True), "paysan": lambda: peasant("paysan", hat="bonnet"),
        "vieux": lambda: peasant("vieux", "man_old", grey=True, bald=True, beard=.8, hem=-.12), "voyageur": lambda: peasant("voyageur", hat="capuche", beard=.4),
        "garcon": lambda: peasant("garcon", "boy", beard=1.0, hem=-.04), "fillette": lambda: woman("fillette", "girl", apron_="linen", scarf=None, bun=False),
+       "chef_pie": lambda: chief("chef_pie", "woman_b", "pie"), "chef_borgne": lambda: chief("chef_borgne", "human_b", "borgne"), "chef_ferrant": lambda: chief("chef_ferrant", "man_strong", "ferrant"),
        # Variantes tête différente : un soldat sur deux (voir FighterView.setup).
        "homme_armes_b": lambda: man_at_arms("homme_armes_b", hat=False), "arbaletrier_b": lambda: crossbowman("arbaletrier_b", hat=False),
        "legionnaire_b": lambda: orc("legionnaire_b", bare=True), "brigand_b": lambda: bandit("brigand_b", bare=True, style=1),

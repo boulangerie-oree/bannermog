@@ -133,6 +133,12 @@ func _run(a: PackedStringArray) -> void:
 	elif a[1] == "joute":
 		# valbrume,joute,<secondes>,<image>,0[,<angle>]
 		main.start_joust(true, int(OS.get_environment("GRAINE")) if OS.has_environment("GRAINE") else 2)
+	elif OS.has_environment("CHEF"):
+		# CHEF=0 à 6 : la bataille de campagne contre cette bande ; l'œil se pose devant son chef.
+		var c := Campaign.new("valbrume", 3)
+		c.meet = int(OS.get_environment("CHEF"))
+		c.bands[c.meet]["last"] = OS.get_environment("DERNIERE")
+		main._open_battle(c.setups(), true, 5)
 	else:
 		main.start_battle(true, 5)
 	var g: BattleGame = main.battle_game
@@ -160,6 +166,11 @@ func _run(a: PackedStringArray) -> void:
 		var o: PackedFloat64Array = OS.get_environment("OEIL").split_floats(",")
 		main.camera.position = Vector3(o[0], o[1], o[2])
 		main.camera.look_at(Vector3(o[3], o[4], o[5]))
+	if OS.has_environment("CHEF") and a.size() > 5:
+		var it: Unit = g.battle.units[g.battle.teams[1].leader]
+		var d: Vector2 = it.forward().rotated(0.5) * 2.6
+		main.camera.position = Vector3(it.pos.x + d.x, 1.75, it.pos.y + d.y)
+		main.camera.look_at(Vector3(it.pos.x, 1.35, it.pos.y))
 	if OS.has_environment("SUIVRE"):
 		# SUIVRE=frappe|abattu|galop : au plus près d'un cavalier dans cet état (on attend qu'il y en ait un).
 		var what: String = OS.get_environment("SUIVRE")

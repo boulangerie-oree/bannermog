@@ -6,6 +6,7 @@ enum Order { FOLLOW, HOLD, CHARGE }
 enum Banner { CARRIED, PLANTED, FALLEN }
 
 var index: int
+var emblem: String = "piece"   ## image de son étendard
 var army: String
 var name: String
 var color: Color

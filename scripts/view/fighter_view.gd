@@ -15,7 +15,7 @@ const PALM := Vector3(0.0, 0.085, 0.0)
 const TIP: Dictionary = {"sword": 1.1, "cleaver": 0.82, "axe": 0.62, "spear": 0.9, "lance": 2.3}
 
 static var _scenes: Dictionary = {}
-const SOFT: Array[String] = ["marchande", "villageoise", "chevalier_dame", "fillette", "garcon"]   ## peau sans barbe ni crasse
+const SOFT: Array[String] = ["marchande", "villageoise", "chevalier_dame", "chef_pie", "fillette", "garcon"]   ## peau sans barbe ni crasse
 
 static var _fists: Dictionary = {}       ## animation de repos -> doigts fermés
 

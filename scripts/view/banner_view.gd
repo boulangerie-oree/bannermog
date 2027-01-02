@@ -12,7 +12,6 @@ var _fall: float = 0.0
 
 const GLOW: Dictionary = {"fer": Color("9fc4ff"), "braise": Color("ff9a4a"), "vigie": Color("7dffc0")}
 
-const EMBLEM: Dictionary = {"valbrume": "couronne", "fer_serment": "anneau", "bandits": "piece"}
 
 static var _wave: Shader
 
@@ -118,7 +117,7 @@ func setup(t: Team) -> void:
 	MeshKit.cyl(self, 0.02, 0.02, 1.12, brass, Vector3(0, 3.35, 0), Vector3(0, 0, PI / 2.0), 10)
 	for side: float in [-1.0, 1.0]:
 		MeshKit.ball(self, 0.04, brass, Vector3(0.57 * side, 3.35, 0), 12)
-	_flag = cloth(t.color, EMBLEM.get(t.army, "piece"), Vector2(1.0, 1.7))
+	_flag = cloth(t.color, t.emblem, Vector2(1.0, 1.7))
 	_flag.position = Vector3(0, 3.33, 0.03)
 	add_child(_flag)
 	_mog = Node3D.new()

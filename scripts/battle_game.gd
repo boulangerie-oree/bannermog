@@ -10,6 +10,7 @@ var battle: Battle
 var me: Unit
 var foe: Unit                 ## cible verrouillée
 var hud: BattleHud
+var _rival: String = ""    # chef ennemi connu, en campagne
 var group_choice: int = 0
 var ended: bool = false
 var demo: bool = false
@@ -101,6 +102,11 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	host.ui.add_child(hud)
 	host.ui.move_child(hud, 0)
 	hud.say(setups[0].get("title", "Lance au galop, clic relâché au bon moment !") if battle.joust else "En garde !" if battle.duel else "Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
+	# Le chef d'en face se présente (campagne).
+	if setups.size() > 1 and setups[1].get("line", "") != "":
+		_rival = battle.units[battle.teams[1].leader].stats["name"]
+		_rival = _rival.left(1).to_upper() + _rival.substr(1)
+		hud.say("%s : « %s »" % [_rival, setups[1]["line"]], 6.0)
 	if not host.learned and (not demo or OS.has_environment("CONSEILS")) and not battle.duel and battle.fort == null:
 		_coach = Coach.new()
 		host.ui.add_child(_coach)
@@ -631,7 +637,7 @@ func _on_event(e: Dictionary) -> void:
 			if battle.duel:
 				pass
 			elif from.team == 1:
-				hud.say("Leur chef est tombé !", 1.8)
+				hud.say("%s est à terre !" % ("Leur chef" if _rival == "" else _rival), 1.8)
 			elif from != me:
 				hud.say("%s est à terre !" % names.get(from.index, "Notre chef"), 1.8)
 		"order":

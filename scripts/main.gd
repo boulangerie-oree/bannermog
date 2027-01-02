@@ -444,7 +444,7 @@ func end_campaign_battle() -> void:
 		kills.append(b.units[i].kills)
 		skills.append("one" if b.units[i].melee_stats["shield"] else "two")
 	campaign.reward(kills, skills, b.winner() == 0)
-	campaign.settle(b.winner() == 0, left, b.units.filter(func(u: Unit) -> bool: return u.team == 1 and u.alive() and u.group != "hero").size())
+	campaign.settle(b.winner() == 0, left, b.units.filter(func(u: Unit) -> bool: return u.team == 1 and u.alive() and u.group != "hero").size(), not b.units[b.teams[1].leader].alive())
 	for n in mini(b.teams[0].heroes.size(), campaign.party.size()):
 		if b.units[b.teams[0].heroes[n]].steed == Fighter.Steed.DEAD:
 			campaign.hurt_horse(campaign.party[n])

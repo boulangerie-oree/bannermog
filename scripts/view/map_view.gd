@@ -307,6 +307,9 @@ func _refresh() -> void:
 	var village: bool = c.meet < 0 and here.get("kind", "") == "village"
 	_where.text = "Ennemi en vue" if c.meet >= 0 else str(here.get("name", "En chemin" if c.moving() else "Bivouac"))
 	var lines: PackedStringArray = [c.news]
+	if c.meet >= 0 and c.greeting(c.meet) != "":
+		var who: String = c.chief_of(c.meet)["name"]
+		lines.append("%s%s : « %s »" % [who.left(1).to_upper(), who.substr(1), c.greeting(c.meet)])
 	if c.tilt < 0 and c.can_tilt():
 		lines.append("On a dressé la lice : trois joutes, 220 pièces à gagner.")
 	if c.meet < 0 and c.ready_for_fort():

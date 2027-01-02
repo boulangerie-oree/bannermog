@@ -11,7 +11,7 @@ const GAITS: Array[Dictionary] = [
 ]
 const LEGS: Array[Array] = [["brasG", "genouG", "bouletG"], ["brasD", "genouD", "bouletD"], ["cuisseG", "grassetG", "jarretG", "paturonG"], ["cuisseD", "grassetD", "jarretD", "paturonD"]]
 ## Robes : baie, alezane, noire, grise, isabelle. [corps, crins].
-const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("7d4526"), Color("8a5c36")], [Color("241d1a"), Color("120f0e")], [Color("9a9792"), Color("6c6a68")], [Color("9c7c50"), Color("1b1512")]]
+const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("683f29"), Color("7a5638")], [Color("332925"), Color("1c1715")], [Color("9a9792"), Color("6c6a68")], [Color("9c7c50"), Color("1b1512")]]
 
 var speed: float = 0.0          ## mètres par seconde
 var graze: float = 0.0          ## 1 : la tête dans l'herbe
@@ -92,7 +92,7 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * 512.0;
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	ALBEDO = coat * mix(0.45, 1.55, v) * (0.55 + 0.45 * COLOR.r * 2.0) * mix(1.0, 0.6, rain);
+	ALBEDO = coat * mix(0.45, 1.55, v) * (0.55 + 0.45 * COLOR.r * 2.0) * mix(1.0, 0.75, rain);
 	ROUGHNESS = mix(mix(0.62, 0.42, v), 0.3, rain);
 	SPECULAR = 0.4;
 	RIM = 0.2;
@@ -123,7 +123,7 @@ void fragment() {
 	float hairs = texture(grain, lie * vec2(3.0, 16.0)).r - 0.5;
 	float cloud = texture(grain, lie * 0.9).r - 0.5;
 	c *= 1.0 + 0.55 * hairs + 0.45 * cloud;
-	ALBEDO = c * mix(1.0, 0.6, rain);
+	ALBEDO = c * mix(1.0, 0.75, rain);
 	ROUGHNESS = mix(0.60 - 0.35 * hairs, 0.35, rain);
 	SPECULAR = 0.35;
 	RIM = 0.25;

@@ -129,5 +129,5 @@ func _fight(c: Campaign, seed_value: int) -> Array:
 	var hero: Unit = b.units[b.teams[0].heroes[0]]
 	var victory: bool = b.winner() == 0
 	c.reward([hero.kills], ["one" if hero.melee_stats["shield"] else "two"], victory)
-	c.settle(victory, left, b.units.filter(func(u: Unit) -> bool: return u.team == 1 and u.alive() and u.group != "hero").size())
+	c.settle(victory, left, b.units.filter(func(u: Unit) -> bool: return u.team == 1 and u.alive() and u.group != "hero").size(), not b.units[b.teams[1].leader].alive())
 	return [victory, t]

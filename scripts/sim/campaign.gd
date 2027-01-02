@@ -249,7 +249,8 @@ func _come_back(b: Dictionary, r: Dictionary) -> void:
 	b["more"] = mini(8, int(b.get("more", 0)) + 2)
 	b["at"] = _point(r["at"])
 	b["to"] = b["at"]
-	news = "%s : on les signale de nouveau." % r["name"]
+	var c: Dictionary = chief_of(b["id"])
+	news = "%s : on les signale de nouveau%s." % [r["name"], ", menés par %s" % c["name"] if not c.is_empty() else ", sous un chef sans nom"]
 
 
 ## Chaque jour : la solde puis les vivres. Les impayés et les affamés s'en vont.
@@ -656,7 +657,61 @@ func setups() -> Array:
 				tiers.append(tier)
 	var sheets: Array = party.map(func(player: String) -> Dictionary: return _sheet(player))
 	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets, "morale": (morale - 60.0) * 0.4, "site": site()},
-		{"army": foe, "count": band_size(meet), "riders": mini(int(r.get("riders", 0)), band_size(meet) / 6), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0)))}]
+		{"army": foe, "count": band_size(meet), "riders": mini(int(r.get("riders", 0)), band_size(meet) / 6), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0))), "band": r["name"]}.merged(_chief_setup(meet))]
+
+
+## Le chef d'une bande, s'il est encore libre : vide sinon (un lieutenant sans nom la mène).
+func chief_of(i: int) -> Dictionary:
+	return {} if day < float(bands[i].get("jailed", 0.0)) else band_rules(i).get("chief", {})
+
+
+## Ce qu'il dit en nous voyant : tout dépend de la dernière fois.
+func greeting(i: int) -> String:
+	var c: Dictionary = chief_of(i)
+	if c.is_empty():
+		return ""
+	return c[{"won": "again", "fled": "scar"}.get(bands[i].get("last", ""), "hello")]
+
+
+func _chief_setup(i: int) -> Dictionary:
+	var c: Dictionary = chief_of(i)
+	if c.is_empty():
+		return {}
+	# Chaque fuite l'endurcit.
+	var grudge: int = int(bands[i].get("grudge", 0))
+	var sheet: Dictionary = {"vig": grudge, "end": grudge}
+	if c.has("coat"):
+		sheet["steed"] = {"coat": int(c["coat"]), "breed": {}}
+	var out: Dictionary = {"chief": c, "line": greeting(i), "heroes": [sheet]}
+	for key: String in ["color", "emblem"]:
+		if c.has(key):
+			out[key] = c[key]
+	return out
+
+
+## Après la bataille : pris, enfui avec sa rancune, ou vainqueur.
+func _chief_fate(victory: bool, down: bool) -> String:
+	var b: Dictionary = bands[meet]
+	var c: Dictionary = chief_of(meet)
+	var r: Dictionary = band_rules(meet)
+	if c.is_empty() or r.get("boss", false):
+		return ""
+	var name_: String = str(c["name"])
+	name_ = name_.left(1).to_upper() + name_.substr(1)
+	if not victory:
+		b["last"] = "won"
+		return ""
+	if not down:
+		b["last"] = "fled"
+		b["grudge"] = mini(int(rules["chief"]["grudge_max"]), int(b.get("grudge", 0)) + 1)
+		return " %s s'est %s, et s'en souviendra." % [name_, "enfuie" if c.get("she", false) else "enfui"]
+	var price: int = int(rules["chief"]["ransom"]) * (1 + int(r.get("tier", 0)))
+	gold += price
+	renown += int(rules["chief"]["renown"])
+	b["last"] = "fled"
+	b["grudge"] = 0
+	b["jailed"] = day + float(rules["chief"]["jail_days"])
+	return " %s est %s : %d pièces de prime." % [name_, "prise" if c.get("she", false) else "pris", price]
 
 
 func _sheet(player: String) -> Dictionary:
@@ -720,10 +775,11 @@ func _foe_tiers(count: int, tier: int) -> Array:
 
 
 ## `left` : soldats encore debout ou en fuite, par troupe et par grade.
-func settle(victory: bool, left: Dictionary, foes_left: int = -1) -> void:
+func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bool = false) -> void:
 	if meet < 0:
 		return
 	var r: Dictionary = band_rules(meet)
+	var fate: String = _chief_fate(victory, chief_down)
 	var before: int = soldiers()
 	var fallen: Array = []   ## [troupe, grade] de chaque soldat tombé, les plus gradés d'abord
 	for tier: int in [2, 1, 0]:
@@ -747,7 +803,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1) -> void:
 		renown += band_size(meet)
 		prisoners += maxi(2, band_size(meet) / int(rules["prisoners"]["one_in"]))
 		won = r.get("boss", false)
-		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts dans vos rangs." % [r["name"], loot, dead]
+		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts dans vos rangs." % [r["name"], loot, dead] + fate
 	else:
 		# La bande aussi a souffert : la revanche est plus abordable.
 		var foes: int = band_size(meet)

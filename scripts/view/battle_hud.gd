@@ -90,7 +90,7 @@ func _draw() -> void:
 			_text(Vector2(w - 30, y), f["text"], 18, Color(f["color"], minf(1.0, left)), 1.0)
 			y += 26.0
 	if message_time > 0.0:
-		_text(Vector2(w * 0.5, h * 0.25), message, 36, UiStyle.PALE, 0.5, true)
+		_text(Vector2(w * 0.5, h * 0.25), message, 36 if message.length() < 44 else 24, UiStyle.PALE, 0.5, true)
 
 
 ## Proposition de relever, puis jauge pendant le geste.

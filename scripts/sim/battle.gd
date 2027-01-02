@@ -65,8 +65,9 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	var t := Team.new()
 	t.index = i
 	t.army = setup["army"]
-	t.name = army["name"]
+	t.name = setup.get("band", army["name"])
 	t.color = Color(str(setup.get("color", army["color"])))
+	t.emblem = setup.get("emblem", {"valbrume": "couronne", "fer_serment": "anneau"}.get(t.army, "piece"))
 	t.boon = setup.get("boon", "fer")
 	t.banner_health = rules["banner"]["health"]
 	t.aura_radius = float(rules["banner"]["radius"]) + float(rules["boons"][t.boon].get("radius", 0.0))
@@ -124,6 +125,17 @@ func _deploy(i: int, setup: Dictionary) -> void:
 			units[t.heroes[n]].equip(rules["loadouts"][chosen[0]])
 		if chosen.size() > 1:
 			units[t.heroes[n]].disguise(rules["figures"], chosen[1])
+	# Un chef connu : son nom, sa tête, son arme.
+	var known: Dictionary = setup.get("chief", {})
+	if not known.is_empty():
+		var chief: Unit = units[t.leader]
+		if known.has("loadout"):
+			chief.equip(rules["loadouts"][known["loadout"]])
+		chief.melee_stats = chief.melee_stats.duplicate()
+		chief.melee_stats["name"] = known["name"]
+		chief.melee_stats["look"] = (chief.melee_stats["look"] as Dictionary).duplicate()
+		chief.melee_stats["look"]["model"] = known["model"]
+		chief.stats = chief.melee_stats
 	# Ce qui a été gagné en campagne : fiches des joueurs, grades des soldats.
 	var sheets: Array = setup.get("heroes", [])
 	for n in mini(sheets.size(), t.heroes.size()):
