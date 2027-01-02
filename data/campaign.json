@@ -22,7 +22,39 @@
 	"wage_per_soldier": 0.6,
 	"max_soldiers": 90,
 	"recruit": {"melee": {"count": 5, "price": 40}, "ranged": {"count": 3, "price": 35}},
-	"places": [
+	"encounter_days": [5, 9],
+  "encounters": [
+    {"who": "Le colporteur", "cast": ["voyageur", "vieux"], "line": "Du lard, des pois, du pain de dix jours. Je brade : la route n'est plus sûre, et mon âne est mort.",
+      "choices": [
+        {"text": "Tout prendre (15 pièces, 18 vivres)", "gold": -15, "food": 18, "said": "Vous me sauvez la mise. Évitez les bois à la nuit tombée."},
+        {"text": "L'escorter jusqu'au prochain feu (renommée +2)", "renown": 2, "days": 0.5, "said": "Je dirai partout que vos hommes ne volent pas. C'est devenu rare."},
+        {"text": "Passer son chemin", "said": "Bonne route, alors. Et gardez vos bourses fermées."}]},
+    {"who": "Le déserteur", "cast": ["brigand_b", "brigand_c", "braconnier_b"], "line": "On a servi le Percepteur. On a brûlé une ferme de trop. Prenez-nous, ou laissez-nous filer.",
+      "choices": [
+        {"text": "Les enrôler (3 fantassins, 15 pièces)", "gold": -15, "melee": 3, "morale": -2, "said": "Nos haches sont à vous. On ne parlera plus de lui."},
+        {"text": "Les désarmer et les garder (3 prisonniers)", "prisoners": 3, "said": "La corde ou la chaîne, c'était écrit."},
+        {"text": "Les laisser partir (renommée +1)", "renown": 1, "said": "On s'en souviendra. Vraiment."}]},
+    {"who": "La pèlerine", "cast": ["ancienne", "villageoise", "vieux"], "line": "Nous montons à la pierre de Haute-Borne. Trois jours que nous n'avons rien mangé de chaud.",
+      "choices": [
+        {"text": "Partager le repas (8 vivres, renommée +3, moral +6)", "food": -8, "renown": 3, "morale": 6, "said": "Que la lune garde vos fils entiers. Elle sait ce que c'est, d'être brisée."},
+        {"text": "Donner une pièce (5 pièces, renommée +1)", "gold": -5, "renown": 1, "said": "C'est peu, mais c'est donné. Merci."},
+        {"text": "Refuser (moral -4)", "morale": -4, "said": "Vos hommes détournent les yeux. Eux ont compris."}]},
+    {"who": "Le soldat perdu", "cast": ["homme_armes_c"], "line": "Mon capitaine est tombé au gué. Il ne reste que moi, et cette épée. Dites-moi que vous allez quelque part.",
+      "choices": [
+        {"text": "Le prendre dans la troupe (4 vivres, 1 milicien)", "food": -4, "veteran": 1, "said": "Alors je marche avec vous. J'ai encore un compte à régler."},
+        {"text": "Lui donner de quoi rentrer (10 pièces, renommée +2)", "gold": -10, "renown": 2, "said": "Ma mère vous bénira. Moi aussi, quand j'aurai dormi."},
+        {"text": "Lui souhaiter bonne chance", "said": "La chance, oui. Il paraît que ça existe."}]},
+    {"who": "Le guetteur", "cast": ["brigand", "brigand_b", "braconnier"], "line": "Ce chemin est au Percepteur. Quinze pièces et vous passez. Sinon, on siffle.",
+      "choices": [
+        {"text": "Payer (15 pièces)", "gold": -15, "said": "Voilà des gens raisonnables. Circulez."},
+        {"text": "Avancer en rang, lances basses (18 hommes)", "men": 18, "renown": 3, "morale": 4, "said": "Doucement ! On gardait juste le chemin. Passez, passez."},
+        {"text": "Faire un long détour (moral -3)", "days": 1.5, "morale": -3, "said": "C'est ça. Par les ronces."}]},
+    {"who": "La fillette", "cast": ["fillette", "garcon"], "line": "On cherche notre chèvre. On est partis de chez nous hier. Ou avant-hier.",
+      "choices": [
+        {"text": "Les ramener chez eux (un jour, renommée +4)", "days": 1.0, "renown": 4, "morale": 3, "said": "On pourra monter sur le cheval ? Vous n'avez pas de cheval ?"},
+        {"text": "Leur donner du pain et la bonne direction (2 vivres)", "food": -2, "renown": 1, "said": "Merci. Si vous voyez une chèvre, elle s'appelle Duchesse."}]}
+  ],
+  "places": [
 		{"name": "Orée", "kind": "village", "at": [210, 690]},
 		{"name": "Pont-aux-Saules", "kind": "village", "at": [620, 520]},
 		{"name": "Clairval", "kind": "village", "at": [560, 150]},

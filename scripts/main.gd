@@ -46,6 +46,7 @@ var _head_rows: Array[HBoxContainer] = []
 var campaign: Campaign          ## nul hors campagne
 var map_view: MapView
 var village: VillageVisit
+var roadside: Roadside
 var _map_wait: float = 0.0
 var net_demo: bool = false      ## tests : l'ordinateur joue à la place des joueurs
 var _duel_marks: Impacts
@@ -272,7 +273,23 @@ func leave_village() -> void:
 		map_view.visible = true
 
 
+## Gens croisés sur la route : une petite scène, la même chez tous les joueurs.
+func _open_roadside() -> void:
+	_end_visit()
+	map_view.visible = false
+	roadside = Roadside.new()
+	roadside.host = self
+	world.add_child(roadside)
+	roadside.start(campaign)
+	quality.refresh()
+
+
 func _end_visit() -> void:
+	if roadside != null:
+		world.remove_child(roadside)
+		roadside.queue_free()
+		roadside = null
+		sfx.weather("jour")
 	if village == null:
 		return
 	world.remove_child(village)
@@ -339,6 +356,9 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 			campaign.save()
 		"weapon", "armor":
 			campaign.buy_gear(player, kind)
+			campaign.save()
+		"choose":
+			campaign.choose(a)
 			campaign.save()
 		"flee":
 			campaign.flee()
@@ -409,6 +429,12 @@ func _process_map(delta: float) -> void:
 	# La troupe repart (un ami la dirige) : la visite se termine.
 	if village != null and (campaign.meet >= 0 or campaign.place_here().get("kind", "") != "village"):
 		leave_village()
+	if campaign != null and map_view != null and battle_game == null and (campaign.met >= 0) != (roadside != null):
+		if campaign.met >= 0:
+			_open_roadside()
+		else:
+			_end_visit()
+			map_view.visible = true
 	if campaign == null or battle_game != null or _guest():
 		return
 	if map_view != null:

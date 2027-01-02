@@ -33,6 +33,10 @@ func _go() -> void:
 		await wait(4.0)
 		var c: Campaign = main.campaign
 		check(c.goal.distance_to(Vector2(600, 520)) < 2.0 and c.pos.distance_to(Vector2(225, 672)) > 20.0, "l'ami a fait marcher la troupe")
+		c.goal = c.pos
+		c.met = 2
+		await wait(2.5)
+		check(c.met < 0 and c.renown == 3 and main.roadside == null, "l'ami a choisi pour la troupe au bord de la route")
 		c.meet = 0
 		main._steer("fight")
 		await wait(5.0)
@@ -61,7 +65,16 @@ func _go() -> void:
 		main.leave_village()
 		check(main.village == null and main.map_view.visible, "retour du village à la carte")
 		main._steer("goto", 600, 520)
-		await wait(5.5)
+		for i in 60:
+			if main.campaign.met >= 0:
+				break
+			await wait(0.1)
+		await wait(0.6)
+		check(main.roadside != null and not main.map_view.visible, "rencontre au bord de la route reçue")
+		main._steer("choose", 0)
+		await wait(0.5)
+		main._steer("choose", -1)
+		await wait(4.3)
 		check(main.battle_game != null and main.battle_game.puppet.received > 5, "bataille reçue")
 		await wait(5.0)
 		check(main.battle_game == null and main.map_view != null and main.campaign.bands[0]["beaten"], "ramené sur la carte")

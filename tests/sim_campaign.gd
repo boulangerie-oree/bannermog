@@ -17,6 +17,9 @@ func _init() -> void:
 		if turns == 400:
 			print("  ! l'automate tourne en rond : jour %d pos %s but %s, troupe %d/%d, or %d, vivres %d, bandes %s" % [int(c.day), c.pos, c.goal, c.soldiers(), c.max_soldiers(), c.gold, int(c.food), c.bands.map(func(b: Dictionary) -> String: return "x" if b["beaten"] else str(c.band_size(b["id"])))])
 		_shop(c)
+		if c.met >= 0:
+			c.choose(_sensible(c))
+			c.choose(-1)
 		if c.meet < 0:
 			_march(c)
 		if c.meet >= 0:
@@ -30,6 +33,23 @@ func _init() -> void:
 			print("j%3d %-26s %2d contre %2d -> %s, reste %2d, or %d, vivres %d, moral %d (%.0f s)" % [int(c.day), r["name"], before, size + 1, "victoire" if out[0] else "DEFAITE", c.soldiers(), c.gold, int(c.food), int(c.morale), out[1]])
 	print("FIN graine %d : %s en %d jours, %d batailles dont %d perdues, troupe %d, or %d, niveau %d" % [seed_value, "GAGNEE" if c.won else "pas finie", int(c.day), battles, lost, c.soldiers(), c.gold, c.level_of("Joueur")])
 	quit()
+
+
+## Le choix le plus avantageux, comme un joueur : des vivres seulement s'il en manque, des hommes s'il reste de la place.
+func _sensible(c: Campaign) -> int:
+	var best: int = -1
+	var top: float = -INF
+	var choices: Array = c.rules["encounters"][c.met]["choices"]
+	for i in choices.size():
+		var o: Dictionary = choices[i]
+		if not c.can_choose(i):
+			continue
+		var food_worth: float = 1.0 if c.food < 30.0 else 0.2
+		var score: float = o.get("gold", 0) + o.get("food", 0) * food_worth + o.get("morale", 0) * 1.5 + o.get("renown", 0) * 3.0 - o.get("days", 0.0) * 20.0 + o.get("melee", 0) * 9.0 + o.get("veteran", 0) * 18.0 + o.get("prisoners", 0) * 6.0
+		if score > top:
+			top = score
+			best = i
+	return best
 
 
 func _shop(c: Campaign) -> void:

@@ -1,0 +1,159 @@
+class_name Roadside
+extends Node3D
+## Rencontre sur la route : quelques personnes au bord du chemin, une phrase, un choix.
+
+var host: Node                ## main.gd
+var campaign: Campaign
+var _views: Array[FighterView] = []
+var _ui: Control
+var _line: Label
+var _purse: Label
+var _buttons: Array[Button] = []
+var _go: Button
+var _t: float = 0.0
+var _fov: float = 70.0
+
+const TINTS: Array[String] = ["5a4632", "4c4a55", "6b5a34"]
+const SPOTS: Array[Vector2] = [Vector2(0, 0), Vector2(-1.25, 0.95), Vector2(1.05, 1.35)]
+
+
+func start(c: Campaign) -> void:
+	campaign = c
+	var rule: Dictionary = c.rules["encounters"][c.met]
+	var seed_value: int = int(c.pos.x) * 31 + int(c.pos.y)
+	# Le lieu et l'heure viennent de la carte.
+	var place: String = "foret" if Campaign.woods(c.pos) > 0.05 else ("landes" if c.pos.y < 420.0 else "champs")
+	var hour: float = c.light_hour()
+	var site: Dictionary = {"place": place, "hour": "soir" if hour > 0.72 or hour < 0.05 else ("matin" if hour < 0.25 else "jour")}
+	var grove := Grove.new(seed_value, 60.0, place)
+	# Personne dans un tronc : la scène se pose dans la première clairière.
+	var at := Vector2.ZERO
+	for k in 200:
+		at = Vector2.from_angle(k * 2.4) * sqrt(k) * 1.4
+		if grove.near(at, 3.2) <= 0.0:
+			break
+	Battlefield.woods = grove
+	Battlefield.walls = null
+	var field := Battlefield.new()
+	add_child(field)
+	field.build(60.0, site)
+	host.sfx.weather(field.hour, place == "landes")
+	position = Vector3.ZERO
+	for i in rule["cast"].size():
+		var crowd := Battle.new([{"army": "bandits", "count": 2}, {"army": "bandits", "count": 2}], 21 + i)
+		var u: Unit = crowd.units[0]
+		u.stats = u.stats.duplicate()
+		u.stats["look"] = {"model": rule["cast"][i], "weapon": "axe" if (rule["cast"][i] as String).begins_with("brigand") else "sword", "item": "hache" if (rule["cast"][i] as String).begins_with("brigand") else "epee", "shield": "", "variant": (c.met + i * 3) % 4}
+		u.pos = at + SPOTS[i]
+		u.yaw = PI + [0.15, 0.45, -0.35][i]
+		u.velocity = Vector2.ZERO
+		var v := FighterView.new()
+		add_child(v)
+		v.setup(u, Color("2c437c") if (rule["cast"][i] as String).begins_with("homme_armes") else Color(TINTS[i]), false)
+		v.rest((rule["cast"][i] as String).begins_with("brigand") or (rule["cast"][i] as String).begins_with("homme_armes"))
+		v.update_view(0.0)
+		_views.append(v)
+	var fill := OmniLight3D.new()
+	fill.light_color = Color("ffe0c0")
+	fill.light_energy = 1.1
+	fill.omni_range = 5.0
+	fill.light_specular = 0.3
+	fill.position = Vector3(at.x + 0.6, 2.3, at.y - 2.6)
+	add_child(fill)
+	_fov = host.camera.fov
+	_build_ui(rule)
+	_camera()
+
+
+func _exit_tree() -> void:
+	Battlefield.woods = null
+	if is_instance_valid(host) and is_instance_valid(host.camera):
+		host.camera.fov = _fov
+		host.camera.h_offset = 0.0
+	if _ui != null:
+		_ui.queue_free()
+		_ui = null
+
+
+func _build_ui(rule: Dictionary) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_ui = Control.new()
+	_ui.theme = UiStyle.theme
+	_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.ui.add_child(_ui)
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.offset_left = 48
+	_ui.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	_line = _text(20, UiStyle.PALE)
+	box.add_child(_line)
+	for i in rule["choices"].size():
+		var b := _button(rule["choices"][i]["text"])
+		b.pressed.connect(func() -> void: host._steer("choose", i))
+		box.add_child(b)
+		_buttons.append(b)
+	_go = _button("Reprendre la route")
+	_go.pressed.connect(func() -> void: host._steer("choose", -1))
+	box.add_child(_go)
+	_purse = _text(16, Color("9fb4d8"))
+	box.add_child(_purse)
+	_refresh()
+
+
+func _button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", 18)
+	return b
+
+
+func _text(px: int, color: Color) -> Label:
+	var l := Label.new()
+	l.custom_minimum_size.x = 470
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+func _refresh() -> void:
+	var c: Campaign = campaign
+	if c.met < 0:
+		return
+	var done: bool = c.reply != ""
+	var rule: Dictionary = c.rules["encounters"][c.met]
+	_line.text = "%s : « %s »" % [rule["who"], c.reply if done else rule["line"]]
+	for i in _buttons.size():
+		_buttons[i].visible = not done
+		_buttons[i].disabled = not c.can_choose(i)
+	_go.visible = done
+	_purse.text = "%d pièces   ·   vivres %d   ·   %d hommes sur %d   ·   moral %d   ·   renommée %d" % [c.gold, int(c.food), c.soldiers(), c.max_soldiers(), int(c.morale), c.renown]
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_refresh()
+	_camera()
+	var eye: Vector3 = host.camera.position + host.camera.basis.x * host.camera.h_offset
+	for i in _views.size():
+		var v: FighterView = _views[i]
+		var way: Vector2 = Vector2(eye.x, eye.z) - v.fighter.pos
+		v.gaze = wrapf(atan2(way.x, way.y) - v.fighter.yaw, -PI, PI)
+		v.chat = 1.0 if i == 0 else 0.0
+		v.update_view(delta)
+
+
+## Plan fixe à hauteur d'yeux, qui respire à peine.
+func _camera() -> void:
+	var camera: Camera3D = host.camera
+	var head: Vector3 = _views[0].head_at()
+	camera.fov = 42.0
+	camera.position = head + Vector3(0.35 + 0.05 * sin(_t * 0.4), 0.02, -2.5)
+	camera.look_at(head + Vector3(0.15, -0.30, 0))
+	camera.h_offset = 0.55 * -1.0
+	camera.v_offset = 0.0

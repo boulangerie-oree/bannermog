@@ -40,6 +40,17 @@ func _run(a: PackedStringArray) -> void:
 		main.set_physics_process(false)
 		await _save(a[3])
 		return
+	if a[0] == "route":
+		# Gens croisés sur la route : route,<numéro>,<secondes>,<sortie.png>.
+		var c := Campaign.new("valbrume", 3)
+		c.pos = Vector2(820, 300 + 90 * int(a[1]))
+		c.goal = c.pos
+		c.met = int(a[1])
+		main.open_campaign(c)
+		for i in int(float(a[2]) * 60.0) + 2:
+			await get_tree().process_frame
+		await _save(a[3])
+		return
 	if a[0] == "village":
 		# Deuxième valeur : à qui l'on parle (-1 : personne).
 		var c := Campaign.new("valbrume", 3)

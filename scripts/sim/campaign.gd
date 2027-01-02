@@ -19,6 +19,10 @@ var quests_done: Array = []
 var bands: Array[Dictionary] = []   ## {id, at: Vector2, to: Vector2, beaten}
 var meet: int = -1                  ## bande rencontrée : voyage suspendu
 var away_from: int = -1             ## bande qu'on vient de fuir : pas de nouvelle rencontre tant qu'on reste près
+var met: int = -1                   ## gens croisés sur la route (indice dans les règles), -1 sinon
+var reply: String = ""              ## leur réponse, une fois le choix fait
+var next_met: float = 4.0           ## jour à partir duquel on peut croiser quelqu'un
+var last_met: Array = []            ## dernières rencontres : on ne recroise pas les mêmes tout de suite
 var news: String = ""
 var won: bool = false
 var heroes: Dictionary = {}         ## nom du joueur -> fiche du personnage
@@ -78,14 +82,14 @@ func place_here() -> Dictionary:
 
 
 func travel(to: Vector2) -> void:
-	if meet >= 0 or won:
+	if meet >= 0 or met >= 0 or won:
 		return
 	var size: Vector2 = _point(rules["map"])
 	goal = to.clamp(Vector2(20, 20), size - Vector2(20, 20))
 
 
 func moving() -> bool:
-	return meet < 0 and pos.distance_to(goal) > 1.0
+	return meet < 0 and met < 0 and pos.distance_to(goal) > 1.0
 
 
 ## Le temps ne passe que lorsque la troupe marche.
@@ -118,6 +122,66 @@ func step(dt: float) -> void:
 			goal = pos
 			news = "%s : %d hommes vous barrent la route." % [r["name"], band_size(b["id"]) + 1]
 			return
+
+
+	if day >= next_met and quiet():
+		_cross()
+
+
+## Ni village ni bande à portée de vue : la route est à ceux qui marchent.
+func quiet() -> bool:
+	for p: Dictionary in rules["places"]:
+		if pos.distance_to(_point(p["at"])) < 90.0:
+			return false
+	for b in bands:
+		if not b["beaten"] and pos.distance_to(b["at"]) < 120.0:
+			return false
+	return absf(pos.y - river(pos.x)) > 45.0
+
+
+func _cross() -> void:
+	var open: Array = range(rules["encounters"].size()).filter(func(i: int) -> bool: return i not in last_met)
+	met = open[rng.randi() % open.size()]
+	last_met.append(met)
+	if last_met.size() > 3:
+		last_met.pop_front()
+	reply = ""
+	goal = pos
+	next_met = day + rng.randf_range(float(rules["encounter_days"][0]), float(rules["encounter_days"][1]))
+
+
+## A-t-on de quoi choisir cela ?
+func can_choose(k: int) -> bool:
+	if met < 0 or reply != "" or k < 0 or k >= rules["encounters"][met]["choices"].size():
+		return false
+	var o: Dictionary = rules["encounters"][met]["choices"][k]
+	var room: int = int(o.get("melee", 0)) + int(o.get("veteran", 0))
+	return gold + int(o.get("gold", 0)) >= 0 and food + float(o.get("food", 0)) >= 0.0 and soldiers() >= int(o.get("men", 0)) and (room == 0 or soldiers() + room <= max_soldiers())
+
+
+## Un choix, puis -1 pour reprendre la route.
+func choose(k: int) -> void:
+	if met >= 0 and k < 0 and reply != "":
+		met = -1
+		reply = ""
+		return
+	if not can_choose(k):
+		return
+	var o: Dictionary = rules["encounters"][met]["choices"][k]
+	gold += int(o.get("gold", 0))
+	food += float(o.get("food", 0))
+	renown += int(o.get("renown", 0))
+	morale = clampf(morale + float(o.get("morale", 0)), 0.0, 100.0)
+	prisoners += int(o.get("prisoners", 0))
+	troops["melee"][0] += int(o.get("melee", 0))
+	troops["melee"][1] += int(o.get("veteran", 0))
+	reply = o["said"]
+	news = "%s : « %s »" % [rules["encounters"][met]["who"], reply]
+	# Le détour coûte des jours, donc de la solde et des vivres.
+	var before: int = int(day)
+	day += float(o.get("days", 0.0))
+	for i in int(day) - before:
+		_pay()
 
 
 ## Une bande sous les arbres ne se voit que de près, sauf celle qu'une quête désigne.
@@ -519,7 +583,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1) -> void:
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "won": won, "heroes": heroes, "party": party}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "next_met": next_met, "last_met": last_met, "won": won, "heroes": heroes, "party": party}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -540,6 +604,10 @@ func from_dict(d: Dictionary) -> void:
 	meet = d["meet"]
 	away_from = d["away"]
 	news = d["news"]
+	met = d.get("met", -1)
+	reply = d.get("reply", "")
+	next_met = d.get("next_met", day + 3.0)
+	last_met = d.get("last_met", []).duplicate()
 	won = d["won"]
 	heroes = d["heroes"].duplicate(true)
 	party = d["party"]

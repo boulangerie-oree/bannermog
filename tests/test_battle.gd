@@ -103,6 +103,19 @@ func _rules() -> void:
 	for ip: String in ["192.168.1.24", "0.0.0.1", "255.255.255.255", "82.64.10.7"]:
 		check(Wire.address_of(Wire.code_of(ip).to_lower()) == ip and Wire.code_of(ip).length() == 7, "code d'invitation " + ip)
 	check(Wire.address_of("bonjour") == "" and Wire.address_of("ZZZZZZZ") == "", "mauvais code refusé")
+	# Gens croisés sur la route : chaque choix possible s'applique et rend la route.
+	var road := Campaign.new("valbrume", 5)
+	for i in road.rules["encounters"].size():
+		for j in road.rules["encounters"][i]["choices"].size():
+			road.met = i
+			road.reply = ""
+			road.gold = 100
+			road.food = 30.0
+			check(road.can_choose(j), "rencontre %d, choix %d permis" % [i, j])
+			road.choose(j)
+			check(road.reply != "" and not road.moving(), "rencontre %d, choix %d : réponse" % [i, j])
+			road.choose(-1)
+			check(road.met < 0 and road.gold >= 0 and road.food >= 0.0, "rencontre %d, choix %d : on repart" % [i, j])
 	# La troupe sur la carte.
 	var k := Campaign.new("valbrume", 5)
 	check(k.soldiers() == 20 and k.place_here().get("name", "") == "Orée", "départ à Orée avec vingt hommes")
