@@ -35,12 +35,20 @@ func build(rng: RandomNumberGenerator, village: String = "Orée") -> void:
 		_place(h[0], h[1], h[2])
 		blocks.append([h[1], VillagePlans.HALF[h[0]], deg_to_rad(h[2])])
 	for p: Array in plan["props"]:
-		_place(p[0], p[1], p[2])
+		var prop: MeshInstance3D = _place(p[0], p[1], p[2])
+		if (p[0] as String).begins_with("ruine"):
+			for k in 4:
+				Nature.climb(prop, "lierre_a" if k % 3 == 0 else "lierre_b", rng.randf_range(-1.6, 1.6), k % 2 == 1)
 		if p[3] > 0.0:
 			blocks.append([p[1], p[3]])
 	for s: Array in plan.get("stones", []):
 		var big: bool = s[1] > 0.45
-		_place("rocher_b" if big and rng.randf() < 0.5 or s[1] >= 2.0 else "rocher", s[0], rng.randf() * 360.0).scale = Vector3.ONE * float(s[1])
+		if s[1] >= 2.0:
+			_place("menhir", s[0], 20.0).scale = Vector3.ONE * 1.5
+		elif s[1] >= 0.9:
+			_place("bloc", s[0], rng.randf() * 360.0).scale = Vector3.ONE * float(s[1]) * 0.9
+		else:
+			_place("rocher_b" if big and rng.randf() < 0.5 else "rocher", s[0], rng.randf() * 360.0).scale = Vector3.ONE * float(s[1])
 		if s[1] > 0.2:
 			blocks.append([s[0], float(s[1]) * 0.95])
 	# La forge : les murs arrêtent, l'avant reste ouvert.

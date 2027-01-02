@@ -377,11 +377,18 @@ void fragment() {
 		vec3 t = texture(mud_n, p / 1.9).rgb * 2.0 - 1.0;
 		vec3 nw = normalize(vec3(slope.x + t.x * 0.8, 1.0, slope.y - t.y * 0.8));
 		vec2 rip = vec2(sin(p.x * 21.0 + TIME * 1.7 + p.y * 9.0), sin(p.y * 24.0 - TIME * 1.4 + p.x * 7.0)) * 0.004 + rings(p) * 0.16 * wetness;
+		// Ruisseau : plus creux que les ornières, il court sur des galets.
+		float brook = smoothstep(-0.085, -0.125, h);
+		rip += (vec2(texture(blot, p * vec2(0.9, 1.5) + vec2(-TIME * 0.11, 0.0)).r, texture(blot, p * vec2(1.3, 1.1) + vec2(-TIME * 0.14, 0.4)).r) - 0.5) * 0.16 * brook;
 		nw = normalize(mix(nw, vec3(rip.x, 1.0, rip.y), pool));
 		vec3 nv = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
-		ALBEDO = mix(ALBEDO, mix(earth, vec3(0.030, 0.022, 0.014), pool), m);
+		// Maisons et arbres se reflètent près de l'horizon : l'eau n'y renvoie pas le ciel.
+		vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, nv), 0.0)).xyz;
+		float veil = pool * smoothstep(0.42, 0.16, back.y + (texture(blot, vec2(atan(back.x, back.z) * 0.7, 0.2)).r - 0.5) * 0.35) * 0.85;
+		vec3 bed = mix(vec3(0.030, 0.022, 0.014), texture(stone_c, p / 1.3).rgb * vec3(0.20, 0.19, 0.15), brook);
+		ALBEDO = mix(ALBEDO, mix(earth, bed + vec3(0.020, 0.018, 0.010) * veil, pool), m);
 		ROUGHNESS = mix(ROUGHNESS, mix(mix(0.9, 0.38, wet), 0.03, pool), m);
-		SPECULAR = mix(0.3, mix(0.45, 0.65, pool), m);
+		SPECULAR = mix(0.3, mix(0.45, mix(0.65, 0.22, veil), pool), m);
 		NORMAL = normalize(mix(NORMAL, nv, m));
 		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), m);
 	}
@@ -397,6 +404,7 @@ void fragment() {
 	blot.width = 256
 	blot.height = 256
 	m.set_shader_parameter("blot", blot)
+	m.set_shader_parameter("stone_c", Mats.texture("galets_couleur"))
 	m.set_shader_parameter("grass_c", Mats.texture("herbe_couleur"))
 	m.set_shader_parameter("grass_n", Mats.texture("herbe_relief"))
 	m.set_shader_parameter("dry_c", Mats.texture("pre_couleur"))
@@ -413,7 +421,6 @@ void fragment() {
 	m.set_shader_parameter("yard", place == "fort" and lay == null)
 	if place == "gue" and lay == null:
 		m.set_shader_parameter("ford", true)
-		m.set_shader_parameter("stone_c", Mats.texture("galets_couleur"))
 		m.set_shader_parameter("stone_n", Mats.texture("galets_relief"))
 	m.set_shader_parameter("mud_c", Mats.texture("boue_couleur"))
 	m.set_shader_parameter("mud_n", Mats.texture("boue_relief"))

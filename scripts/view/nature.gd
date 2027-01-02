@@ -431,6 +431,40 @@ static func rock(rng: RandomNumberGenerator) -> ArrayMesh:
 	return mesh
 
 
+## Lierre sur un pan de mur : seules restent les feuilles qui ont de la pierre derrière elles.
+static func climb(ruin: MeshInstance3D, kind: String, x: float, other_side: bool) -> void:
+	const CELL := 0.22
+	var side: float = -1.0 if other_side else 1.0
+	var stone: Dictionary = {}
+	var face: float = 0.0
+	for s in ruin.mesh.get_surface_count():
+		for v: Vector3 in ruin.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+			var cell := Vector2i(floori(v.x * side / CELL), floori(v.y / CELL))
+			stone[cell] = maxf(stone.get(cell, -9.0), v.z * side)
+	var ivy: Mesh = model(kind)
+	var out: Array = ivy.surface_get_arrays(0)
+	var v: PackedVector3Array = out[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = out[Mesh.ARRAY_INDEX]
+	var kept := PackedInt32Array()
+	for q in range(0, idx.size(), 6):
+		var mid: Vector3 = (v[idx[q]] + v[idx[q + 2]]) * 0.5
+		var cell := Vector2i(floori((mid.x + x) / CELL), floori(mid.y / CELL))
+		if stone.has(cell) and stone.has(cell + Vector2i.UP * -1) or (stone.has(cell) and mid.y < 0.5):
+			kept.append_array(idx.slice(q, q + 6))
+			face = maxf(face, minf(stone[cell], 0.45))
+	if kept.is_empty():
+		return
+	out[Mesh.ARRAY_INDEX] = kept
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	mesh.surface_set_material(0, ivy.surface_get_material(0))
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = Vector3(x * side, 0.0, (face - 0.04) * side)
+	node.rotation.y = PI if other_side else 0.0
+	ruin.add_child(node)
+
+
 ## Galet roulé : sphère aplatie et cabossée.
 static func pebble(rng: RandomNumberGenerator) -> ArrayMesh:
 	var ball := SphereMesh.new()

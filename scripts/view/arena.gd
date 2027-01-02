@@ -252,7 +252,7 @@ func build(radius: float) -> void:
 		_put(["buisson_a", "buisson_b"][i % 2], a + rng.randf_range(-0.12, 0.12), wall + 1.2, a, rng.randf_range(0.9, 1.6))
 		# Lierre plaqué sur la face intérieure, plus dru d'un pan sur deux.
 		for k in 2:
-			_climb(ruin, "lierre_a" if (i + k) % 2 == 0 else "lierre_b", rng.randf_range(-1.7, 1.7), i % 2 == 1)
+			Nature.climb(ruin, "lierre_a" if (i + k) % 2 == 0 else "lierre_b", rng.randf_range(-1.7, 1.7), i % 2 == 1)
 		_put(["fougere_a", "fougere_b"][i % 2], a + rng.randf_range(-0.14, 0.14), wall - rng.randf_range(0.6, 1.0), a * 5.0, rng.randf_range(0.7, 1.1))
 		if i % 3 == 0:
 			_put("buisson_b", a - 0.14, wall - 0.75, a * 2.0, 0.55)
@@ -288,40 +288,6 @@ func build(radius: float) -> void:
 	glow.omni_range = 7.0
 	glow.light_energy = 2.0
 	_shard.add_child(glow)
-
-
-## Lierre sur un pan de mur : seules restent les feuilles qui ont de la pierre derrière elles.
-func _climb(ruin: MeshInstance3D, model: String, x: float, other_side: bool) -> void:
-	const CELL := 0.22
-	var side: float = -1.0 if other_side else 1.0
-	var stone: Dictionary = {}
-	var face: float = 0.0
-	for s in ruin.mesh.get_surface_count():
-		for v: Vector3 in ruin.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
-			var cell := Vector2i(floori(v.x * side / CELL), floori(v.y / CELL))
-			stone[cell] = maxf(stone.get(cell, -9.0), v.z * side)
-	var ivy: Mesh = Nature.model(model)
-	var out: Array = ivy.surface_get_arrays(0)
-	var v: PackedVector3Array = out[Mesh.ARRAY_VERTEX]
-	var idx: PackedInt32Array = out[Mesh.ARRAY_INDEX]
-	var kept := PackedInt32Array()
-	for q in range(0, idx.size(), 6):
-		var mid: Vector3 = (v[idx[q]] + v[idx[q + 2]]) * 0.5
-		var cell := Vector2i(floori((mid.x + x) / CELL), floori(mid.y / CELL))
-		if stone.has(cell) and stone.has(cell + Vector2i.UP * -1) or (stone.has(cell) and mid.y < 0.5):
-			kept.append_array(idx.slice(q, q + 6))
-			face = maxf(face, minf(stone[cell], 0.45))
-	if kept.is_empty():
-		return
-	out[Mesh.ARRAY_INDEX] = kept
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
-	mesh.surface_set_material(0, ivy.surface_get_material(0))
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.position = Vector3(x * side, 0.0, (face - 0.04) * side)
-	node.rotation.y = PI if other_side else 0.0
-	ruin.add_child(node)
 
 
 ## Herbes folles : serrées au pied des murs, quelques brins entre les pavés vers le centre.
