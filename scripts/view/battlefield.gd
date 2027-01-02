@@ -4,6 +4,7 @@ extends Node3D
 
 const CHUNK: float = 9.0
 const GRASS_FAR: float = 38.0
+const GRASS_MID: float = 23.0     ## au-delà, encore moitié moins de brins, deux fois plus larges
 const GRASS_NEAR: float = 13.0    ## jusque-là, brins fins ; au-delà, moins de brins et plus larges
 
 var grass_density: float = 1.0
@@ -648,6 +649,7 @@ func level(x: float, z: float) -> float:
 func _grass(rng: RandomNumberGenerator) -> void:
 	var near: ArrayMesh = Nature.tuft(rng, 42, 0.26)
 	var mid_: ArrayMesh = Nature.tuft(rng, 14, 0.25, 1.9)
+	var far_: ArrayMesh = Nature.tuft(rng, 7, 0.26, 3.1)
 	var woods: bool = place == "foret" and lay == null
 	var herb: ArrayMesh = Nature.herb(rng, 11 if woods else 7, 0.13 if woods else 0.02)
 	var span: int = ceili((_radius + 26.0) / CHUNK)
@@ -682,7 +684,8 @@ func _grass(rng: RandomNumberGenerator) -> void:
 					s *= 0.6
 				_plant(spots, Vector3(x, height(x, z) - 0.01, z), rng.randf() * TAU, 1.0, s)
 			_sow(near, spots, "grass_near", 0.0, GRASS_NEAR)
-			_sow(mid_, spots, "grass", GRASS_NEAR, GRASS_FAR)
+			_sow(mid_, spots, "grass_mid", GRASS_NEAR, GRASS_MID)
+			_sow(far_, spots, "grass", GRASS_MID, GRASS_FAR)
 			# Entre les touffes : petites plantes à larges feuilles, plus serrées sous les arbres.
 			var low := PackedFloat32Array()
 			for i in int(CHUNK * CHUNK * (5.0 if woods else 1.6) * grass_density):

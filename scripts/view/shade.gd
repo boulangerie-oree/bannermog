@@ -7,6 +7,9 @@ const SHRINK: float = 0.008   ## rentrée sous la peau, pour que l'ombre ne tach
 const KEEP: float = 0.05
 const FAR: float = 0.018      ## au loin, où l'ombre ne fait plus que quelques pixels
 
+## Au loin, rivets, bagues, galons et brins ne se voient plus dans l'ombre.
+const TINY: Array[String] = ["brass", "cuivre", "embroidery", "rope", "mousse", "mousse_claire", "jonc", "champi", "amanite", "tooth", "ongle", "firefly", "iron"]
+
 static var _made: Dictionary = {}   ## maillage complet -> silhouette
 
 
@@ -23,7 +26,11 @@ static func _build(mesh: Mesh, keep: float) -> ArrayMesh:
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var index := PackedInt32Array()
+	var cell: float = 0.016 if keep == KEEP else 0.04
+	var cells: Dictionary = {}    # une seule pointe par petit cube : les détails plus fins s'effacent
 	for s in mesh.get_surface_count():
+		if keep == FAR and mesh.surface_get_material(s) != null and mesh.surface_get_material(s).resource_name in TINY:
+			continue
 		var arrays: Array = mesh.surface_get_arrays(s)
 		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -33,18 +40,28 @@ static func _build(mesh: Mesh, keep: float) -> ArrayMesh:
 		var used: Dictionary = {}
 		for i in _light_index(mesh, s, arrays[Mesh.ARRAY_INDEX], v.size(), keep):
 			if not used.has(i):
+				var at: Vector3i = Vector3i((v[i] / cell).round())
+				if cells.has(at):
+					used[i] = cells[at]
+					index.append(used[i])
+					continue
+				cells[at] = pos.size()
 				used[i] = pos.size()
 				pos.append(v[i] - n[i] * SHRINK)
 				for k in 4:
 					bones.append(b[i * per + k])
 					weights.append(w[i * per + k])
 			index.append(used[i])
+	var kept := PackedInt32Array()
+	for t in range(0, index.size(), 3):
+		if index[t] != index[t + 1] and index[t + 1] != index[t + 2] and index[t] != index[t + 2]:
+			kept.append_array([index[t], index[t + 1], index[t + 2]])
 	var out: Array = []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = pos
 	out[Mesh.ARRAY_BONES] = bones
 	out[Mesh.ARRAY_WEIGHTS] = weights
-	out[Mesh.ARRAY_INDEX] = index
+	out[Mesh.ARRAY_INDEX] = kept
 	var light := ArrayMesh.new()
 	light.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
 	var mat := StandardMaterial3D.new()
@@ -60,7 +77,7 @@ static func _light_index(mesh: Mesh, s: int, full: PackedInt32Array, vertices: i
 		var raw: PackedByteArray = lod["index_data"]
 		var wide: int = 2 if vertices <= 65536 else 4
 		var count: int = raw.size() / wide
-		if count < full.size() * keep * 0.6 or count >= best.size():
+		if count < full.size() * keep * (0.6 if keep == KEEP else 0.25) or count >= best.size():
 			continue
 		best = PackedInt32Array()
 		best.resize(count)
