@@ -461,6 +461,16 @@ def face(m, mat="skin", beard=.6, brow=.4, lash="hair"):
     e = np.array([b.V[[c[0] for f in b.faces[f"helper-{s}-eye"] for c in f]].mean(0) for s in "lr"])
     chin = p.V[p.V[:, 2] > e[0][2] - .02][:, 1].min()
     k = m.k
+    if mat == "orc_skin":
+        # Arcade lourde, froncée vers le nez : sans elle, l'orc a l'air triste.
+        V = p.V.copy()
+        x, dy, front = np.abs(V[:, 0]), V[:, 1] - (e[0][1] + .0135 * k), np.clip((V[:, 2] - e[0][2] + .030 * k) / (.030 * k), 0, 1)
+        out = np.clip((.062 * k - x) / (.022 * k), 0, 1)
+        ridge = np.exp(-(dy / (.0075 * k)) ** 2) * out * front
+        V[:, 2] += .0085 * k * ridge
+        V[:, 1] -= .0075 * k * np.exp(-(dy / (.0100 * k)) ** 2) * np.exp(-(x / (.021 * k)) ** 2) * front
+        V[:, 1] += .0020 * k * ridge * np.clip(x / (.040 * k) - .6, 0, 1)
+        p.V = V
     p.mask = np.zeros(len(p.V))
     for i, v in enumerate(p.V):
         d = min(abs(v[0] - e[0][0]), abs(v[0] - e[1][0]))
@@ -678,16 +688,19 @@ def hood(m, mat="cloth", point=True, grow=.012, wide=.74, tall=.088, mid=-.030):
 
 
 def tusks(m):
+    """Défenses du bas : elles sortent de la lèvre inférieure, un peu écartées, usées et jaunies."""
     b, k = m.b, m.k
     eye = b.V[[c[0] for f in b.faces["helper-l-eye"] for c in f]].mean(0)
     for s in (1, -1):
-        x = s * .025 * k
-        near = b.bvh.ray_cast(Vector((x, eye[1] - .074 * k, .6)), Vector((0, 0, -1)), 1.0)
-        o = np.array(near[0]) if near[0] is not None else np.array([x, eye[1] - .074 * k, eye[2] + .03])
-        pts = [o + np.array([s * .004 * math.sin(t * 2), .040 * k * t, .004 + .012 * math.sin(t * 2.4)]) for t in np.linspace(0, 1, 8)]
-        q = cord(pts, 1.0, "bone", sides=8)
-        for i, t in enumerate(np.linspace(0, 1, 8)):
-            q.V[i * 8:(i + 1) * 8] = pts[i] + (q.V[i * 8:(i + 1) * 8] - pts[i]) * (.0085 * k * (1 - t) ** .6 + .0008)
+        x, y = s * .0185 * k, eye[1] - .0795 * k
+        near = b.bvh.ray_cast(Vector((x, y, .6)), Vector((0, 0, -1)), 1.0)
+        o = np.array(near[0]) if near[0] is not None else np.array([x, y, eye[2] + .03])
+        o[2] -= .006 * k
+        long = .030 * k * (1.0 if s > 0 else .88)
+        pts = [o + np.array([s * (.004 * t + .004 * t * t) * k, long * t, (.013 * math.sin(t * 1.9)) * k]) for t in np.linspace(0, 1, 9)]
+        q = cord(pts, 1.0, "tusk", sides=10)
+        for i, t in enumerate(np.linspace(0, 1, 9)):
+            q.V[i * 10:(i + 1) * 10] = pts[i] + (q.V[i * 10:(i + 1) * 10] - pts[i]) * (.0060 * k * (1 - t ** 1.5) + .0007)
         m.add(q, head=1)
 
 
@@ -1276,25 +1289,78 @@ def weapons():
         p = Part(V, F, UV, mat, angle=70)
         out = [p]
         trim = p.edge_trim(.010, "iron")
-        back = Part(p.V - [0, 0, .012], [f[::-1] for f in F], [u[::-1] for u in UV], "wood", angle=70)
+        back = Part(p.V - [0, 0, .012], [f[::-1] for f in F], [u[::-1] for u in UV], "wood_dark", angle=70)
         return out + trim + [back], p
 
-    def finish(parts, face_, emblem, size, cy=0.0, boss=None, second=None):
+    def behind(bend, half, low, high, cy=0.0):
+        """Le dos qu'on voit toute la bataille : traverses, coussin, énarmes, guiche, rivets, lisière de cuir."""
+        z = lambda x, y: -bend * x * x - .024 * bend * y * y - .013
+        w_at = lambda y: float(np.interp(y, [o[0] for o in half], [o[1] for o in half]))
+
+        def band(path, width, lift, thick, mat):
+            """Lanière plate qui épouse le dos, `lift` : décollement au milieu."""
+            path = [np.array(p, float) for p in path]
+            V, F, UV = [], [], []
+            n, run = len(path), 0
+            for i, p in enumerate(path):
+                d = path[min(i + 1, n - 1)] - path[max(i - 1, 0)]
+                d /= np.linalg.norm(d)
+                side = np.array([-d[1], d[0]]) * width / 2
+                up = lift * math.sin(math.pi * i / (n - 1)) ** .6 if lift else 0
+                run += np.linalg.norm(p - path[i - 1]) if i else 0
+                for q, t in [(p - side, 0), (p - side, thick), (p + side, thick), (p + side, 0)]:
+                    V.append((q[0], q[1], z(*q) - up - t))
+                if i:
+                    a = 4 * (i - 1)
+                    for k in range(4):
+                        F.append([a + k, a + 4 + k, a + 4 + (k + 1) % 4, a + (k + 1) % 4])
+                        c = [(run, k * .03), (run + .03, k * .03), (run + .03, k * .03 + .03), (run, k * .03 + .03)]
+                        # Le fil du bois suit la traverse.
+                        UV.append([(v, u) for u, v in c] if mat.startswith("wood") else c)
+            p = Part(V, F, UV, mat, angle=50)
+            mid = np.mean(p.V, axis=0)
+            top = [i for i, f in enumerate(F) if i % 4 == 1]
+            if np.mean([p.face_normals()[i][2] for i in top]) > 0:
+                p.F = [f[::-1] for f in F]; p.UV = [u[::-1] for u in UV]
+            return p
+
+        def line(x0, y0, x1, y1, n=13):
+            return [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) for t in np.linspace(0, 1, n)]
+        rivet = lambda x, y, r=.0085: ball((x, y, z(x, y) - .010), (r, r, .006), "iron", 4, 8)
+        out = []
+        for y in [low * .55 + cy * .2, high * .62 + cy * .2]:
+            w = w_at(y) * .92
+            out += [band(line(-w, y, w, y), .046, 0, .011, "wood_dark"), rivet(-w * .9, y), rivet(-w * .35, y), rivet(w * .35, y), rivet(w * .9, y)]
+        # Coussin d'avant-bras, puis les deux énarmes.
+        out.append(ball((0, cy, z(0, cy) - .004), (.095, .070, .020), "leather", 8, 16))
+        for x in [-.095, .095]:
+            out += [band(line(x, cy - .085, x * .92, cy + .085), .034, .050, .006, "leather_dark"), rivet(x, cy - .088, .010), rivet(x * .92, cy + .088, .010)]
+        # La guiche, passée en biais.
+        y0, y1 = low * .42, high * .80
+        out.append(band(line(-w_at(y1) * .72, y1, w_at(y0) * .74, y0, 17), .026, .020, .004, "leather"))
+        out += [rivet(-w_at(y1) * .72, y1, .010), rivet(w_at(y0) * .74, y0, .010)]
+        # Lisière cousue.
+        ys = np.linspace(low * .95, high * .95, 15)
+        for s in [-1, 1]:
+            out.append(band([(s * max(.01, w_at(y) - .020), y) for y in ys], .030, 0, .004, "leather_dark"))
+        return out
+
+    def finish(parts, face_, emblem, size, cy=0.0, boss=None, second=None, back=()):
         parts = list(parts)
         parts.append(applique(None, [face_], emblem, (0, cy), size))
         if second:
             parts.append(halves(face_, second))
         if boss:
             parts.append(ball((0, cy, .0), (boss, boss, boss * .8), "iron", 8, 16))
-        # Énarmes : poignée et sangle au dos.
-        parts.append(cord([np.array([-.09, .0, -.02]), np.array([-.05, .0, -.055]), np.array([.05, .0, -.055]), np.array([.09, .0, -.02])], .009, "leather"))
-        return parts
-    pts, f = board([(-.52, .02), (-.40, .13), (-.2, .22), (.05, .275), (.28, .285), (.36, .27), (.40, .22)], 24, .9, "cloth")
-    W["ecu"] = finish(pts, f, "couronne", .19, .12, None, "cloth2")
+        return parts + list(back)
+    ecu = [(-.52, .02), (-.40, .13), (-.2, .22), (.05, .275), (.28, .285), (.36, .27), (.40, .22)]
+    pts, f = board(ecu, 24, .9, "cloth")
+    W["ecu"] = finish(pts, f, "couronne", .19, .12, None, "cloth2", behind(.9, ecu, -.52, .40, .04))
     pts, f = board([(-.50, .29), (-.47, .31), (.47, .31), (.50, .29)], 20, 1.5, "cloth")
-    W["pavois"] = finish(pts, f, "anneau", .23, .0, .065)
-    pts, f = board([(-.33 + .66 * t, .33 * math.sqrt(max(.01, 1 - (2 * t - 1) ** 2))) for t in np.linspace(.01, .99, 23)], 23, .5, "wood")
-    W["rondache"] = finish(pts, f, "piece", .20, .0, .06)
+    W["pavois"] = finish(pts, f, "anneau", .23, .0, .065, None, behind(1.5, [(-.50, .29), (-.47, .31), (.47, .31), (.50, .29)], -.50, .50))
+    rond = [(-.33 + .66 * t, .33 * math.sqrt(max(.01, 1 - (2 * t - 1) ** 2))) for t in np.linspace(.01, .99, 23)]
+    pts, f = board(rond, 23, .5, "wood")
+    W["rondache"] = finish(pts, f, "piece", .20, .0, .06, None, behind(.5, rond, -.33, .33))
     for name, parts in W.items():
         for p in parts:
             p.W = np.zeros((len(p.V), 1)) + 1

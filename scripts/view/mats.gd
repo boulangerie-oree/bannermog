@@ -17,6 +17,7 @@ const TABLE: Dictionary = {
 	"skin": ["peau", 0.30, Color("c2947d"), 0.0, 1.0, 0.5],
 	"orc_skin": ["peau", 0.30, Color("66703f"), 0.0, 1.0, 0.9],
 	"embroidery": ["lin", 0.20, Color("a98a48"), 0.0, 1.0, 1.0],
+	"wood_dark": ["bois", 0.5, Color(0.40, 0.32, 0.25), 0.0, 1.3, 1.0],
 	"wood": ["bois", 0.6, Color(0.85, 0.78, 0.7), 0.0, 1.0, 1.0],
 	"blade": ["acier", 0.6, Color(0.95, 0.96, 1.0), 1.0, 0.75, 0.25],
 	"blade_dark": ["fer", 0.5, Color(1.25, 1.22, 1.2), 1.0, 0.8, 0.5],
@@ -99,6 +100,9 @@ static func _plain(name: String, v: int) -> Material:
 		"bone":
 			m.albedo_color = Color("d8caa4")
 			m.roughness = 0.45
+		"tusk":
+			m.albedo_color = Color("a8935f")
+			m.roughness = 0.38
 		"eye", "eye_orc":
 			return _eye(v, name == "eye_orc")
 		_:
@@ -137,7 +141,7 @@ void fragment() {
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = shader
-	m.set_shader_parameter("iris", IRISES[variant % IRISES.size()])
+	m.set_shader_parameter("iris", Color("a8741a") if orc else IRISES[variant % IRISES.size()])
 	m.set_shader_parameter("lid", Color("5f6a48") if orc else SKINS[variant % SKINS.size()].darkened(0.12))
 	return m
 
@@ -250,7 +254,7 @@ void fragment() {
 static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
 	var t: Array = TABLE[name]
 	var cloth: bool = name.begins_with("cloth") or name in ["linen", "padding", "embroidery"]
-	var kind: int = 1 if cloth else (2 if name.begins_with("leather") or name == "wood" else (3 if name.ends_with("skin") else 0))
+	var kind: int = 1 if cloth else (2 if name.begins_with("leather") or name.begins_with("wood") else (3 if name.ends_with("skin") else 0))
 	if not _worn_shader.has(kind):
 		var shader := Shader.new()
 		shader.code = WORN_CODE.replace("CULL", "cull_disabled" if kind == 1 else "cull_back").replace("EXTRA", "RIM = 0.35; RIM_TINT = 0.6;" if kind == 1 else "")
