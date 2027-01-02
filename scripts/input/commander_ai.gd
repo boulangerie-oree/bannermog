@@ -38,7 +38,7 @@ func step(battle: Battle, team: Team, dt: float) -> void:
 		# Les tireurs s'arrêtent et couvrent l'avance.
 		battle.give_order(team.index, ["ranged"], Team.Order.HOLD)
 	if gap < charge_at and team.planting <= 0.0:
-		battle.give_order(team.index, ["melee"], Team.Order.CHARGE)
+		battle.give_order(team.index, ["melee", "riders"], Team.Order.CHARGE)
 
 
 ## Marche du chef avant la charge. Il s'arrête le temps de planter son étendard.

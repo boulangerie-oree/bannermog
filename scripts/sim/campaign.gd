@@ -6,8 +6,9 @@ var rules: Dictionary
 var army: String = "valbrume"
 var pos: Vector2
 var goal: Vector2
-var troops: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0]}   ## effectifs par grade
-var troop_xp: Dictionary = {"melee": 0, "ranged": 0}                 ## expérience à dépenser en promotions
+var troops: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}   ## effectifs par grade
+const KINDS: Dictionary = {"melee": "fantassins", "ranged": "tireurs", "riders": "cavaliers"}
+var troop_xp: Dictionary = {"melee": 0, "ranged": 0, "riders": 0}    ## expérience à dépenser en promotions
 var gold: int = 0
 var food: float = 0.0
 var day: float = 1.0
@@ -41,7 +42,7 @@ func _init(army_id: String = "valbrume", seed_value: int = 1) -> void:
 	var s: Dictionary = rules["start"]
 	pos = _point(s["at"])
 	goal = pos
-	troops = {"melee": [int(s["melee"]), 0, 0], "ranged": [int(s["ranged"]), 0, 0]}
+	troops = {"melee": [int(s["melee"]), 0, 0], "ranged": [int(s["ranged"]), 0, 0], "riders": [int(s.get("riders", 0)), 0, 0]}
 	gold = s["gold"]
 	food = s["food"]
 	for i in rules["bands"].size():
@@ -60,7 +61,7 @@ func count_of(kind: String) -> int:
 
 
 func soldiers() -> int:
-	return count_of("melee") + count_of("ranged")
+	return count_of("melee") + count_of("ranged") + count_of("riders")
 
 
 ## Le commandement des joueurs fixe la taille de la troupe.
@@ -254,7 +255,7 @@ func _pay() -> void:
 func _lose(count: int) -> int:
 	var gone: int = 0
 	for tier in 3:
-		for kind: String in ["melee", "ranged"]:
+		for kind: String in ["melee", "ranged", "riders"]:
 			var n: int = mini(count - gone, int(troops[kind][tier]))
 			troops[kind][tier] -= n
 			gone += n
@@ -494,13 +495,13 @@ func setups() -> Array:
 		foe = "bandits"
 	# Les grades, dans l'ordre où la bataille déploie : tireurs puis mêlée.
 	var tiers: Array = []
-	for kind: String in ["ranged", "melee"]:
+	for kind: String in ["ranged", "melee", "riders"]:
 		for tier in 3:
 			for i in int(troops[kind][tier]):
 				tiers.append(tier)
 	var sheets: Array = party.map(func(player: String) -> Dictionary: return hero(player).duplicate())
-	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets, "morale": (morale - 60.0) * 0.4, "site": site()},
-		{"army": foe, "count": band_size(meet), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0)))}]
+	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets, "morale": (morale - 60.0) * 0.4, "site": site()},
+		{"army": foe, "count": band_size(meet), "riders": mini(int(r.get("riders", 0)), band_size(meet) / 6), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0)))}]
 
 
 ## Décor de la bataille : ce qui entoure la troupe sur la carte, à l'heure qu'il est.
@@ -561,7 +562,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1) -> void:
 	var fallen: Array = []   ## [troupe, grade] de chaque soldat tombé, les plus gradés d'abord
 	for tier: int in [2, 1, 0]:
 		for kind: String in troops:
-			var kept: int = mini(int(troops[kind][tier]), int(left[kind][tier]))
+			var kept: int = mini(int(troops[kind][tier]), int(left.get(kind, [0, 0, 0])[tier]))
 			for i in int(troops[kind][tier]) - kept:
 				fallen.append([kind, tier])
 			troops[kind][tier] = kept
@@ -616,6 +617,10 @@ func from_dict(d: Dictionary) -> void:
 	goal = d["goal"]
 	troops = d["troops"].duplicate(true)
 	troop_xp = d["troop_xp"].duplicate()
+	# Les parties d'avant la cavalerie.
+	if not troops.has("riders"):
+		troops["riders"] = [0, 0, 0]
+		troop_xp["riders"] = 0
 	gold = d["gold"]
 	food = d["food"]
 	day = d["day"]

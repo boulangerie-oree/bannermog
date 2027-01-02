@@ -55,8 +55,8 @@ func _ready() -> void:
 	bar.add_child(box)
 	_news = _text(19, UiStyle.INK)
 	box.add_child(_news)
-	_add_buttons(_row(box), ["visit", "fight", "flee", "melee", "ranged", "food", "ransom", "enlist"])
-	_add_buttons(_row(box), ["up_melee", "up_ranged"])
+	_add_buttons(_row(box), ["visit", "fight", "flee", "melee", "ranged", "riders", "food", "ransom", "enlist"])
+	_add_buttons(_row(box), ["up_melee", "up_ranged", "up_riders"])
 	_sheet = _text(17, Color(UiStyle.PALE, 0.85))
 	box.add_child(_sheet)
 	_add_buttons(_row(box), ["vig", "end", "cmd", "weapon", "armor", "leave"])
@@ -115,7 +115,7 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	var c: Campaign = campaign
 	var grades: PackedStringArray = []
-	for kind: String in ["melee", "ranged"]:
+	for kind: String in ["melee", "ranged", "riders"]:
 		for tier in 3:
 			if int(c.troops[kind][tier]) > 0:
 				grades.append("%d × %s" % [int(c.troops[kind][tier]), c.rules["tiers"][kind][tier]])
@@ -129,9 +129,9 @@ func _refresh() -> void:
 	_show("visit", village, true, "ENTRER DANS LE VILLAGE")
 	_show("fight", c.meet >= 0, true, "LIVRER BATAILLE")
 	_show("flee", c.meet >= 0, true, "Rompre (25 pièces)")
-	for kind: String in ["melee", "ranged"]:
+	for kind: String in ["melee", "ranged", "riders"]:
 		var r: Dictionary = c.rules["recruit"][kind]
-		_show(kind, village, c.can_recruit(kind), "+%d %s (%d p.)" % [r["count"], "fantassins" if kind == "melee" else "tireurs", r["price"]])
+		_show(kind, village, c.can_recruit(kind), "+%d %s (%d p.)" % [r["count"], Campaign.KINDS[kind], r["price"]])
 		var tier: int = c.promotable(kind)
 		var up: Dictionary = c.rules["upgrade"]
 		_show("up_" + kind, c.meet < 0 and tier >= 0 and int(c.troop_xp[kind]) > 0, c.can_upgrade(kind),

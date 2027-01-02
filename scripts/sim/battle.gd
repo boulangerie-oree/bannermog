@@ -79,11 +79,15 @@ func _deploy(i: int, setup: Dictionary) -> void:
 			units[h].climb(balance)
 			units[h].pos += Vector2(-forward.y, forward.x) * (units[h].pos - start).dot(Vector2(-forward.y, forward.x)) * 0.4
 	t.bearer = t.leader
-	t.guides = {"melee": t.leader, "ranged": t.leader}
+	t.guides = {"melee": t.leader, "ranged": t.leader, "riders": t.leader}
 	var count: int = setup["count"]
 	var ranged: int = setup.get("ranged", roundi(count * float(rules["battle"]["ranged_share"])))
+	# Les cavaliers ferment la marche de la liste ; devant un fort, ils se battent à pied.
+	var riders: int = mini(int(setup.get("riders", 0)), count)
 	for n in count:
-		_spawn(army["ranged"] if n < ranged else army["melee"], i, start, facing)
+		_spawn(army["riders"] if n >= count - riders else (army["ranged"] if n < ranged else army["melee"]), i, start, facing)
+		if n >= count - riders and fort == null:
+			units[-1].climb(balance)
 	t.start_count = count + 1 + captains
 	var loadouts: Array = setup.get("loadouts", [])
 	for n in t.heroes.size():
@@ -106,7 +110,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	var tiers: Array = setup.get("tiers", [])
 	for n in mini(tiers.size(), count):
 		units[units.size() - count + n].promote(int(tiers[n]))
-	for g: String in ["melee", "ranged"]:
+	for g: String in t.orders:
 		t.anchors[g] = start
 		t.facings[g] = facing
 	if not setup.get("human", false):
@@ -120,7 +124,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 ## La garnison : les tireurs sur le chemin de ronde, les autres en rang derrière la porte.
 func _garrison(t: Team) -> void:
 	var n: int = 0
-	t.anchors = {"melee": fort.at + Vector2(0, 11), "ranged": fort.at + Vector2(0, 10)}
+	t.anchors = {"melee": fort.at + Vector2(0, 11), "ranged": fort.at + Vector2(0, 10), "riders": fort.at + Vector2(0, 8)}
 	for g: String in t.orders:
 		t.orders[g] = Team.Order.HOLD
 	for u in units:
@@ -204,6 +208,14 @@ func slot_of(u: Unit) -> Vector2:
 	var col: float = u.slot % columns - (in_row - 1) * 0.5
 	var forward := Vector2(sin(facing), cos(facing))
 	var right := Vector2(-forward.y, forward.x)
+	if u.group == "riders":
+		# À l'aile, sur deux rangs, avec la place qu'il faut à un cheval.
+		columns = 4
+		spacing = 2.6
+		row = floori(float(u.slot) / columns)
+		in_row = mini(columns, int(t.counts["riders"]) - row * columns)
+		col = u.slot % columns - (in_row - 1) * 0.5 + 5.2
+		back = 0.5
 	var spot: Vector2 = anchor + right * col * spacing - forward * (back + row * spacing * 1.15)
 	return spot if grove == null else grove.skirt(spot)
 
@@ -211,7 +223,7 @@ func slot_of(u: Unit) -> Vector2:
 ## Redistribue les places : les morts et les fuyards libèrent la leur.
 func _rank() -> void:
 	for t in teams:
-		t.counts = {"melee": 0, "ranged": 0}
+		t.counts = {"melee": 0, "ranged": 0, "riders": 0}
 	for u in units:
 		if u.group != "hero" and u.active():
 			u.slot = teams[u.team].counts[u.group]
@@ -692,7 +704,9 @@ func _trample(u: Unit) -> void:
 				if o.alive():
 					var side: float = signf(way.cross(o.pos - u.pos))
 					o.velocity = way * v * 0.45 + way.orthogonal() * -side * 2.0
-					o.set_state(Fighter.State.STAGGER, h["trample_stagger"])
+					# Un coup déjà parti part quand même.
+					if o.state != Fighter.State.RELEASE:
+						o.set_state(Fighter.State.STAGGER, h["trample_stagger"])
 					_emit("trample", u.index, o.index, damage)
 				else:
 					_emit("kill", u.index, o.index, damage)

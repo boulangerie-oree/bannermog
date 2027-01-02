@@ -9,7 +9,7 @@ const LIMIT: float = 17.0
 const TALK: float = 2.4
 ## Qui, ce qu'il dit, ce qu'on peut faire avec lui.
 const PEOPLE: Array = [
-	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "enlist", "up_melee", "up_ranged"]},
+	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
 	{"name": "La marchande", "model": "marchande", "tint": "7d3b26", "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
 	{"name": "L'ancienne", "model": "ancienne", "tint": "4c4a55", "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
 	{"name": "Le forgeron", "model": "forgeron", "tint": "5a4632", "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
@@ -161,7 +161,7 @@ func _build_ui() -> void:
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_line)
-	for id: String in ["melee", "ranged", "enlist", "up_melee", "up_ranged", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor"]:
+	for id: String in ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor"]:
 		var b := Button.new()
 		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(func() -> void: host._steer(id))
@@ -219,10 +219,10 @@ func _refresh() -> void:
 ## Texte d'une offre et si on peut la prendre ; texte vide : rien à proposer.
 static func offer(c: Campaign, who: String, id: String) -> Array:
 	match id:
-		"melee", "ranged":
+		"melee", "ranged", "riders":
 			var r: Dictionary = c.rules["recruit"][id]
-			return ["Engager %d %s (%d pièces)" % [r["count"], "fantassins" if id == "melee" else "tireurs", r["price"]], c.can_recruit(id)]
-		"up_melee", "up_ranged":
+			return ["Engager %d %s (%d pièces)" % [r["count"], Campaign.KINDS[id], r["price"]], c.can_recruit(id)]
+		"up_melee", "up_ranged", "up_riders":
 			var kind: String = id.trim_prefix("up_")
 			var tier: int = c.promotable(kind)
 			if tier < 0:

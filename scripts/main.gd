@@ -339,13 +339,13 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 	match kind:
 		"goto":
 			campaign.travel(Vector2(a, b))
-		"melee", "ranged":
+		"melee", "ranged", "riders":
 			campaign.recruit(kind)
 			campaign.save()
 		"food":
 			campaign.buy_food()
 			campaign.save()
-		"up_melee", "up_ranged":
+		"up_melee", "up_ranged", "up_riders":
 			campaign.upgrade(kind.trim_prefix("up_"))
 			campaign.save()
 		"ransom":
@@ -405,7 +405,7 @@ func end_campaign_battle() -> void:
 	if campaign == null or battle_game == null or _guest():
 		return
 	var b: Battle = battle_game.battle
-	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0]}
+	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}
 	for u in b.units:
 		if u.team == 0 and u.alive() and u.group != "hero":
 			left[u.group][u.tier] += 1
@@ -532,7 +532,7 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 	var foe: String = enemy
 	if foe == "rival":
 		foe = "fer_serment" if army == "valbrume" else "valbrume"
-	var mine: Dictionary = {"army": army, "count": army_size, "boon": boon, "human": not demo, "loadouts": [net.my_loadout()]}
+	var mine: Dictionary = {"army": army, "count": army_size, "riders": army_size / 7, "boon": boon, "human": not demo, "loadouts": [net.my_loadout()]}
 	if army_color != "":
 		mine["color"] = army_color
 	var theirs: int = roundi(army_size * {"facile": 0.75, "normal": 1.0, "difficile": 1.3}[level])
@@ -541,7 +541,7 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 		# Chaque ami vaut quelques hommes de plus en face.
 		mine["captains"] = friends
 		theirs += friends * 3
-	var setups: Array = [mine, {"army": foe, "count": theirs, "boon": ["fer", "braise", "vigie"].pick_random()}]
+	var setups: Array = [mine, {"army": foe, "count": theirs, "riders": theirs / 7, "boon": ["fer", "braise", "vigie"].pick_random()}]
 	if terrain != "":
 		mine["site"] = {"place": terrain, "hour": ["soir", "matin", "jour", "pluie"].pick_random()}
 	if terrain == "fort":

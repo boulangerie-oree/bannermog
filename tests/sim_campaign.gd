@@ -69,8 +69,10 @@ func _shop(c: Campaign) -> void:
 	var reserve: int = c.soldiers() * 4
 	while c.gold > reserve and (c.can_recruit("melee") or c.can_recruit("ranged")):
 		var want: String = "melee" if c.count_of("melee") < c.count_of("ranged") * 2 else "ranged"
+		if c.can_recruit("riders") and c.soldiers() > 34 and c.count_of("riders") * 7 < c.soldiers():
+			want = "riders"
 		c.recruit(want if c.can_recruit(want) else ("ranged" if want == "melee" else "melee"))
-	for kind: String in ["melee", "ranged"]:
+	for kind: String in ["melee", "ranged", "riders"]:
 		while c.gold > reserve and c.can_upgrade(kind):
 			c.upgrade(kind)
 	for slot: String in ["weapon", "armor"]:
@@ -114,7 +116,7 @@ func _fight(c: Campaign, seed_value: int) -> Array:
 		t += DT
 	if b.winner() < 0:
 		print("  ! bataille sans fin : %d contre %d encore debout" % [b.active_count(0), b.active_count(1)])
-	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0]}
+	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}
 	for u in b.units:
 		if u.team == 0 and u.alive() and u.group != "hero":
 			left[u.group][u.tier] += 1

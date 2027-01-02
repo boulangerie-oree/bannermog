@@ -255,7 +255,7 @@ func _stats(a: String, b: String, n: int) -> void:
 	var wins: Array[int] = [0, 0]
 	var total: float = 0.0
 	var left: float = 0.0
-	var kills: Dictionary = {"melee": 0, "ranged": 0, "hero": 0}
+	var kills: Dictionary = {"melee": 0, "ranged": 0, "hero": 0, "riders": 0}
 	var routs: int = 0
 	var unfinished: int = 0
 	for s in n:

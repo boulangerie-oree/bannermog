@@ -34,7 +34,7 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 		if battle.fort != null and not me.ranged_stats.is_empty():
 			foe = battle.nearest_enemy(me.team, me.pos, INF, true, true)
 		if foe == null:
-			foe = battle.nearest_enemy(me.team, me.pos, INF, true)
+			foe = _prey(me, battle) if me.mounted() and me.group == "riders" else battle.nearest_enemy(me.team, me.pos, INF, true)
 		me.target = foe.index if foe != null else -1
 	if battle.fort != null and battle.fort.shut():
 		if me.team == 1 and me.group == "hero":
@@ -60,6 +60,10 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 		if team.commander != null and team.orders["melee"] != Team.Order.CHARGE and distance > 6.0:
 			return team.commander.walk(me, team)
 		return fencing.command(me, foe, dt) if distance <= 4.5 else _advance(me, battle.way(me.pos, foe.pos), distance > 9.0 and me.stamina > 60.0)
+	if foe.mounted() and not me.mounted() and distance < 13.0:
+		var closing: float = (foe.velocity - me.velocity).dot((me.pos - foe.pos) / maxf(distance, 0.01))
+		if closing > 3.0:
+			return _receive(me, foe, distance, closing, battle)
 	var slot: Vector2 = battle.slot_of(me)
 	if order != Team.Order.CHARGE:
 		# En formation, on n'engage que ce qui arrive à portée de sa place.
@@ -83,6 +87,37 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 	if foe.group == "hero" and me.state == Fighter.State.IDLE and battle.pressure[foe.index] >= int(battle.rules["battle"]["max_attackers_on_hero"]):
 		cmd.attack_held = false
 	return cmd
+
+
+## Un cavalier arrive au galop : on l'attend de pied ferme et le coup part au moment où il passe.
+func _receive(me: Unit, foe: Unit, distance: float, closing: float, battle: Battle) -> Command:
+	var cmd := Command.new()
+	var way: Vector2 = foe.pos - me.pos
+	cmd.face = atan2(way.x, way.y)
+	cmd.dir = Fighter.Dir.UP
+	var left: float = (distance - float(me.stats["reach"]) - float(battle.balance["horse"]["reach"]) * 0.5) / closing
+	if me.state == Fighter.State.IDLE or me.state == Fighter.State.BLOCK:
+		cmd.attack_held = left < float(me.stats["windup"]) + float(me.stats["release"]) * 0.5 and me.stamina > 12.0
+	elif me.state == Fighter.State.WINDUP:
+		cmd.dir = me.dir
+		cmd.attack_held = left > float(me.stats["release"]) * 0.5
+	return cmd
+
+
+## Un cavalier cherche d'abord les tireurs, puis les autres cavaliers ; sinon, le plus proche.
+func _prey(me: Unit, battle: Battle) -> Unit:
+	var best: Unit = null
+	var top: float = INF
+	for u in battle.units:
+		if u.team == me.team or not u.present():
+			continue
+		var score: float = u.pos.distance_to(me.pos) + battle.pressure[u.index] * 2.0 + (10.0 if u.routed else 0.0)
+		if u.group == "ranged" or u.mounted():
+			score *= 0.55
+		if score < top:
+			top = score
+			best = u
+	return best
 
 
 var _past: float = 0.0       ## élan gardé après un passage

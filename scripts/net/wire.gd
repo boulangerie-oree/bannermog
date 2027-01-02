@@ -36,7 +36,7 @@ static func unit_parts(battle: Battle) -> Array[PackedByteArray]:
 static func header(battle: Battle, acks: Dictionary) -> PackedByteArray:
 	var teams: Array = []
 	for t in battle.teams:
-		teams.append([t.banner, t.bearer, t.banner_pos, t.banner_health, t.planting, t.orders["melee"], t.orders["ranged"], t.formation, battle.average_morale(t.index), t.guides["melee"], t.guides["ranged"], t.revive])
+		teams.append([t.banner, t.bearer, t.banner_pos, t.banner_health, t.planting, t.orders["melee"], t.orders["ranged"], t.formation, battle.average_morale(t.index), t.guides["melee"], t.guides["ranged"], t.revive, t.orders["riders"], t.guides["riders"]])
 	var stamina: Dictionary = {}
 	for t in battle.teams:
 		for i in t.heroes:
@@ -53,9 +53,9 @@ static func read_teams(battle: Battle, teams: Array) -> void:
 		t.banner_pos = d[2]
 		t.banner_health = d[3]
 		t.planting = d[4]
-		t.orders = {"melee": d[5], "ranged": d[6]}
+		t.orders = {"melee": d[5], "ranged": d[6], "riders": d[12]}
 		t.formation = d[7]
-		t.guides = {"melee": d[9], "ranged": d[10]}
+		t.guides = {"melee": d[9], "ranged": d[10], "riders": d[13]}
 		t.revive = d[11]
 		for u in battle.units:
 			if u.team == i:

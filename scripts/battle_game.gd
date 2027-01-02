@@ -3,7 +3,7 @@ extends Node3D
 ## Une bataille jouable : relie les règles (Battle), le joueur, la caméra et l'affichage.
 
 const ORDER_TEXT: Array[String] = ["SUIVEZ-MOI !", "TENEZ LA POSITION !", "CHARGEZ !"]
-const GROUPS: Array = [["Toute la troupe", ["melee", "ranged"]], ["Mêlée", ["melee"]], ["Tireurs", ["ranged"]]]
+const GROUPS: Array = [["Toute la troupe", ["melee", "ranged", "riders"]], ["Mêlée", ["melee"]], ["Tireurs", ["ranged"]], ["Cavaliers", ["riders"]]]
 
 var host: Node                ## main.gd : caméra, sons, effets, menu
 var battle: Battle
@@ -143,6 +143,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			host.sfx.play("horn", 1.0, -12.0)
 		KEY_5:
 			group_choice = (group_choice + 1) % GROUPS.size()
+			if group_choice == 3 and battle.teams[0].counts["riders"] == 0:
+				group_choice = 0
 		KEY_G:
 			_ask("banner")
 		KEY_E:
@@ -329,7 +331,7 @@ func _finish(w: int) -> void:
 	_winner = w
 	if w == 0 and puppet == null and not battle.duel:
 		# La troupe se rassemble derrière son chef pour l'image de fin.
-		battle.give_order(0, ["melee", "ranged"], Team.Order.FOLLOW, me.index if me.alive() else -1)
+		battle.give_order(0, ["melee", "ranged", "riders"], Team.Order.FOLLOW, me.index if me.alive() else -1)
 	_cheer(w, 60.0)
 	_slow = 1.2
 	var won: bool = w == me.team
