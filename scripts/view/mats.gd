@@ -35,6 +35,11 @@ const TABLE: Dictionary = {
 	"rust": ["fer", 0.45, Color(0.92, 0.70, 0.58), 0.55, 1.6, 1.3],
 	"mail_rust": ["mailles", 0.16, Color(0.72, 0.52, 0.42), 0.8, 1.2, 1.1],
 	"shroud": ["lin", 0.20, Color(0.86, 0.80, 0.68), 0.0, 1.0, 1.0],
+	# Trolls : peau de pierre, écorce, corde, bois flotté.
+	"troll_skin": ["peau", 0.34, Color("6f6c78"), 0.0, 1.5, 0.95],
+	"ecorce": ["bois", 0.7, Color(1.15, 1.08, 0.98), 0.0, 1.5, 1.2],
+	"rope": ["lin", 0.09, Color(0.78, 0.62, 0.42), 0.0, 1.0, 1.0],
+	"derive": ["bois", 0.6, Color(0.72, 0.70, 0.66), 0.0, 1.4, 1.1],
 	"padding": ["lin", 0.20, Color(0.58, 0.54, 0.46), 0.0, 1.0, 1.0],
 }
 
@@ -56,12 +61,15 @@ const GNOME_HAIRS: Array[Color] = [Color("c9ab62"), Color("7aa892"), Color("9482
 ## Hommes-taureaux : roux, noir fumé, crème, brun brûlé. La mèche claire va avec.
 const HIDES: Array[Color] = [Color("7d3a16"), Color("231a17"), Color("b08a5c"), Color("4c2a18")]
 const HIDES_PALE: Array[Color] = [Color("b0602a"), Color("4a3526"), Color("d2b387"), Color("80502c")]
+## Trolls : ardoise mauve, granit vert-de-gris, tourbe, craie bleue.
+const TROLL_SKINS: Array[Color] = [Color("706a7c"), Color("66716a"), Color("6a5a50"), Color("7c8490")]
+const MOSSES: Array[Color] = [Color("5d6a24"), Color("7a7a2c"), Color("3f5a2e"), Color("8a6a2a")]
 const FADE: Array[float] = [0.0, 0.12, -0.14, -0.06]
 const WORN: Array[float] = [1.0, 1.25, 1.1, 1.45]
 
 
 static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0, atlas: String = "") -> Material:
-	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "hair_elfe", "hair_nain", "hair_gnome", "steel", "iron", "pelage", "pelage_clair", "mufle"]
+	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "hair_elfe", "hair_nain", "hair_gnome", "steel", "iron", "pelage", "pelage_clair", "mufle", "troll_skin", "mousse", "mousse_claire", "jonc"]
 	var v: int = variant % 4 if varies else 0
 	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "") + str(v) + atlas
 	if not _cache.has(key):
@@ -111,6 +119,12 @@ static func _plain(name: String, v: int) -> Material:
 		hide.set_shader_parameter("grain", Vector4(7.0, 2.2, 46.0, 5.5))
 		hide.set_shader_parameter("depth", Vector2(0.48, 1.28))
 		return hide
+	if name in ["mousse", "mousse_claire", "jonc"]:
+		var green: Color = MOSSES[v].lightened(0.18) if name == "mousse_claire" else Color("9c8550").lerp(MOSSES[v], 0.3) if name == "jonc" else MOSSES[v]
+		var tuft: ShaderMaterial = _hair(green)
+		tuft.set_shader_parameter("grain", Vector4(6.0, 1.4, 34.0, 3.5))
+		tuft.set_shader_parameter("depth", Vector2(0.40, 1.35))
+		return tuft
 	if name == "frise":
 		# La même peinture que les jarres, moins claire : près du corps, le blanc brûlait au soleil.
 		var paint: StandardMaterial3D = Nature.matter("frise").duplicate()
@@ -170,6 +184,16 @@ static func _plain(name: String, v: int) -> Material:
 				m.clearcoat_enabled = true
 				m.clearcoat = 0.8
 				m.clearcoat_roughness = 0.12
+		"amanite", "champi", "champi_bleu":
+			m.albedo_color = {"amanite": Color(0.56, 0.085, 0.025), "champi": Color(0.72, 0.64, 0.50), "champi_bleu": Color(0.05, 0.22, 0.34)}[name]
+			m.roughness = 0.7 if name == "champi" else 0.34
+			if name == "champi_bleu":
+				m.emission_enabled = true
+				m.emission = Color(0.05, 0.45, 0.62)
+				m.emission_energy_multiplier = 0.55
+		"ongle":
+			m.albedo_color = Color("3a3a42")
+			m.roughness = 0.4
 		"mufle":
 			m.albedo_color = [Color("6b463c"), Color("2b2322"), Color("a5766a"), Color("4a3029")][v]
 			m.roughness = 0.34
@@ -192,8 +216,8 @@ static func _plain(name: String, v: int) -> Material:
 		"tusk":
 			m.albedo_color = Color("a8935f")
 			m.roughness = 0.38
-		"eye", "eye_orc":
-			return _eye(v, name == "eye_orc")
+		"eye", "eye_orc", "eye_troll":
+			return _eye(v, name != "eye", name == "eye_troll")
 		_:
 			m.albedo_color = Color.MAGENTA
 	return m
@@ -203,7 +227,7 @@ const IRISES: Array[Color] = [Color("5a3a1c"), Color("4a5c66"), Color("3a2412"),
 
 
 ## Oeil : blanc veiné, iris strié cerné de sombre, pupille. UV = globe vu de face.
-static func _eye(variant: int, orc: bool) -> ShaderMaterial:
+static func _eye(variant: int, orc: bool, troll: bool = false) -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
@@ -232,6 +256,9 @@ void fragment() {
 	m.shader = shader
 	m.set_shader_parameter("iris", Color("a8741a") if orc else IRISES[variant % IRISES.size()])
 	m.set_shader_parameter("lid", Color("5f6a48") if orc else SKINS[variant % SKINS.size()].darkened(0.12))
+	if troll:
+		m.set_shader_parameter("iris", Color("e8a81e"))
+		m.set_shader_parameter("lid", Color("5e5a66"))
 	return m
 
 
@@ -421,6 +448,9 @@ static func _worn(name: String, tint: Color, v: int, atlas: String = "") -> Shad
 		color = (tint if name == "cloth" else tint.lerp(Color("50555f"), 0.55).darkened(0.25)) * 1.25
 	if name in ["skin", "soft_skin"]:
 		color = SKINS[v]
+	elif name == "troll_skin":
+		var hide: Color = TROLL_SKINS[v].srgb_to_linear()
+		m.set_shader_parameter("tint", Vector3(hide.r, hide.g, hide.b))
 	elif name == "orc_skin":
 		color = ORC_SKINS[v]
 	elif cloth or kind == 2:
