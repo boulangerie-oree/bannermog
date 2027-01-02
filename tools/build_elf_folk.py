@@ -401,8 +401,8 @@ def arms():
     for s in (1, -1):
         W["arc_elfe"] += leaf_plate([limb[16 + s * 3], limb[16 + s * 6] + [0, 0, .010], limb[16 + s * 10] + [0, 0, .014]], X, .014, "jade", .3, .4, n=7, c=5)
     # Écu : une seule grande feuille de métal, nervurée, bord d'or.
-    S = [(0, .50, -.05), (0, .30, .02), (0, .0, .045), (0, -.30, .01), (0, -.56, -.07)]
-    face_, rib = leaf_plate(S, X, .235, "jade", -.22, .42, n=23, c=15, thick=.007, base=.30)
+    S = [(0, -.56, -.07), (0, -.30, .01), (0, .0, .045), (0, .30, .02), (0, .50, -.05)]
+    face_, rib = leaf_plate(S, X, .235, "jade", .22, .60, n=23, c=15, thick=.007, base=.06)
     parts = [face_, rib]
     P = face_.V[:23 * 15].reshape(23, 15, 3)
     if P[11, 7, 2] < P[11, 0, 2]:
@@ -414,6 +414,12 @@ def arms():
             j = [7 + s * d for d in range(0, 7)]
             parts.append(cord([P[min(22, i + int(d * .7)), jj] + [0, 0, .004] for d, jj in enumerate(j)], .0030, "brass", sides=5))
     parts.append(applique(None, [face_], "feuille", (0, .06), .15))
+    # Le dos, qu'on voit toute la bataille : bois clair, d'une seule pièce.
+    n_, c_ = 23, 15
+    parts.append(Part(P.reshape(-1, 3) - [0, 0, .010], [[i * c_ + j, (i + 1) * c_ + j, (i + 1) * c_ + j + 1, i * c_ + j + 1] for i in range(n_ - 1) for j in range(c_ - 1)],
+                      [[(x * .02, y * .05) for x, y in ((j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i))] for i in range(n_ - 1) for j in range(c_ - 1)], "wood_dark", angle=70))
+    if parts[-1].face_normals()[150][2] > 0:
+        parts[-1].F = [f[::-1] for f in parts[-1].F]; parts[-1].UV = [u[::-1] for u in parts[-1].UV]
     bar = lambda y0: cord([(x, y0, -.030) for x in np.linspace(-.17, .17, 7)], .013, "wood_dark", 6)
     parts += [bar(.14), bar(-.12)] + [cord([(x, y_, -.030 - .05 * math.sin((y_ + .12) / .26 * math.pi)) for y_ in np.linspace(-.12, .14, 9)], .012, "leather_dark", 6) for x in (-.07, .07)]
     W["ecu_feuille"] = parts
