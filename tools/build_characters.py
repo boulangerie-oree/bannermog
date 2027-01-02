@@ -505,6 +505,56 @@ def kettle_hat(m, mat="steel", trim=None):
         m.add(ball(p.V[32 * 3 + j] + [0, .012, 0], [.0045] * 3, trim or mat, n=4, m=6), head=1)
 
 
+def skull(m, prof, mat="steel", grow=.010, M_=32):
+    """Calotte de révolution sur la tête : profil (hauteur, rayon relatif), fermée au sommet. Rend la pièce et sa fonction de rayon."""
+    c, rx, rz, top = head_axes(m)
+    rx, rz, k, n = rx + .012, rz + .014, m.k, len(prof)
+    R = lambda i, a: prof[i][1] / math.sqrt((math.sin(a) / (rx + grow)) ** 2 + (math.cos(a) / (rz + grow)) ** 2)
+    p = loft([(0, c[1] + y * k, c[2]) for y, _ in prof], Z, X, None, M=M_, grow=0, mat=mat, angle=45, radius=lambda t, a: R(int(round(t * (n - 1))), a))
+    p.F.append([(n - 1) * M_ + j for j in range(M_)]); p.UV.append([(0, 0)] * M_)
+    if p.face_normals()[-1][1] < 0:
+        p.F[-1] = p.F[-1][::-1]
+    m.add(p.solid(.0035), head=1)
+    ring = lambda y, i, r, mat_: m.add(cord([(0, c[1] + y * k, c[2]) + R(i, a) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 41)], r, mat_), head=1)
+    return p, c, R, ring
+
+
+def nasal_helm(m, mat="steel", trim="steel", nose=.085):
+    """Casque conique à nasal : calotte pointue, cercle riveté, arête au milieu."""
+    k = m.k
+    prof = [(.018, 1.11), (.045, 1.10), (.075, 1.03), (.105, .89), (.135, .68), (.162, .42), (.182, .17), (.190, .03)]
+    p, c, R, ring = skull(m, prof, mat)
+    ring(.022, 0, .0055, trim)
+    for s in (0, math.pi / 2, math.pi, -math.pi / 2):
+        m.add(cord([(0, c[1] + prof[i][0] * k, c[2]) + (R(i, s) + .001) * np.array([math.sin(s), 0, math.cos(s)]) for i in range(8)], .0045, trim), head=1)
+    m.add(box((0, c[1] + (.020 - nose / 2) * k, c[2] + R(0, 0) + .003), (.017, nose * k, .006), mat), head=1)
+    for a in np.linspace(0, 2 * math.pi, 13)[:-1] + .26:
+        m.add(ball((0, c[1] + .036 * k, c[2]) + (R(1, a) + .001) * np.array([math.sin(a), 0, math.cos(a)]), [.0045] * 3, trim, n=4, m=6), head=1)
+
+
+def skullcap(m, mat="steel", straps=None, low=.022):
+    """Cervelière : calotte ronde et basse. `straps` : bandes croisées et rivets (casque rafistolé)."""
+    k = m.k
+    prof = [(low, 1.08), (low + .022, 1.085), (.075, 1.02), (.100, .90), (.120, .72), (.134, .48), (.142, .20), (.143, .03)]
+    p, c, R, ring = skull(m, prof, mat)
+    ring(low + .002, 0, .0045, straps or mat)
+    if straps:
+        for s in (0, math.pi / 2, math.pi, -math.pi / 2):
+            m.add(cord([(0, c[1] + prof[i][0] * k, c[2]) + (R(i, s) + .001) * np.array([math.sin(s), 0, math.cos(s)]) for i in range(8)], .008, straps), head=1)
+            for i in (1, 3, 5):
+                m.add(ball((0, c[1] + prof[i][0] * k, c[2]) + (R(i, s) + .008) * np.array([math.sin(s), 0, math.cos(s)]), [.005] * 3, "iron" if straps != "iron" else "brass", n=4, m=6), head=1)
+
+
+def spiked_helm(m):
+    """Casque d'assaut orque : calotte basse, pointe, garde-nuque de mailles."""
+    k = m.k
+    prof = [(.012, 1.12), (.040, 1.12), (.072, 1.04), (.100, .90), (.122, .70), (.138, .44), (.148, .20), (.156, .12), (.200, .07), (.245, .01)]
+    p, c, R, ring = skull(m, prof, "iron")
+    ring(.016, 0, .007, "brass"); ring(.142, 6, .005, "brass")
+    nape = loft([(0, c[1] + (.014 - .13 * t) * k, c[2]) for t in np.linspace(0, 1, 7)], Z, X, None, M=23, arc=(math.pi - 1.75, math.pi + 1.75), mat="mail", radius=lambda t, a: R(1, a) + .030 * k * t ** 1.3, grow=0)
+    m.add(nape.solid(.004), head=1)
+
+
 def legion_helm(m, crest=True, high=1.0):
     """Casque des légions orques : calotte nervurée, couvre-nuque, joues, cimier aux couleurs."""
     c, rx, rz, top = head_axes(m)
@@ -841,8 +891,8 @@ def knight(name="chevalier", body="human", head="heaume"):
     m.write(name)
 
 
-def man_at_arms(name="homme_armes", hat=True, style=0):
-    m = Maker("human" if hat else ("human_b" if style == 0 else "human_c")); b = m.b
+def man_at_arms(name="homme_armes", hat=True, style=0, helm=None):
+    m = Maker("human_d" if helm == "nasal" else "human" if hat else ("human_b" if style == 0 else "human_c")); b = m.b
     hauberk(m, sleeve_to=.98)
     waist = surcoat(m, low=b.p("shin.L")[1] + .12, trim=None, second="cloth2", emblem="couronne", grow=.026, flare=.08)
     m.skirt(waist - .05, b.p("shin.L")[1] + .06, .013, "mail", depth=.008, flare=.06, folds=5)
@@ -854,7 +904,11 @@ def man_at_arms(name="homme_armes", hat=True, style=0):
         hair(m, "hair", low=-.075); shawl(m, "cloth2")
     else:
         hood(m, "mail", point=False)
-    if hat:
+    if helm == "nasal":
+        nasal_helm(m)
+    elif helm == "calotte":
+        skullcap(m)
+    elif hat:
         kettle_hat(m)
     for s in "LR":
         m.add(m.sleeve(s, -.05, .9, .012, "mail", src=("forearm", "hand"), n=12, soft=(2, 1)).solid(.004), W=m.arm[s])
@@ -864,8 +918,8 @@ def man_at_arms(name="homme_armes", hat=True, style=0):
     m.write(name)
 
 
-def crossbowman(name="arbaletrier", hat=True, style=0):
-    m = Maker("human_d" if hat else ("human_c" if style == 0 else "human")); b = m.b
+def crossbowman(name="arbaletrier", hat=True, style=0, helm=None):
+    m = Maker("human_b" if helm else "human_d" if hat else ("human_c" if style == 0 else "human")); b = m.b
     waist = b.p("spine.001")[1] - .01
     polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
     sx = b.p("upper_arm.L")[0] + .01
@@ -880,7 +934,9 @@ def crossbowman(name="arbaletrier", hat=True, style=0):
         hair(m, "hair", low=-.07); coif(m, "cloth", low=-.10, grow=.030, high=-.03)
     else:
         hood(m, "cloth", point=not hat)
-    if hat:
+    if helm:
+        skullcap(m, "iron")
+    elif hat:
         kettle_hat(m, "iron")
     hands(m, "skin"); trousers(m, "cloth"); quiver(m)
     bracers(m, "leather", "leather_dark", .3, .9, .016)
@@ -889,7 +945,7 @@ def crossbowman(name="arbaletrier", hat=True, style=0):
     m.write(name)
 
 
-def bandit(name, captain=False, archer=False, bare=False, style=0):
+def bandit(name, captain=False, archer=False, bare=False, style=0, helm=None):
     m = Maker("human_c" if captain else ["human", "human_b", "human_d"][style]); b = m.b
     waist = b.p("spine.001")[1] - .01
     if captain:
@@ -912,7 +968,11 @@ def bandit(name, captain=False, archer=False, bare=False, style=0):
             m.pauldron(s, lames=3, mat="iron", trim="brass")
         greaves(m, "iron", "brass")
     else:
-        if style == 2:
+        if helm == "rafistole":
+            hair(m, "hair", low=-.085, grow=.014); skullcap(m, "leather", "iron", .030)
+        elif helm == "nasal":
+            hood(m, "cloth2", point=False); nasal_helm(m, "iron", "iron", .07)
+        elif style == 2:
             hair(m, "hair", low=-.085, grow=.018); coif(m, "leather_dark", low=-.10, grow=.030, high=-.04)
         elif bare:
             hair(m, "hair", low=-.06); bonnet(m, "cloth2")
@@ -942,8 +1002,8 @@ def legion_helm_human(m):
         m.add(ball((0, c[1] + .055 * k, c[2]) + R(1, a) * np.array([math.sin(a), 0, math.cos(a)]), (.015, .015, .015), "brass", n=5, m=8), head=1)
 
 
-def orc(name, captain=False, light=False, bare=False):
-    m = Maker("orc_b" if bare or light else "orc"); b, k = m.b, m.k
+def orc(name, captain=False, light=False, bare=False, helm=None):
+    m = Maker("orc_b" if bare or light or helm else "orc"); b, k = m.b, m.k
     waist = b.p("spine.001")[1] - .01
     face(m, "orc_skin", beard=1.0, brow=.45); tusks(m)
     m.flesh(lambda n: n.startswith(("upper_arm", "forearm", "hand", "f_", "thumb", "shoulder", "thigh", "shin")) or (light and n.startswith("spine")), "orc_skin")
@@ -960,8 +1020,11 @@ def orc(name, captain=False, light=False, bare=False):
         quiver(m, "leather_dark")
         c, rx, rz, top = head_axes(m)
         m.add(cord([(0, c[1] + .045, c[2]) + 1.05 / math.sqrt((math.sin(a) / rx) ** 2 + (math.cos(a) / rz) ** 2) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 41)], .011, "cloth"), head=1)
-        hair = ball((0, top - .002, c[2] - .01), np.array([.016, .055, .115]) * k, "hair", n=8, m=12)
-        m.add(hair, head=1)
+        if helm:
+            skullcap(m, "leather_dark", "brass", .050)
+        else:
+            hair = ball((0, top - .002, c[2] - .01), np.array([.016, .055, .115]) * k, "hair", n=8, m=12)
+            m.add(hair, head=1)
     else:
         y1 = bands(m)
         polys = b.region(lambda q: q.startswith(("spine", "shoulder", "neck")), ("helper-tights",))[1]
@@ -972,7 +1035,9 @@ def orc(name, captain=False, light=False, bare=False):
             m.add(q)
         for s in "LR":
             m.pauldron(s, lames=5, mat="iron", trim="brass", r=.112, wide=1.15)
-        if not bare:
+        if helm:
+            spiked_helm(m)
+        elif not bare:
             legion_helm(m, high=1.25 if captain else .7)
         greaves(m, "iron", "brass")
         if captain:
@@ -1214,7 +1279,10 @@ ALL = {"chevalier": knight, "chevalier_camail": lambda: knight("chevalier_camail
        "homme_armes_b": lambda: man_at_arms("homme_armes_b", hat=False), "arbaletrier_b": lambda: crossbowman("arbaletrier_b", hat=False),
        "legionnaire_b": lambda: orc("legionnaire_b", bare=True), "brigand_b": lambda: bandit("brigand_b", bare=True, style=1),
        "homme_armes_c": lambda: man_at_arms("homme_armes_c", hat=False, style=2), "arbaletrier_c": lambda: crossbowman("arbaletrier_c", hat=False, style=2),
-       "brigand_c": lambda: bandit("brigand_c", bare=True, style=2), "braconnier_b": lambda: bandit("braconnier_b", archer=True, bare=True, style=1)}
+       "brigand_c": lambda: bandit("brigand_c", bare=True, style=2), "braconnier_b": lambda: bandit("braconnier_b", archer=True, bare=True, style=1),
+       "homme_armes_d": lambda: man_at_arms("homme_armes_d", helm="nasal"), "homme_armes_e": lambda: man_at_arms("homme_armes_e", hat=False, helm="calotte"),
+       "arbaletrier_d": lambda: crossbowman("arbaletrier_d", hat=False, helm="calotte"), "brigand_d": lambda: bandit("brigand_d", style=1, helm="rafistole"), "brigand_e": lambda: bandit("brigand_e", style=2, helm="nasal"),
+       "braconnier_c": lambda: bandit("braconnier_c", archer=True, style=2), "legionnaire_c": lambda: orc("legionnaire_c", helm="pointe"), "lanceur_b": lambda: orc("lanceur_b", light=True, helm="cuir")}
 if __name__ == "__main__":
     os.makedirs(OUT + "../weapons", exist_ok=True)
     for n in sys.argv[1:] or ALL:

@@ -72,11 +72,10 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	if tint.a == 0.0:
 		tint = Color("8a2f26") if f.id == "orc" else Color("2c437c")
 	var model: String = look["model"]
-	# Trois modèles par troupe, quand ils existent.
+	# Jusqu'à cinq modèles par troupe : casques, coiffes et visages.
 	if f is Unit and f.group != "hero":
-		var other: String = model + ["", "_b", "_c"][(f.index * 5 + f.index / 3) % 3]
-		if ResourceLoader.exists("res://assets/characters/%s.glb" % other):
-			model = other
+		var others: Array = ["", "_b", "_c", "_d", "_e"].filter(func(e: String) -> bool: return e == "" or ResourceLoader.exists("res://assets/characters/%s.glb" % (model + e)))
+		model += others[(f.index * 7 + f.index / 5) % others.size()]
 	body = _scene("res://assets/characters/%s.glb" % model)
 	add_child(body)
 	var variant: int = look.get("variant", (f.index * 7 + 3) % 4 if f is Unit and f.group != "hero" else 0)
