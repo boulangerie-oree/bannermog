@@ -47,7 +47,7 @@ func _shoot(a: PackedStringArray) -> void:
 			v.update_view(0.03)
 	var cam := Camera3D.new()
 	world.add_child(cam)
-	cam.fov = 42
+	cam.fov = 42 if a.size() < 5 else float(a[4])
 	cam.position = Vector3(0, 1.9, -6.4)
 	cam.look_at(Vector3(0, 0.95, 1.0))
 	for i in 5:

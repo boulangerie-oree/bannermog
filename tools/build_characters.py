@@ -1573,16 +1573,21 @@ def bow_arc(r=.55, half=1.0, pull=.0):
 
 def weapons():
     W = {}
-    W["epee"] = [blade([(.10, -.026, .026), (.5, -.022, .022), (.86, -.017, .017), (.96, -.009, .009), (1.0, -.001, .001)], .0045, "blade"),
-                 box((0, .09, 0), (.022, .022, .20), "brass", bevel=.3), ball((0, .09, .105), (.014, .016, .012), "brass", 6, 10), ball((0, .09, -.105), (.014, .016, .012), "brass", 6, 10),
-                 grip(-.07, .08, .0125), ball((0, -.095, 0), (.014, .027, .027), "brass", 8, 14)]
-    W["epee_longue"] = [blade([(.11, -.027, .027), (.55, -.023, .023), (.98, -.018, .018), (1.09, -.010, .010), (1.14, -.001, .001)], .005, "blade"),
-                        box((0, .10, 0), (.022, .022, .25), "brass", bevel=.3), ball((0, .10, .13), (.015, .017, .013), "brass", 6, 10), ball((0, .10, -.13), (.015, .017, .013), "brass", 6, 10),
-                        grip(-.20, .09, .0130), ball((0, -.225, 0), (.015, .029, .029), "brass", 8, 14)]
-    W["fendoir"] = [blade([(.09, -.020, .022), (.35, -.022, .032), (.55, -.022, .050), (.72, -.012, .062), (.80, .010, .052), (.84, .038, .042)], .0055, "blade_dark"),
-                    box((0, .08, .0), (.028, .024, .12), "iron", bevel=.3), grip(-.08, .07, .015), ball((0, -.10, 0), (.02, .024, .024), "iron", 6, 10)]
+    def hilt(y, half, drop, low, r=.0155, mat="brass", gem="email_bleu"):
+        """Monture héroïque : quillons épais qui s'évasent, écusson, gros pommeau rond à cabochon."""
+        q = [np.array([0, y + drop * (abs(t) ** 2.2), half * t]) for t in np.linspace(-1, 1, 19)]
+        out = [H.jonc(q, [.0115 + .0085 * abs(t) ** 2 for t in np.linspace(-1, 1, 19)], mat, 10), ball((0, y + .004, 0), (.026, .036, .046), mat, 8, 14)]
+        out += [ball(q[i], (.022, .022, .022), mat, 7, 12) for i in (0, -1)] + [ball((g * .019, y + .004, 0), (.012, .017, .017), gem, 7, 12) for g in (1, -1)]
+        out += [grip(low + .01, y - .005, r), H.jonc([(r * 1.25 * math.sin(a), low + .022, r * 1.25 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 17)], .0055, mat, 8, True)]
+        return out + [ball((0, low - .018, 0), (.025, .040, .040), mat, 9, 16)] + [ball((g * .020, low - .018, 0), (.011, .019, .019), gem, 7, 12) for g in (1, -1)]
+    W["epee"] = [blade([(.10, -.034, .034), (.16, -.046, .046), (.50, -.040, .040), (.84, -.036, .036), (.94, -.020, .020), (1.0, -.001, .001)], .0085, "blade"), *hilt(.095, .135, .030, -.085)]
+    W["epee_longue"] = [blade([(.10, -.036, .036), (.17, -.052, .052), (.24, -.044, .044), (.60, -.043, .043), (.96, -.039, .039), (1.07, -.022, .022), (1.14, -.001, .001)], .0095, "blade"), *hilt(.10, .165, .040, -.215, .0160)]
+    W["fendoir"] = [blade([(.09, -.026, .030), (.20, -.036, .050), (.40, -.038, .078), (.58, -.036, .112), (.70, -.024, .124), (.78, .012, .108), (.84, .066, .074)], .0095, "blade_dark"),
+                    H.jonc([(0, .11 + .60 * t, -.030 - .012 * math.sin(t * math.pi)) for t in np.linspace(0, 1, 12)], .0095, "cuivre", 8), *[ball((0, y, .012), (.016, .016, .016), "cuivre", 6, 10) for y in (.22, .36, .50)],
+                    H.jonc([(0, .085 + .05 * abs(t) ** 2, .10 * t + .01) for t in np.linspace(-1, 1, 13)], [.012 + .006 * abs(t) for t in np.linspace(-1, 1, 13)], "iron", 9), grip(-.10, .08, .0185),
+                    ball((0, -.115, 0), (.030, .034, .034), "cuivre", 8, 12)]
     shaft = lambda a, c, r=.014: loft([(0, y, 0) for y in np.linspace(a, c, 8)], X, Z, None, M=10, radius=lambda t, q: r, grow=0, mat="wood")
-    W["hache"] = [shaft(-.14, .62), blade([(.44, .0, .05), (.47, .0, .10), (.52, .0, .135), (.56, .0, .145), (.60, .0, .135), (.64, .03, .115)], .010, "blade_dark"),
+    W["hache"] = [shaft(-.14, .64, .017), blade([(.38, .02, .125), (.42, .0, .150), (.48, .0, .172), (.55, .0, .180), (.62, .0, .172), (.68, .03, .140)], .014, "blade_dark"), blade([(.50, -.11, .0), (.55, -.075, .0), (.60, -.03, .0)], .012, "blade_dark"),
                   ball((0, .54, 0), (.019, .075, .021), "iron", 6, 10), ball((0, -.14, 0), (.018, .016, .018), "iron", 5, 8)]
     W["javelot"] = [shaft(-.62, .78, .0115), blade([(.76, -.008, .008), (.82, -.022, .022), (.90, -.016, .016), (1.0, -.001, .001)], .006, "blade_dark"), ball((0, .76, 0), (.016, .03, .016), "iron", 6, 8)]
     # Lance de cavalerie : hampe de frêne qui s'affine, rondelle de garde, fer long, flamme aux couleurs du camp.
@@ -1601,7 +1606,7 @@ def weapons():
     arc = bow_arc()
     W["arc"] = [cord(arc, .0105, "wood"), grip(-.05, .05, .015, "leather"), cord([arc[0], arc[-1]], .0018, "bone")]
 
-    def board(outline, n, bend, mat, mat2=None):
+    def board(outline, n, bend, mat, mat2=None, rim="iron"):
         """Bouclier cintré : outline(y) = demi-largeur. Face avant +Z."""
         ys = np.linspace(outline[0][0], outline[-1][0], n)
         hw = np.interp(ys, [o[0] for o in outline], [o[1] for o in outline])
@@ -1616,7 +1621,7 @@ def weapons():
                 UV.append([(V[q][0], V[q][1]) for q in F[-1]])
         p = Part(V, F, UV, mat, angle=70)
         out = [p]
-        trim = p.edge_trim(.010, "iron")
+        trim = p.edge_trim(.0175, rim)
         back = Part(p.V - [0, 0, .012], [f[::-1] for f in F], [u[::-1] for u in UV], "wood_dark", angle=70)
         return out + trim + [back], p
 
@@ -1682,9 +1687,9 @@ def weapons():
             parts.append(ball((0, cy, .0), (boss, boss, boss * .8), "iron", 8, 16))
         return parts + list(back)
     ecu = [(-.52, .02), (-.40, .13), (-.2, .22), (.05, .275), (.28, .285), (.36, .27), (.40, .22)]
-    pts, f = board(ecu, 24, .9, "cloth")
+    pts, f = board(ecu, 24, .9, "cloth", rim="brass")
     W["ecu"] = finish(pts, f, "couronne", .19, .12, None, "cloth2", behind(.9, ecu, -.52, .40, .04))
-    pts, f = board([(-.50, .29), (-.47, .31), (.47, .31), (.50, .29)], 20, 1.5, "cloth")
+    pts, f = board([(-.50, .29), (-.47, .31), (.47, .31), (.50, .29)], 20, 1.5, "cloth", rim="cuivre")
     W["pavois"] = finish(pts, f, "anneau", .23, .0, .065, None, behind(1.5, [(-.50, .29), (-.47, .31), (.47, .31), (.50, .29)], -.50, .50))
     rond = [(-.33 + .66 * t, .33 * math.sqrt(max(.01, 1 - (2 * t - 1) ** 2))) for t in np.linspace(.01, .99, 23)]
     pts, f = board(rond, 23, .5, "wood")

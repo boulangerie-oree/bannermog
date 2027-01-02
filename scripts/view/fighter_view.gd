@@ -28,6 +28,7 @@ var _skeleton: Skeleton3D
 var _player: AnimationPlayer
 var _mesh: MeshInstance3D
 var _weapon_kind: String = "sword"
+var _fist: float = 1.0                   ## grosseur des poings (style héroïque)
 var _k: float = 1.0                      ## taille par rapport à un humain de 1,80 m
 var _size: float = 1.0
 var _clip: String = ""
@@ -103,6 +104,9 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 			_b[bone + side] = _skeleton.find_bone(bone + side)
 			_rest[bone + side] = _skeleton.get_bone_global_rest(_b[bone + side]).basis
 	_k = _skeleton.get_bone_global_rest(_b["head"]).origin.y / 1.698
+	var knuckle: int = _skeleton.find_bone("f_middle_01_L")
+	if knuckle >= 0:
+		_fist = maxf(1.0, _skeleton.get_bone_rest(knuckle).origin.length() / _k / 0.117)
 	if f is Unit and f.group != "hero":
 		# Une troupe, pas des clones : tailles et rythmes différents.
 		_size = 0.96 + 0.08 * fmod(f.index * 0.618, 1.0)
@@ -863,7 +867,7 @@ func _pose() -> void:
 	if shield != null:
 		var frame := Basis.from_euler(_shield_rot)
 		var hand: Vector3 = _arm("L", chest, turn, _shield_pos * _k - frame.z * 0.05, -frame.x, frame.z)
-		shield.position = hand + frame.z * 0.05
+		shield.position = hand + frame.z * (0.05 + 0.13 * (_fist - 1.0))
 		shield.basis = frame
 	elif left_handed:
 		_arm("R", chest, turn, _string_hand(held, weapon.basis), Vector3(0.3, 1, 0))
@@ -885,11 +889,11 @@ func _hang(at: Transform3D, chest: Transform3D, turn: Basis) -> void:
 	else:
 		var haft: Vector3 = turn * Vector3(0.45, 0.89, 0.0).normalized()
 		var face: Vector3 = turn * Vector3.BACK
-		weapon.position = chest.origin + turn * Vector3(-0.16, -0.28, -0.20) * _k
+		weapon.position = chest.origin + turn * Vector3(-0.16, -0.28, -0.20 - 0.16 * (_fist - 1.0)) * _k
 		weapon.basis = Basis(haft.cross(face), haft, face)
 	if shield != null:
 		shield.basis = turn * Basis(Vector3.UP, PI)
-		shield.position = chest.origin + turn * Vector3(0.0, -0.08, -0.215) * _k
+		shield.position = chest.origin + turn * Vector3(0.0, -0.08, -0.215 - 0.16 * (_fist - 1.0)) * _k
 
 
 ## Main de corde de l'archer : elle tire de l'arc jusqu'à la joue.
@@ -934,7 +938,7 @@ func _arm(side: String, chest: Transform3D, turn: Basis, goal: Vector3, thumb: V
 	var y: Vector3 = fingers if fingers != Vector3.ZERO else (line.lerp(flat.normalized(), 0.55).normalized() if flat.length() > 0.05 else line)
 	var z: Vector3 = (thumb - y * thumb.dot(y)).normalized()
 	var hand := Basis(y.cross(z), y, z)
-	var palm: Vector3 = hand * (PALM * _k) + y.cross(z) * (0.028 * out * _k)
+	var palm: Vector3 = hand * (PALM * _k * _fist) + y.cross(z) * (0.028 * out * _k * _fist)
 	var wrist: Vector3 = goal - palm
 	var a: float = _len["u" + side]
 	var b: float = _len["f" + side]
