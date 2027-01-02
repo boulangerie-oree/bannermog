@@ -15,7 +15,11 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] Fort : bélier couvert (`Battle._step_ram`), archers aux créneaux ; pains, choux, aboiement
 - [x] Chênes, hêtres et buissons refaits (`tools/build_oaks.py` : ramure qui pousse vers la lumière, feuilles dessinées une à une)
 - [x] Village : chien, enfants, conversation vue de près ; carte : lumière selon l'heure (`Campaign.light_hour`)
-- [ ] Village : aboiement du chien, pains et choux plus fins
+- [ ] Livrer la v0.24 (fichier au même endroit ; l'annoncer avec la prochaine vraie nouveauté)
+- [ ] Forêt : sous-bois (fougères, troncs couchés, souches, champignons), arbres jusque dans le champ de bataille, qui gênent la marche et arrêtent les flèches
+- [ ] Bélier : geste de poussée, armes au fourreau
+- [ ] Étendards et drapeaux : tissu qui ondule mieux, franges
+- [ ] Visages : chapelles de mailles et coiffes vues de près (la coiffe de la marchande a un bord taillé à la hache)
 - [ ] Mesure : triangles et appels de dessin par scène (environ 5,5 M et 2200 en bataille), baisse si Paul est sous 60 images/s (F3)
 
 ## Étape 1 : duel (fait, v0.4)
