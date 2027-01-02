@@ -555,6 +555,11 @@ def legion_helm(m, crest=True, high=1.0):
         m.add(q, head=1)
 
 
+def unit(v):
+    v = np.asarray(v, float)
+    return v / max(1e-9, np.linalg.norm(v))
+
+
 def hood(m, mat="cloth", point=True, grow=.012, wide=.74, tall=.088, mid=-.030):
     """Capuche (ou camail de mailles) ouverte sur le visage, et son collet sur les épaules."""
     b, k = m.b, m.k
@@ -576,7 +581,7 @@ def hood(m, mat="cloth", point=True, grow=.012, wide=.74, tall=.088, mid=-.030):
         f = math.sqrt(max(.0004, 1 - up ** 2.4)) * (1 + .10 * max(0, -(y - c[1]) / (.13 * k)) * 0)
         for j in range(M):
             a = gap + (2 * math.pi - 2 * gap) * j / (M - 1)
-            ex, ez = rx + grow + .006, rz + grow + .012
+            ex, ez = rx + grow + .010, rz + grow + .012
             r = f / math.sqrt((math.sin(a) / ex) ** 2 + (math.cos(a) / ez) ** 2)
             low = max(0, (c[1] - .05 * k - y) / (.085 * k))
             fold = .010 * (.35 + low) if mat != "mail" else .004
@@ -595,10 +600,30 @@ def hood(m, mat="cloth", point=True, grow=.012, wide=.74, tall=.088, mid=-.030):
     if len(rim) > 3:
         m.add(cord(rim + [rim[0]], .0042, mat), head=1)
     if point:
-        # Pointe qui retombe dans le dos, plis en bourrelets.
-        for t in np.linspace(0, 1, 9):
-            r = .056 * (1 - t) ** .8 + .012
-            m.add(ball((.010 * math.sin(t * 9), top - .045 * k - .17 * k * t ** 1.5, c[2] - rz * .78 - .055 * k * math.sin(t * 2.2)), np.array([r, r * 1.15, r * .9]) * k, mat, n=7, m=12), head=1)
+        # Pointe qui retombe dans le dos : un cornet de toile aplati, plissé en travers.
+        path, L, S = [], 15, 14
+        for t in np.linspace(0, 1, L):
+            u, v = (1 - t), t
+            at = u * u * np.array([top - .065 * k, -rz * .25]) + 2 * u * v * np.array([top - .005 * k, -rz * 1.45]) + v * v * np.array([top - .250 * k, -rz * 1.12])
+            path.append(np.array([.012 * k * math.sin(t * 5), at[0], c[2] + at[1]]))
+        PV, PF, PU = [], [], []
+        for i, q in enumerate(path):
+            t = i / (L - 1)
+            g = unit(path[min(i + 1, L - 1)] - path[max(i - 1, 0)])
+            sx, dp = np.array([1.0, 0, 0]), unit(np.cross(g, [1.0, 0, 0]))
+            r = k * (.060 * (1 - t) ** .75 + .009) * (1 + .07 * math.sin(t * 21))
+            for j in range(S):
+                a = 2 * math.pi * j / S
+                PV.append(tuple(q + sx * r * math.cos(a) * 1.05 + dp * r * .62 * math.sin(a) * (1 + .10 * math.sin(a * 3 + t * 6))))
+                PU.append((j * .022, t * .2))
+        for i in range(L - 1):
+            for j in range(S):
+                PF.append([i * S + j, i * S + (j + 1) % S, (i + 1) * S + (j + 1) % S, (i + 1) * S + j])
+        PF.append([(L - 1) * S + j for j in range(S)])
+        q = Part(PV, PF, [[PU[x] for x in f] for f in PF], mat, angle=80)
+        if (q.face_normals()[S * 5 + 3] * (np.mean([q.V[x] for x in q.F[S * 5 + 3]], axis=0) - path[5])).sum() < 0:
+            q.F = [f[::-1] for f in q.F]; q.UV = [u[::-1] for u in q.UV]
+        m.add(q, head=1)
     coif(m, mat, low=-.10 if point else -.085, grow=.030, high=-.062)
 
 

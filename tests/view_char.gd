@@ -63,6 +63,10 @@ func _shoot(a: PackedStringArray) -> void:
 	cam.position = Vector3(0, 1.25, 4.6)
 	cam.look_at(Vector3(0, 1.0, 0))
 	if OS.get_environment("CLOSE") != "":
+		if OS.get_environment("DOS") != "":
+			for c in world.get_children():
+				if c is Node3D and c.get_child_count() > 0 and not c is Camera3D:
+					c.rotate_y(2.4)
 		# Portraits : visages en gros plan.
 		cam.fov = 24.0
 		cam.position = Vector3(0, 1.66, 0.62 * names.size() + 0.3)

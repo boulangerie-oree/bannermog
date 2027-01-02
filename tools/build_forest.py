@@ -189,6 +189,88 @@ def heather():
     img(rel).save(OUT + "textures/rameau_bruyere_relief.jpg", quality=90)
 
 
+def ivy():
+    """Quatre rameaux de lierre : feuilles à cinq lobes, nervures claires, couchées comme des tuiles."""
+    rng = np.random.default_rng(31)
+    full, rel = np.zeros((2 * CELL, 2 * CELL, 4)), np.zeros((2 * CELL, 2 * CELL, 3)) + [.5, .5, 1]
+    S = CELL * UP
+    lobes = [(0, .0), (22, .30), (48, .62), (70, .40), (92, .72), (112, .46), (145, .60), (163, .50), (180, .86)]
+    for k in range(4):
+        co, no, al = Image.new("RGB", (S, S)), Image.new("RGB", (S, S), (128, 128, 255)), Image.new("L", (S, S))
+        dc, dn, da = ImageDraw.Draw(co), ImageDraw.Draw(no), ImageDraw.Draw(al)
+        for i in range(4):
+            p, d = np.array([rng.uniform(.3, .7), .99]), unit(np.array([rng.normal(0, .5), -1]))
+            for j in range(30):
+                d = unit(d + rng.normal(0, .22, 2) + [(.5 - p[0]) * .25, -.05])
+                q = p + d * .03
+                for im, c in ((dc, (74, 56, 38)), (da, 255)):
+                    im.line([tuple(p * S), tuple(q * S)], fill=c, width=UP * 3)
+                p = q
+        N = 125
+        for i in range(N):
+            z = i / N
+            r, a = .40 * rng.random() ** .6, rng.uniform(0, 7)
+            at = np.array([.5 + r * np.cos(a), .52 + r * 1.05 * np.sin(a)])
+            L = rng.uniform(.060, .105) * (1.1 - .5 * r)
+            a = np.pi / 2 + rng.normal(0, .5)
+            d, n = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)])
+            tone = np.array([[46, 66, 30], [36, 56, 28], [58, 78, 34], [70, 84, 36]][rng.integers(4)], float) * (.50 + .62 * z) * rng.uniform(.85, 1.15)
+            half = lambda s: [at - d * L * np.cos(np.radians(t)) * m * (1 if t > 90 else .8) + n * s * L * np.sin(np.radians(t)) * m for t, m in lobes]
+            sh = [tuple((v + [.004, .007]) * S) for v in half(1) + half(-1)[::-1]]
+            dc.polygon(sh, fill=ink(tone * .30))
+            for s in (-1, 1):
+                poly = [tuple(v * S) for v in half(s)]
+                dc.polygon(poly, fill=ink(tone * (1.10 if s > 0 else .86)))
+                da.polygon(poly, fill=255)
+                v = unit(np.array([n[0] * s * .45 + rng.normal(0, .12), -n[1] * s * .45 + .15, 1.0]))
+                dn.polygon(poly, fill=ink((v * .5 + .5) * 255))
+            o = at - d * L * .02
+            for t, m in [(48, .5), (92, .58), (180, .8)]:
+                for s in (-1, 1):
+                    e = at - d * L * np.cos(np.radians(t)) * m * (1 if t > 90 else .8) + n * s * L * np.sin(np.radians(t)) * m
+                    dc.line([tuple(o * S), tuple(e * S)], fill=ink(tone * 1.45 + 14), width=UP)
+        small = lambda im: np.asarray(im.resize((CELL, CELL), Image.BOX), float) / 255
+        a = small(al)
+        c = small(co) / np.maximum(a, 1e-3)[..., None]
+        box = np.s_[(k // 2) * CELL:(k // 2 + 1) * CELL, (k % 2) * CELL:(k % 2 + 1) * CELL]
+        full[box] = np.dstack([np.where(a[..., None] > .05, c, (c * a[..., None]).sum((0, 1)) / a.sum()), np.clip(a * 1.25, 0, 1)])
+        rel[box] = small(no)
+    img = lambda m: Image.fromarray(np.uint8(np.clip(m, 0, 1) * 255))
+    img(full).save(OUT + "textures/rameau_lierre.png")
+    img(rel).save(OUT + "textures/rameau_lierre_relief.jpg", quality=90)
+
+
+def climber(name, wide, tall, count, seed):
+    """Lierre plaqué contre un mur (plan x-y, face vers +z) : dense au pied, en langues vers le haut."""
+    rng = np.random.default_rng(seed)
+    V, N, T, C, W = [], [], [], [], []
+    tongues = [(rng.uniform(-.42, .42) * wide, rng.uniform(.55, 1), rng.normal(0, .25)) for _ in range(4)]
+    tongues[0] = (0, 1, .1)
+    done = 0
+    while done < count:
+        x0, top, slant = tongues[rng.integers(4)]
+        f = rng.random() ** 1.35
+        y = f * tall * top
+        x = x0 + slant * y + rng.normal(0, 1) * wide * .17 * (1 - .72 * f)
+        if abs(x) > wide * .5:
+            continue
+        done += 1
+        h = rng.uniform(.34, .56) * (1 - .3 * f)
+        a, k = rng.normal(0, .5), rng.integers(4)
+        r, u = np.array([np.cos(a), np.sin(a), 0]), np.array([-np.sin(a), np.cos(a), 0])
+        # Carte à peine décollée, le haut plus près du mur.
+        z = rng.uniform(.02, .10) * (1.2 - .5 * f)
+        tip, sway = rng.uniform(.05, .22), rng.uniform(-.25, .25)
+        tone = (.62 + .38 * min(1, y / .6 + .2)) * rng.uniform(.8, 1.1)
+        for px, py in [(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)]:
+            V.append(np.array([x, y, z]) + r * (px - .5) * h + u * (py - .5) * h + np.array([0, 0, (1 - py) * tip * h + (px - .5) * sway * h]))
+            N.append(unit(np.array([sway + (px - .5) * .7, .35 + (py - .5) * .5, 1.0])))
+            T.append(((k % 2 + px) * .5, (k // 2 + 1 - py) * .5))
+            C.append([tone] * 3)
+            W.append(((1 - py) * .12, 0))
+    save(OUT + f"nature/{name}.glb", [("rameau_lierre", *(np.array(a, float) for a in (V, N, T, C, W)))])
+
+
 def cushion(name, count, wide, tall, seed):
     """Touffe de bruyère : cartes en couronne, plus couchées au bord."""
     rng = np.random.default_rng(seed)
@@ -319,7 +401,7 @@ def log(name, path, rad, bark, seed, sides=30):
 
 
 if __name__ == "__main__":
-    what = sys.argv[1:] or ["litiere", "galets", "fougeres", "bruyere", "bois", "arbres"]
+    what = sys.argv[1:] or ["litiere", "galets", "fougeres", "bruyere", "lierre", "bois", "arbres"]
     if "litiere" in what:
         litter()
     if "galets" in what:
@@ -332,6 +414,10 @@ if __name__ == "__main__":
         heather()
         cushion("bruyere_a", 13, .42, .40, 1)
         cushion("bruyere_b", 8, .26, .30, 2)
+    if "lierre" in what:
+        ivy()
+        climber("lierre_a", 2.6, 2.9, 120, 1)
+        climber("lierre_b", 1.8, 1.7, 60, 2)
     if "bois" in what:
         # Tronc de 5,6 m posé au sol, souche évasée (mêmes places que dans scripts/sim/grove.gd).
         log("tronc_couche", [(x, .20 + .03 * np.sin(x), .05 * np.sin(x * 1.3)) for x in np.linspace(-2.8, 2.8, 64)], lambda r, a: .27 - .016 * r, "ecorce_chene_a2", 3)
