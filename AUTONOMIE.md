@@ -71,3 +71,5 @@ Démarrage sous Windows depuis la v0.7, images par seconde sur une vraie carte g
 - Sons : `godot --headless -- --sound-test=60,/tmp/a.wav,5` joue une bataille et enregistre ce qui sort ; `~/bl/bin/python tests/sound_report.py /tmp/a.wav` compte les claquements (moins de 20 par minute) et les écrasements.
 - Autres tests : `TENU=1 SITE=fort,jour LIMIT=80 tests/net.sh 32 2 60 0.02` ; `NUIT=1 tests/net_map.sh` (18 ok, 16 sans NUIT ; jamais en parallèle d'autre chose, sinon de faux échecs) ; `SUITE=1 godot --headless -s tests/sim_campaign.gd -- <graine>` (campagne jouée par l'automate) ; `tests/sim_siege.gd [-- tenu]` ; `tests/test_villages.gd`.
 - Livraison : version dans project.godot et build/LISEZMOI.txt (hors git, copie dans docs/LISEZMOI.txt), export, `zip -1q`, copie dans /mnt/project-files/bannermog/BannerMog-vX.zip, attendre 10 s, `cmp`.
+
+- Livraison : `tools/dev/livrer.sh 0.56` importe, exporte et fait le zip. Le dépôt de fichiers du projet refuse plus de 500 Mo par fichier (524 288 000 octets) : la v0.55 en fait 510 millions. Avant d'ajouter un peuple, alléger (textures des sols de village en 2048, poils en `sides=3` et `angle=180`).

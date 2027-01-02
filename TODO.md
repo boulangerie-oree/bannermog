@@ -178,6 +178,7 @@ Les deux camps sont confirmés par Paul. Bleus : humains, elfes, nains, gnomes, 
 - [x] v0.53 : camp, race et ville de départ au choix, campagne côté Gauche
 - [x] v0.55 : hommes-taureaux (Gauche) : fiche, bâtiments, lieu à eux, habitants et combattants, départ jouable
 - [ ] v0.56 : PROMIS À PAUL (2027-01-02 18:05) : détail des personnages comme dans les studios, modèle très fin sculpté par programme puis relief cuit (normal map) sur le modèle léger ; avant / après sur le chevalier, pour qu'il juge. Il compare aux mods de Bannerlord du Workshop : « bien plus beaux ». Captures cibles demandées
+- [ ] v0.56 : alléger le zip (510 millions d'octets sur 524 possibles) avant d'ajouter quoi que ce soit de lourd
 - [ ] v0.57 : trolls
 - [x] v0.54 : morts-vivants (Gauche) : fiche, bâtiments, lieu à eux, habitants et combattants, armée jouable
 - [ ] v0.56 : campagne gagnée en 9 à 28 jours par l'automate : allonger le milieu de partie (plus de bandes, prise de villages ?)
