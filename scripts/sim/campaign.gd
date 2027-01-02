@@ -4,10 +4,12 @@ extends RefCounted
 
 var rules: Dictionary
 var army: String = "valbrume"
+var origin: String = "humain"   ## race de celui qui a fondé la troupe : sa ville de départ, ses premiers hommes, ses couleurs
 var pos: Vector2
 var goal: Vector2
 var troops: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}   ## effectifs par grade
 const KINDS: Dictionary = {"melee": "fantassins", "ranged": "tireurs", "riders": "cavaliers"}
+const ORC_KINDS: Dictionary = {"melee": "cogneurs", "ranged": "lanceurs", "riders": "cavaliers"}
 ## Peuples alliés qui s'engagent chez eux : leur armée dans units.json, et comment on les nomme.
 const FOLKS: Dictionary = {
 	"elfe": {"army": "ramelune", "melee": "lames elfes", "ranged": "archers elfes", "riders": "cavaliers elfes", "one": "elfe", "many": "elfes", "join": "%d elfes de Ramelune prennent place à côté des vôtres."},
@@ -56,24 +58,91 @@ var heroes: Dictionary = {}         ## nom du joueur -> fiche du personnage
 var party: Array = ["Joueur"]       ## joueurs présents, dans l'ordre des capitaines
 var rng := RandomNumberGenerator.new()
 
-static func load_rules() -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
+## Les règles, telles que les vit une troupe : la Gauche a ses ennemis, ses quêtes et ses compagnons, et chaque ville de départ son voisinage.
+static func load_rules(folk: String = "humain") -> Dictionary:
+	var out: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign.json"))
+	if out["folks"][folk]["side"] == "gauche":
+		_patch(out, JSON.parse_string(FileAccess.get_file_as_string("res://data/gauche.json")))
+	_patch(out, (out["folks"][folk] as Dictionary).get("patch", {}))
+	return out
 
 
-func _init(army_id: String = "valbrume", seed_value: int = 1) -> void:
-	rules = load_rules()
-	army = army_id
+## Fusionne en profondeur ; « "3": {…} » vise le quatrième élément d'une liste.
+static func _patch(base: Variant, over: Dictionary) -> void:
+	for key: String in over:
+		var at: Variant = int(key) if base is Array else key
+		if over[key] is Dictionary and (base is Array or (base as Dictionary).has(key)):
+			_patch(base[at], over[key])
+		else:
+			base[at] = over[key]
+
+
+## Une nouvelle troupe, fondée par quelqu'un de cette race. Sans race : celle de l'armée.
+func _init(army_id: String = "valbrume", seed_value: int = 1, folk: String = "") -> void:
+	origin = folk if folk != "" else "orc" if army_id == "fer_serment" else "humain"
+	rules = load_rules(origin)
+	army = "fer_serment" if is_left() else "valbrume"
 	rng.seed = seed_value
 	var s: Dictionary = rules["start"]
-	pos = _point(s["at"])
+	pos = home_at()
 	goal = pos
 	troops = {"melee": [int(s["melee"]), 0, 0], "ranged": [int(s["ranged"]), 0, 0], "riders": [int(s.get("riders", 0)), 0, 0]}
+	if kin.has(origin):
+		for kind: String in KINDS:
+			kin[origin][kind] = count_of(kind)    # les premiers compagnons viennent de la même ville
 	gold = s["gold"]
 	food = s["food"]
 	for i in rules["bands"].size():
 		var at: Vector2 = _point(rules["bands"][i]["at"])
 		bands.append({"id": i, "at": at, "to": at, "beaten": rules["bands"][i].get("road", false) or rules["bands"][i].get("late", false), "back": 0.0, "more": 0})
-	news = "Le Percepteur rançonne la vallée. Rassemble des hommes, puis prends son fort."
+	news = rules.get("intro", "Le Percepteur rançonne la vallée. Rassemble des hommes, puis prends son fort.")
+
+
+# --- Camp et race ---------------------------------------------------------------
+
+## La troupe est-elle de la Gauche ?
+func is_left() -> bool:
+	return rules["folks"][origin]["side"] == "gauche"
+
+
+## Ville de départ : on y commence, et on s'y replie après une défaite.
+func home() -> String:
+	return rules["folks"][origin]["home"]
+
+
+func home_at() -> Vector2:
+	for p: Dictionary in rules["places"]:
+		if p["name"] == home():
+			return _point(p["at"]) + Vector2(15, -18)
+	return _point(rules["start"]["at"])
+
+
+## Race d'un joueur ; tant qu'il n'a rien choisi, celle du fondateur.
+func folk_of(player: String) -> String:
+	return hero(player).get("folk", origin)
+
+
+## Un joueur entre dans la troupe avec sa race. Ce choix ne change plus, et il reste dans le camp de la troupe.
+func enroll(player: String, folk: String) -> void:
+	if hero(player).has("folk"):
+		return
+	var known: Dictionary = rules["folks"]
+	hero(player)["folk"] = folk if known.has(folk) and known[folk]["side"] == known[origin]["side"] else origin
+
+
+## Ces gens-là sont-ils du camp d'en face ? Ils vendent, mais ne s'engagent pas.
+func foreign() -> bool:
+	return place_here().get("kind", "") == "village" and rules["folks"][place_here().get("folk", "humain")]["side"] != rules["folks"][origin]["side"]
+
+
+## Noms des groupes de la troupe.
+func kinds() -> Dictionary:
+	return ORC_KINDS if is_left() else KINDS
+
+
+## Armée dont la troupe porte les couleurs et l'étendard.
+func colours() -> String:
+	return rules["folks"][origin]["army"]
 
 
 func _point(a: Array) -> Vector2:
@@ -193,7 +262,7 @@ func siege() -> String:
 
 ## Le fort change de nom avec ses maîtres.
 func name_of(p: Dictionary) -> String:
-	return "Fort de la Couronne" if p["kind"] == "fort" and holds_fort() else str(p["name"])
+	return rules.get("fort", "Fort de la Couronne") if p["kind"] == "fort" and holds_fort() else str(p["name"])
 
 
 func holds_fort() -> bool:
@@ -633,11 +702,6 @@ func _welcome() -> void:
 	news = "%s fête votre retour : %d vivres, sans rien demander." % [village, g["food"]]
 
 
-## Au camp orc de la trêve, on troque et on souffle, mais personne ne change de camp.
-func at_truce() -> bool:
-	return place_here().get("folk", "") == "orc"
-
-
 static func no_kin() -> Dictionary:
 	var out: Dictionary = {}
 	for folk: String in FOLKS:
@@ -653,7 +717,7 @@ func folk_here() -> String:
 
 ## Comment s'appellent les recrues d'un groupe, ici.
 func recruits(kind: String) -> String:
-	return FOLKS[folk_here()][kind] if folk_here() != "" else KINDS[kind]
+	return FOLKS[folk_here()][kind] if folk_here() != "" else kinds()[kind]
 
 
 ## Il n'y a jamais plus d'alliés que de soldats dans un groupe : les partants emmènent d'abord les humains.
@@ -667,7 +731,7 @@ func _tally() -> void:
 
 func can_recruit(kind: String) -> bool:
 	var r: Dictionary = rules["recruit"][kind]
-	if at_truce():
+	if foreign():
 		return false
 	return _at_village() and gold >= fare(r["price"]) and soldiers() + hurt.size() + int(r["count"]) <= max_soldiers()
 
@@ -943,6 +1007,8 @@ func tourney_here() -> String:
 
 
 func feast(village: String) -> String:
+	if is_left():
+		return ""    # pas d'orc dans la lice
 	var r: Dictionary = rules["tourney"]
 	var spell: int = int(day / float(r["every"]))
 	var key: String = "%s %d" % [village, spell]
@@ -967,12 +1033,12 @@ func start_tilt() -> bool:
 func tilt_setups() -> Array:
 	var foe: Dictionary = rules["tourney"]["foes"][tilt]
 	var turn: int = tilt % party.size()
-	var sheet: Dictionary = _sheet(party[turn])
+	var sheet: Dictionary = sheet_of(party[turn])
 	var theirs: Dictionary = sheet.duplicate(true)
 	theirs["vig"] = int(theirs["vig"]) + int(foe["vig"])
 	theirs["steed"] = {"coat": [1, 3, 2][tilt], "breed": {}}
 	var lists: Dictionary = {"place": "champs", "hour": site()["hour"] if site()["hour"] != "pluie" else "jour", "lists": true}
-	return [{"army": army, "count": 0, "human": true, "duel": true, "joust": true, "rider": party[turn], "champion": turn, "site": lists, "heroes": party.map(func(p: String) -> Dictionary: return _sheet(p)), "title": "Joute %d sur %d : %s contre %s" % [tilt + 1, rules["tourney"]["foes"].size(), party[turn], foe["name"]]},
+	return [{"army": army, "count": 0, "human": true, "duel": true, "joust": true, "rider": party[turn], "champion": turn, "site": lists, "heroes": party.map(func(p: String) -> Dictionary: return sheet_of(p)), "title": "Joute %d sur %d : %s contre %s" % [tilt + 1, rules["tourney"]["foes"].size(), party[turn], foe["name"]]},
 		{"army": "valbrume", "count": 0, "rider": foe["name"], "color": foe["color"], "nerve": foe["nerve"], "heroes": [theirs], "loadouts": ["lance:" + foe["head"] if foe.has("head") else "lance"]}]
 
 
@@ -1049,8 +1115,8 @@ func muster() -> Dictionary:
 		for tier in 3:
 			for i in int(troops[kind][tier]):
 				tiers.append(tier)
-	var sheets: Array = party.map(func(player: String) -> Dictionary: return _sheet(player))
-	return {"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "kin": kin.duplicate(true), "edge": float(rules["camp"]["hone"]["damage"]) if honed else 1.0, "heroes": sheets, "morale": (morale - 60.0) * 0.4}
+	var sheets: Array = party.map(func(player: String) -> Dictionary: return sheet_of(player))
+	return {"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "colours": colours(), "tiers": tiers, "kin": kin.duplicate(true), "edge": float(rules["camp"]["hone"]["damage"]) if honed else 1.0, "heroes": sheets, "morale": (morale - 60.0) * 0.4}
 
 
 ## Le chef d'une bande, s'il est encore libre : vide sinon (un lieutenant sans nom la mène).
@@ -1177,8 +1243,9 @@ func settle_challenge(victory: bool) -> void:
 	meet = -1
 
 
-func _sheet(player: String) -> Dictionary:
+func sheet_of(player: String) -> Dictionary:
 	var s: Dictionary = hero(player).duplicate(true)
+	s["folk"] = folk_of(player)
 	if s.has("steed"):
 		var breed: Dictionary = (rules["stable"]["kinds"][int(s["steed"]["kind"])] as Dictionary).duplicate()
 		if lame(player):
@@ -1328,12 +1395,12 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 		prisoners = 0
 		_word_spreads(-int(rules["standing"]["loss"]))
 		# Défaite : la troupe se replie au village de départ avec les rescapés.
-		pos = _point(rules["start"]["at"])
+		pos = home_at()
 		goal = pos
 		if soldiers() < int(floor_["soldiers"]):
 			troops["melee"][0] += int(floor_["soldiers"]) - soldiers()
 		food = maxf(food, float(floor_["food"]))
-		news = "Défaite. Vous vous repliez à Orée avec %d hommes." % soldiers()
+		news = rules.get("retreat", "Défaite. Vous vous repliez à " + home() + " avec %d hommes.") % soldiers()
 		if r.get("road", false):
 			bands[meet]["beaten"] = true
 	meet = -1
@@ -1343,7 +1410,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "kin": kin, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "company": company, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted, "dues": dues}
+	return {"v": 2, "army": army, "origin": origin, "pos": pos, "goal": goal, "troops": troops, "kin": kin, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "company": company, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted, "dues": dues}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1352,6 +1419,10 @@ func from_dict(d: Dictionary) -> void:
 	if str(d).contains("Camp des Parjures"):
 		d = str_to_var(var_to_str(d).replace("Camp des Parjures", "Camp de la Trêve"))
 	army = d["army"]
+	var from: String = d.get("origin", "orc" if army == "fer_serment" else "humain")
+	if from != origin:
+		origin = from
+		rules = load_rules(origin)
 	pos = d["pos"]
 	goal = d["goal"]
 	troops = d["troops"].duplicate(true)
@@ -1372,6 +1443,8 @@ func from_dict(d: Dictionary) -> void:
 	tilt = d.get("tilt", -1)
 	tilted = d.get("tilted", "")
 	quest = d.get("quest", -1)
+	if quest >= (rules["quests"] as Array).size():
+		quest = -1
 	quests_done = d.get("quests_done", []).duplicate()
 	# Une partie d'une version plus ancienne ne connaît pas les dernières bandes : on garde celles du départ.
 	var known: int = (d["bands"] as Array).size()
@@ -1391,6 +1464,9 @@ func from_dict(d: Dictionary) -> void:
 	verdict = d.get("verdict", -1)
 	lost_fort = d.get("lost_fort", false)
 	heroes = d["heroes"].duplicate(true)
+	if not d.has("origin"):
+		for player: String in heroes:
+			heroes[player]["folk"] = origin    # avant la v0.53, on ne choisissait pas
 	party = d["party"]
 	standing = d.get("standing", {}).duplicate()
 	gifts = d.get("gifts", {}).duplicate()
@@ -1425,6 +1501,6 @@ static func restore(path: String = SAVE) -> Campaign:
 	var d: Variant = f.get_var()
 	if not d is Dictionary or (d as Dictionary).get("v", 0) != 2:
 		return null
-	var c := Campaign.new(d["army"])
+	var c := Campaign.new(d["army"], 1, d.get("origin", ""))
 	c.from_dict(d)
 	return c

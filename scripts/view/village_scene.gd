@@ -148,7 +148,7 @@ var groom := Vector2.INF         ## place du palefrenier, à la tête du cheval
 
 
 ## Le cheval du joueur l'attend à l'entrée, sellé.
-func tether(coat: int) -> void:
+func tether(coat: int, tint := Color("2c437c")) -> void:
 	for at: Vector2 in [Vector2(2.4, -7.2), Vector2(-2.4, -7.2), Vector2(2.6, -9.4), Vector2(-2.6, -9.4), Vector2(3.4, -5.8)]:
 		var yaw: float = -0.5 * signf(at.x)
 		at += heart
@@ -160,7 +160,7 @@ func tether(coat: int) -> void:
 			continue
 		var h := HorseView.new()
 		add_child(h)
-		h.setup(Color("2c437c"), coat, true, 0.37)
+		h.setup(tint, coat, true, 0.37)
 		h.position = Vector3(at.x, ground.level(at.x, at.y), at.y)
 		h.rotation.y = yaw
 		_horses.append(h)

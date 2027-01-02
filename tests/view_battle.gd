@@ -21,7 +21,7 @@ func _run(a: PackedStringArray) -> void:
 		if main.showcase != null:
 			main.showcase.dress(main.net.my_loadout())
 	if a[0] == "carte":
-		var c := Campaign.new("valbrume", 3)
+		var c := Campaign.new("", 3, OS.get_environment("RACE"))
 		if OS.has_environment("LIEU"):    # LIEU=x,y : point de la carte
 			c.pos = Vector2(float(OS.get_environment("LIEU").split(",")[0]), float(OS.get_environment("LIEU").split(",")[1]))
 		c.travel(c.pos if OS.has_environment("LIEU") else Vector2(600, 520))
@@ -29,7 +29,7 @@ func _run(a: PackedStringArray) -> void:
 			c.step(1.0 / 60.0)
 		if int(a[1]) == 1:
 			# Au village, avec de quoi tout montrer.
-			c.pos = Vector2(225, 672)
+			c.pos = c.home_at()
 			c.goal = c.pos
 			c.meet = -1
 			c.gold = 400
@@ -70,7 +70,7 @@ func _run(a: PackedStringArray) -> void:
 		return
 	if a[0] == "route":
 		# Gens croisés sur la route : route,<numéro>,<secondes>,<sortie.png>.
-		var c := Campaign.new("valbrume", 3)
+		var c := Campaign.new("", 3, OS.get_environment("RACE"))
 		c.pos = Vector2(float(OS.get_environment("X")) if OS.has_environment("X") else 820.0, 300 + 90 * int(a[1]))
 		c.goal = c.pos
 		c.met = int(a[1])
@@ -81,7 +81,7 @@ func _run(a: PackedStringArray) -> void:
 		return
 	if a[0] == "triomphe":
 		# La cour du fort après la victoire : triomphe,<jugement ou -1>,<secondes>,<sortie.png>.
-		var c := Campaign.new("valbrume", 3)
+		var c := Campaign.new("", 3, OS.get_environment("RACE"))
 		c.troops = {"melee": [6, 9, 5], "ranged": [5, 4, 3], "riders": [0, 2, 0]}
 		c.day = 41.0
 		c.renown = 212
@@ -97,10 +97,14 @@ func _run(a: PackedStringArray) -> void:
 		return
 	if a[0] == "village":
 		# Deuxième valeur : à qui l'on parle (-1 : personne).
-		var c := Campaign.new("valbrume", 3)
+		var c := Campaign.new("", 3, OS.get_environment("RACE"))
 		c.gold = 400
 		c.prisoners = 3
 		c.hero(main.net.my_name)["steed"] = {"name": "Givre", "kind": 0, "coat": 3, "price": 140, "lame": 9.0}
+		for p: Dictionary in c.rules["places"]:
+			if p["name"] == OS.get_environment("VILLAGE"):
+				c.pos = Vector2(p["at"][0], p["at"][1])
+				c.goal = c.pos
 		if OS.get_environment("VILLAGE") == "Campement":
 			c.pos = Vector2(60, 560)
 			c.goal = c.pos
@@ -148,6 +152,8 @@ func _run(a: PackedStringArray) -> void:
 		if OS.has_environment("ACCUEIL"):
 			main.last_stop = OS.get_environment("ACCUEIL")
 			main._decor("menu")
+		if OS.has_environment("RACE"):
+			main.pick_folk(OS.get_environment("RACE"))
 		var tabs: TabContainer = main.menu.find_children("*", "TabContainer", true, false)[0]
 		tabs.current_tab = int(a[1])
 		if int(a[1]) == 3 and int(a[2]) == 1:
@@ -183,7 +189,7 @@ func _run(a: PackedStringArray) -> void:
 		main.start_joust(true, int(OS.get_environment("GRAINE")) if OS.has_environment("GRAINE") else 2)
 	elif OS.has_environment("CHEF"):
 		# CHEF=0 à 6 : la bataille de campagne contre cette bande ; l'œil se pose devant son chef.
-		var c := Campaign.new("valbrume", 3)
+		var c := Campaign.new("", 3, OS.get_environment("RACE"))
 		c.meet = int(OS.get_environment("CHEF"))
 		c.bands[c.meet]["last"] = OS.get_environment("DERNIERE")
 		if OS.has_environment("AMIS"):

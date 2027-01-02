@@ -966,7 +966,7 @@ func _horse(f: Fighter, dt: float) -> void:
 	if f.steed == Fighter.Steed.NONE:
 		return
 	if steed == null:
-		ride(f.coat if f.coat >= 0 else HorseView.STAG if (f.stats["look"]["model"] as String).begins_with("elfe_") else HorseView.PONY if (f.stats["look"]["model"] as String).begins_with("nain_") else HorseView.RAM if (f.stats["look"]["model"] as String).begins_with("gnome_") else (f.index * 7 + f.team * 3) % 5 if f is Unit and f.group != "hero" else f.team * 2, _tint)
+		ride(f.coat if f.coat >= 0 else HorseView.native(f.stats["look"]["model"]) if HorseView.native(f.stats["look"]["model"]) >= 0 else (f.index * 7 + f.team * 3) % 5 if f is Unit and f.group != "hero" else f.team * 2, _tint)
 		steed = mount
 		steed.top_level = true
 		_last_course = f.course

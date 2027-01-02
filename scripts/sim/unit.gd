@@ -87,6 +87,15 @@ func develop(sheet: Dictionary) -> void:
 		steed_health *= float(breed.get("health", 1.0))
 
 
+const WEAR: Dictionary = {
+	"centurion": {"ecu": "pavois", "epee": "fendoir"},
+	"percepteur": {"ecu": "pavois"},
+	"elfe_": {"ecu": "ecu_feuille", "epee": "lame_elfe", "epee_longue": "lame_elfe"},
+	"nain_": {"ecu": "pavois_nain", "hache": "grand_marteau"},
+	"gnome_": {"ecu": "rondache_gnome", "epee": "crochet_gnome", "hache": "perche_moulinet", "lance": "lance_gnome"},
+}
+
+
 ## Arme choisie par un joueur : multiplie dégâts, allonge et durées, change ce qu'on voit.
 func equip(loadout: Dictionary) -> void:
 	melee_stats = melee_stats.duplicate()
@@ -95,9 +104,11 @@ func equip(loadout: Dictionary) -> void:
 	melee_stats["shield"] = loadout["shield"]
 	var look: Dictionary = (melee_stats["look"] as Dictionary).duplicate()
 	look.merge(loadout["look"], true)
-	# Les orcs portent leur grand pavois, pas l'écu de Valbrume.
-	if look["shield"] == "ecu" and look["model"] in ["centurion", "centurion_nu", "percepteur"]:
-		look["shield"] = "pavois"
+	# Chaque peuple a ses formes : un elfe ne porte pas l'écu de Valbrume.
+	for people: String in WEAR:
+		if (look["model"] as String).begins_with(people):
+			look["item"] = WEAR[people].get(look["item"], look["item"])
+			look["shield"] = WEAR[people].get(look["shield"], look["shield"])
 	melee_stats["look"] = look
 	stats = melee_stats
 

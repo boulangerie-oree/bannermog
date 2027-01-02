@@ -325,9 +325,9 @@ func _refresh() -> void:
 	if c.holds_fort() and not c.news.begins_with("Le fort est à vous") and (here.get("kind", "") == "fort" or c.meet < 0 and not village and not c.moving()):
 		lines.append("Le fort est à vous : la vallée verse %d pièces par jour." % c.tribute())
 		if not c.bands[-1]["beaten"]:
-			lines.append("La Cohorte marche sur lui : attends-la au fort, derrière tes murs." if c.pos.distance_to(c.fort_at()) > Campaign.WALLS else "%d hommes de la Cohorte approchent. Prends tes quartiers au fort pour les attendre derrière tes murs." % c.band_size(c.bands[-1]["id"]))
+			lines.append("%s marche sur lui : sois au fort avant, derrière tes murs." % c.rules.get("host", "La Cohorte") if c.pos.distance_to(c.fort_at()) > Campaign.WALLS else "%d ennemis approchent. Prends tes quartiers au fort pour les attendre derrière tes murs." % c.band_size(c.bands[-1]["id"]))
 	elif c.lost_fort:
-		lines.append("La Cohorte du Fer-Serment tient votre fort, au nord-est : reprenez-le.")
+		lines.append("%s tient votre fort, au nord-est : reprenez-le." % c.rules.get("host", "La Cohorte du Fer-Serment"))
 	if c.quest >= 0:
 		lines.append(c.quest_line())
 	_news.text = "\n".join(lines)
@@ -346,7 +346,7 @@ func _refresh() -> void:
 	_troop_body.visible = _is_open("troupe")
 	for kind: String in ["melee", "ranged", "riders"]:
 		var r: Dictionary = c.rules["recruit"][kind]
-		_show(kind, village and not c.at_truce(), c.can_recruit(kind), "+%d %s  (%d p.)" % [r["count"], c.recruits(kind), c.fare(r["price"])])
+		_show(kind, village and not c.foreign(), c.can_recruit(kind), "+%d %s  (%d p.)" % [r["count"], c.recruits(kind), c.fare(r["price"])])
 		var g: Dictionary = _groups[kind]
 		var count: int = 0
 		var ranks: PackedStringArray = []
@@ -358,7 +358,7 @@ func _refresh() -> void:
 		for folk: String in c.kin:
 			if int(c.kin[folk][kind]) > 0:
 				ranks.append("dont %d %s" % [c.kin[folk][kind], Campaign.FOLKS[folk]["many" if int(c.kin[folk][kind]) > 1 else "one"]])
-		g["name"].text = "%d %s" % [count, Campaign.KINDS[kind]]
+		g["name"].text = "%d %s" % [count, c.kinds()[kind]]
 		g["ranks"].text = ", ".join(ranks)
 		for node: Control in [g["head"], g["ranks"]]:
 			node.visible = count > 0
@@ -475,7 +475,7 @@ func _draw() -> void:
 		var at: Vector2 = scene.spot(b["at"] + (Vector2(0, 48) if r.get("boss", false) else Vector2.ZERO), 6.7)
 		if at == Vector2.INF:
 			continue
-		_label(at, "%s  ·  %d" % [r["name"], c.band_size(b["id"]) + 1], 17, Color("ffab95") if r["army"] == "bandits" else Color("cfe0a0"))
+		_label(at, "%s  ·  %d" % [r["name"], c.band_size(b["id"]) + 1], 17, Color("ffab95") if r["army"] == "bandits" else Color("cfe0a0") if r["army"] == "fer_serment" else Color("c9c6ff"))
 	_label(scene.spot(c.pos, 6.7), "%d" % (c.soldiers() + c.party.size()), 20, Color("b9d2ff"))
 	if c.moving():
 		# Le trajet : des points qui épousent le relief.

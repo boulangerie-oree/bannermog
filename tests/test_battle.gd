@@ -19,6 +19,43 @@ func _init() -> void:
 	quit(1 if failures > 0 else 0)
 
 
+## Camp et race au départ : la ville, les premiers hommes, les couleurs, les ennemis.
+func _origins() -> void:
+	for folk: String in Battle.FOLK_ARMIES:
+		var c := Campaign.new("", 5, folk)
+		check(c.place_here().get("name", "") == c.home() and c.folk_of("Joueur") == folk, "départ à %s" % c.home())
+		check(c.bands.all(func(b: Dictionary) -> bool: return b["beaten"] or (b["at"] as Vector2).distance_to(c.pos) > 110.0), "%s : pas de bande devant la porte" % folk)
+		check(not c.foreign() and not c.quest_here() < 0 and int(c.rules["quests"][c.quest_here()].get("target", -1)) == 0, "%s : une première quête, à sa portée" % folk)
+		c.gold = 500
+		c.recruit("melee")
+		check(c.count_of("melee") > 12, "%s : on recrute chez soi" % folk)
+		c.meet = 3
+		var b := Battle.new(c.setups(), 3)
+		var chief: Unit = b.units[b.teams[0].leader]
+		check(chief.id == b.rules["armies"][Battle.FOLK_ARMIES[folk]]["captain"] and b.teams[0].emblem == Battle.EMBLEMS[Battle.FOLK_ARMIES[folk]], "%s : son capitaine et son étendard" % folk)
+		check(b.units.filter(func(u: Unit) -> bool: return u.team == 0 and u.id == b.rules["armies"][Battle.FOLK_ARMIES[folk]]["melee"]).size() == c.count_of("melee"), "%s : une troupe de son peuple" % folk)
+		check(b.teams[1].army == ("valbrume" if c.is_left() else "fer_serment"), "%s : l'ennemi est en face" % folk)
+		# Chaque renvoi des règles tombe juste.
+		var names: Array = c.rules["places"].map(func(p: Dictionary) -> String: return p["name"])
+		check(c.rules["quests"].all(func(q: Dictionary) -> bool: return q["village"] in names and (q["kind"] == "band" and q.has("target") or q["kind"] != "band" and q.has("amount"))), "%s : quêtes" % folk)
+		check(c.rules["companions"].values().all(func(m: Dictionary) -> bool: return m["at"] in names and ResourceLoader.exists("res://assets/characters/%s.glb" % m["model"])), "%s : compagnons" % folk)
+		check(c.rules["encounters"].all(func(e: Dictionary) -> bool: return e["cast"].all(func(m: String) -> bool: return ResourceLoader.exists("res://assets/characters/%s.glb" % m)) and e["choices"].all(func(o: Dictionary) -> bool: return o.has("said") and o.has("text"))), "%s : rencontres" % folk)
+		c.settle(false, {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]})
+		check(c.place_here().get("name", "") == c.home(), "%s : repli chez soi" % folk)
+		# Un ami entre avec sa race, mais jamais dans l'autre camp.
+		c.enroll("Ami", "nain")
+		c.enroll("Ami", "gnome")
+		c.enroll("Autre", "elfe" if c.is_left() else "orc")
+		check(c.folk_of("Ami") == (folk if c.is_left() else "nain") and c.folk_of("Autre") == folk, "%s : la race des amis" % folk)
+		var copy := Campaign.new("valbrume", 1)
+		copy.from_dict(c.to_dict())
+		check(copy.home() == c.home() and copy.is_left() == c.is_left() and copy.rules["quests"] == c.rules["quests"], "%s : la partie s'en souvient" % folk)
+	var orc := Campaign.new("", 5, "orc")
+	orc.pos = Vector2(210, 690)
+	orc.gold = 500
+	check(orc.foreign() and not orc.can_recruit("melee") and orc.can_buy_food() and orc.quest_here() < 0, "à Orée, un orc achète son pain et s'en va")
+
+
 func check(ok: bool, label: String) -> void:
 	print(("ok   " if ok else "ECHEC ") + label)
 	if not ok:
@@ -344,7 +381,7 @@ func _rules() -> void:
 	k5.gold = 500
 	k5.pos = Vector2(1060, 545)
 	k5.meet = -1
-	check(k5.at_truce() and not k5.can_recruit("melee") and k5.can_buy_food(), "au camp de la trêve, des vivres mais pas de recrues")
+	check(k5.foreign() and not k5.can_recruit("melee") and k5.can_buy_food(), "au camp de la trêve, des vivres mais pas de recrues")
 	var old: Dictionary = k5.to_dict().duplicate(true)
 	old["orcs"] = 3
 	old["standing"] = {"Camp des Parjures": 5}
@@ -353,7 +390,7 @@ func _rules() -> void:
 	var reopened := Campaign.new("valbrume", 4)
 	reopened.from_dict(old)
 	check(reopened.soldiers() == ranks and reopened.standing == {"Camp de la Trêve": 5}, "une partie d'avant la trêve s'ouvre, estime comprise")
-	check(reopened.pos == k5.pos and reopened.at_truce(), "et la troupe est toujours au même endroit")
+	check(reopened.pos == k5.pos and reopened.foreign(), "et la troupe est toujours au même endroit")
 	# À Ramelune, des elfes s'engagent : ils se battent avec leurs armes, se comptent à part, et la partie s'en souvient.
 	var k8 := Campaign.new("valbrume", 3)
 	k8.gold = 500
@@ -409,6 +446,7 @@ func _rules() -> void:
 	(old51["kin"] as Dictionary).erase("gnome")
 	anvil.from_dict(old51)
 	check(int(anvil.kin["gnome"]["ranged"]) == 0 and int(anvil.kin["nain"]["melee"]) == 5, "une partie de la v0.51 garde ses nains")
+	_origins()
 	check(VillageVisit.toward("Le forgeron") == "au forgeron" and VillageVisit.toward("La marchande") == "à la marchande" and VillageVisit.toward("Oshka") == "à Oshka", "à qui l'on parle")
 	# L'estime d'un village fait baisser ses prix et finit par un cadeau.
 	var k6 := Campaign.new("valbrume", 3)
@@ -437,9 +475,9 @@ func _rules() -> void:
 	k7.meet = 1
 	k7.challenge_setups()
 	k7.settle_challenge(true)
-	var bare: float = Battle.new([{"army": "valbrume", "count": 1, "heroes": [k7._sheet("Joueur")]}, {"army": "bandits", "count": 1}], 2).units[0].damage_bonus
+	var bare: float = Battle.new([{"army": "valbrume", "count": 1, "heroes": [k7.sheet_of("Joueur")]}, {"army": "bandits", "count": 1}], 2).units[0].damage_bonus
 	k7.claim("Joueur")
-	var armed: float = Battle.new([{"army": "valbrume", "count": 1, "heroes": [k7._sheet("Joueur")]}, {"army": "bandits", "count": 1}], 2).units[0].damage_bonus
+	var armed: float = Battle.new([{"army": "valbrume", "count": 1, "heroes": [k7.sheet_of("Joueur")]}, {"army": "bandits", "count": 1}], 2).units[0].damage_bonus
 	check(k7.spoils.is_empty() and k7.hero("Joueur")["trophies"] == [1] and is_equal_approx(armed - bare, 0.06) and k7._seize(1) == "", "le trophée du Borgne se porte et ne se prend qu'une fois")
 	check(pitched and k7.soldiers() == whole + 1 and k7.hurt.size() == 1 and int(k7.troops["melee"][1]) == 1 and k7.morale > 55.0 and k7.pos == Vector2(60, 560), "au camp, les blessés se remettent")
 	k7.travel(Vector2(60, 640))
@@ -492,7 +530,7 @@ func _rules() -> void:
 	k.buy_horse("Joueur", 1)
 	check(k.steed_of("Joueur").get("kind", -1) == 1 and k.gold == 500 - k.fare(160) and k.horse_price("Joueur", 1) == -1 and k.horse_price("Joueur", 0) == k.fare(140) - 80, "cheval acheté, l'ancien repris à moitié prix")
 	k.hurt_horse("Joueur")
-	var limp: float = Battle.new([k._sheet("Joueur")].map(func(s: Dictionary) -> Dictionary: return {"army": "valbrume", "count": 1, "heroes": [s]}) + [{"army": "bandits", "count": 1}], 2).units[0].steed_max
+	var limp: float = Battle.new([k.sheet_of("Joueur")].map(func(s: Dictionary) -> Dictionary: return {"army": "valbrume", "count": 1, "heroes": [s]}) + [{"army": "bandits", "count": 1}], 2).units[0].steed_max
 	k.pos = Vector2(225, 672)
 	var purse_: int = k.gold
 	k.care("Joueur")

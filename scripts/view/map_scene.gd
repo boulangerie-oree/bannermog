@@ -7,7 +7,8 @@ const K: float = 0.1
 const EDGE: float = 46.0                ## terrain visible au-delà des bords
 const MAN: float = 1.65
 
-static var coat: int = 0               ## robe du cheval du joueur
+static var rider: String = "Joueur"   ## le joueur de cet ordinateur
+static var coat: int = -1              ## robe du cheval du joueur, -1 : la monture de son peuple
 static var loadout: String = ""         ## arme et apparence du joueur, pour son pion
 var camera: Camera3D
 var campaign: Campaign
@@ -51,7 +52,7 @@ func build(c: Campaign) -> void:
 	camera.near = 1.0
 	camera.far = 500.0
 	add_child(camera)
-	_troop = _pawn("valbrume" if c.army == "valbrume" else c.army, true)
+	_troop = _pawn(c.army, true)
 	follow(1.0)
 
 
@@ -775,15 +776,25 @@ void fragment() { ALBEDO = vec3(0.035, 0.035, 0.04); ROUGHNESS = 0.9; }"""
 		add_child(node)
 
 
+## Ma troupe sur la carte : mon personnage devant, ses couleurs, et les siens derrière lui.
+func _ours() -> Dictionary:
+	var kin: Dictionary = Campaign.no_kin()
+	for people: String in kin:
+		for kind: String in Campaign.KINDS:
+			# Huit figurants pour toute la troupe : chaque peuple y garde sa part.
+			kin[people][kind] = roundi(8.0 * int(campaign.kin[people][kind]) / maxf(1.0, campaign.soldiers()))
+	return {"heroes": [campaign.sheet_of(rider)], "colours": campaign.colours(), "kin": kin}
+
+
 ## Un pion : un chef en armes, sa bannière au dos, et d'autant plus d'hommes derrière lui que la troupe est grosse.
 func _pawn(army: String, mine: bool, boss: bool = false, strength: int = 12, chief: Dictionary = {}) -> Node3D:
 	var node := Node3D.new()
 	node.scale = Vector3.ONE * (MAN * (1.25 if boss else 1.0))
 	add_child(node)
-	var crowd := Battle.new([{"horses": false, "army": army, "count": 8, "loadouts": [loadout] if mine else []}.merged({} if chief.is_empty() else {"chief": chief}), {"horses": false, "army": army, "count": 2}], 5)
+	var crowd := Battle.new([{"horses": false, "army": army, "count": 8, "loadouts": [loadout] if mine else []}.merged(_ours() if mine else {} if chief.is_empty() else {"chief": chief}), {"horses": false, "army": army, "count": 2}], 5)
 	var folk: Array = []
 	var places: Array = [Vector2.ZERO, Vector2(-0.95, -0.9), Vector2(1.0, -1.1), Vector2(0.1, -2.0), Vector2(-1.25, -2.1), Vector2(1.35, -2.3), Vector2(-0.4, -3.0)]
-	var tint := Color("2c437c") if mine else Color(str(chief["color"])) if chief.has("color") else crowd.teams[0].color
+	var tint: Color = crowd.teams[0].color if mine else Color(str(chief["color"])) if chief.has("color") else crowd.teams[0].color
 	for i in mini(rank(strength), crowd.units.size()):
 		var u: Unit = crowd.units[i]
 		var v := FighterView.new()
@@ -792,7 +803,7 @@ func _pawn(army: String, mine: bool, boss: bool = false, strength: int = 12, chi
 		v.rest(i == 0)
 		if i == 0:
 			# Le chef va à cheval, ses hommes suivent à pied.
-			v.ride(coat if mine else int(chief["coat"]) if chief.has("coat") else (2 if boss else 1 + army.length() % 4), tint)
+			v.ride((coat if coat >= 0 else maxi(0, HorseView.native(u.stats["look"]["model"]))) if mine else int(chief["coat"]) if chief.has("coat") else (2 if boss else 1 + army.length() % 4), tint)
 		u.pos = places[i]
 		u.yaw = 0.0
 		folk.append([u, v])
@@ -915,6 +926,10 @@ var _owner: String = ""
 var _colours: Node3D
 
 
+static func _color_of(army: String) -> Color:
+	return Color(str(Battle.load_rules()["armies"][army]["color"]))
+
+
 ## À qui est le fort : sa bannière flotte devant la porte.
 func _hoist() -> void:
 	var owner_: String = "vorgh" if campaign.lost_fort else "nous" if campaign.freed else "mordrac"
@@ -926,7 +941,7 @@ func _hoist() -> void:
 	_colours = Node3D.new()
 	_colours.position = Vector3(_keep.x, height(_keep.x, _keep.y), _keep.y)
 	add_child(_colours)
-	var look: Array = {"nous": [Color("2c437c"), "couronne"], "vorgh": [Color("5a1f1c"), "anneau"], "mordrac": [Color("5f5a3c"), "piece"]}[owner_]
+	var look: Array = {"nous": [_color_of(campaign.colours()), Battle.EMBLEMS[campaign.colours()]], "vorgh": [_color_of(campaign.band_rules(-1)["army"]).darkened(0.2), Battle.EMBLEMS[campaign.band_rules(-1)["army"]]], "mordrac": [Color("5f5a3c"), "piece"]}[owner_]
 	var flag: MeshInstance3D = BannerView.cloth(look[0], look[1], Vector2(1.0, 1.7))
 	flag.position = Vector3(0, 2.9, 0.06)
 	_colours.add_child(flag)

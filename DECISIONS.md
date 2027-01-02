@@ -59,3 +59,9 @@
 - Gnomes : même déformation du corps que les nains (`squat`), réglée par le dictionnaire `SHAPE` de build_dwarf_folk.py.
 - Toute nouvelle image `village_sol_*` doit être importée sans compression (compress/mode=0), sinon l'herbe et les ornières disparaissent ; `tests/run.sh` l'attrape.
 - Fusion sur main : Paul a accepté le 2027-01-02 que Claude valide lui-même chaque version livrée.
+
+## v0.53
+- La race de celui qui fonde la troupe (`Campaign.origin`) fixe le camp, la ville, l'étendard et le voisinage ; celle de chaque joueur (`hero(...)["folk"]`, `enroll`) ne change plus ensuite.
+- Règles de la Gauche : data/gauche.json, fusionné sur campaign.json (`Campaign._patch` ; une clé chiffrée vise un élément d'une liste). Voisinage de chaque départ : « patch » dans « folks » de campaign.json.
+- Ajouter un peuple jouable : une entrée dans « folks », `Battle.FOLK_ARMIES`, `Battle.EMBLEMS`, `Unit.WEAR`, `VillageVisit.DOUBLES`, et le retirer de « soon ».
+- Les deux camps font tomber le même Percepteur : il rançonne tout le monde. C'est ensuite l'autre camp qui vient reprendre le fort.
