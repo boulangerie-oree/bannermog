@@ -43,7 +43,7 @@ func start(c: Campaign) -> void:
 		var crowd := Battle.new([{"army": "bandits", "count": 2}, {"army": "bandits", "count": 2}], 21 + i)
 		var u: Unit = crowd.units[0]
 		u.stats = u.stats.duplicate()
-		u.stats["look"] = {"model": rule["cast"][i], "weapon": "axe" if (rule["cast"][i] as String).begins_with("brigand") else "sword", "item": "hache" if (rule["cast"][i] as String).begins_with("brigand") else "epee", "shield": "", "variant": (c.met + i * 3) % 4}
+		u.stats["look"] = {"model": rule["cast"][i], "weapon": "axe" if (rule["cast"][i] as String).begins_with("brigand") else "sword", "item": "hache" if (rule["cast"][i] as String).begins_with("brigand") else "epee", "shield": "", "variant": (c.met + i * 2 + 2) % 4}
 		u.pos = at + SPOTS[i]
 		u.yaw = PI + [0.15, 0.45, -0.35][i]
 		u.velocity = Vector2.ZERO

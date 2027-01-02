@@ -17,7 +17,7 @@ const GOLDEN: Dictionary = {
 ## Ambiance des batailles : même soir que le duel, plus chaud, lointains bleutés par l'air.
 const FIELD: Dictionary = {
 	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.3, 2.05, 1.8), "clip": 10.0,
-	"color": Color("ffc98a"), "energy": 2.7, "ambient": 0.95, "exposure": 0.90, "fog": Color("9fa3a6"), "mist": 0.0, "haze": 0.45, "moon": true,
+	"color": Color("ffd6a6"), "energy": 2.6, "ambient": 0.95, "exposure": 0.90, "fog": Color("9fa3a6"), "mist": 0.0, "haze": 0.45, "moon": true,
 }
 ## Carte de campagne : fin d'après-midi, soleil de côté pour modeler le relief.
 const VALLEY: Dictionary = {

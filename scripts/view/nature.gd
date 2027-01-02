@@ -563,8 +563,8 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float patch = sin(w.x * 0.21 + sin(w.z * 0.13) * 2.0) * sin(w.z * 0.17 + 1.3) * 0.5 + 0.5;
 	high = COLOR.g;
-	vec3 fresh = mix(vec3(0.060, 0.095, 0.022), vec3(0.150, 0.195, 0.052), COLOR.g);
-	vec3 dry = mix(vec3(0.110, 0.092, 0.038), vec3(0.360, 0.290, 0.130), COLOR.g);
+	vec3 fresh = mix(vec3(0.050, 0.090, 0.032), vec3(0.112, 0.172, 0.062), COLOR.g);
+	vec3 dry = mix(vec3(0.092, 0.086, 0.046), vec3(0.275, 0.248, 0.140), COLOR.g);
 	tone = mix(fresh, dry, smoothstep(0.55, 1.0, COLOR.r * 0.62 + patch * 0.48 + dry_add));
 	float flat_ = textureLod(trample, w.xz / 160.0 + 0.5, 0.0).r;
 	VERTEX.xz *= 1.0 + flat_ * 0.35;
@@ -576,7 +576,7 @@ void fragment() {
 	ALBEDO = tone * mix(0.55, 1.0, high);
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.25;
-	BACKLIGHT = tone * 0.9;
+	BACKLIGHT = tone * 0.7;
 	AO = mix(0.5, 1.0, high);
 }"""
 	var m := ShaderMaterial.new()
