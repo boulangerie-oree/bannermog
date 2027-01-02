@@ -51,7 +51,7 @@ func _shoot(a: PackedStringArray) -> void:
 			model.rotation.y = PI + 0.35 if back else 0.35
 		else:
 			model.rotation.y = [0.35, PI, -1.1][i]
-		Mats.dress(model, Color(a[4]) if a.size() > 4 else Color("2c437c"), i if names.size() > 1 else 0, a[0] in FighterView.SOFT or a[0].begins_with("elfe_"))
+		Mats.dress(model, Color(a[4]) if a.size() > 4 else Color("2c437c"), i if names.size() > 1 else 0, a[0] in FighterView.SOFT or a[0].begins_with("elfe_") or a[0].begins_with("nain_"))
 		var player: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
 		if a.size() > 2 and a[2] != "-":
 			player.play(a[2])
@@ -69,8 +69,9 @@ func _shoot(a: PackedStringArray) -> void:
 					c.rotate_y(2.4)
 		# Portraits : visages en gros plan.
 		cam.fov = 24.0
-		cam.position = Vector3(0, 1.66, 0.62 * names.size() + 0.3)
-		cam.look_at(Vector3(0, 1.64, 0))
+		var tall: float = float(OS.get_environment("HAUT")) if OS.has_environment("HAUT") else 1.64
+		cam.position = Vector3(0, tall + 0.02, 0.62 * names.size() + 0.3)
+		cam.look_at(Vector3(0, tall, 0))
 	for i in 6:
 		await process_frame
 	root.get_texture().get_image().save_png(a[1])

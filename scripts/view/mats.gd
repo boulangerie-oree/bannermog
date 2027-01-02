@@ -28,6 +28,7 @@ const TABLE: Dictionary = {
 	"leather_leaf": ["cuir", 0.35, Color(0.30, 0.38, 0.26), 0.0, 1.4, 1.0],
 	"leaf": ["cuir", 0.5, Color(0.34, 0.43, 0.25), 0.0, 1.2, 0.8],
 	"wood_pale": ["bois", 0.5, Color(1.25, 1.2, 1.1), 0.0, 0.9, 0.6],
+	"bronze": ["acier", 0.5, Color(0.80, 0.49, 0.27), 1.0, 1.0, 0.45],
 	"padding": ["lin", 0.20, Color(0.58, 0.54, 0.46), 0.0, 1.0, 1.0],
 }
 
@@ -42,12 +43,14 @@ const ORC_SKINS: Array[Color] = [Color("6a6a4a"), Color("5a6044"), Color("756c4c
 const HAIRS: Array[Color] = [Color("3a2618"), Color("15100c"), Color("9a7440"), Color("6a4a30")]
 ## Elfes : argent, blond de lune, cuivre, nuit.
 const ELF_HAIRS: Array[Color] = [Color("cfc9b8"), Color("c2a66a"), Color("8a4a26"), Color("2a2630")]
+## Nains : roux, brun, noir de charbon, cendre.
+const DWARF_HAIRS: Array[Color] = [Color("8f3d16"), Color("4a2a17"), Color("1b1512"), Color("7d6a55")]
 const FADE: Array[float] = [0.0, 0.12, -0.14, -0.06]
 const WORN: Array[float] = [1.0, 1.25, 1.1, 1.45]
 
 
 static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0) -> Material:
-	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "hair_elfe", "steel", "iron"]
+	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "hair_elfe", "hair_nain", "steel", "iron"]
 	var v: int = variant % 4 if varies else 0
 	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "") + str(v)
 	if not _cache.has(key):
@@ -89,7 +92,7 @@ static func _hair(color: Color) -> ShaderMaterial:
 
 static func _plain(name: String, v: int) -> Material:
 	if name.begins_with("hair"):
-		return _hair(Color("8d8880") if name == "hair_grey" else (ELF_HAIRS[v] if name == "hair_elfe" else HAIRS[v]))
+		return _hair(Color("8d8880") if name == "hair_grey" else (ELF_HAIRS[v] if name == "hair_elfe" else DWARF_HAIRS[v] if name == "hair_nain" else HAIRS[v]))
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	if name.begins_with("emblem_"):
