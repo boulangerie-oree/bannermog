@@ -22,6 +22,7 @@ Donc : apparence et animations d'abord. Bannerlord sert de référence de ressen
 ## Outils (à réinstaller si la machine est neuve)
 - Godot 4.8 : zip Linux et modèles d'export depuis github.com/godotengine/godot/releases, dans `~/godot/godot` et `~/.local/share/godot/export_templates/4.8.stable/`.
 - Blender sans interface : `pip install bpy` dans un environnement Python 3.13 (construction des personnages, `tools/`).
+- Réglages d'import : les sols de village doivent rester sans compression (`compress/mode=0`) et les arbres `_loin` sans niveaux de détail ; leurs fichiers `.import` sont donc dans git, les autres se recréent seuls. Signe d'un oubli : « Can't get_pixel() on compressed image » et ornières en escalier.
 - Export : `godot --headless --export-release Windows build/BannerMog.exe`, zip livré dans `/mnt/project-files/bannermog/`.
 
 ## Modèles de Claude (accord de Paul, 2027-01-01)
@@ -29,7 +30,8 @@ Opus pour le nouveau rendu et le réseau ; Sonnet pour tout le reste.
 
 ## Personnages et décors
 - `tools/build_characters.py [nom…]` fabrique les personnages et les armes (`assets/characters`, `assets/weapons`). `tools/charkit.py` : squelette, corps, tissus, export.
-  Il lui faut MakeHuman (`~/makehumancommunity/makehuman`) et la Universal Animation Library (`~/j-ponzo/gltf-universal-animation-library`), clonés depuis GitHub.
+  Il lui faut MakeHuman (`~/makehumancommunity/makehuman`) et la Universal Animation Library (`~/j-ponzo/gltf-universal-animation-library`), clonés depuis GitHub (`git clone --depth 1`, après `add_repo` sur makehumancommunity/makehuman et j-ponzo/gltf-universal-animation-library).
+- `tools/build_peoples.py` (humains, orcs), `tools/build_elves.py` (bâtiments elfes), `tools/build_elf_folk.py` (gens, armes et bois de monture elfes ; sans argument : tout, environ 1 min à 6 en parallèle). `tools/build_dwarves.py` et `tools/build_dwarf_folk.py` : la même chose pour les nains (le corps trapu est une « cible » calculée, voir `squat`). `tools/build_gnomes.py` et `tools/build_gnome_folk.py` : les gnomes. `PEUPLE=elfe|nain|gnome|orc|humain` force les décors d'un champ de bataille.
 - `tools/build_camp.py` : campement orc. `tools/make_emblems.py` : étendards des chefs de bande. Captures : `CHEF=0..6` (bataille contre cette bande), `LIEU=x,y` (carte), `TOUR=205` (modèles de face).
 - `tools/fetch_assets.py` : photos CC0 (miroir GitHub zuujis-cc0, les sites d'origine sont bloqués ici). `tools/make_textures.py` : mailles, peau, feuillages, emblèmes, lune.
 - `scripts/view/mats.gd` : matières par nom. `nature.gd` : arbres, herbe, roches. Après tout changement d'image ou de modèle : `godot --headless --import`.
@@ -66,5 +68,6 @@ Démarrage sous Windows depuis la v0.7, images par seconde sur une vraie carte g
 - Préfixer les captures de `XDG_DATA_HOME=$(mktemp -d)`, deux à la fois au plus. Une capture qui reste muette cache souvent une erreur de syntaxe : `godot --headless --check-only -s fichier.gd`.
 - Variables de `tests/game_shot.sh` : `SITE=<champs|foret|landes|gue|fort|camp>,<jour|matin|soir|pluie|nuit>`, `TENU=1` (fort à nous), `ECHELLE=<m>`, `VILLAGE=<nom|Campement|Fort>`, `HEURE=0..1` (0.9 : nuit), `JOUR=`, `OEIL=x,y,z,x,y,z`, `ATTENTE=<images>` (laisse vivre les particules), `DETAIL=1` (triangles par catégorie, lent), `CHEF=0..6`, `AMIS=1`, `DEFI=1`, `LANCE=1`, `SUIVRE=frappe|abattu|galop`, `TETE=`, `ZOOM=`, `LIBRE=1`, `CAMP=1`, `CONSEILS=1`, `LIMITE=<s>`, `RES=`.
 - Scènes : `village,<à qui l'on parle ou -1>,<s>,image`, `carte,<0|1>,1,image`, `menu,<onglet>,<0|1>,image`, `route,<rencontre 0-25>,<s>,image`, `triomphe,<jugement ou -1>,<s>,image`, `valbrume,<bandits|fer_serment|joute>,<s>,image,<effectif>[,<angle>]`.
+- Sons : `godot --headless -- --sound-test=60,/tmp/a.wav,5` joue une bataille et enregistre ce qui sort ; `~/bl/bin/python tests/sound_report.py /tmp/a.wav` compte les claquements (moins de 20 par minute) et les écrasements.
 - Autres tests : `TENU=1 SITE=fort,jour LIMIT=80 tests/net.sh 32 2 60 0.02` ; `NUIT=1 tests/net_map.sh` (18 ok, 16 sans NUIT ; jamais en parallèle d'autre chose, sinon de faux échecs) ; `SUITE=1 godot --headless -s tests/sim_campaign.gd -- <graine>` (campagne jouée par l'automate) ; `tests/sim_siege.gd [-- tenu]` ; `tests/test_villages.gd`.
 - Livraison : version dans project.godot et build/LISEZMOI.txt (hors git, copie dans docs/LISEZMOI.txt), export, `zip -1q`, copie dans /mnt/project-files/bannermog/BannerMog-vX.zip, attendre 10 s, `cmp`.

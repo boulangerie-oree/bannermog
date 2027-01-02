@@ -353,24 +353,99 @@ func _put(model: String, at: Vector2, turn: float, size: float) -> MeshInstance3
 	node.scale = Vector3.ONE * size
 	add_child(node)
 	Flames.light(model, node)
+	Shard.hang(model, node, false)
+	Vane.hang(model, node)
 	return node
 
 
 ## Le camp des orcs : huttes en rond derrière leur palissade.
 func _camp(at: Vector2) -> void:
-	_put("longue", at + Vector2(-2.6, -2.2), 0.6, 0.27)
+	_put("salle_echine_loin", at + Vector2(-2.3, -1.7), 0.6, 0.25)
+	_put("tour_fourneau_loin", at + Vector2(2.2, -6.9), 0.0, 0.30)
 	for k in 5:
 		var a: float = 0.1 + k * 0.95
 		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.1
-		_put("hutte", spot, atan2(at.x - spot.x, at.y - spot.y), 0.33)
+		_put("hutte_cornue_loin", spot, atan2(at.x - spot.x, at.y - spot.y), 0.33)
 	_put("foyer", at, 0.0, 0.5)
 	Battlefield._smoke(self, Vector3(at.x, height(at.x, at.y) + 0.6, at.y), 0.3)
-	_put("totem", at + Vector2(1.5, 0.9), 0.4, 0.55)
-	_put("totem", at + Vector2(-1.6, 1.1), -0.3, 0.55)
+	_put("mat_crane_loin", at + Vector2(1.5, 0.9), 0.4, 0.55)
+	_put("mat_crane_loin", at + Vector2(-1.6, 1.1), -0.3, 0.55)
 	for k in 22:
 		var a: float = PI * 0.5 + 0.30 + (TAU - 0.60) * k / 21.0
-		_put("palissade", at + Vector2(cos(a), sin(a)) * 5.2, PI * 0.5 - a, 0.56)
-	_put("portail", at + Vector2(0, 5.2), 0.0, 0.5)
+		_put("rempart_os_loin", at + Vector2(cos(a), sin(a)) * 5.2, PI * 0.5 - a, 0.56)
+	_put("porte_gueule_loin", at + Vector2(0, 5.2), 0.0, 0.5)
+
+
+## Ramelune : l'arbre-cœur dépasse la forêt, les maisons-bourgeons autour de la source.
+func _glade(at: Vector2) -> void:
+	_put("arbre_coeur_loin", at + Vector2(0.2, -2.6), 0.0, 0.34)
+	_put("halle_feuille_loin", at + Vector2(3.1, -0.4), 2.7, 0.27)
+	for a: float in [0.45, 2.3, 3.0, 3.75]:
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.3
+		_built.append(spot)
+		_put("maison_bourgeon_loin", spot, atan2(at.x - spot.x, at.y - spot.y), 0.29)
+	_put("source_elfe", at, 0.0, 0.5)
+	_put("portail_tresse_loin", at + Vector2(0.0, 4.4), 0.0, 0.40)
+	for k in 9:
+		var a: float = PI * 0.5 + 0.55 + (TAU - 1.1) * k / 8.0
+		_put("arbre_argent_loin", at + Vector2(cos(a), sin(a)) * (5.2 + 0.5 * (k % 2)), a * 3.0, 0.30)
+	for k in 15:
+		var a: float = k * 2.4
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * (7.0 + fmod(k * 1.7, 2.4))
+		if _road_gap(spot) > 0.9:
+			_put("arbre_argent_loin", spot, a, 0.24 + 0.05 * (k % 3))
+	for s: float in [-1.0, 1.0]:
+		_put("lampe_fleur_loin", at + Vector2(s * 1.5, 2.2), -s * 1.2, 0.55)
+
+
+## Sonnebraise : le Grand Bourdon entre ses falaises d'orgues, les maisons-cloches autour de la fontaine chaude.
+func _foundry(at: Vector2) -> void:
+	_put("grand_bourdon_loin", at + Vector2(0.0, -3.4), 0.0, 0.34)
+	_put("halle_orgue_loin", at + Vector2(3.5, -0.3), 2.7, 0.27)
+	for a: float in [0.55, 2.3, 3.0, 3.75]:
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.4
+		_built.append(spot)
+		_put("maison_cloche_loin", spot, atan2(at.x - spot.x, at.y - spot.y), 0.27)
+		Battlefield._smoke(self, Vector3(spot.x, height(spot.x, spot.y) + 1.5, spot.y), 0.18)
+	_built.append(at + Vector2(0.0, -3.4))
+	_put("source_nain", at, 0.0, 0.5)
+	_put("porte_torque_loin", at + Vector2(0.0, 4.4), 0.0, 0.38)
+	for k in 9:
+		var a: float = k * 2.4 + 0.4
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * (6.0 + fmod(k * 1.7, 2.0))
+		if _road_gap(spot) > 1.0:
+			_built.append(spot)
+			_put("orgues_loin", spot, a, 0.26 + 0.07 * (k % 3))
+	for s: float in [-1.0, 1.0]:
+		_put("lampe_creuset_loin", at + Vector2(s * 1.5, 2.2), -s * 1.2, 0.55)
+	Battlefield._smoke(self, Vector3(at.x, height(at.x, at.y - 3.4) + 3.6, at.y - 4.4), 0.35)
+
+
+## Tournecoque : le Grand Nautile et la tour-vis, des coquilles habitées tout autour de la fontaine.
+func _shells(at: Vector2) -> void:
+	_put("grand_nautile_loin", at + Vector2(-0.2, -3.6), 0.0, 0.36)
+	_put("tour_vis_loin", at + Vector2(3.5, -1.7), 0.5, 0.36)
+	_built.append_array([at + Vector2(0.0, -3.6), at + Vector2(3.5, -1.7)])
+	var kinds: Array[String] = ["maison_volute_b_loin", "maison_volute_loin", "maison_toupie_loin", "maison_volute_c_loin"]
+	for i in 4:
+		var a: float = [0.55, 2.3, 3.0, 3.75][i]
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.5
+		_built.append(spot)
+		_put(kinds[i], spot, atan2(at.x - spot.x, at.y - spot.y) + 0.5, 0.30)
+		Battlefield._smoke(self, Vector3(spot.x, height(spot.x, spot.y) + 2.4, spot.y), 0.14)
+	_put("source_gnome", at, 0.0, 0.5)
+	_put("porte_cornes_loin", at + Vector2(0.0, 4.4), 0.0, 0.40)
+	for k in 7:
+		var a: float = k * 2.4 + 0.4
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * (6.0 + fmod(k * 1.7, 2.0))
+		if _road_gap(spot) > 1.0:
+			_built.append(spot)
+			if k % 2 == 0:
+				_put("coquille_vide_loin", spot, a, 0.40)
+			else:
+				_put("mat_moulinet", spot, 0.0, 0.62)
+	for s: float in [-1.0, 1.0]:
+		_put("lampe_bocal_loin", at + Vector2(s * 1.5, 2.2), -s * 1.2, 0.55)
 
 
 var _built: Array[Vector2] = []    ## maisons et moulins : rien ne pousse dessous
@@ -386,11 +461,20 @@ func _settle(rng: RandomNumberGenerator) -> void:
 			_keep = at + Vector2(1.7, 3.3)
 			continue
 		if p.has("folk"):
-			_camp(at)
+			if p["folk"] == "elfe":
+				_glade(at)
+			elif p["folk"] == "nain":
+				_foundry(at)
+			elif p["folk"] == "gnome":
+				_shells(at)
+			else:
+				_camp(at)
 			continue
 		_put("puits", at, 0.3, 0.38)
+		# Le clocher fendu se voit de loin : c'est lui qu'on cherche sur la route.
+		_put("clocher_loin", at + Vector2(0.9, -1.9), 0.0, 0.26)
 		var turn: float = rng.randf() * TAU
-		var houses: Array = ["maison_a", "maison_d", "maison_b", "maison_c", "grange", "maison_e", "maison_c"]
+		var houses: Array = ["maison_a_loin", "maison_d_loin", "maison_b", "maison_c", "grange", "maison_e_loin", "maison_c"]
 		var count: int = 5 + i % 3
 		for k in count:
 			var a: float = turn + TAU * k / count + rng.randf_range(-0.2, 0.2)

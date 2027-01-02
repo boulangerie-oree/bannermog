@@ -11,8 +11,15 @@ const GAITS: Array[Dictionary] = [
 ]
 const LEGS: Array[Array] = [["brasG", "genouG", "bouletG"], ["brasD", "genouD", "bouletD"], ["cuisseG", "grassetG", "jarretG", "paturonG"], ["cuisseD", "grassetD", "jarretD", "paturonD"]]
 ## Robes : baie, alezane, noire, grise, isabelle. [corps, crins].
-const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("683f29"), Color("7a5638")], [Color("332925"), Color("1c1715")], [Color("9a9792"), Color("6c6a68")], [Color("9c7c50"), Color("1b1512")]]
+## La sixième robe est celle des montures elfes : grises de lune, un bois d'argent sur le front.
+const STAG: int = 5
+## La septième est celle des poneys de mine : trapus, gris souris, chanfrein de bronze et lampe au front.
+const PONY: int = 6
+## La huitième est celle des gnomes : tout petits, crème, des cornes de bélier enroulées.
+const RAM: int = 7
+const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("683f29"), Color("7a5638")], [Color("332925"), Color("1c1715")], [Color("9a9792"), Color("6c6a68")], [Color("9c7c50"), Color("1b1512")], [Color("b9bcae"), Color("d8d6c4")], [Color("6b5f54"), Color("b39a72")], [Color("c9b797"), Color("8a6a4c")]]
 
+var size := Vector3.ONE         ## le poney est plus bas et plus large
 var speed: float = 0.0          ## mètres par seconde
 var graze: float = 0.0          ## 1 : la tête dans l'herbe
 var turn: float = 0.0           ## virage, de -1 à 1 : il se penche et regarde où il va
@@ -45,6 +52,20 @@ func setup(tint: Color, coat: int = 0, tacked: bool = true, seed_value: float = 
 		if not tacked and not name_ in ["bete", "crin"]:
 			m = _nothing()
 		_mesh.set_surface_override_material(i, m)
+	if coat == PONY:
+		size = Vector3(0.98, 0.80, 0.84)
+		body.scale = size
+	if coat == RAM:
+		size = Vector3(0.80, 0.68, 0.72)
+		body.scale = size
+	if coat == STAG or coat == RAM or coat == PONY and tacked:
+		var crown: Node3D = (load("res://assets/weapons/%s.glb" % ({STAG: "bois_argent", PONY: "chanfrein_nain", RAM: "cornes_belier"}[coat])) as PackedScene).instantiate()
+		Mats.dress(crown, tint)
+		var hold := BoneAttachment3D.new()
+		_skeleton.add_child(hold)
+		hold.bone_name = "tete"
+		crown.transform = _skeleton.get_bone_global_rest(_b["tete"]).affine_inverse()
+		hold.add_child(crown)
 	pose(0.0)
 
 
@@ -162,7 +183,7 @@ func saddle() -> Transform3D:
 
 ## Hauteur prise ou perdue par le tronc dans la foulée.
 func sway() -> float:
-	return _skeleton.get_bone_pose_position(_b["racine"]).y - _skeleton.get_bone_rest(_b["racine"]).origin.y
+	return _skeleton.get_bone_pose_position(_b["racine"]).y * size.y - _skeleton.get_bone_rest(_b["racine"]).origin.y * size.y
 
 
 var _clods: CPUParticles3D

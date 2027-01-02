@@ -84,7 +84,7 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	add_child(body)
 	var variant: int = KNOWN[model] if KNOWN.has(model) else look.get("variant", (f.index * 7 + 3) % 4 if f is Unit and f.group != "hero" else 0)
 	_tint = tint
-	Mats.dress(body, tint, variant, model in SOFT)
+	Mats.dress(body, tint, variant, model in SOFT or model.begins_with("elfe_") or model.begins_with("nain_") or model.begins_with("gnome_"))
 	_blink_seed = fposmod((f.index if f is Unit else 0) * 0.37 + f.pos.x * 0.713 + f.pos.y * 0.291, 1.0)
 	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
@@ -966,7 +966,7 @@ func _horse(f: Fighter, dt: float) -> void:
 	if f.steed == Fighter.Steed.NONE:
 		return
 	if steed == null:
-		ride(f.coat if f.coat >= 0 else (f.index * 7 + f.team * 3) % 5 if f is Unit and f.group != "hero" else f.team * 2, _tint)
+		ride(f.coat if f.coat >= 0 else HorseView.STAG if (f.stats["look"]["model"] as String).begins_with("elfe_") else HorseView.PONY if (f.stats["look"]["model"] as String).begins_with("nain_") else HorseView.RAM if (f.stats["look"]["model"] as String).begins_with("gnome_") else (f.index * 7 + f.team * 3) % 5 if f is Unit and f.group != "hero" else f.team * 2, _tint)
 		steed = mount
 		steed.top_level = true
 		_last_course = f.course
@@ -1035,7 +1035,12 @@ func _sit(f: Fighter, dt: float) -> void:
 	var hips: float = (_skeleton.get_bone_global_rest(_b["hips"]).origin.y - 0.02) * body.scale.y
 	var place: Vector3 = seat.origin - Vector3(0, hips, 0.02)
 	body.position = body.position.lerp(place, _saddled * _saddled) if _saddled < 1.0 else place
-	_reins = (Vector3(0, 1.60, 0.34) + Vector3(0, seat.origin.y - 1.39, 0) - body.position) / body.scale
+	_reins = (Vector3(0, 1.60 * _k, 0.34) + Vector3(0, seat.origin.y - 1.39 * _k, 0) - body.position) / body.scale
+
+
+## Hauteur de l'étrier : celle de la selle, moins la longueur de jambe du cavalier.
+func seat_drop(high: float) -> float:
+	return high if _k > 0.9 else 1.39 * mount.size.y - (1.39 - high) * (_k - 0.14)
 
 
 ## Jambes de part et d'autre : genou contre la selle, pied dans l'étrier.
@@ -1046,7 +1051,7 @@ func _straddle() -> void:
 	for side: String in ["L", "R"]:
 		var out: float = 1.0 if side == "L" else -1.0
 		var top: Vector3 = hips * s.get_bone_pose_position(_b["thigh_" + side])
-		var ankle: Vector3 = (to_horse * Vector3(out * 0.335, 0.81 + mount.sway(), 0.06) - body.position) / body.scale
+		var ankle: Vector3 = (to_horse * Vector3(out * 0.335 * mount.size.x, seat_drop(0.81) + mount.sway(), 0.06) - body.position) / body.scale
 		var pole: Vector3 = to_horse * Vector3(out * 0.55, 0.1, 1.0)
 		_leg(side, hips, top, ankle, pole, to_horse * Basis.from_euler(Vector3(-0.12, out * 0.28, 0)), 0.05)
 

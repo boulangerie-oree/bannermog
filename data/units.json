@@ -7,7 +7,21 @@
     "captain_orc": {"name": "Centurion de Fer-Serment", "base": "orc", "group": "hero", "ai": "normal", "look": {"model": "centurion", "weapon": "cleaver", "item": "fendoir", "shield": "pavois"}},
     "captain_bandit": {"name": "Mordrac le Percepteur", "base": "orc", "group": "hero", "ai": "normal", "health": 110, "look": {"model": "percepteur", "weapon": "axe", "item": "hache", "shield": "rondache"}},
 
-    "man_at_arms": {"name": "Homme d'armes", "base": "knight", "group": "melee", "ai": "soldat", "health": 62, "stamina": 80, "damage": 14, "armor": 0.16, "reach": 2.2, "walk_speed": 3.0, "sprint_speed": 4.6, "shield": true, "look": {"model": "homme_armes", "weapon": "sword", "item": "epee", "shield": "ecu"}},
+    "captain_elf": {"name": "Gardienne de Ramelune", "base": "knight", "group": "hero", "ai": "normal", "look": {"model": "elfe_garde", "weapon": "sword", "item": "lame_elfe", "shield": ""}},
+    "elf_blade": {"name": "Lame de Ramelune", "base": "knight", "group": "melee", "ai": "soldat", "health": 57, "stamina": 95, "damage": 14, "armor": 0.13, "reach": 2.3, "walk_speed": 3.2, "sprint_speed": 5.0, "shield": true, "look": {"model": "elfe_lame", "weapon": "sword", "item": "lame_elfe", "shield": "ecu_feuille"}},
+    "elf_archer": {"name": "Archer de Ramelune", "base": "knight", "group": "ranged", "ai": "recrue", "health": 42, "stamina": 80, "damage": 10, "armor": 0.05, "reach": 2.0, "walk_speed": 3.2, "sprint_speed": 5.0, "shield": false, "ranged": {"damage": 20, "range": 48, "speed": 42, "spread": 0.020, "windup": 0.9, "release": 0.16, "recovery": 2.1}, "look": {"model": "elfe_archer", "weapon": "bow", "item": "arc_elfe", "shield": ""}},
+    "elf_rider": {"name": "Cavalier aux bois d'argent", "base": "knight", "group": "riders", "ai": "soldat", "health": 58, "stamina": 90, "damage": 13, "armor": 0.13, "reach": 2.75, "walk_speed": 3.2, "sprint_speed": 5.0, "shield": true, "look": {"model": "elfe_lame", "weapon": "lance", "item": "lance", "shield": "ecu_feuille"}},
+
+    "captain_gnome": {"name": "Grande Moulinière", "base": "knight", "group": "hero", "ai": "normal", "look": {"model": "gnome_garde", "weapon": "axe", "item": "perche_moulinet", "shield": ""}},
+    "gnome_hook": {"name": "Crocheteur de Tournecoque", "base": "knight", "group": "melee", "ai": "soldat", "health": 66, "stamina": 110, "damage": 15, "armor": 0.15, "reach": 2.0, "walk_speed": 3.3, "sprint_speed": 5.1, "shield": true, "look": {"model": "gnome_crochet", "weapon": "sword", "item": "crochet_gnome", "shield": "rondache_gnome"}},
+    "gnome_crossbow": {"name": "Tireur à ressort", "base": "knight", "group": "ranged", "ai": "recrue", "health": 44, "stamina": 85, "damage": 9, "armor": 0.04, "reach": 1.9, "walk_speed": 3.3, "sprint_speed": 5.1, "shield": false, "ranged": {"damage": 18, "range": 44, "speed": 44, "spread": 0.024, "windup": 0.7, "release": 0.14, "recovery": 1.4}, "look": {"model": "gnome_tireur", "weapon": "crossbow", "item": "arbalete_gnome", "shield": ""}},
+    "gnome_rider": {"name": "Cavalier aux cornes d'ivoire", "base": "knight", "group": "riders", "ai": "soldat", "health": 58, "stamina": 95, "damage": 13, "armor": 0.12, "reach": 2.6, "walk_speed": 3.3, "sprint_speed": 5.1, "shield": true, "look": {"model": "gnome_crochet", "weapon": "lance", "item": "lance_gnome", "shield": "rondache_gnome"}},
+    "captain_dwarf": {"name": "Maîtresse de fonte", "base": "orc", "group": "hero", "ai": "normal", "health": 112, "look": {"model": "nain_garde", "weapon": "axe", "item": "grand_marteau", "shield": ""}},
+    "dwarf_hammer": {"name": "Battant de Sonnebraise", "base": "knight", "group": "melee", "ai": "soldat", "health": 76, "stamina": 80, "damage": 15, "armor": 0.22, "reach": 2.0, "walk_speed": 2.6, "sprint_speed": 3.9, "shield": true, "look": {"model": "nain_battant", "weapon": "axe", "item": "marteau_nain", "shield": "pavois_nain"}},
+    "dwarf_crossbow": {"name": "Tireur de Sonnebraise", "base": "knight", "group": "ranged", "ai": "recrue", "health": 56, "stamina": 75, "damage": 11, "armor": 0.12, "reach": 1.9, "walk_speed": 2.6, "sprint_speed": 3.9, "shield": false, "ranged": {"damage": 31, "range": 40, "speed": 42, "spread": 0.020, "windup": 1.2, "release": 0.16, "recovery": 3.8}, "look": {"model": "nain_tireur", "weapon": "crossbow", "item": "arbalete_naine", "shield": ""}},
+    "dwarf_rider": {"name": "Cavalier de mine", "base": "knight", "group": "riders", "ai": "soldat", "health": 72, "stamina": 85, "damage": 15, "armor": 0.20, "reach": 2.2, "walk_speed": 2.6, "sprint_speed": 3.9, "shield": true, "look": {"model": "nain_battant", "weapon": "axe", "item": "marteau_nain", "shield": "pavois_nain"}},
+
+    "man_at_arms": {"name": "Homme d'armes", "base": "knight", "group": "melee", "ai": "soldat", "health": 65, "stamina": 82, "damage": 14.5, "armor": 0.17, "reach": 2.2, "walk_speed": 3.0, "sprint_speed": 4.6, "shield": true, "look": {"model": "homme_armes", "weapon": "sword", "item": "epee", "shield": "ecu"}},
     "crossbowman": {"name": "Arbalétrier", "base": "knight", "group": "ranged", "ai": "recrue", "health": 46, "stamina": 70, "damage": 9, "armor": 0.06, "reach": 1.9, "walk_speed": 3.0, "sprint_speed": 4.6, "shield": false, "ranged": {"damage": 27, "range": 44, "speed": 40, "spread": 0.022, "windup": 1.0, "release": 0.16, "recovery": 3.4}, "look": {"model": "arbaletrier", "weapon": "crossbow", "item": "arbalete", "shield": ""}},
     "legionary": {"name": "Légionnaire", "base": "orc", "group": "melee", "ai": "soldat", "health": 74, "stamina": 90, "damage": 15, "armor": 0.20, "reach": 2.05, "walk_speed": 2.7, "sprint_speed": 4.1, "shield": true, "look": {"model": "legionnaire", "weapon": "cleaver", "item": "fendoir", "shield": "pavois"}},
     "javelineer": {"name": "Lanceur de Fer-Serment", "base": "orc", "group": "ranged", "ai": "recrue", "health": 56, "stamina": 80, "damage": 11, "armor": 0.10, "reach": 2.1, "walk_speed": 2.9, "sprint_speed": 4.4, "shield": false, "ranged": {"damage": 31, "range": 27, "speed": 24, "spread": 0.03, "windup": 0.7, "release": 0.2, "recovery": 2.8}, "look": {"model": "lanceur", "weapon": "spear", "item": "javelot", "shield": ""}},
@@ -22,11 +36,21 @@
   },
   "figures": {
     "chevalier": {"camail": "chevalier_camail", "nu": "chevalier_nu", "dame": "chevalier_dame"},
+    "elfe_garde": {"camail": "elfe_garde_nu", "nu": "elfe_garde_nu", "dame": "elfe_garde_nu"},
+    "gnome_garde": {"camail": "gnome_garde_nu", "nu": "gnome_garde_nu", "dame": "gnome_garde_nu"},
+    "nain_garde": {"camail": "nain_garde_nu", "nu": "nain_garde_nu", "dame": "nain_garde_nu"},
     "centurion": {"camail": "centurion_nu", "nu": "centurion_nu", "dame": "centurion_nu"}
   },
+  "camps": {
+    "droite": {"name": "Droite", "color": "2c437c", "peoples": ["humains", "elfes", "nains", "gnomes"]},
+    "gauche": {"name": "Gauche", "color": "8a2f26", "peoples": ["orcs", "morts-vivants", "hommes-taureaux", "trolls"]}
+  },
   "armies": {
-    "valbrume": {"name": "Ost de Valbrume", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "riders": "horseman", "color": "2c437c"},
-    "fer_serment": {"name": "Cohorte de Fer-Serment", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "riders": "orc_rider", "color": "8a2f26"},
+    "valbrume": {"name": "Ost de Valbrume", "camp": "droite", "pitch": "Valbrume, épées et arbalètes", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "riders": "horseman", "color": "2c437c"},
+    "ramelune": {"name": "Veille de Ramelune", "camp": "droite", "pitch": "elfes de Ramelune, vifs, longs arcs", "captain": "captain_elf", "melee": "elf_blade", "ranged": "elf_archer", "riders": "elf_rider", "color": "2a5f78"},
+    "tournecoque": {"name": "Ronde de Tournecoque", "camp": "droite", "pitch": "gnomes de Tournecoque, vifs, tir rapide", "captain": "captain_gnome", "melee": "gnome_hook", "ranged": "gnome_crossbow", "riders": "gnome_rider", "color": "6a4488"},
+    "sonnebraise": {"name": "Carillon de Sonnebraise", "camp": "droite", "pitch": "nains de Sonnebraise, lents, très solides", "captain": "captain_dwarf", "melee": "dwarf_hammer", "ranged": "dwarf_crossbow", "riders": "dwarf_rider", "color": "8a5a1e"},
+    "fer_serment": {"name": "Cohorte de Fer-Serment", "camp": "gauche", "pitch": "orcs du Fer-Serment, lourds, javelots", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "riders": "orc_rider", "color": "8a2f26"},
     "bandits": {"name": "Bande du Percepteur", "captain": "captain_bandit", "melee": "brigand", "ranged": "poacher", "riders": "bandit_rider", "color": "5f5a3c"}
   },
   "ai": {

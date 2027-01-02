@@ -88,7 +88,7 @@ def gable(m, D, y, rise, tone, tint=LIME, hip=0.0, win=True):
         window(m, .0, y + top * .70, .5, .5, tone)
 
 
-def house(m, L, D, h, slope=1.05, hip=None, hip_y=0.0, base=.45, front={}, back={}, left={}, right={}, bays=4, side_bays=3, jetty=0.0, upper=0.0, chimney=None, moss=.5, tint=LIME, tone=DARK, upper_front={}, thick=.34, sag=.10):
+def house(m, L, D, h, slope=1.05, hip=None, hip_y=0.0, base=.45, front={}, back={}, left={}, right={}, bays=4, side_bays=3, jetty=0.0, upper=0.0, chimney=None, moss=.5, tint=LIME, tone=DARK, upper_front={}, thick=.34, sag=.10, roof=True):
     """Maison : soubassement de moellons, pan de bois, étage en encorbellement éventuel, toit de chaume."""
     LL, DD, y = L, D, base
     with m.at((0, 0, 0)):
@@ -110,6 +110,8 @@ def house(m, L, D, h, slope=1.05, hip=None, hip_y=0.0, base=.45, front={}, back=
                             m.beam((x, y - .07, .07), (x, y - .07, -jetty - .1), .12, .14, tone=tone * 1.1, segs=1)
         y += hh + (.02 if k == 0 else 0)
         LL, DD = l, d
+    if not roof:
+        return      # le chapeau d'ardoise vient de build_peoples.py
     rise = DD / 2 * slope
     if hip is None or hip_y > .3:
         for yaw in (np.pi / 2, -np.pi / 2):
@@ -132,11 +134,6 @@ def house(m, L, D, h, slope=1.05, hip=None, hip_y=0.0, base=.45, front={}, back=
         m.lathe("noir", [(.001, yy + .01), (.26, yy + .01)], (x, 0, z), 10, 1.0)
 
 
-def maison_a(m):
-    """Grande maison, pignon sur la place, demi-croupe."""
-    house(m, 9.0, 6.2, 2.5, 1.12, hip=1.3, hip_y=1.9, front={0: "fenetre", 1: "porte", 3: "fenetre"}, back={1: "fenetre"}, right={0: "fenetre", 1: "porte"}, left={1: "fenetre"}, chimney=(-2.0, -.9, 7.0), moss=.7)
-
-
 def maison_b(m):
     """Longère basse à croupes."""
     house(m, 12.5, 5.2, 2.05, 1.0, hip=1.15, hip_y=0.0, bays=7, side_bays=3, front={1: "fenetre", 2: "porte", 4: "fenetre", 6: "fenetre"}, back={2: "fenetre"}, left={}, right={1: "fenetre"}, chimney=(1.6, .2, 5.7), moss=.95, sag=.2)
@@ -145,16 +142,6 @@ def maison_b(m):
 def maison_c(m):
     """Petite chaumière carrée, toit presque en pyramide."""
     house(m, 5.6, 5.0, 2.0, 1.15, hip=1.45, hip_y=0.0, bays=3, side_bays=3, front={0: "fenetre", 1: "porte"}, back={}, left={1: "fenetre"}, right={1: "fenetre"}, chimney=(1.9, -2.3, 5.4), moss=.8, tint=(1.10, .96, .74))
-
-
-def maison_d(m):
-    """Maison à étage en encorbellement."""
-    house(m, 6.6, 5.6, 2.35, 1.2, hip=None, bays=4, side_bays=3, front={0: "porte", 2: "fenetre", 3: "fenetre"}, upper_front={0: "fenetre", 2: "fenetre"}, back={1: "fenetre"}, left={1: "fenetre"}, right={0: "fenetre", 2: "porte"}, jetty=.38, upper=2.15, chimney=(-1.2, -2.0, 8.9), moss=.45, tint=(1.12, 1.06, .95), tone=.36)
-
-
-def maison_e(m):
-    """Maison d'angle : grand pignon, étage bas sous le toit, enduit ocre."""
-    house(m, 8.0, 6.4, 2.3, 1.22, hip=1.5, hip_y=2.6, bays=5, side_bays=4, front={0: "fenetre", 2: "porte", 4: "fenetre"}, upper_front={1: "fenetre", 3: "fenetre"}, back={1: "fenetre"}, left={1: "fenetre", 2: "fenetre"}, right={1: "porte", 3: "fenetre"}, jetty=.28, upper=1.5, chimney=(1.5, -1.2, 8.8), moss=.8, tint=(1.08, .95, .76), tone=.38)
 
 
 def grange(m):
@@ -762,21 +749,30 @@ def _creneaux(m, a, b, y, tone=.9):
 
 
 def _cone(m, c, R, tall, w=.30, row=.34):
-    """Toit conique de bardeaux gris posés un à un, bas de pente relevé, épi de fer au sommet."""
-    rad = lambda f: R * ((1 - f) * .88 + .12 * (1 - f) ** 4)
-    n = int(np.hypot(R, tall) / row)
-    m.lathe("noir", [(rad(f) - .07, f * tall - .02) for f in np.linspace(0, .99, 9)] , tuple(c), 24, 1)
+    """Toit de tour humain : chapeau d'ardoise bleue qui s'évase, filet d'or, et au sommet des griffes d'or qui serrent un éclat de lune."""
+    from fantasykit import tiles, tube, crystal
+    c = np.array(c, float)
+    T = tall * 1.22
+    rad = lambda q: R * (.035 + .965 * np.clip(q, 0, 1.05) ** 1.45)
+    def S(u, q):
+        th, r = u * 2 * np.pi, rad(q)
+        k = np.clip(1 - q, 0, 1)
+        return np.stack([c[0] + np.cos(th) * r + .05 * T * k ** 2, c[1] + T * k ** 1.06, c[2] + np.sin(th) * r], -1)
+    tiles(m, S, lambda q: 2 * np.pi * rad(q), int(np.hypot(R, T) / row * .9), tints=[(1, 1, 1), (.92, .98, 1.10), (1.06, 1.0, .96), (.84, .94, 1.12)], wide=w * 1.15, close=True)
+    g = np.meshgrid(np.linspace(0, 1, 25), np.linspace(0, 1, 7), indexing="ij")
+    P = S(*g)
+    m.grid("noir", P * [1, 1, 1] - [0, .10, 0], np.stack(g, 2), np.full(g[0].shape, 1.0))
     m.lathe("planche", [(R * .55, .02), (R - .05, -.02), (R + .02, .05)], tuple(c), 28, .40)
-    for i in range(n):
-        f0, f1 = i / n, min(1, (i + 1.6) / n)
-        k = max(6, int(2 * np.pi * rad(f0) / w))
-        for j in range(k):
-            a = 2 * np.pi * (j + .5 * (i % 2) + m.rng.uniform(-.08, .08)) / k
-            d = V3(np.cos(a), 0, np.sin(a))
-            p, q = c + d * (rad(f0) + .035) + V3(0, f0 * tall - m.rng.uniform(0, .05), 0), c + d * max(.02, rad(f1)) + V3(0, f1 * tall, 0)
-            g = max(0, np.sin(a * 3 + i * .4) * .6 + m.rng.uniform(-.3, .4))
-            m.beam(p, q, 2 * np.pi * rad(f0) / k * .95, .028, "chene", up=unit(d + V3(0, R / tall, 0)), tone=m.rng.uniform(.34, .58), segs=1, bend=0, tint=(.92 - .12 * g, .95, 1 - .35 * g))
-    m.blob("fer", tuple(c + V3(0, tall + .15, 0)), .13, 1.2, (1, 1, 1), 2.2)
+    m.lathe("or", [(R - .02, -.09), (R + .05, -.03), (R - .02, .03)], tuple(c), 36)
+    top = c + V3(.05 * T, T, 0)
+    k = .55 + R * .10
+    m.lathe("or", [(.10 * k, -.28), (.22 * k, -.10), (.22 * k, 0), (.08 * k, .10)], tuple(top), 14)
+    t = np.linspace(0, 1, 9)
+    for i in range(3):
+        a = i * 2 * np.pi / 3
+        d = V3(np.cos(a), 0, np.sin(a))
+        tube(m, top + d * (.10 + .34 * np.sin(t * np.pi * .9))[:, None] * k + V3(0, 1, 0) * (1.25 * t * k)[:, None], .055 * k * (1 - .8 * t), "or", sides=6)
+    crystal(m, top + V3(0, .78 * k, 0), 1.25 * k, .17 * k, "mog")
 
 
 def _tour(m, x, z, r, h, roof=False, tone=.88, slits=3):
@@ -1152,7 +1148,7 @@ def balluchon(m):
             m.log((x - .012, y, z), (x + .012, y, z + .001), r * 1.05, "chene", tone=.5, sides=18, ends=.5, taper=1.0, bend=0)
 
 
-NAMES = [menhir, bloc, muret, brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, belier, belier_tronc, belier_roue, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+NAMES = [menhir, bloc, muret, brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, belier, belier_tronc, belier_roue, pont, moulin, moulin_ailes, rocher, rocher_b, maison_b, maison_c, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
          "essai_pain": lambda m: [miche(m, (x * .34, 0, 0), .13, x % 2 == 1) for x in range(3)] + [chou(m, (x * .34, 0, .42), .13) for x in range(3)], "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False), "baton": baton, "balluchon": balluchon, "echelle_siege": echelle_siege, "pierre": pierre, "lanterne": lanterne, "lanterne_mat": lanterne_mat}
 # Trop grands pour un seul morceau : découpés, ils sortent de l'image et se simplifient par quartiers.
@@ -1168,7 +1164,7 @@ def cut(name, surfaces):
         for cell in {tuple(c) for c in where}:
             pick = np.repeat((where == cell).all(1), 3)
             cells.setdefault(cell, []).append((mat, *[a[pick] for a in arrays]))
-    for old in glob.glob(OUT + name + "_*.glb*") + glob.glob(OUT + name + ".glb*"):
+    for old in glob.glob(OUT + name + "_[0-9]*.glb*") + glob.glob(OUT + name + ".glb*"):
         os.remove(old)
     for k, cell in enumerate(sorted(cells)):
         save(OUT + f"{name}_{k}.glb", cells[cell])

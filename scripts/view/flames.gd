@@ -3,7 +3,7 @@ class_name Flames
 
 ## Modèles qui brûlent : largeur, hauteur, place du feu.
 const HEARTHS: Dictionary = {
-	"brasero": [0.55, 0.85, Vector3(0, 1.0, 0)], "forge": [0.85, 0.55, Vector3(0, 0.86, -0.42)], "forge_orc": [0.85, 0.55, Vector3(0, 0.86, -0.42)], "forge_camp": [0.85, 0.55, Vector3(0, 0.86, -0.42)], "foyer": [1.25, 1.25, Vector3(0, 0.08, 0)],
+	"brasero": [0.55, 0.85, Vector3(0, 1.0, 0)], "forge": [0.85, 0.55, Vector3(0, 0.86, -0.42)], "forge_orc": [0.85, 0.55, Vector3(0, 0.86, -0.42)], "forge_elfe": [0.85, 0.55, Vector3(0, 0.86, -0.42)], "forge_nain": [0.85, 0.55, Vector3(0, 0.86, -0.42)], "forge_camp": [0.85, 0.55, Vector3(0, 0.86, -0.42)], "foyer": [1.25, 1.25, Vector3(0, 0.08, 0)],
 }
 
 static var _shader: Shader

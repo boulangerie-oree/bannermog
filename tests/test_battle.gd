@@ -339,19 +339,77 @@ func _rules() -> void:
 	check(night.winner() >= 0, "la bataille entre les tentes se termine (%d s)" % int(clock))
 	kn.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0], "riders": [3, 0, 0]}, 0)
 	check(not kn.raid, "la nuit est finie")
-	# Des orcs dans la troupe : ils se battent avec leur pavois et se comptent à part.
+	# Le camp de la trêve : on y troque, on n'y engage personne. Les vieilles parties s'ouvrent encore.
 	var k5 := Campaign.new("valbrume", 3)
 	k5.gold = 500
 	k5.pos = Vector2(1060, 545)
 	k5.meet = -1
-	check(k5.place_here().get("folk", "") == "orc" and k5.can_recruit("orcs"), "on engage des orcs au camp")
-	k5.recruit("orcs")
-	k5.recruit("orcs")
-	k5.meet = 0
-	var mixed := Battle.new(k5.setups(), 3)
-	check(k5.orcs == 6 and mixed.units.filter(func(u: Unit) -> bool: return u.team == 0 and u.id == "legionary").size() == 6 and mixed.units.filter(func(u: Unit) -> bool: return u.team == 0).size() == k5.soldiers() + 1, "six pavois orcs en bataille")
-	k5.settle(true, {"melee": [10, 0, 0], "ranged": [4, 0, 0], "orcs": 2}, 0)
-	check(k5.orcs == 4, "la moitié des orcs à terre reviennent")
+	check(k5.at_truce() and not k5.can_recruit("melee") and k5.can_buy_food(), "au camp de la trêve, des vivres mais pas de recrues")
+	var old: Dictionary = k5.to_dict().duplicate(true)
+	old["orcs"] = 3
+	old["standing"] = {"Camp des Parjures": 5}
+	old["gifts"] = {"Camp des Parjures": 2.0}
+	var ranks: int = k5.soldiers()
+	var reopened := Campaign.new("valbrume", 4)
+	reopened.from_dict(old)
+	check(reopened.soldiers() == ranks and reopened.standing == {"Camp de la Trêve": 5}, "une partie d'avant la trêve s'ouvre, estime comprise")
+	check(reopened.pos == k5.pos and reopened.at_truce(), "et la troupe est toujours au même endroit")
+	# À Ramelune, des elfes s'engagent : ils se battent avec leurs armes, se comptent à part, et la partie s'en souvient.
+	var k8 := Campaign.new("valbrume", 3)
+	k8.gold = 500
+	k8.pos = Vector2(900, 135)
+	k8.meet = -1
+	var folks: int = k8.soldiers()
+	k8.recruit("melee")
+	k8.recruit("ranged")
+	check(k8.folk_here() == "elfe" and k8.kin["elfe"] == {"melee": 5, "ranged": 3, "riders": 0} and k8.soldiers() == folks + 8, "cinq lames et trois archers elfes")
+	check(k8.folk_at(k8.pos) == "elfe" and not k8.quest_here() < 0, "Ramelune tient sa forêt et confie une quête")
+	k8.meet = 0
+	var mixed := Battle.new(k8.setups(), 3)
+	var ours: Array = mixed.units.filter(func(u: Unit) -> bool: return u.team == 0)
+	check(ours.filter(func(u: Unit) -> bool: return u.id == "elf_blade").size() == 5 and ours.filter(func(u: Unit) -> bool: return u.id == "elf_archer").size() == 3 and ours.size() == k8.soldiers() + 1, "huit elfes en bataille")
+	var woods_ := Campaign.new("valbrume", 4)
+	woods_.from_dict(k8.to_dict())
+	check(woods_.kin == k8.kin, "la partie se souvient des elfes")
+	k8.settle(true, {"melee": [12, 0, 0], "ranged": [6, 0, 0], "riders": [2, 0, 0], "kin": {"elfe": {"melee": 1, "ranged": 3, "riders": 0}}}, 0)
+	check(k8.kin["elfe"]["ranged"] == 3 and k8.kin["elfe"]["melee"] >= 1 and k8.kin["elfe"]["melee"] <= 5, "les elfes tombés se comptent")
+	k8._lose(200)
+	check(k8.kin["elfe"] == {"melee": 0, "ranged": 0, "riders": 0}, "plus de troupe, plus d'elfes")
+	var grey: Dictionary = k8.to_dict()
+	grey.erase("kin")
+	woods_.from_dict(grey)
+	check(woods_.kin["elfe"]["melee"] == 0, "une partie d'avant les elfes s'ouvre")
+	grey["elves"] = {"melee": 4, "ranged": 2, "riders": 0}
+	woods_.from_dict(grey)
+	check(woods_.kin["elfe"]["melee"] == 4 and woods_.kin["nain"]["melee"] == 0, "une partie de la v0.50 garde ses elfes")
+	# À Sonnebraise, des nains rejoignent la même troupe, à côté des elfes.
+	var k9 := Campaign.new("valbrume", 3)
+	k9.gold = 500
+	k9.meet = -1
+	k9.renown = 400
+	k9.pos = Vector2(900, 135)
+	k9.recruit("melee")
+	k9.pos = Vector2(1130, 330)
+	k9.recruit("melee")
+	check(k9.folk_here() == "nain" and k9.recruits("melee") == "battants nains" and k9.kin["nain"]["melee"] == 5 and k9.kin["elfe"]["melee"] == 5, "cinq nains à côté de cinq elfes")
+	check(not k9.quest_here() < 0, "Sonnebraise confie une quête")
+	k9.meet = 0
+	var trio: Array = Battle.new(k9.setups(), 3).units.filter(func(u: Unit) -> bool: return u.team == 0)
+	check(trio.filter(func(u: Unit) -> bool: return u.id == "elf_blade").size() == 5 and trio.filter(func(u: Unit) -> bool: return u.id == "dwarf_hammer").size() == 5 and trio.size() == k9.soldiers() + 1, "elfes, nains et humains en bataille")
+	var anvil := Campaign.new("valbrume", 4)
+	anvil.from_dict(k9.to_dict())
+	check(int(anvil.kin["nain"]["melee"]) == 5, "la partie se souvient des nains")
+	# À Tournecoque, des gnomes ; une partie de la v0.51, qui ne les connaît pas, s'ouvre encore.
+	k9.pos = Vector2(505, 790)
+	k9.meet = -1
+	k9.gold = 500
+	k9.recruit("ranged")
+	check(k9.folk_here() == "gnome" and k9.kin["gnome"]["ranged"] == 3 and k9.recruits("ranged") == "tireurs gnomes", "trois tireurs gnomes à côté des autres")
+	var old51: Dictionary = k9.to_dict().duplicate(true)
+	(old51["kin"] as Dictionary).erase("gnome")
+	anvil.from_dict(old51)
+	check(int(anvil.kin["gnome"]["ranged"]) == 0 and int(anvil.kin["nain"]["melee"]) == 5, "une partie de la v0.51 garde ses nains")
+	check(VillageVisit.toward("Le forgeron") == "au forgeron" and VillageVisit.toward("La marchande") == "à la marchande" and VillageVisit.toward("Oshka") == "à Oshka", "à qui l'on parle")
 	# L'estime d'un village fait baisser ses prix et finit par un cadeau.
 	var k6 := Campaign.new("valbrume", 3)
 	k6.pos = Vector2(225, 672)

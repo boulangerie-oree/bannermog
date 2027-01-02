@@ -50,6 +50,13 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):    # captures et essais
 			setups[0]["site"] = {"place": a.trim_prefix("--site=").split(",")[0], "hour": a.split(",")[1], "held": OS.has_environment("TENU")}
+	if not setups[0]["site"].has("folk"):
+		# Hors campagne, un combat contre ou avec les orcs se livre une fois sur deux sur leurs terres.
+		var orcs: bool = setups.any(func(s: Dictionary) -> bool: return s["army"] == "fer_serment")
+		var folk: String = "humain"
+		for s: Dictionary in setups:
+			folk = {"ramelune": "elfe", "sonnebraise": "nain", "tournecoque": "gnome"}.get(s["army"], folk)
+		setups[0]["site"]["folk"] = OS.get_environment("PEUPLE") if OS.has_environment("PEUPLE") else ("orc" if orcs and absi(battle_seed / 3) % 2 == 0 else folk)
 	setups[0]["site"]["lists"] = setups[0].get("joust", false)
 	battle = Battle.new(setups, battle_seed)
 	me = battle.units[mine if mine >= 0 else battle.teams[0].leader]
@@ -65,6 +72,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	field = Battlefield.new()
 	add_child(field)
 	Battlefield.keeper = [] if battle.fort == null or battle.teams[1 - battle.fort.foe].army == "bandits" else [battle.teams[1 - battle.fort.foe].color, battle.teams[1 - battle.fort.foe].emblem]
+	Battlefield.rammers = "" if battle.fort == null else battle.teams[battle.fort.foe].army
 	field.build(battle.rules["battle"]["radius"], setups[0]["site"])
 	Battlefield.walls = battle.fort
 	if battle.joust:
@@ -486,7 +494,7 @@ func _sound(name_: String, at: Vector2, pitch: float = 1.0, volume: float = 0.0)
 	if _heard >= 4 or distance > 45.0:
 		return
 	_heard += 1
-	host.sfx.play(name_, pitch, volume - distance * 0.55)
+	host.sfx.play(name_, pitch, volume - distance * 0.55, Vector3(at.x, 1.3, at.y) if distance > 1.5 else Vector3.INF)
 
 
 func _on_event(e: Dictionary) -> void:

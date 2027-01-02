@@ -57,14 +57,14 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 		var run: Vector2 = f[1] - f[0]
 		var n: int = maxi(1, roundi(run.length() / 2.6))
 		for i in n:
-			# La lisse est à l'intérieur : côté du grand feu.
-			_place("palissade", f[0] + run * (i + 0.5) / n, rad_to_deg(-run.angle()) + 180.0).scale = Vector3(run.length() / n / 2.6, rng.randf_range(0.94, 1.06), 1.0)
+			# Les plaques de fer sont tournées vers l'extérieur.
+			_place("rempart_os", f[0] + run * (i + 0.5) / n, rad_to_deg(-run.angle()) + 180.0).scale = Vector3(run.length() / n / 2.6, rng.randf_range(0.94, 1.06), 1.0)
 		blocks.append([(f[0] + f[1]) * 0.5, Vector2(run.length() * 0.5, 0.25), -run.angle()])
 	for f: Array in plan["fences"]:
 		var run: Vector2 = f[1] - f[0]
 		var n: int = maxi(1, roundi(run.length() / 2.6))
 		for i in n:
-			var node: MeshInstance3D = _place("cloture", f[0] + run * (i + 0.5) / n, rad_to_deg(-run.angle()))
+			var node: MeshInstance3D = _place(plan.get("fence_model", "cloture"), f[0] + run * (i + 0.5) / n, rad_to_deg(-run.angle()))
 			node.scale.x = run.length() / n / 2.6
 		blocks.append([(f[0] + f[1]) * 0.5, Vector2(run.length() * 0.5, 0.15), -run.angle()])
 	for t: Array in plan["trees"]:
@@ -89,7 +89,7 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 ## Sol, ciel et lumière du village.
 func _land(rng: RandomNumberGenerator, light: Dictionary) -> void:
 	ground = Battlefield.new()
-	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp"}[plan["plan"]])
+	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp", "clairiere": "_elfe", "orgues": "_nain", "spirale": "_gnome"}[plan["plan"]])
 	ground.lay_mirror = plan["mirror"]
 	ground.hour = plan["hour"]
 	ground.heath = plan.get("heath", 0.0) * 5.0
@@ -213,7 +213,7 @@ func _stable(rng: RandomNumberGenerator) -> void:
 				continue
 			var h := HorseView.new()
 			add_child(h)
-			h.setup(Color("2c437c"), rng.randi() % 5, k == 0, rng.randf())
+			h.setup(Color("2c437c"), HorseView.STAG if k == 1 and plan.get("folk", "") == "elfe" else HorseView.PONY if k == 1 and plan.get("folk", "") == "nain" else HorseView.RAM if k == 1 and plan.get("folk", "") == "gnome" else rng.randi() % 5, k == 0, rng.randf())
 			h.graze = float(k)
 			if k == 0:
 				for_sale = h
@@ -256,6 +256,8 @@ func _place(model: String, at: Vector2, angle: float) -> MeshInstance3D:
 	node.rotation.y = deg_to_rad(angle)
 	add_child(node)
 	Flames.light(model, node)
+	Shard.hang(model, node)
+	Vane.hang(model, node)
 	return node
 
 
@@ -264,7 +266,7 @@ var _bonfires: Array[OmniLight3D] = []
 
 ## Cheminées : place du conduit dans chaque modèle (tools/build_village.py).
 func _smokes() -> void:
-	var stacks: Dictionary = {"maison_a": Vector3(-2.0, 7.3, -.9), "maison_b": Vector3(1.6, 6.0, .2), "maison_d": Vector3(-1.2, 9.2, -2.0), "maison_e": Vector3(1.5, 9.1, -1.2)}
+	var stacks: Dictionary = {"maison_a": Vector3(-2.5, 9.8, -1.7), "maison_b": Vector3(1.6, 6.0, .2), "maison_d": Vector3(-2.4, 13.0, -1.8), "maison_e": Vector3(2.3, 12.2, -2.2), "maison_cloche": Vector3(0, 4.9, -3.5), "maison_volute": Vector3(.6, 8.2, -1.9), "maison_volute_b": Vector3(.6, 8.7, -2.1), "maison_volute_c": Vector3(.6, 7.6, -1.8)}
 	for h: Array in plan["houses"]:
 		if stacks.has(h[0]):
 			ground._smoke(self, Vector3(h[1].x, 0, h[1].y) + Basis(Vector3.UP, deg_to_rad(h[2])) * (stacks[h[0]] as Vector3))
@@ -312,10 +314,10 @@ func _night() -> void:
 			if slide(at, 0.3).distance_to(at) > 0.05 or not _clear(at, 0.8):
 				continue
 			var yaw: float = rad_to_deg(atan2(who.x - at.x, who.y - at.y))
-			_place("lanterne_mat", at, yaw)
+			_place({"elfe": "lampe_fleur", "nain": "lampe_creuset", "gnome": "lampe_bocal"}.get(plan.get("folk", ""), "lanterne_mat"), at, yaw)
 			blocks.append([at, 0.12])
 			var lamp: Vector3 = Vector3(at.x, 2.0, at.y) + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0.02, 0.0, 0.46)
-			_lamps.append(_glow(lamp, Color("ffa858"), 2.6, 8.5))
+			_lamps.append(_glow(lamp, {"elfe": Color("bfe8d0"), "gnome": Color("f4ec9c")}.get(plan.get("folk", ""), Color("ffa858")), 2.6, 8.5))
 			break
 
 
@@ -334,6 +336,29 @@ func _clear(at: Vector2, room: float) -> bool:
 func _lights() -> void:
 	if _dark:
 		_night()
+	for p: Array in plan["props"]:
+		if p[0] == "lampe_creuset":
+			var pot: Vector3 = Basis(Vector3.UP, deg_to_rad(p[2])) * Vector3(0, 2.55, 0.62)
+			_glow(Vector3(p[1].x, 0.0, p[1].y) + pot, Color("ff9440"), 2.4 if _dark else 1.3, 6.5)
+		if p[0] == "lampe_bocal":
+			var jar: Vector3 = Basis(Vector3.UP, deg_to_rad(p[2])) * Vector3(0, 2.0, 0.66)
+			_glow(Vector3(p[1].x, 0.0, p[1].y) + jar, Color("f4ec9c"), 2.0 if _dark else 0.9, 6.0)
+		if p[0] == "lampe_fleur":
+			var bell: Vector3 = Basis(Vector3.UP, deg_to_rad(p[2])) * Vector3(0, 2.0, 0.62)
+			_glow(Vector3(p[1].x, 0.0, p[1].y) + bell, Color("c4f0dc"), 1.9 if _dark else 1.1, 6.0)
+	for h: Array in plan["houses"]:
+		if h[0] == "grand_nautile":
+			# Les vitraux colorent le parvis, les bocaux éclairent la salle.
+			var turn := Basis(Vector3.UP, deg_to_rad(h[2]))
+			for g: Array in [[Vector3(1.6, 2.4, 0.3), Color("ffe08a"), 2.2, 6.5], [Vector3(-3.6, 6.6, 2.2), Color("ff8a50"), 1.6, 8.0], [Vector3(1.6, 7.6, 2.2), Color("ffb060"), 1.2, 7.0], [Vector3(0.0, 4.8, 2.4), Color("80b8ff"), 1.1, 6.0]]:
+				_glow(Vector3(h[1].x, 0.0, h[1].y) + turn * (g[0] as Vector3), g[1], g[2] * (1.5 if _dark else 0.8), g[3])
+		if h[0] == "tour_vis":
+			_glow(Vector3(h[1].x, 10.9, h[1].y), Color("f4ec9c"), 4.0 if _dark else 1.5, 9.0)
+		if h[0] == "grand_bourdon":
+			var pool := Vector3(h[1].x, 1.3, h[1].y)
+			_bonfires.append(_glow(pool, Color("ff7a2a"), 5.0 if _dark else 3.2, 10.0))
+			_bonfires.append(_glow(pool + Basis(Vector3.UP, deg_to_rad(h[2])) * Vector3(0, 0, 4.2), Color("ff8a38"), 3.0 if _dark else 1.4, 9.0))
+			ground._smoke(self, pool + Vector3(0, 9.5, 0) + Basis(Vector3.UP, deg_to_rad(h[2])) * Vector3(0, 0, -3.6))
 	for at: Vector2 in plan.get("fires", []):
 		_bonfires.append(_glow(Vector3(at.x, 1.1, at.y), Color("ff8a38"), 3.2, 11.0))
 		ground._smoke(self, Vector3(at.x, 1.5, at.y))

@@ -1,4 +1,4 @@
-BANNERMOG v0.48
+BANNERMOG v0.52
 
 Lancer BannerMog.exe (Windows peut afficher « PC protégé » : Informations complémentaires, puis Exécuter quand même).
 
@@ -23,7 +23,11 @@ Moral : il monte avec les victoires et se sent au combat. Renommée : plus tu ga
 Prisonniers : au village, rançonne-les ou enrôle-les.
 Chefs de bande : chacun a son nom, son visage et son étendard. Abats-le pour toucher la prime ; s'il s'enfuit, il revient plus dur. « Défier le chef » : un duel règle l'affaire sans la troupe ; perdu, tu paies et tu t'écartes. Un chef qui a déjà fui se bat mieux.
 Estime : rendre service à un village ou gagner une bataille à côté fait baisser ses prix (jusqu'à -30 %), puis il offre des vivres à ton passage.
-Camp des Parjures : des orcs qui ont quitté la Cohorte, au bord de la rivière à l'est. On y commerce comme dans un village, et on y engage des porteurs de pavois orcs.
+Deux camps s'affrontent : la Droite (bleus : humains, elfes, nains et gnomes) et la Gauche (rouges : orcs, et plus tard morts-vivants, hommes-taureaux, trolls).
+Camp de la Trêve : un camp orc où personne ne se bat, au bord de la rivière à l'est. On y troque comme dans un village (vivres, armes, chevaux, prisonniers), mais aucun orc ne rejoint ta troupe.
+Ramelune : la clairière des elfes, à l'est de Clairval. Des lames, des archers et des cavaliers elfes s'y engagent dans ta troupe : moins solides que les humains, plus rapides, et leurs arcs portent loin. L'armée elfe se choisit aussi dans l'onglet Bataille.
+Sonnebraise : le bourg des nains, au nord du Camp de la Trêve, de l'autre côté du pont. Des battants au marteau, des tireurs à l'arbalète et des cavaliers sur poneys de mine s'y engagent : lents, mais les plus durs à abattre. Leur armée se choisit aussi dans l'onglet Bataille.
+Tournecoque : le bourg des gnomes, entre Orée et Les Granges, bâti dans des coquilles d'escargots géants. Des sabreurs, des arbalétriers et des cavaliers sur chevaux à cornes de bélier s'y engagent : petits, vifs et bons tireurs, mais fragiles. Leur armée se choisit aussi dans l'onglet Bataille.
 Camp : en pleine campagne, « Monter le camp » pour souffler. On y soigne les blessés, on y partage un repas, on y affûte les lames, et « Parcourir le camp » permet d'y marcher, de jour comme de nuit.
 La nuit, une bande peut attaquer le camp : sans sentinelles, les hommes sont surpris et les chevaux dessellés. « Poster des sentinelles » évite la surprise, mais on se repose moins.
 Blessés : tous les hommes à terre ne sont pas morts. Ils suivent au chariot et reviennent après quelques jours, plus vite au camp.

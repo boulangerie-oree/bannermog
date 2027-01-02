@@ -83,7 +83,7 @@ static func model(name: String) -> Mesh:
 	var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	for i in mesh.get_surface_count():
 		var material: String = mesh.surface_get_material(i).resource_name
-		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else (skin(material) if material.begins_with("ecorce_") else matter(material)))
+		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else (skin(material) if material.begins_with("ecorce_") else molten() if material == "fonte" else stained() if material == "loge" else matter(material)))
 	scene.free()
 	_models[name] = mesh
 	return mesh
@@ -101,6 +101,14 @@ const MATTERS: Dictionary = {
 	"fer": ["fer", Color(0.9, 0.88, 0.88), 1.0, 0.8, 0.85],
 	"toile": ["toile", Color(1.0, 1.0, 1.0), 1.0, 1.0, 0.0],
 	"cuir": ["cuir", Color(1.15, 1.05, 0.95), 1.0, 1.2, 0.0],
+	"ardoise": ["granit", Color(0.20, 0.265, 0.40), 0.85, 1.2, 0.0],
+	"or": ["laiton", Color(0.95, 0.72, 0.32), 0.8, 0.4, 1.0],
+	"os": ["torchis", Color(0.80, 0.71, 0.58), 0.8, 1.0, 0.0],
+	"bois_vif": ["ecorce", Color(1.9, 2.0, 2.35), 0.9, 1.5, 0.0],
+	"basalte": ["granit", Color(0.33, 0.325, 0.35), 0.95, 1.5, 0.0],
+	"bronze": ["acier", Color(0.84, 0.50, 0.265), 1.0, 0.8, 0.85],
+	"vert_de_gris": ["torchis", Color(0.30, 0.58, 0.50), 0.8, 0.7, 0.25],
+	"fer_noir": ["fer", Color(0.50, 0.48, 0.50), 0.85, 1.0, 0.8],
 }
 
 
@@ -162,6 +170,94 @@ static func matter(name: String) -> StandardMaterial3D:
 			m.vertex_color_use_as_albedo = false
 			m.albedo_color = Color(0.02, 0.022, 0.025)
 			m.roughness = 0.12
+		"vitrail":
+			m.albedo_color = Color(0.25, 0.25, 0.25)
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.56, 0.20)
+			m.emission_energy_multiplier = 0.5
+			m.roughness = 0.15
+		"mog", "mog_rouge":
+			# Éclat de lune : il éclaire tout seul.
+			m.albedo_color = Color(0.45, 0.85, 1.3) if name == "mog" else Color(1.5, 0.22, 0.10)
+			m.emission_enabled = true
+			m.emission = Color(0.22, 0.58, 1.0) if name == "mog" else Color(1.0, 0.16, 0.05)
+			m.emission_energy_multiplier = 0.75
+			m.roughness = 0.08
+			m.rim_enabled = true
+			m.rim = 0.8
+		"feuille", "petale":
+			# Feuilles géantes et pétales : la lumière passe au travers.
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.albedo_color = Color(1.25, 1.25, 1.25) if name == "feuille" else Color(1.05, 1.15, 1.08)
+			m.roughness = 0.5
+			m.backlight_enabled = true
+			if name == "petale":
+				m.emission_enabled = true
+				m.emission = Color(0.55, 0.95, 0.60)
+				m.emission_energy_multiplier = 0.20
+			m.backlight = Color(0.30, 0.42, 0.14) if name == "feuille" else Color(0.55, 0.60, 0.50)
+		"lueur":
+			# Cœur des fleurs-lanternes.
+			m.albedo_color = Color(0.9, 1.3, 0.7)
+			m.emission_enabled = true
+			m.emission = Color(0.62, 1.0, 0.42)
+			m.emission_energy_multiplier = 1.6
+		"creux":
+			# Dedans de l'arbre-cœur : vif au fond, presque noir contre l'écorce.
+			var glow := GradientTexture2D.new()
+			glow.fill = GradientTexture2D.FILL_RADIAL
+			glow.fill_from = Vector2(0.5, 0.62)
+			glow.fill_to = Vector2(0.5, 0.04)
+			glow.gradient = Gradient.new()
+			glow.gradient.colors = PackedColorArray([Color(1.0, 0.90, 0.58), Color(0.80, 0.66, 0.30), Color(0.16, 0.17, 0.06), Color(0.02, 0.03, 0.02)])
+			glow.gradient.offsets = PackedFloat32Array([0.0, 0.34, 0.80, 1.0])
+			m.albedo_color = Color(0.02, 0.03, 0.02)
+			m.emission_enabled = true
+			m.emission = Color.WHITE
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			m.emission_texture = glow
+			m.emission_energy_multiplier = 1.3
+		"eau_elfe":
+			m.albedo_color = Color(0.10, 0.35, 0.28)
+			m.emission_enabled = true
+			m.emission = Color(0.20, 0.75, 0.50)
+			m.emission_energy_multiplier = 0.35
+			m.roughness = 0.03
+		"verre_elfe":
+			m.albedo_color = Color(0.9, 0.9, 0.9)
+			m.roughness = 0.08
+			m.rim_enabled = true
+			m.rim = 0.7
+		"nacre", "robe_0", "robe_1", "robe_2", "robe_3", "robe_4", "robe_5":
+			# Coquille polie : vernis net par-dessus, un peu de rose sur les bords.
+			m.albedo_color = Color(0.92, 0.90, 0.88)
+			m.roughness = 0.42
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.7
+			m.clearcoat_roughness = 0.12
+			m.rim_enabled = true
+			m.rim = 0.25
+			m.rim_tint = 0.6
+			if name != "nacre":
+				m.albedo_texture = load("res://assets/textures/coquille_%s.png" % name.right(1))
+				m.albedo_color = Color(1.12, 1.10, 1.06)
+				if name == "robe_5":
+					m.clearcoat_enabled = false
+					m.roughness = 0.8
+		"bocal":
+			# Verre mince plein de lumière de lucioles.
+			m.albedo_color = Color(0.75, 0.95, 0.45, 0.30)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.roughness = 0.05
+			m.emission_enabled = true
+			m.emission = Color(0.55, 0.85, 0.15)
+			m.emission_energy_multiplier = 0.55
+		"luciole":
+			m.albedo_color = Color(0.9, 1.1, 0.4)
+			m.emission_enabled = true
+			m.emission = Color(0.95, 1.0, 0.30)
+			m.emission_energy_multiplier = 3.2
 		"vitre":
 			m.vertex_color_use_as_albedo = false
 			m.albedo_color = Color(0.05, 0.035, 0.02)
@@ -189,6 +285,57 @@ static func matter(name: String) -> StandardMaterial3D:
 			m.backlight_enabled = true
 			m.backlight = Color(0.05, 0.05, 0.03)
 	_mats[key] = m
+	return m
+
+
+## Vitraux des loges du Grand Nautile : chacun éclaire de sa couleur (celle des sommets).
+static func stained() -> ShaderMaterial:
+	if _mats.has("loge"):
+		return _mats["loge"]
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+uniform float lit = 0.75;
+void fragment() {
+	vec3 c = COLOR.rgb;
+	float ripple = 0.92 + 0.08 * sin(UV.x * 31.0 + sin(UV.y * 17.0) * 2.0);
+	ALBEDO = c * 0.30 * ripple;
+	ROUGHNESS = 0.12;
+	EMISSION = c * c * lit * ripple;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	_mats["loge"] = m
+	return m
+
+
+## Métal fondu : blanc de chaleur là où la couleur des sommets est claire, croûte sombre ailleurs, et qui bouge lentement.
+static func molten() -> ShaderMaterial:
+	if _mats.has("fonte"):
+		return _mats["fonte"]
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+varying vec3 at;
+float h(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 4375.5); }
+float noise(vec3 p) {
+	vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec3 p = at * 2.2 + vec3(0.0, TIME * 1.1, TIME * 0.12);
+	float n = noise(p) * 0.6 + noise(p * 2.7 + 5.0) * 0.4;
+	float heat = clamp(COLOR.r * 1.55 + (n - 0.5) * 1.1, 0.0, 1.25);
+	vec3 c = mix(vec3(0.05, 0.012, 0.006), vec3(1.0, 0.14, 0.015), smoothstep(0.12, 0.5, heat));
+	c = mix(c, vec3(1.0, 0.52, 0.12), smoothstep(0.5, 0.95, heat));
+	ALBEDO = vec3(0.04, 0.03, 0.03);
+	ROUGHNESS = 0.6;
+	EMISSION = c * (0.35 + 2.1 * heat * heat);
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	_mats["fonte"] = m
 	return m
 
 

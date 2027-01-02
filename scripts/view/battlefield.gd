@@ -21,6 +21,8 @@ var _sol: Image
 var _low: Image                ## le même, en petit : voir level()
 var place: String = "champs"   ## champs, foret ou landes
 var hour: String = "jour"      ## clé de Arena.HOURS
+var folk: String = "humain"    ## qui tient la région : ses bornes, ses clôtures, ses ruines
+var _marks: Array[Vector3] = []    ## emplacements réservés : x, z, rayon où rien ne pousse
 var _wet: float = 0.0
 var lists: bool = false        ## joute : pré dégagé, deux couloirs battus le long de la barrière
 
@@ -29,6 +31,7 @@ const SHORE := 7.0             ## demi-largeur de la rivière au gué
 static var walls: Fort = null  ## le fort en cours d'assaut : hauteur des remparts
 static var taken: bool = false  ## le fort est à nous : nos couleurs sur le donjon
 static var keeper: Array = []   ## [couleur, emblème] de ceux qui le tiennent ; vide : le Percepteur
+static var rammers: String = ""  ## l'armée qui donne l'assaut : son bélier
 static var woods: Grove = null  ## la futaie de la bataille en cours
 static var ford: bool = false  ## le combat en cours se livre dans l'eau
 
@@ -57,6 +60,10 @@ func build(radius: float, site: Dictionary = {}) -> void:
 			hour = a.trim_prefix("--site=").split(",")[1]
 	heath = 1.0 if place == "landes" else 0.0
 	lists = site.get("lists", false)
+	folk = site.get("folk", "humain")
+	var signs: Array = _signs(radius)
+	for s: Array in signs:
+		_marks.append(Vector3(s[1].x, s[1].y, s[3]))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21 + maxi(0, PLACES.find(place)) * 7
 	Arena.add_sky(self, rng, 75.0, 0.0030, Arena.HOURS[hour])
@@ -68,8 +75,17 @@ func build(radius: float, site: Dictionary = {}) -> void:
 			_fence(radius, rng)
 			if not lists:
 				_obstacles()
-			_farm(Vector3(radius * 0.72, 0, radius * 0.95))
-			_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
+			if folk == "orc":
+				_outpost(Vector3(radius * 0.72, 0, radius * 0.95))
+			elif folk == "elfe":
+				_grovestead(Vector3(radius * 0.60, 0, radius * 1.02))
+			elif folk == "nain":
+				_foundry(Vector3(radius * 0.60, 0, radius * 1.02))
+			elif folk == "gnome":
+				_shells(Vector3(radius * 0.60, 0, radius * 1.02))
+			else:
+				_farm(Vector3(radius * 0.72, 0, radius * 0.95))
+				_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
 		"landes":
 			_ruins(radius, rng)
 			_obstacles()
@@ -83,9 +99,47 @@ func build(radius: float, site: Dictionary = {}) -> void:
 		"foret":
 			_obstacles()
 			_thicket(["fougere_a", "fougere_b"], 900, func(x: float, z: float) -> float: return _relief.get_noise_2d(x * 3.1 + 40.0, z * 3.1) - 0.085, rng)
+	for s: Array in signs:
+		_put(s[0], s[1], s[2])
 	Nature.grass_material().set_shader_parameter("dry_add", {"champs": 0.0, "foret": -0.25, "fort": 0.05, "gue": -0.18, "landes": 0.08, "camp": -0.05}[place])
 	if hour == "pluie":
 		add_child(Rain.new())
+
+
+## Les marques du peuple qui tient la région, hors de l'espace de jeu : [modèle, place, angle, rayon dégagé].
+func _signs(radius: float) -> Array:
+	if place in ["fort", "camp"]:
+		return []
+	var out: Array = []
+	var post: String = "mat_crane_loin" if folk == "orc" else "borne_elfe" if folk == "elfe" else "borne_nain" if folk == "nain" else "borne_gnome" if folk == "gnome" else "borne_lune"
+	for side: float in [-1.0, 1.0]:    # de part et d'autre du chemin, à l'entrée et à la sortie du champ
+		for z: float in [radius + 3.5, -radius - 3.5]:
+			out.append([post, Vector2(path_x(z) + side * 3.6, z), 0.0 if z < 0.0 else PI, 1.2])
+	var far: float = radius + 13.0
+	if folk == "orc":
+		if place != "champs":
+			out.append(["carcasse", Vector2(path_x(far) - 15.0, far), 2.5, 8.5])
+		out.append(["monolithe", Vector2(path_x(far) + (11.0 if place != "champs" else -17.0), far - 4.0), PI, 3.6])
+	elif folk == "elfe":
+		out.append(["portail_tresse_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 4.0])
+		for k in 7:
+			var side: float = -1.0 if k % 2 == 0 else 1.0
+			out.append(["arbre_argent_loin", Vector2(path_x(radius + 9.0) + side * (7.0 + k * 4.3), radius + 7.0 + 2.5 * (k % 3)), k * 1.7, 2.0])
+	elif folk == "gnome":
+		out.append(["porte_cornes_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 4.5])
+		for k in 7:
+			var side: float = -1.0 if k % 2 == 0 else 1.0
+			var spot := Vector2(path_x(radius + 9.0) + side * (9.0 + k * 4.6), radius + 7.0 + 2.5 * (k % 3))
+			out.append(["coquille_vide_loin", spot, k * 1.7, 1.8])
+			out.append(["mat_moulinet", spot + Vector2(side * 2.2, -1.0), PI + 0.2 * side, 0.4])
+	elif folk == "nain":
+		out.append(["porte_torque_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 4.5])
+		for k in 7:
+			var side: float = -1.0 if k % 2 == 0 else 1.0
+			out.append(["orgues_loin", Vector2(path_x(radius + 9.0) + side * (9.0 + k * 4.6), radius + 7.0 + 2.5 * (k % 3)), k * 1.7, 2.6])
+	elif place != "champs":
+		out.append(["arche_brisee", Vector2(path_x(far), far), PI, 6.5])
+	return out
 
 
 ## Troncs, pierres levées, murets et meules de la bataille en cours (scripts/sim/grove.gd).
@@ -534,6 +588,8 @@ void fragment() {
 func mud_at(x: float, z: float) -> float:
 	if _sol == null:
 		_sol = lay.get_image()
+		if _sol.is_compressed():
+			_sol.decompress()    # import oublié en mode compressé : moins fin, mais juste
 	if maxf(absf(x), absf(z)) > 23.5:
 		return 0.0
 	return _sol.get_pixel(int((x * lay_mirror / LAY + 0.5) * _sol.get_width()), int((z / LAY + 0.5) * _sol.get_height())).a
@@ -545,6 +601,8 @@ func level(x: float, z: float) -> float:
 		return 0.0
 	if _sol == null:
 		_sol = lay.get_image()
+		if _sol.is_compressed():
+			_sol.decompress()    # import oublié en mode compressé : moins fin, mais juste
 	if _low == null:
 		_low = _sol.duplicate()
 		_low.clear_mipmaps()
@@ -722,8 +780,27 @@ func _scatter(mesh: Mesh, count: int, place: Callable, low: float, high: float, 
 	add_child(node)
 
 
-## Clôture rustique : la limite du champ.
+## Clôture rustique : la limite du champ. Chez les orcs, des pieux ferrés et des côtes, reliés par une chaîne.
 func _fence(radius: float, rng: RandomNumberGenerator) -> void:
+	if folk == "orc":
+		var spots: Array[Transform3D] = []
+		for i in 110:
+			var angle: float = TAU * i / 110
+			var spot := Vector2(cos(angle), sin(angle)) * (radius + 1.4)
+			if absf(spot.x - path_x(spot.y)) >= 4.5 and i % 13 != 7:
+				spots.append(Transform3D(Basis(Vector3.UP, -angle), Vector3(spot.x, rng.randf_range(-0.12, 0.0), spot.y)))
+		_lay(Nature.model("pieu_os_loin"), spots, true)
+		return
+	if folk in ["elfe", "nain", "gnome"]:
+		var hedge: Array[Transform3D] = []
+		var n: int = roundi(TAU * (radius + 1.4) / 2.6)
+		for i in n:
+			var angle: float = TAU * i / n
+			var spot := Vector2(cos(angle), sin(angle)) * (radius + 1.4)
+			if absf(spot.x - path_x(spot.y)) >= 4.0 and i % 17 != 7:
+				hedge.append(Transform3D(Basis(Vector3.UP, -angle + PI * 0.5), Vector3(spot.x, height(spot.x, spot.y) - 0.05, spot.y)))
+		_lay(Nature.model({"elfe": "haie_tressee_loin", "nain": "muret_orgue_loin", "gnome": "muret_peigne_loin"}[folk]), hedge, true)
+		return
 	var wood := Nature.photo("bois", 1.4, Color(0.62, 0.54, 0.45), true)
 	var count: int = 110
 	for i in count:
@@ -741,6 +818,9 @@ const FORT := Vector2(4.9, 14.0)     ## milieu de la porte (data/units.json, « 
 
 ## Rien ne pousse dans le fort ni devant sa porte.
 func _taken(at: Vector2) -> bool:
+	for m in _marks:
+		if at.distance_squared_to(Vector2(m.x, m.y)) < m.z * m.z:
+			return true
 	if place == "gue" and lay == null:
 		return shore(at.x, at.y) < 1.5
 	return place == "fort" and lay == null and absf(at.x - FORT.x) < 54.0 and at.y > FORT.y - 7.0 and at.y < FORT.y + 50.0
@@ -869,7 +949,9 @@ func _build_ram() -> void:
 	_ram = Node3D.new()
 	_ram.position = Vector3(FORT.x, 0.0, FORT.y - 6.0)
 	add_child(_ram)
-	var parts: Array = [["belier", Vector3.ZERO], ["belier_tronc", Vector3(0, 1.95, 0)]]
+	# Chaque peuple pousse le sien ; mêmes cotes, mêmes places autour.
+	var make: String = "belier_orc" if rammers == "fer_serment" else "belier"
+	var parts: Array = [[make, Vector3.ZERO], [make + "_tronc", Vector3(0, 1.95, 0)]]
 	for s: float in [-1.0, 1.0]:
 		for z: float in [-1.75, 1.75]:
 			parts.append(["belier_roue", Vector3(s * 0.83, 0.42, z)])
@@ -878,7 +960,7 @@ func _build_ram() -> void:
 		node.mesh = Nature.model(p[0])
 		node.position = p[1]
 		_ram.add_child(node)
-		if p[0] == "belier_tronc":
+		if p[0] == make + "_tronc":
 			_log = node
 		elif p[0] == "belier_roue":
 			_wheels.append(node)
@@ -1067,9 +1149,42 @@ func _strew(mesh: Mesh, count: int, where: Callable, low: float, high: float, rn
 	add_child(node)
 
 
+## Avant-poste orc au bord du champ : la salle du clan, le fourneau, des huttes derrière un bout de rempart.
+func _outpost(at: Vector3) -> void:
+	for h: Array in [["salle_echine_loin", 1.0, 3.0, 1.0], ["tour_fourneau_loin", -13.5, 13.0, PI], ["hutte_cornue_loin", 11.5, 2.0, -2.6], ["hutte_cornue_loin", -9.5, 2.5, 2.9], ["hutte_cornue_loin", 14.0, 11.5, -2.2],
+			["rempart_os_loin", -6.6, -6.4, PI], ["rempart_os_loin", -4.0, -6.9, PI - 0.1], ["rempart_os_loin", 6.0, -6.6, PI + 0.1], ["rempart_os_loin", 8.6, -6.0, PI + 0.2],
+			["foyer", 2.5, -5.0, 0.0], ["bois", 12.0, -2.5, 1.2], ["tonneau", 6.0, -3.5, 0.0], ["sapin_a", 20.0, 9.0, 0.4], ["sapin_b", -3.0, 15.0, 2.0]]:
+		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
+	_smoke(self, Vector3(at.x + 2.5, height(at.x + 2.5, at.z - 5.0) + 1.2, at.z - 5.0), 0.7)
+
+
+## Un essart elfe au bord du champ : l'arbre-cœur, la halle et trois maisons-bourgeons.
+func _grovestead(at: Vector3) -> void:
+	for h: Array in [["arbre_coeur_loin", 4.0, 15.0, PI], ["halle_feuille_loin", 15.0, 3.0, -1.0], ["maison_bourgeon_loin", -8.0, 4.0, 2.9], ["maison_bourgeon_loin", -15.0, 12.0, 2.6], ["maison_bourgeon_loin", 4.0, 0.0, -2.9],
+			["arbre_argent", -2.0, 8.0, 0.4], ["arbre_argent", 22.0, 12.0, 2.0], ["arbre_argent", -20.0, 5.0, 3.0], ["arbre_argent", 10.0, -3.0, 1.0], ["lampe_fleur", -3.0, -2.0, PI], ["lampe_fleur", 9.0, -1.5, PI], ["source_elfe", -2.0, 3.0, 0.0]]:
+		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
+
+
+## Une fonderie naine au bord du champ : le Grand Bourdon, la halle aux orgues et trois maisons-cloches.
+func _foundry(at: Vector3) -> void:
+	for h: Array in [["grand_bourdon_loin", 3.0, 17.0, PI], ["halle_orgue_loin", 15.0, 3.0, -1.0], ["maison_cloche_loin", -8.5, 4.0, 2.9], ["maison_cloche_loin", -16.0, 12.0, 2.6], ["maison_cloche_loin", 3.5, 0.0, -2.9],
+			["orgues", -2.5, 9.0, 0.4], ["orgues", 24.0, 12.0, 2.0], ["orgues", -22.0, 4.0, 3.0], ["sapin_a", 11.0, 12.0, 1.0], ["sapin_b", -11.0, 15.0, 2.0], ["lampe_creuset", -3.0, -2.5, PI], ["lampe_creuset", 9.0, -2.0, PI], ["source_nain", -2.5, 3.0, 0.0]]:
+		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
+	_smoke(self, Vector3(at.x + 3.0, height(at.x + 3.0, at.z + 17.0) + 10.5, at.z + 20.0), 0.9)
+	_smoke(self, Vector3(at.x - 8.5, height(at.x - 8.5, at.z + 4.0) + 5.0, at.z + 7.4), 0.4)
+
+
+## Un bourg gnome au bord du champ : le Grand Nautile, la tour-vis, trois coquilles habitées.
+func _shells(at: Vector3) -> void:
+	for h: Array in [["grand_nautile_loin", 2.0, 15.0, PI], ["tour_vis_loin", 15.0, 6.0, -2.4], ["maison_volute_b_loin", -9.5, 4.0, 2.5], ["maison_toupie_loin", -17.0, 11.0, 2.6], ["maison_volute_loin", 4.5, 0.0, -2.5],
+			["coquille_vide_loin", -2.5, 8.0, 0.4], ["coquille_vide_loin", 23.0, 11.0, 2.0], ["mat_moulinet", -4.0, -2.0, 3.0], ["mat_moulinet", 10.0, -1.0, 3.3], ["chene_a", 22.0, 18.0, 1.0], ["chene_b", -13.0, 18.0, 2.0], ["lampe_bocal", -2.0, -2.5, PI], ["lampe_bocal", 8.0, -2.5, PI], ["source_gnome", -2.5, 3.0, 0.0]]:
+		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
+	_smoke(self, Vector3(at.x - 9.5, height(at.x - 9.5, at.z + 4.0) + 8.7, at.z + 5.5), 0.4)
+
+
 ## Hameau au bord du champ : les maisons du village, leurs clos et leurs arbres.
 func _farm(at: Vector3) -> void:
-	for h: Array in [["maison_b", 0.0, 0.0, -2.6], ["grange", 15.0, 6.0, -1.9], ["maison_c", -12.5, 7.0, -3.4], ["maison_a", 3.0, 15.0, -2.9],
+	for h: Array in [["maison_b", 0.0, 0.0, -2.6], ["grange", 15.0, 6.0, -1.9], ["maison_c", -12.5, 7.0, -3.4], ["maison_a_loin", 3.0, 15.0, -2.9], ["maison_d_loin", -17.0, 17.0, -2.4], ["clocher_loin", 13.0, 24.0, -2.9],
 			["foin", -6.5, -6.0, 0.0], ["foin", -3.2, -7.5, 1.0], ["foin", 8.0, -5.5, 2.0], ["charrette", 5.5, -4.8, 0.7], ["bois", -8.5, 1.0, 1.2],
 			["cloture", -9.0, -4.0, 0.2], ["cloture", -11.6, -3.6, 0.1], ["cloture", 11.0, -3.5, -0.2], ["cloture", 13.6, -3.1, -0.1],
 			["chene_a", 9.0, 9.0, 0.4], ["chene_b", -6.0, 11.0, 2.0], ["chene_a", 22.0, 10.0, 3.0], ["buisson_a", -9.5, -1.5, 0.0], ["buisson_b", 10.5, -1.0, 0.0]]:
@@ -1090,7 +1205,7 @@ func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
 	node.mesh = Nature.model(model)
 	# Posé sur le point le plus bas de son emprise : rien ne flotte dans une pente.
 	var low: float = height(at.x, at.y)
-	var reach: float = 2.5 if model.begins_with("maison") or model == "grange" or model == "moulin" else 0.0
+	var reach: float = 2.5 if model.begins_with("maison") or model.begins_with("arbre_coeur") or model.begins_with("halle_") or model.begins_with("grand_") or model.begins_with("portail") or model == "grange" or model == "moulin" or model.begins_with("clocher") or model.begins_with("salle_") or model.begins_with("arche") or model.begins_with("carcasse") else 1.5 if model.begins_with("monolithe") or model.begins_with("tour_") or model.begins_with("hutte") else 0.0
 	for k in 4:
 		var p: Vector2 = at + Vector2.from_angle(k * PI / 2.0) * reach
 		low = minf(low, height(p.x, p.y))
@@ -1098,6 +1213,8 @@ func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
 	node.rotation.y = turn
 	add_child(node)
 	Flames.light(model, node)
+	Shard.hang(model, node, model == "monolithe" and hour in ["nuit", "soir"])
+	Vane.hang(model, node)
 	return node
 
 

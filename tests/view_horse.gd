@@ -44,7 +44,7 @@ func _shoot(a: PackedStringArray) -> void:
 		var p: PackedFloat64Array = list[i].split_floats(":")
 		if OS.has_environment("CAVALIER"):
 			# CAVALIER=rest|garde : un capitaine en selle.
-			var u: Unit = Battle.new([{"army": "valbrume", "count": 1, "horses": false, "loadouts": [OS.get_environment("ARME") if OS.has_environment("ARME") else ("longue:nu" if i % 2 else "bouclier")]}, {"army": "bandits", "count": 1}], 3).units[0]
+			var u: Unit = Battle.new([{"army": OS.get_environment("ARMEE") if OS.has_environment("ARMEE") else "valbrume", "count": 1, "horses": false, "loadouts": [OS.get_environment("ARME") if OS.has_environment("ARME") else ("longue:nu" if i % 2 else "bouclier")]}, {"army": "bandits", "count": 1}], 3).units[0]
 			u.pos = Vector2((i % 2 - 0.5) * 2.9, -2.6 * (i / 2))
 			u.yaw = deg_to_rad(p[3])
 			u.velocity = Vector2(sin(u.yaw), cos(u.yaw)) * p[0]

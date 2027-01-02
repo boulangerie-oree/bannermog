@@ -74,7 +74,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	t.army = setup["army"]
 	t.name = setup.get("band", army["name"])
 	t.color = Color(str(setup.get("color", army["color"])))
-	t.emblem = setup.get("emblem", {"valbrume": "couronne", "fer_serment": "anneau"}.get(t.army, "piece"))
+	t.emblem = setup.get("emblem", {"valbrume": "couronne", "fer_serment": "anneau", "ramelune": "feuille", "sonnebraise": "cloche", "tournecoque": "spirale"}.get(t.army, "piece"))
 	t.boon = setup.get("boon", "fer")
 	t.banner_health = rules["banner"]["health"]
 	t.aura_radius = float(rules["banner"]["radius"]) + float(rules["boons"][t.boon].get("radius", 0.0))
@@ -102,8 +102,6 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	var ranged: int = setup.get("ranged", roundi(count * float(rules["battle"]["ranged_share"])))
 	# Les cavaliers ferment la marche de la liste ; devant un fort, ils se battent à pied.
 	var riders: int = mini(int(setup.get("riders", 0)), count)
-	# Des orcs peuvent servir sous une autre bannière.
-	var allies: int = int(setup.get("allies", 0))
 	# Compagnons de campagne : un nom, un visage, un rang dans la ligne.
 	for who: Dictionary in setup.get("named", []):
 		_spawn(who["unit"], i, start, facing)
@@ -116,8 +114,18 @@ func _deploy(i: int, setup: Dictionary) -> void:
 		mate.melee_stats["health"] = float(mate.melee_stats["health"]) * 1.6
 		mate.health = mate.melee_stats["health"]
 		mate.promote(int(who["tier"]))
+	# Elfes, nains et gnomes servent dans la troupe commune : les premiers de chaque groupe.
+	var kin: Dictionary = setup.get("kin", {})
 	for n in count:
-		_spawn(army["riders"] if n >= count - riders else (army["ranged"] if n < ranged else ("legionary" if n < ranged + allies else army["melee"])), i, start, facing)
+		var kind: String = "riders" if n >= count - riders else ("ranged" if n < ranged else "melee")
+		var rank: int = n - (count - riders if kind == "riders" else (0 if kind == "ranged" else ranged))
+		var side: Dictionary = army
+		for folk: String in kin:
+			if rank < int(kin[folk].get(kind, 0)):
+				side = rules["armies"][Campaign.FOLKS[folk]["army"]]
+				break
+			rank -= int(kin[folk].get(kind, 0))
+		_spawn(side[kind], i, start, facing)
 		if n >= count - riders and fort == null:
 			units[-1].climb(balance)
 	t.start_count = count + 1 + captains + (setup.get("named", []) as Array).size()

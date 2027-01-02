@@ -8,7 +8,13 @@ var pos: Vector2
 var goal: Vector2
 var troops: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}   ## effectifs par grade
 const KINDS: Dictionary = {"melee": "fantassins", "ranged": "tireurs", "riders": "cavaliers"}
-var orcs: int = 0              ## parmi les fantassins, ceux venus du Camp des Parjures
+## Peuples alliés qui s'engagent chez eux : leur armée dans units.json, et comment on les nomme.
+const FOLKS: Dictionary = {
+	"elfe": {"army": "ramelune", "melee": "lames elfes", "ranged": "archers elfes", "riders": "cavaliers elfes", "one": "elfe", "many": "elfes", "join": "%d elfes de Ramelune prennent place à côté des vôtres."},
+	"nain": {"army": "sonnebraise", "melee": "battants nains", "ranged": "tireurs nains", "riders": "cavaliers nains", "one": "nain", "many": "nains", "join": "%d nains de Sonnebraise posent leur marteau près de votre feu."},
+	"gnome": {"army": "tournecoque", "melee": "crocheteurs gnomes", "ranged": "tireurs gnomes", "riders": "cavaliers gnomes", "one": "gnome", "many": "gnomes", "join": "%d gnomes de Tournecoque se glissent dans la troupe. Comptez vos cuillères."},
+}
+var kin: Dictionary = no_kin()   ## parmi la troupe, ceux de chaque peuple : peuple -> groupe -> combien
 var hurt: Array = []           ## blessés au chariot : [troupe, grade, jours de repos qu'il leur faut encore]
 var spoils: Array = []         ## trophées pris aux chefs, que personne ne porte encore (numéros de bandes)
 var company: Dictionary = {}        ## compagnons : nom court -> {since, bond, hurt, told}
@@ -431,7 +437,7 @@ func can_choose(k: int) -> bool:
 	if met < 0 or reply != "" or k < 0 or k >= rules["encounters"][met]["choices"].size():
 		return false
 	var o: Dictionary = rules["encounters"][met]["choices"][k]
-	var room: int = int(o.get("melee", 0)) + int(o.get("veteran", 0)) + int(o.get("orc", 0))
+	var room: int = int(o.get("melee", 0)) + int(o.get("veteran", 0))
 	return gold + int(o.get("gold", 0)) >= 0 and food + float(o.get("food", 0)) >= 0.0 and soldiers() >= int(o.get("men", 0)) and (room == 0 or soldiers() + room <= max_soldiers())
 
 
@@ -454,8 +460,6 @@ func choose(k: int) -> void:
 	prisoners += int(o.get("prisoners", 0))
 	troops["melee"][0] += int(o.get("melee", 0))
 	troops["melee"][1] += int(o.get("veteran", 0))
-	troops["melee"][0] += int(o.get("orc", 0))
-	orcs += int(o.get("orc", 0))
 	dues += int(o.get("dues", 0))
 	for village: String in o.get("esteem", {}):
 		_esteem(village, int(o["esteem"][village]))
@@ -575,6 +579,7 @@ func _lose(count: int) -> int:
 			var n: int = mini(count - gone, int(troops[kind][tier]))
 			troops[kind][tier] -= n
 			gone += n
+	_tally()
 	return gone
 
 
@@ -628,9 +633,41 @@ func _welcome() -> void:
 	news = "%s fête votre retour : %d vivres, sans rien demander." % [village, g["food"]]
 
 
+## Au camp orc de la trêve, on troque et on souffle, mais personne ne change de camp.
+func at_truce() -> bool:
+	return place_here().get("folk", "") == "orc"
+
+
+static func no_kin() -> Dictionary:
+	var out: Dictionary = {}
+	for folk: String in FOLKS:
+		out[folk] = {"melee": 0, "ranged": 0, "riders": 0}
+	return out
+
+
+## Le peuple qui s'engage ici : à Ramelune des elfes, à Sonnebraise des nains ; vide chez les humains.
+func folk_here() -> String:
+	var folk: String = place_here().get("folk", "")
+	return folk if FOLKS.has(folk) else ""
+
+
+## Comment s'appellent les recrues d'un groupe, ici.
+func recruits(kind: String) -> String:
+	return FOLKS[folk_here()][kind] if folk_here() != "" else KINDS[kind]
+
+
+## Il n'y a jamais plus d'alliés que de soldats dans un groupe : les partants emmènent d'abord les humains.
+func _tally() -> void:
+	for kind: String in KINDS:
+		var room: int = count_of(kind)
+		for folk: String in kin:
+			kin[folk][kind] = mini(int(kin[folk][kind]), room)
+			room -= int(kin[folk][kind])
+
+
 func can_recruit(kind: String) -> bool:
 	var r: Dictionary = rules["recruit"][kind]
-	if kind == "orcs" and (place_here().get("folk", "") != "orc" or army == "fer_serment"):
+	if at_truce():
 		return false
 	return _at_village() and gold >= fare(r["price"]) and soldiers() + hurt.size() + int(r["count"]) <= max_soldiers()
 
@@ -640,13 +677,11 @@ func recruit(kind: String) -> void:
 		return
 	var r: Dictionary = rules["recruit"][kind]
 	gold -= fare(r["price"])
-	if kind == "orcs":
-		troops["melee"][0] += int(r["count"])
-		orcs += int(r["count"])
-		news = "%d orcs plantent leur pavois à côté des vôtres." % r["count"]
-		return
 	troops[kind][0] += int(r["count"])
 	news = "%s : %d recrues rejoignent la bannière." % [place_here()["name"], r["count"]]
+	if folk_here() != "":
+		kin[folk_here()][kind] += int(r["count"])
+		news = FOLKS[folk_here()]["join"] % r["count"]
 
 
 func can_buy_food() -> bool:
@@ -1015,7 +1050,7 @@ func muster() -> Dictionary:
 			for i in int(troops[kind][tier]):
 				tiers.append(tier)
 	var sheets: Array = party.map(func(player: String) -> Dictionary: return _sheet(player))
-	return {"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "allies": mini(orcs, count_of("melee")), "edge": float(rules["camp"]["hone"]["damage"]) if honed else 1.0, "heroes": sheets, "morale": (morale - 60.0) * 0.4}
+	return {"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "kin": kin.duplicate(true), "edge": float(rules["camp"]["hone"]["damage"]) if honed else 1.0, "heroes": sheets, "morale": (morale - 60.0) * 0.4}
 
 
 ## Le chef d'une bande, s'il est encore libre : vide sinon (un lieutenant sans nom la mène).
@@ -1174,7 +1209,19 @@ func site() -> Dictionary:
 		hour_ = "soir"    # le dernier combat se joue au couchant
 	if raid and meet >= 0:
 		return {"place": "camp", "hour": "nuit"}
-	return {"place": place_, "hour": hour_, "held": siege() == "held"}
+	return {"place": place_, "hour": hour_, "held": siege() == "held", "folk": folk_at(pos)}
+
+
+## Le peuple qui tient ces terres : celui du lieu le plus proche. Ses bornes et ses clôtures marquent le champ de bataille.
+func folk_at(at: Vector2) -> String:
+	var best: float = INF
+	var who: String = "humain"
+	for p: Dictionary in rules["places"]:
+		var d: float = at.distance_to(Vector2(p["at"][0], p["at"][1]))
+		if d < best:
+			best = d
+			who = p.get("folk", "humain")
+	return who
 
 
 ## Heure du ciel, de 0 (aube) à 1. Un jour de solde passe en cinq secondes : la lumière, elle, met six jours à faire le tour,
@@ -1243,8 +1290,13 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 	var carried: int = int(fallen.size() * float(care_["victory" if victory else "defeat"]))
 	for i in range(healed, mini(fallen.size(), healed + carried)):
 		hurt.append([fallen[i][0], fallen[i][1], rng.randf_range(float(care_["days"][0]), float(care_["days"][1]))])
-	var upright: int = mini(orcs, int(left.get("orcs", orcs)))
-	orcs = mini(count_of("melee"), upright + int((orcs - upright) * (float(rules["wounded"]["victory" if victory else "defeat"]) + float(rules["wounded"].get("hurt", {}).get("victory" if victory else "defeat", 0.0)))))
+	# Les alliés tombés se relèvent dans la même proportion que les autres.
+	for folk: String in kin:
+		for kind: String in KINDS:
+			var had: int = int(kin[folk][kind])
+			var upright: int = mini(had, int(left.get("kin", kin).get(folk, {}).get(kind, 0)))
+			kin[folk][kind] = upright + roundi((had - upright) * float(healed + carried) / maxf(1.0, fallen.size()))
+	_tally()
 	var dead: int = before - soldiers() - mini(carried, maxi(0, fallen.size() - healed))
 	if victory:
 		bands[meet]["beaten"] = true
@@ -1291,15 +1343,22 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "company": company, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted, "dues": dues}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "kin": kin, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "company": company, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted, "dues": dues}
 
 
 func from_dict(d: Dictionary) -> void:
+	# Avant la v0.49, le Camp de la Trêve s'appelait autrement et prêtait des orcs (« orcs ») :
+	# ces hommes-là restent dans la troupe, comptés comme les autres fantassins.
+	if str(d).contains("Camp des Parjures"):
+		d = str_to_var(var_to_str(d).replace("Camp des Parjures", "Camp de la Trêve"))
 	army = d["army"]
 	pos = d["pos"]
 	goal = d["goal"]
 	troops = d["troops"].duplicate(true)
 	troop_xp = d["troop_xp"].duplicate()
+	# Les parties d'avant la v0.51 ne comptaient que les elfes.
+	kin = no_kin()
+	kin.merge((d.get("kin", {"elfe": d["elves"]} if d.has("elves") else {}) as Dictionary).duplicate(true), true)
 	# Les parties d'avant la cavalerie.
 	if not troops.has("riders"):
 		troops["riders"] = [0, 0, 0]
@@ -1324,7 +1383,6 @@ func from_dict(d: Dictionary) -> void:
 	met = d.get("met", -1)
 	reply = d.get("reply", "")
 	fight = d.get("fight", -1)
-	orcs = int(d.get("orcs", 0))
 	next_met = d.get("next_met", day + 3.0)
 	dues = int(d.get("dues", 0))
 	last_met = d.get("last_met", []).duplicate()

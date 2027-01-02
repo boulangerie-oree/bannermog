@@ -4,32 +4,63 @@ extends Node
 
 const NAMES: Array[String] = ["clang", "parry", "shield", "wood", "thud", "whoosh", "step", "cry", "orc", "horn", "fanfare", "triumph", "bow", "cheer", "birds", "hoof", "neigh"]
 
-var _sounds: Dictionary = {}     ## nom -> variantes
-var _players: Array[AudioStreamPlayer] = []
-var _next: int = 0
+## nom : [nombre à la fois, secondes entre deux départs, importance]. Une mêlée n'est pas un tas de sons : au-delà, on n'ajoute rien.
+const RULES: Dictionary = {
+	"clang": [4, 0.05, 2], "parry": [2, 0.10, 4], "shield": [4, 0.05, 2], "wood": [3, 0.05, 2], "thud": [4, 0.05, 2], "whoosh": [2, 0.06, 3],
+	"step": [2, 0.10, 1], "cry": [3, 0.18, 2], "orc": [3, 0.20, 2], "horn": [2, 0.25, 5], "fanfare": [1, 0.5, 5], "triumph": [1, 0.5, 5],
+	"bow": [4, 0.05, 1], "cheer": [3, 0.12, 3], "birds": [1, 0.5, 0], "hoof": [5, 0.03, 1], "neigh": [2, 0.4, 2],
+}
+const VOICES: int = 28            ## sons brefs en même temps, au plus
+const FADE: float = 0.06          ## un son qu'on remplace s'éteint, il n'est jamais tranché net
 
-
-var _horn: AudioStreamPlayer      ## un seul cor à la fois
+var tally: Dictionary = {"joués": 0, "écartés": 0, "éteints": 0}    ## bilan, pour tests/sound_battle.gd
+var _sounds: Dictionary = {}      ## nom -> variantes
+var _level: Dictionary = {}       ## son -> correction en dB : toutes les variantes d'un nom s'entendent pareil (data/sounds.json)
+var _voices: Array[Dictionary] = []    ## sons en cours : {player, name, rank, db, age, out}
+var _last: Dictionary = {}        ## nom -> [secondes depuis le départ, variante]
 
 
 func _ready() -> void:
-	# Beaucoup de sons à la fois en mêlée : un limiteur évite la saturation.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Les coups sont tassés ensemble par un compresseur doux ; le limiteur final ne sert plus que de garde-fou.
+	AudioServer.add_bus()
+	var hits: int = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(hits, "Coups")
+	var squeeze := AudioEffectCompressor.new()
+	squeeze.threshold = -14.0
+	squeeze.ratio = 3.0
+	squeeze.attack_us = 3000.0
+	squeeze.release_ms = 180.0
+	AudioServer.add_bus_effect(hits, squeeze)
 	var limiter := AudioEffectHardLimiter.new()
 	limiter.ceiling_db = -1.0
 	AudioServer.add_bus_effect(0, limiter)
-	_horn = AudioStreamPlayer.new()
-	add_child(_horn)
+	var levels: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sounds.json"))
 	for sound in NAMES:
 		var list: Array[AudioStream] = []
 		var i: int = 1
 		while ResourceLoader.exists("res://assets/sounds/%s_%d.ogg" % [sound, i]):
-			list.append(load("res://assets/sounds/%s_%d.ogg" % [sound, i]))
+			var s: AudioStream = load("res://assets/sounds/%s_%d.ogg" % [sound, i])
+			list.append(s)
+			_level[s] = float(levels.get("%s_%d" % [sound, i], 0.0))
 			i += 1
 		_sounds[sound] = list
-	for i in 18:
-		var p := AudioStreamPlayer.new()
-		add_child(p)
-		_players.append(p)
+
+
+func _process(delta: float) -> void:
+	# Le ralenti du jeu ne ralentit pas l'oreille.
+	var dt: float = delta / maxf(Engine.time_scale, 0.05)
+	for name_: String in _last:
+		_last[name_][0] += dt
+	for i in range(_voices.size() - 1, -1, -1):
+		var v: Dictionary = _voices[i]
+		v["age"] += dt
+		if v["out"] >= 0.0:
+			v["out"] += dt
+			v["player"].volume_db = v["db"] - 50.0 * v["out"] / FADE
+		if v["out"] >= FADE or (v["age"] > 0.1 and not v["player"].playing):
+			v["player"].queue_free()
+			_voices.remove_at(i)
 
 
 var _wind: AudioStreamPlayer
@@ -109,16 +140,58 @@ func fray(level: float, delta: float) -> void:
 		_fray.stop()
 
 
-func play(sound: String, pitch: float = 1.0, volume_db: float = 0.0) -> void:
-	var p: AudioStreamPlayer = _horn
-	if sound != "horn":
-		p = _players[_next]
-		_next = (_next + 1) % _players.size()
+## Joue un son bref. `at` : son endroit dans le décor (on l'entend du bon côté) ; sans lui, il est au milieu.
+func play(sound: String, pitch: float = 1.0, volume_db: float = 0.0, at := Vector3.INF) -> void:
+	var rule: Array = RULES[sound]
+	var since: Array = _last.get(sound, [99.0, -1])
+	if since[0] < rule[1]:
+		tally["écartés"] += 1
+		return
+	var live: Array = _voices.filter(func(v: Dictionary) -> bool: return v["out"] < 0.0)
+	var same: Array = live.filter(func(v: Dictionary) -> bool: return v["name"] == sound)
+	if same.size() >= rule[0] and not _yield_to(same, 9, volume_db):
+		return
+	if live.size() >= VOICES and same.size() < rule[0] and not _yield_to(live, rule[2], volume_db):
+		return
+	# Jamais deux fois de suite la même variante.
 	var list: Array = _sounds[sound]
-	p.stream = list.pick_random()
+	var pick: int = randi() % list.size()
+	if list.size() > 1 and pick == since[1]:
+		pick = (pick + 1 + randi() % (list.size() - 1)) % list.size()
+	_last[sound] = [0.0, pick]
+	var p: Node
+	if at == Vector3.INF:
+		p = AudioStreamPlayer.new()
+	else:
+		# La distance est déjà dans le volume : ici, seulement la gauche et la droite.
+		p = AudioStreamPlayer3D.new()
+		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		p.attenuation_filter_cutoff_hz = 20500.0
+		p.panning_strength = 0.7
+		p.position = at
+	p.bus = &"Coups"
+	p.stream = list[pick]
 	p.pitch_scale = pitch * randf_range(0.93, 1.07)
-	p.volume_db = volume_db - 5.0
+	p.volume_db = volume_db - 5.0 + float(_level[list[pick]])
+	add_child(p)
 	p.play()
+	_voices.append({"player": p, "name": sound, "rank": rule[2], "db": p.volume_db, "asked": volume_db, "age": 0.0, "out": -1.0})
+	tally["joués"] += 1
+
+
+## Éteint le moins utile de ces sons pour faire une place, s'il compte moins que le nouveau.
+func _yield_to(crowd: Array, rank: int, volume_db: float) -> bool:
+	var worst: Dictionary = crowd[0]
+	var score := func(v: Dictionary) -> float: return v["rank"] * 12.0 + v["asked"] - v["age"] * 14.0
+	for v: Dictionary in crowd:
+		if score.call(v) < score.call(worst):
+			worst = v
+	if worst["rank"] > rank or worst["asked"] - worst["age"] * 14.0 > volume_db:
+		tally["écartés"] += 1
+		return false
+	worst["out"] = 0.0
+	tally["éteints"] += 1
+	return true
 
 
 var _music: AudioStreamPlayer

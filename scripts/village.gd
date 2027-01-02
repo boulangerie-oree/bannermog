@@ -9,7 +9,7 @@ const LIMIT: float = 17.0
 const TALK: float = 2.4
 ## Qui, ce qu'il dit, ce qu'on peut faire avec lui.
 const PEOPLE: Array = [
-	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["orcs", "melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
+	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
 	{"name": "La marchande", "model": "marchande", "tint": "7d3b26", "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
 	{"name": "L'ancienne", "model": "ancienne", "tint": "4c4a55", "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
 	{"name": "Le forgeron", "model": "forgeron", "tint": "5a4632", "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
@@ -25,11 +25,11 @@ const LIFE: Array = [
 	{"model": "garcon", "tint": "7a5a2c", "run": true},
 	{"model": "fillette", "tint": "7a4038", "run": true},
 ]
-## Au camp des orcs qui ont rompu leur serment.
+## Au camp orc de la trêve : on y troque sous la même règle pour tous, sans changer de camp.
 const ORCS: Array = [
-	{"name": "Dagra l'éclaireuse", "model": "orc_chasseur", "tint": "5b3a2a", "line": "Des gens de la vallée se cachent chez nous. Ils veulent leur revanche, et nous un hiver tranquille."},
+	{"name": "Dagra l'éclaireuse", "model": "orc_chasseur", "tint": "5b3a2a", "line": "Ici, les lames dorment. Entraîne les tiens si tu veux. Passé le dernier crâne, on redevient ennemis."},
 	{"name": "Oshka", "model": "orc_marchande", "tint": "6e3a2c", "line": "Viande fumée, sel, racines. Vos prisonniers, je les rends à leurs mères, contre pièces."},
-	{"name": "Le vieux Murgh", "model": "orc_chaman", "tint": "3d4a4c", "line": "L'anneau lie ceux qui frappent. Nous l'avons brisé. La Cohorte n'oublie pas, et nous non plus."},
+	{"name": "Le vieux Murgh", "model": "orc_chaman", "tint": "3d4a4c", "line": "Trois crânes, trois règles : pas de sang, pas de dette, pas de bannière plantée. La trêve est plus vieille que ta Couronne."},
 	{"name": "Brok le forgeron", "model": "orc_forgeron", "tint": "5a4632", "line": "L'acier des hommes plie. Le mien mord. Montre ce que tu portes."},
 	{"name": "Le dresseur", "model": "orc_chasseur", "tint": "4a4a30", "line": "Elle m'a porté deux jours sans boire. Parle-lui doucement."},
 ]
@@ -40,6 +40,56 @@ const ORC_LIFE: Array = [
 	{"model": "orc_marchande", "tint": "4e5a62"},
 	{"model": "orc_petit", "tint": "7a5a2c", "run": true},
 	{"model": "orc_petit", "tint": "5a4038", "run": true},
+]
+## À Ramelune, chez les elfes.
+const ELVES: Array = [
+	{"name": "Ysolin, lame de la Veille", "model": "elfe_lame_c", "tint": "2a5f78", "line": "La forêt ne se défend pas avec des murs. Ceux qui vous suivront marchent sans bruit. Tâchez d'en faire autant."},
+	{"name": "Aëlwe", "model": "elfe_dame", "tint": "7a4a6a", "line": "Pain de faîne, miel de tilleul, noix confites. Vos prisonniers, je leur rends la route, contre pièces."},
+	{"name": "Le vieux Saëdren", "model": "elfe_sage", "tint": "5a5f8a", "line": "J'ai planté l'arbre-cœur avec ma mère. La lune était encore entière. Ceux qui brûlent le bois vert me doivent des comptes."},
+	{"name": "Torvael le forgeron", "model": "elfe_forgeron", "tint": "4a5a42", "line": "Ce métal se plie comme une branche et revient comme elle. Posez votre fer, qu'on rie un peu."},
+	{"name": "La gardienne des hardes", "model": "elfe_cueilleuse", "tint": "4a6a5a", "line": "Il a choisi de venir vous voir. C'est déjà beaucoup. Ne tirez pas sur les rênes."},
+]
+const ELF_LIFE: Array = [
+	{"model": "elfe_dame", "tint": "4f6f8a", "still": true},
+	{"model": "elfe_cueilleur", "tint": "6a5a3a"},
+	{"model": "elfe_cueilleuse", "tint": "7a5a6a", "still": true},
+	{"model": "elfe_lame_b", "tint": "2a5f78"},
+	{"model": "elfe_garcon", "tint": "5a7a5a", "run": true},
+	{"model": "elfe_fillette", "tint": "8a6a7a", "run": true},
+]
+## À Tournecoque, chez les gnomes.
+const GNOMES: Array = [
+	{"name": "Pirouelle, cheffe des crocheteurs", "model": "gnome_crochet_b", "tint": "6a4488", "line": "On vise les genoux. Personne ne protège jamais ses genoux. Vous non plus, d'ailleurs."},
+	{"name": "Dame Cabriotte", "model": "gnome_marchande", "tint": "3f7a6c", "line": "Confiture de mûres, confiture de coings, confiture de quelque chose. Vos prisonniers ? Je les prends, ils sont grands, ils attrapent les choses en haut."},
+	{"name": "Le vieux Farfelin", "model": "gnome_ancien", "tint": "7a5a2a", "line": "Les escargots sont partis un mardi. Ils ont dit qu'ils revenaient. J'entretiens les maisons en attendant."},
+	{"name": "Boutefer le forgeron", "model": "gnome_forgeron", "tint": "8a4630", "line": "J'ai mis un ressort dedans. Dans quoi ? Dans tout. Reculez un peu quand même."},
+	{"name": "La palefrenière aux cornes", "model": "gnome_meuniere", "tint": "4a6a8a", "line": "Il est petit, il est têtu, il saute les haies. Ne regardez pas ses cornes, il croit que c'est un duel."},
+]
+const GNOME_LIFE: Array = [
+	{"model": "gnome_marchande", "tint": "a0563a", "still": true},
+	{"model": "gnome_meunier", "tint": "b0842e"},
+	{"model": "gnome_meuniere", "tint": "6a4488", "still": true},
+	{"model": "gnome_crochet_d", "tint": "6a4488"},
+	{"model": "gnome_garcon", "tint": "3f7a6c", "run": true},
+	{"model": "gnome_fillette", "tint": "b0602e", "run": true},
+]
+const GNOME_TALK: Array = ["Le vent vient du nord. Les moulinets disent qu'il va changer d'avis.", "Ne secouez pas les bocaux, elles dorment le jour.", "Vous êtes grand. Ça doit être pénible.", "J'ai réparé votre selle. Elle n'était pas cassée, maintenant elle plie."]
+const GNOME_KIDS: Array = ["Je tourne plus vite que toi !", "Tu veux voir mon escargot ? C'est un caillou.", "Attrape-moi ! Non, pas avec tes grandes jambes !", "Il y a une luciole qui s'appelle comme moi."]
+## À Sonnebraise, chez les nains.
+const DWARVES: Array = [
+	{"name": "Hroda, première au marteau", "model": "nain_battant_b", "tint": "8a5a1e", "line": "Mes battants ne courent pas. Ils n'ont jamais eu besoin : on ne leur a pas appris à reculer non plus."},
+	{"name": "Mère Bertilde", "model": "nain_marchande", "tint": "6e3a2c", "line": "Pain noir, lard, bière épaisse. Vos prisonniers, je les échange contre pièces. À la balance, pas à la louche."},
+	{"name": "Le vieux Odrun", "model": "nain_ancien", "tint": "4a4a52", "line": "Le Grand Bourdon a sonné deux fois. Quand la lune s'est brisée, et quand ma femme a dit oui. Je ne sais pas ce qui a fait le plus de bruit."},
+	{"name": "Tolgar le forgeron", "model": "nain_forgeron", "tint": "5a3a22", "line": "Une lame, ça se bat. Une cloche, ça se coule. Donnez-moi votre fer, je vous dirai s'il chante juste."},
+	{"name": "La meneuse de poneys", "model": "nain_mineuse", "tint": "4f5a3a", "line": "Il descend à trois cents pieds sans broncher. Votre petite guerre ne lui fera pas peur."},
+]
+const DWARF_LIFE: Array = [
+	{"model": "nain_marchande", "tint": "4f5f6a", "still": true},
+	{"model": "nain_mineur", "tint": "6a5434"},
+	{"model": "nain_mineuse", "tint": "7a4a32", "still": true},
+	{"model": "nain_battant_d", "tint": "8a5a1e"},
+	{"model": "nain_garcon", "tint": "6a5a2c", "run": true},
+	{"model": "nain_fillette", "tint": "7a3f38", "run": true},
 ]
 ## Au campement de la troupe.
 const TROOP: Array = [
@@ -66,7 +116,11 @@ const WARM: Array = ["", "", "Pour vous, je fais un effort sur le prix. ", "Vous
 const KIDS: Array = ["C'est une vraie épée ?", "Moi aussi, je serai chevalier !", "Le cheval, il mord ?", "On joue au Percepteur ! C'est toi qui perds."]
 const CAMP_TALK: Array = ["Capitaine.", "La soupe est claire, mais elle est chaude.", "On repart quand ?", "J'ai rêvé du fort. On gagnait."]
 const HOME_TALK: Array = ["D'ici, on voit arriver l'orage. Et les autres.", "J'ai dormi sous un toit, capitaine. Un vrai.", "Le Percepteur avait douze cheminées. Douze !", "Qu'ils viennent. On a de la pierre à revendre."]
-const ORC_TALK: Array = ["Marche devant, humain. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Le Serment te cherche aussi, non ?"]
+const ORC_TALK: Array = ["Marche devant, humain. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Troque, et repars avant la neige."]
+const ELF_TALK: Array = ["Vos bottes parlent plus fort que vous.", "L'arbre-cœur vous a vu venir hier.", "Marchez à côté des fleurs, pas dessus.", "Un été, chez vous, c'est long ? Ici, c'est un battement de cils."]
+const ELF_KIDS: Array = ["Tu as de toutes petites oreilles !", "C'est lourd, tout ce fer ?", "L'arbre m'a dit bonjour. À toi aussi ?", "Attrape-moi ! Non, pas avec l'épée !"]
+const DWARF_TALK: Array = ["Baissez la tête. Non ? Vous verrez bien.", "On vous a entendu au son des bottes. Semelle gauche usée.", "Ne touchez pas au bassin. Le dernier a perdu sa cuillère.", "Chez nous, une maison se coule en un jour. Et refroidit en dix ans."]
+const DWARF_KIDS: Array = ["Vous avez oublié votre barbe ?", "Il fait froid, là-haut ?", "J'ai tapé sur la cloche ! Juste un peu !", "Mon marteau est plus gros que le tien."]
 const STROLL: float = 1.05
 
 const NIGHT_TALK: Array = ["Il est tard pour marcher en armes, capitaine.", "Tout est calme. Pourvu que ça dure.", "Parlez bas, les petits dorment.", "J'ai cru voir des feux, du côté du fort."]
@@ -123,6 +177,21 @@ func start(c: Campaign, who: String) -> void:
 		people = []
 		for i in PEOPLE.size():
 			people.append((PEOPLE[i] as Dictionary).merged(ORCS[i], true))
+	elif scene.plan.get("folk", "") == "elfe":
+		life = ELF_LIFE
+		people = []
+		for i in PEOPLE.size():
+			people.append((PEOPLE[i] as Dictionary).merged(ELVES[i], true))
+	elif scene.plan.get("folk", "") == "gnome":
+		life = GNOME_LIFE
+		people = []
+		for i in PEOPLE.size():
+			people.append((PEOPLE[i] as Dictionary).merged(GNOMES[i], true))
+	elif scene.plan.get("folk", "") == "nain":
+		life = DWARF_LIFE
+		people = []
+		for i in PEOPLE.size():
+			people.append((PEOPLE[i] as Dictionary).merged(DWARVES[i], true))
 	elif scene.plan.get("folk", "") == "troupe":
 		# Les compagnons tiennent leur rôle au camp, sous leur vrai visage.
 		people = TROOP.duplicate(true)
@@ -135,7 +204,7 @@ func start(c: Campaign, who: String) -> void:
 	if dark:
 		# Les enfants dorment ; un veilleur fait la ronde, flambeau au poing.
 		life = life.slice(0, 4).duplicate(true)
-		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "homme_armes", "tint": "3a4658"}
+		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "elfe_lame" if life[0]["model"].begins_with("elfe") else "nain_battant" if life[0]["model"].begins_with("nain") else "gnome_crochet" if life[0]["model"].begins_with("gnome") else "homme_armes", "tint": "3a4658"}
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
@@ -193,7 +262,7 @@ func start(c: Campaign, who: String) -> void:
 	_build_ui()
 	_fov = host.camera.fov
 	host.player.cam_yaw = 0.0
-	host.player.cam_pitch = -0.22
+	host.player.cam_pitch = 0.07    # le regard un peu haut : on arrive en voyant les toits et les tours
 	host.player.lock_on = false
 	_capture(true)
 	_camera(1.0)
@@ -273,7 +342,7 @@ func _build_ui() -> void:
 	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_state)
-	for id: String in ["orcs", "melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "tend", "feast", "hone", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "care", "horse0", "horse1", "horse2"]:
+	for id: String in ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "tend", "feast", "hone", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "care", "horse0", "horse1", "horse2"]:
 		var b := Button.new()
 		if id.begins_with("horse"):
 			b.mouse_entered.connect(_show_horse.bind(int(id.right(1))))
@@ -313,7 +382,7 @@ func _refresh() -> void:
 	_title.text = "%s   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d" % [("Le fort" if c.at_home() else "Campement") if c.camping else "%s, %s" % [c.place_here().get("name", ""), c.rank_text(c.place_here().get("name", ""))], c.gold, int(c.food), c.soldiers(), c.max_soldiers()]
 	var near: int = nearest()
 	_prompt.visible = talking < 0
-	_prompt.text = "E : parler à %s" % (people[near]["name"] if people[near].has("mate") and campaign.fit(people[near]["mate"]) else people[near]["name"].to_lower()) if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
+	_prompt.text = "E : parler %s" % toward(people[near]["name"]) if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
 	_panel.visible = talking >= 0
 	if talking < 0:
 		return
@@ -352,15 +421,19 @@ func _refresh() -> void:
 		_prices[id].modulate.a = 1.0 if state[1] else 0.45
 
 
+## « au forgeron », « à la marchande », « à Oshka ».
+static func toward(who: String) -> String:
+	if who.begins_with("Le "):
+		return "au " + who.trim_prefix("Le ")
+	return "à " + (who.left(1).to_lower() + who.substr(1) if who.begins_with("La ") or who.begins_with("L'") else who)
+
+
 ## Texte d'une offre et si on peut la prendre ; texte vide : rien à proposer.
 static func offer(c: Campaign, who: String, id: String) -> Array:
 	match id:
-		"orcs":
-			var o: Dictionary = c.rules["recruit"]["orcs"]
-			return ["Engager %d pavois orcs (%d pièces)" % [o["count"], c.fare(o["price"])] if c.place_here().get("folk", "") == "orc" and c.army != "fer_serment" else "", c.can_recruit("orcs")]
 		"melee", "ranged", "riders":
 			var r: Dictionary = c.rules["recruit"][id]
-			return ["Engager %d %s (%d pièces)" % [r["count"], Campaign.KINDS[id], c.fare(r["price"])], c.can_recruit(id)]
+			return ["Engager %d %s (%d pièces)" % [r["count"], c.recruits(id), c.fare(r["price"])], c.can_recruit(id)]
 		"up_melee", "up_ranged", "up_riders":
 			var kind: String = id.trim_prefix("up_")
 			var tier: int = c.promotable(kind)
@@ -498,7 +571,7 @@ func _greet(delta: float) -> void:
 		if _hailed.has(i) or me.pos.distance_to(u.pos) > 2.9:
 			continue
 		_hailed[i] = true
-		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
+		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else (ELF_KIDS if life[i].has("run") else ELF_TALK) if people[0]["model"] == "elfe_lame_c" else (DWARF_KIDS if life[i].has("run") else DWARF_TALK) if people[0]["model"] == "nain_battant_b" else (GNOME_KIDS if life[i].has("run") else GNOME_TALK) if people[0]["model"] == "gnome_crochet_b" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
 		_hail.text = "« %s »" % words[(i + int(campaign.day)) % words.size()]
 		_hail_for = 3.6
 		return

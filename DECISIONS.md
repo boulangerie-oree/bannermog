@@ -36,3 +36,26 @@
 - Dernier acte des compagnons : après la prise du fort, chacun choisit avec nous de rester (aide plus forte) ou de s'installer (récompense immédiate, il quitte la troupe). Règles : « act », « vow », « settle », « esteem », « dues » dans data/campaign.json.
 - Rencontres de nuit : « night », « with » (objets de la scène) et « staff » sont dans les données, plus dans roadside.gd.
 - La cour du fort est un plan de village (« cour ») posé dans le décor du siège : `heart` donne le centre du lieu dans ce décor.
+
+## v0.49
+- architecture des peuples dessinée directement dans les programmes de `tools/` (fantasykit, build_peoples), sans image cible générée. Les bâtiments existants (chaumières, murs du fort) restent, leurs toits et leurs marques changent.
+- une nouvelle campagne commence toujours avec Valbrume (les orcs sont ennemis des villages). Les parties sauvegardées avec une troupe orc s'ouvrent encore ; les orcs restent jouables en bataille et en duel. Une campagne côté Gauche viendra avec ses propres lieux.
+- le rempart du fort est découpé en `rempart_0…` : le nettoyage de `build_village.py` ne vise que ces numéros (il effaçait `rempart_os`).
+
+## v0.51
+- Les peuples alliés sont comptés ensemble dans `Campaign.kin` (peuple, groupe, combien) ; `Campaign.FOLKS` dit quelle armée et quels mots. Ajouter un peuple : une entrée là, un lieu dans campaign.json, une armée dans units.json. Les parties de la v0.50 (clé « elves ») s'ouvrent encore.
+- Nains tassés par une déformation du corps avant la pose du squelette : mêmes animations que les hommes.
+- Métal fondu : un seul shader (`Nature.molten`), la couleur des sommets donne la chaleur.
+- Monture naine : le même cheval, réduit (`HorseView.PONY`), pour garder les allures.
+
+## v0.50
+- Les elfes servent dans la troupe commune : `elves` (par groupe) dans la partie sauvegardée, `elves` dans la mise en place d'une bataille (les premiers de chaque groupe prennent les fiches de l'armée « ramelune »). Même prix et mêmes grades que les humains.
+- Humains renforcés (homme d'armes : vie 65, dégâts 14,5, armure 0,17) : ils perdaient sept batailles sur huit contre la Cohorte.
+- Vêtements presque cachés sous des plates taillés sans subdivision (`coarse`), plates du torse sans revers : un combattant elfe tient en 64 000 triangles.
+
+## v0.52
+- Ce qui tourne au vent (moulinets, girouettes) passe par `Vane.hang` (scripts/view/vane.gd), appelé à côté de `Shard.hang` partout où l'on pose un bâtiment.
+- Rayures des coquilles cuites dans des textures (`coquille_0..5.png`) : peintes aux sommets, elles étaient floues.
+- Gnomes : même déformation du corps que les nains (`squat`), réglée par le dictionnaire `SHAPE` de build_dwarf_folk.py.
+- Toute nouvelle image `village_sol_*` doit être importée sans compression (compress/mode=0), sinon l'herbe et les ornières disparaissent ; `tests/run.sh` l'attrape.
+- Fusion sur main : Paul a accepté le 2027-01-02 que Claude valide lui-même chaque version livrée.
