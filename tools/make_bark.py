@@ -93,24 +93,33 @@ def beech(name, seed):
 
 
 def spruce(name, seed, warm):
-    """Petites écailles rondes qui se soulèvent, brun rouge dessous, gris dessus."""
-    a, tone = plates(seed, 15, 26, .030)
-    a = a * (.55 + .9 * waves(seed + 9, 3, 24))
-    b, _ = plates(seed + 3, 34, 60, .012)
+    """Écailles minces empilées, plus hautes que larges : chacune à son niveau, l'ombre ne marque que les bords qui se soulèvent."""
+    a, ta = plates(seed, 17, 15, .05)
+    b, tb = plates(seed + 3, 31, 30, .03)
+    e, te = plates(seed + 13, 60, 64, .015)
     grain, big = waves(seed + 5, 50, 400, 1, .2), waves(seed + 6, 1, 7)
-    lift = smooth(.02, .30, a)
-    high = lift * (.55 + .35 * tone) + .15 * smooth(0, .3, b) + .07 * grain
-    top = mix([112, 98, 86], [140, 126, 112], tone)
-    c = mix(warm, [0, 0, 0], np.zeros((S, S))) * (1 - np.clip(lift * (.45 + .6 * tone) + .25 * (grain - .5), 0, 1))[..., None] + top * np.clip(lift * (.45 + .6 * tone) + .25 * (grain - .5), 0, 1)[..., None]
-    lichen = smooth(.58, .78, big * .6 + waves(seed + 7, 12, 70) * .4)
-    c = mix(c, [128, 136, 110], lichen * lift * .5)
+    fibre = waves(seed + 10, 20, 260, 5.0, .5)
+    rag = .10 + .25 * waves(seed + 9, 4, 30)
+    high = .46 * ta * smooth(0, rag, a) + .30 * tb * smooth(0, .16, b) + .12 * te * smooth(0, .2, e) + .10 * fibre + .04 * grain
+    high = np.clip(high / .8, 0, 1)
+    fresh = smooth(.40, .12, high) * (.55 + .6 * waves(seed + 12, 3, 20))
+    c = mix([96, 82, 70], [134, 120, 106], np.clip(.55 * tb + .35 * ta + .5 * (fibre - .5), 0, 1))
+    c = mix(c, warm, np.clip(fresh, 0, 1) * .85)
+    lichen = smooth(.58, .80, big * .6 + waves(seed + 7, 12, 70) * .4)
+    c = mix(c, [120, 128, 100], lichen * .45 * smooth(.3, .6, high))
     c *= (.84 + .32 * grain)[..., None]
-    write(name, c, high, .90 - .08 * lift, 7.0)
+    write(name, c, high, .92 - .06 * high, 6.0)
 
 
 if __name__ == "__main__":
+    import sys
+    only = sys.argv[1:]
+    if "sapin" in only:
+        spruce("sapin_a2", 11, [98, 62, 44])
+        spruce("sapin_b2", 15, [92, 60, 44])
+        sys.exit()
     oak("chene_a2", 3, [134, 118, 98], [44, 34, 27], [88, 98, 48])
     oak("chene_a", 4, [134, 118, 98], [44, 34, 27], [88, 98, 48])
     beech("chene_b", 7)
-    spruce("sapin_a2", 11, [78, 56, 44])
-    spruce("sapin_b2", 15, [72, 54, 44])
+    spruce("sapin_a2", 11, [98, 62, 44])
+    spruce("sapin_b2", 15, [92, 60, 44])
