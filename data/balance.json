@@ -32,6 +32,6 @@
   "ai": {
     "facile":    {"reaction": 0.46, "block_chance": 0.35, "right_dir": 0.60, "attack_every": 3.4, "feint_chance": 0.00, "parry_chance": 0.00, "dodge_chance": 0.05},
     "normal":    {"reaction": 0.30, "block_chance": 0.65, "right_dir": 0.80, "attack_every": 2.6, "feint_chance": 0.12, "parry_chance": 0.20, "dodge_chance": 0.10},
-    "difficile": {"reaction": 0.20, "block_chance": 0.85, "right_dir": 0.93, "attack_every": 1.8, "feint_chance": 0.28, "parry_chance": 0.45, "dodge_chance": 0.15}
+    "difficile": {"reaction": 0.20, "block_chance": 0.85, "right_dir": 0.93, "attack_every": 1.8, "feint_chance": 0.28, "parry_chance": 0.45, "dodge_chance": 0.15, "cunning": 0.7}
   }
 }

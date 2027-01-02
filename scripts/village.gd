@@ -254,7 +254,7 @@ func _text(px: int, color: Color) -> Label:
 
 func _refresh() -> void:
 	var c: Campaign = campaign
-	_title.text = "%s   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d" % [c.place_here().get("name", ""), c.gold, int(c.food), c.soldiers(), c.max_soldiers()]
+	_title.text = "%s, %s   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d" % [c.place_here().get("name", ""), c.rank_text(c.place_here().get("name", "")), c.gold, int(c.food), c.soldiers(), c.max_soldiers()]
 	var near: int = nearest()
 	_prompt.visible = talking < 0
 	_prompt.text = "E : parler à %s" % people[near]["name"].to_lower() if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
@@ -270,7 +270,7 @@ func _refresh() -> void:
 		elif c.quest >= 0:
 			said = "Vous avez déjà donné votre parole ailleurs. Tenez-la d'abord."
 		elif c.quest_here() < 0:
-			said = "Vous avez fait assez pour nous. Bonne route."
+			said = "Vous avez fait assez pour nous. Bonne route." if c.rank_in(c.place_here().get("name", "")) < 2 else "Posez vos sacs. On a mis votre bannière au-dessus de la cheminée."
 		if c.quest >= 0:
 			last = c.quest_line()
 	if "horse0" in people[talking]["ids"]:
@@ -298,10 +298,10 @@ static func offer(c: Campaign, who: String, id: String) -> Array:
 	match id:
 		"orcs":
 			var o: Dictionary = c.rules["recruit"]["orcs"]
-			return ["Engager %d pavois orcs (%d pièces)" % [o["count"], o["price"]] if c.place_here().get("folk", "") == "orc" and c.army != "fer_serment" else "", c.can_recruit("orcs")]
+			return ["Engager %d pavois orcs (%d pièces)" % [o["count"], c.fare(o["price"])] if c.place_here().get("folk", "") == "orc" and c.army != "fer_serment" else "", c.can_recruit("orcs")]
 		"melee", "ranged", "riders":
 			var r: Dictionary = c.rules["recruit"][id]
-			return ["Engager %d %s (%d pièces)" % [r["count"], Campaign.KINDS[id], r["price"]], c.can_recruit(id)]
+			return ["Engager %d %s (%d pièces)" % [r["count"], Campaign.KINDS[id], c.fare(r["price"])], c.can_recruit(id)]
 		"up_melee", "up_ranged", "up_riders":
 			var kind: String = id.trim_prefix("up_")
 			var tier: int = c.promotable(kind)
@@ -316,9 +316,9 @@ static func offer(c: Campaign, who: String, id: String) -> Array:
 		"ransom":
 			return ["Rançonner les prisonniers (%d pièces)" % (c.prisoners * int(c.rules["prisoners"]["ransom"])) if c.prisoners > 0 else "", true]
 		"food":
-			return ["Acheter %d vivres (%d pièces)" % [c.rules["food"]["count"], c.rules["food"]["price"]], c.can_buy_food()]
+			return ["Acheter %d vivres (%d pièces)" % [c.rules["food"]["count"], c.fare(c.rules["food"]["price"])], c.can_buy_food()]
 		"care":
-			return ["Soigner %s, qui boite (%d pièces)" % [c.steed_of(who)["name"], c.rules["stable"]["care"]] if c.lame(who) else "", c.can_care(who)]
+			return ["Soigner %s, qui boite (%d pièces)" % [c.steed_of(who)["name"], c.fare(c.rules["stable"]["care"])] if c.lame(who) else "", c.can_care(who)]
 		"horse0", "horse1", "horse2":
 			var n: int = int(id.right(1))
 			var cost: int = c.horse_price(who, n)

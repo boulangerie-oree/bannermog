@@ -199,6 +199,19 @@ func _rules() -> void:
 	check(k5.orcs == 6 and mixed.units.filter(func(u: Unit) -> bool: return u.team == 0 and u.id == "legionary").size() == 6 and mixed.units.filter(func(u: Unit) -> bool: return u.team == 0).size() == k5.soldiers() + 1, "six pavois orcs en bataille")
 	k5.settle(true, {"melee": [10, 0, 0], "ranged": [4, 0, 0], "orcs": 2}, 0)
 	check(k5.orcs == 4, "la moitié des orcs à terre reviennent")
+	# L'estime d'un village fait baisser ses prix et finit par un cadeau.
+	var k6 := Campaign.new("valbrume", 3)
+	k6.pos = Vector2(225, 672)
+	k6.goal = k6.pos
+	var full: int = k6.fare(100)
+	k6._esteem("Orée", 7)
+	k6._welcome()
+	check(full == 100 and k6.fare(100) == 80 and k6.gifts.has("Orée") and k6.fare(k6.rules["food"]["price"]) < int(k6.rules["food"]["price"]), "un village ami vend moins cher et offre des vivres")
+	var larder: float = k6.food
+	k6._welcome()
+	var copy := Campaign.new("valbrume", 3)
+	copy.from_dict(k6.to_dict())
+	check(k6.food == larder and copy.fare(100) == 80, "un seul cadeau à la fois, estime sauvegardée")
 	k3.day += 30.0
 	check(not k3.chief_of(0).is_empty(), "puis il revient")
 	k2.settle(true, {"melee": [0, 0, 0], "ranged": [0, 0, 0]})
@@ -244,12 +257,13 @@ func _rules() -> void:
 	check(k.hero("Joueur")["weapon"] == 1, "meilleure arme achetée au village")
 	k.gold = 500
 	k.buy_horse("Joueur", 1)
-	check(k.steed_of("Joueur").get("kind", -1) == 1 and k.gold == 340 and k.horse_price("Joueur", 1) == -1 and k.horse_price("Joueur", 0) == 60, "cheval acheté, l'ancien repris à moitié prix")
+	check(k.steed_of("Joueur").get("kind", -1) == 1 and k.gold == 500 - k.fare(160) and k.horse_price("Joueur", 1) == -1 and k.horse_price("Joueur", 0) == k.fare(140) - 80, "cheval acheté, l'ancien repris à moitié prix")
 	k.hurt_horse("Joueur")
 	var limp: float = Battle.new([k._sheet("Joueur")].map(func(s: Dictionary) -> Dictionary: return {"army": "valbrume", "count": 1, "heroes": [s]}) + [{"army": "bandits", "count": 1}], 2).units[0].steed_max
 	k.pos = Vector2(225, 672)
+	var purse_: int = k.gold
 	k.care("Joueur")
-	check(k.gold == 310 and not k.lame("Joueur") and limp < 130.0, "cheval boiteux, puis soigné au village")
+	check(k.gold == purse_ - k.fare(30) and not k.lame("Joueur") and limp < 130.0, "cheval boiteux, puis soigné au village")
 	var tilt := Battle.new([{"army": "valbrume", "count": 0, "duel": true, "joust": true}, {"army": "valbrume", "count": 0}], 3)
 	while tilt.winner() < 0 and tilt.time < 240.0:
 		tilt.step({}, 1.0 / 60.0)

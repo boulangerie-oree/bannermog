@@ -38,6 +38,7 @@ var boon: String = "fer"
 var army_color: String = ""
 var quality: Quality
 var showcase: Showcase
+var last_stop: String = "Orée"  ## où la troupe s'est arrêtée en dernier : décor de l'écran d'accueil
 var net: Net
 const WEAPONS: Array = [["longue", "Épée longue"], ["bouclier", "Épée et bouclier"], ["hache", "Hache lourde"], ["lance", "Lance à cheval"]]
 const HEADS: Array = [["", "Heaume"], ["camail", "Camail"], ["nu", "Tête nue"], ["dame", "Chevaleresse"]]
@@ -263,6 +264,7 @@ func visit_village() -> void:
 	if village != null or campaign == null or campaign.meet >= 0 or campaign.place_here().get("kind", "") != "village":
 		return
 	map_view.visible = false
+	_remember(campaign.place_here()["name"])
 	village = VillageVisit.new()
 	village.host = self
 	world.add_child(village)
@@ -629,6 +631,8 @@ func _open_battle(setups: Array, demo: bool, seed_value: int, mine: int = -1, se
 	battle_game.host = self
 	world.add_child(battle_game)
 	battle_game.start(setups, demo, seed_value, mine, session, names)
+	if setups[0].has("site") and not setups[0].get("site", {}).get("lists", false):
+		_remember("%s,%s" % [battle_game.field.place, battle_game.field.hour])
 	net.set_busy(true)
 	menu.visible = false
 	quality.refresh()
@@ -654,10 +658,14 @@ func _close_battle() -> void:
 
 ## Un seul décor à la fois, construit à la première demande : "menu", "duel", ou aucun (carte, village, bataille).
 func _decor(which: String) -> void:
+	if which == "menu" and showcase != null and showcase.where != last_stop:
+		showcase.queue_free()
+		showcase = null
 	if which == "menu" and showcase == null:
 		showcase = Showcase.new()
 		world.add_child(showcase)
-		showcase.build()
+		showcase.build(last_stop)
+		last_stop = showcase.where
 		showcase.dress(net.my_loadout())
 	if which == "duel" and arena == null:
 		arena = Arena.new()
@@ -671,6 +679,8 @@ func _decor(which: String) -> void:
 			world.add_child(node)
 		elif pair[1] != which and node.get_parent() != null:
 			world.remove_child(node)
+	if which == "menu":
+		showcase.settle()
 	quality.refresh()
 
 
@@ -752,8 +762,15 @@ func _load_settings() -> void:
 	net.my_color = str(config.get_value("jeu", "couleur_capitaine", ""))
 	_music_level = config.get_value("jeu", "musique", 0.6)
 	learned = config.get_value("jeu", "appris", false)
+	last_stop = str(config.get_value("jeu", "halte", "Orée"))
 	quality.choice = config.get_value("jeu", "qualite", -1)
 	quality.level = 2 if quality.choice < 0 else quality.choice
+
+
+func _remember(stop: String) -> void:
+	if stop != last_stop:
+		last_stop = stop
+		_save_settings()
 
 
 func _save_settings() -> void:
@@ -767,6 +784,7 @@ func _save_settings() -> void:
 	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
 	config.set_value("jeu", "qualite", quality.choice)
 	config.set_value("jeu", "appris", learned)
+	config.set_value("jeu", "halte", last_stop)
 	config.save("user://reglages.cfg")
 
 

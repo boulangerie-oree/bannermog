@@ -750,6 +750,7 @@ func gate_hit(force: float = 0.5) -> void:
 
 func _build_ram() -> void:
 	_ram = Node3D.new()
+	_ram.position = Vector3(FORT.x, 0.0, FORT.y - 6.0)
 	add_child(_ram)
 	var parts: Array = [["belier", Vector3.ZERO], ["belier_tronc", Vector3(0, 1.95, 0)]]
 	for s: float in [-1.0, 1.0]:

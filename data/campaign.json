@@ -41,6 +41,9 @@
 	"wage_per_soldier": 0.6, "loot_growth": 0.09,
 	"max_soldiers": 90,
 	"recruit": {"melee": {"count": 5, "price": 40}, "ranged": {"count": 3, "price": 35}, "riders": {"count": 2, "price": 65}, "orcs": {"count": 3, "price": 60}},
+	"standing": {"near": 210, "win": 1, "loss": 1, "quest": 4, "tourney": 2, "max": 12,
+		"ranks": [{"from": 0, "name": "de passage", "off": 0.0}, {"from": 3, "name": "bien vus", "off": 0.1}, {"from": 7, "name": "amis du village", "off": 0.2}, {"from": 12, "name": "chez vous ici", "off": 0.3}],
+		"gift": {"rank": 2, "food": 12, "days": 4}},
 	"encounter_days": [5, 9],
   "encounters": [
     {"who": "Le colporteur", "cast": ["voyageur", "vieux"], "line": "Du lard, des pois, du pain de dix jours. Je brade : la route n'est plus sûre, et mon âne est mort.",

@@ -135,6 +135,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 			chief.equip(rules["loadouts"][known["loadout"]])
 		chief.melee_stats = chief.melee_stats.duplicate()
 		chief.melee_stats["name"] = known["name"]
+		(chief.brain as SoldierAi).fencing.cunning = float(setup.get("cunning", 0.0))
 		chief.melee_stats["look"] = (chief.melee_stats["look"] as Dictionary).duplicate()
 		chief.melee_stats["look"]["model"] = known["model"]
 		if chief.melee_stats["look"]["shield"] != "" and not (known["model"] as String).begins_with("centurion"):

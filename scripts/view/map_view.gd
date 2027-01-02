@@ -310,6 +310,8 @@ func _refresh() -> void:
 	if c.meet >= 0 and c.greeting(c.meet) != "":
 		var who: String = c.chief_of(c.meet)["name"]
 		lines.append("%s%s : « %s »" % [who.left(1).to_upper(), who.substr(1), c.greeting(c.meet)])
+	if village:
+		lines.append("Ici, vous êtes %s." % c.rank_text(here["name"]))
 	if c.tilt < 0 and c.can_tilt():
 		lines.append("On a dressé la lice : trois joutes, 220 pièces à gagner.")
 	if c.meet < 0 and c.ready_for_fort():
@@ -328,7 +330,7 @@ func _refresh() -> void:
 	_troop_body.visible = _is_open("troupe")
 	for kind: String in ["melee", "ranged", "riders"]:
 		var r: Dictionary = c.rules["recruit"][kind]
-		_show(kind, village, c.can_recruit(kind), "+%d %s  (%d p.)" % [r["count"], Campaign.KINDS[kind], r["price"]])
+		_show(kind, village, c.can_recruit(kind), "+%d %s  (%d p.)" % [r["count"], Campaign.KINDS[kind], c.fare(r["price"])])
 		var g: Dictionary = _groups[kind]
 		var count: int = 0
 		var ranks: PackedStringArray = []
@@ -350,8 +352,8 @@ func _refresh() -> void:
 		g["xp"].visible = need > 0
 		_show("up_" + kind, c.meet < 0 and need > 0 and int(c.troop_xp[kind]) >= need, c.can_upgrade(kind),
 			"" if tier < 0 else "Promouvoir : %s  (%d p.)" % [str(c.rules["tiers"][kind][tier + 1]).to_lower(), up["price"]])
-	_show("orcs", village and c.place_here().get("folk", "") == "orc" and c.army != "fer_serment", c.can_recruit("orcs"), "+%d orcs  (%d p.)" % [c.rules["recruit"]["orcs"]["count"], c.rules["recruit"]["orcs"]["price"]])
-	_show("food", village, c.can_buy_food(), "+%d vivres  (%d p.)" % [c.rules["food"]["count"], c.rules["food"]["price"]])
+	_show("orcs", village and c.place_here().get("folk", "") == "orc" and c.army != "fer_serment", c.can_recruit("orcs"), "+%d orcs  (%d p.)" % [c.rules["recruit"]["orcs"]["count"], c.fare(c.rules["recruit"]["orcs"]["price"])])
+	_show("food", village, c.can_buy_food(), "+%d vivres  (%d p.)" % [c.rules["food"]["count"], c.fare(c.rules["food"]["price"])])
 	_captives.text = "%d prisonnier%s" % [c.prisoners, "s" if c.prisoners > 1 else ""]
 	_captives.visible = c.prisoners > 0
 	_show("ransom", village and c.prisoners > 0, true, "Rançonner  (+%d p.)" % (c.prisoners * int(c.rules["prisoners"]["ransom"])))

@@ -14,6 +14,8 @@ var gold: int = 0
 var food: float = 0.0
 var day: float = 1.0
 var morale: float = 60.0            ## 0 à 100 : solde, vivres et victoires
+var standing: Dictionary = {}       ## village -> estime, de 0 à rules.standing.max
+var gifts: Dictionary = {}          ## village -> jour du prochain cadeau
 var renown: int = 0                 ## grandit à chaque victoire, attire plus d'hommes
 var prisoners: int = 0
 var quest: int = -1                 ## quête en cours (indice dans les règles), -1 sinon
@@ -132,6 +134,7 @@ func step(dt: float) -> void:
 			return
 
 
+	_welcome()
 	if day >= next_met and quiet():
 		_cross()
 
@@ -291,18 +294,64 @@ func _at_village() -> bool:
 	return meet < 0 and place_here().get("kind", "") == "village"
 
 
+# --- Estime des villages -------------------------------------------------------
+
+## Rang de la troupe dans ce village, de 0 (de passage) à 3 (chez elle).
+func rank_in(village: String) -> int:
+	var rank: int = 0
+	var all: Array = rules["standing"]["ranks"]
+	for i in all.size():
+		if int(standing.get(village, 0)) >= int(all[i]["from"]):
+			rank = i
+	return rank
+
+
+## « amis du village (prix -20 %) ».
+func rank_text(village: String) -> String:
+	var r: Dictionary = rules["standing"]["ranks"][rank_in(village)]
+	return str(r["name"]) + (" (prix -%d %%)" % roundi(float(r["off"]) * 100.0) if float(r["off"]) > 0.0 else "")
+
+
+## Prix demandé ici : un village qui estime la troupe vend moins cher.
+func fare(price: float) -> int:
+	return roundi(price * (1.0 - float(rules["standing"]["ranks"][rank_in(place_here().get("name", ""))]["off"])))
+
+
+func _esteem(village: String, points: int) -> void:
+	if village != "":
+		standing[village] = clampi(int(standing.get(village, 0)) + points, 0, int(rules["standing"]["max"]))
+
+
+## Une bataille se sait dans les villages alentour.
+func _word_spreads(points: int) -> void:
+	for p: Dictionary in rules["places"]:
+		if p["kind"] == "village" and pos.distance_to(_point(p["at"])) < float(rules["standing"]["near"]):
+			_esteem(p["name"], points)
+
+
+## Un village ami remplit les sacoches de la troupe, pas plus d'une fois tous les quelques jours.
+func _welcome() -> void:
+	var g: Dictionary = rules["standing"]["gift"]
+	var village: String = place_here().get("name", "")
+	if not _at_village() or rank_in(village) < int(g["rank"]) or day < float(gifts.get(village, 0.0)):
+		return
+	gifts[village] = day + float(g["days"])
+	food += int(g["food"])
+	news = "%s fête votre retour : %d vivres, sans rien demander." % [village, g["food"]]
+
+
 func can_recruit(kind: String) -> bool:
 	var r: Dictionary = rules["recruit"][kind]
 	if kind == "orcs" and (place_here().get("folk", "") != "orc" or army == "fer_serment"):
 		return false
-	return _at_village() and gold >= int(r["price"]) and soldiers() + int(r["count"]) <= max_soldiers()
+	return _at_village() and gold >= fare(r["price"]) and soldiers() + int(r["count"]) <= max_soldiers()
 
 
 func recruit(kind: String) -> void:
 	if not can_recruit(kind):
 		return
 	var r: Dictionary = rules["recruit"][kind]
-	gold -= int(r["price"])
+	gold -= fare(r["price"])
 	if kind == "orcs":
 		troops["melee"][0] += int(r["count"])
 		orcs += int(r["count"])
@@ -313,12 +362,12 @@ func recruit(kind: String) -> void:
 
 
 func can_buy_food() -> bool:
-	return _at_village() and gold >= int(rules["food"]["price"])
+	return _at_village() and gold >= fare(rules["food"]["price"])
 
 
 func buy_food() -> void:
 	if can_buy_food():
-		gold -= int(rules["food"]["price"])
+		gold -= fare(rules["food"]["price"])
 		food += int(rules["food"]["count"])
 
 
@@ -397,6 +446,7 @@ func finish_quest() -> void:
 	morale = minf(100.0, morale + 5.0)
 	quests_done.append(quest)
 	quest = -1
+	_esteem(q["village"], int(rules["standing"]["quest"]))
 	news = "%s vous remercie : %d pièces, renommée +%d." % [q["village"], q["gold"], q["renown"]]
 
 
@@ -475,7 +525,7 @@ func spend(player: String, attribute: String) -> void:
 func gear_price(player: String, slot: String) -> int:
 	var next: int = int(hero(player)[slot]) + 1
 	var prices: Array = rules["gear"][slot]
-	return int(prices[next]) if next < prices.size() else -1
+	return fare(prices[next]) if next < prices.size() else -1
 
 
 func can_buy_gear(player: String, slot: String) -> bool:
@@ -528,12 +578,12 @@ func lame(player: String) -> bool:
 
 
 func can_care(player: String) -> bool:
-	return _at_village() and lame(player) and gold >= int(rules["stable"]["care"])
+	return _at_village() and lame(player) and gold >= fare(rules["stable"]["care"])
 
 
 func care(player: String) -> void:
 	if can_care(player):
-		gold -= int(rules["stable"]["care"])
+		gold -= fare(rules["stable"]["care"])
 		hero(player)["steed"].erase("lame")
 		news = "%s est remis sur pied." % steed_of(player)["name"]
 
@@ -547,7 +597,7 @@ func horse_price(player: String, i: int) -> int:
 		if h.get("steed", {}).get("name", "") == all[i]["name"]:
 			return -1
 	var old: int = int(float(steed_of(player).get("price", 0)) * float(rules["stable"]["resale"]))
-	return maxi(0, int(all[i]["price"]) - old)
+	return maxi(0, fare(all[i]["price"]) - old)
 
 
 func can_buy_horse(player: String, i: int) -> bool:
@@ -618,6 +668,7 @@ func settle_tilt(victory: bool) -> void:
 	if tilt >= all.size():
 		tilt = -1
 		morale = minf(100.0, morale + 8.0)
+		_esteem(place_here().get("name", ""), int(rules["standing"]["tourney"]))
 		news = "%s remporte le tournoi ! %d pièces, et toute la vallée en parle." % [who, foe["gold"]]
 	else:
 		news = "%s désarçonne %s : %d pièces. Au suivant : %s." % [who, foe["name"], foe["gold"], all[tilt]["name"]]
@@ -736,6 +787,8 @@ func challenge_setups() -> Array:
 	both[0]["challenge"] = true
 	both[0]["title"] = both[1]["line"]
 	both[1]["captains"] = party.size() - 1
+	# Un chef de métier, ou qui a déjà fui devant la troupe, se bat plus finement.
+	both[1]["cunning"] = clampf(0.25 * int(bands[meet].get("grudge", 0)) + 0.2 * int(band_rules(meet).get("tier", 0)), 0.0, 1.0)
 	return both
 
 
@@ -843,8 +896,8 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 	var healed: int = int(fallen.size() * float(rules["wounded"]["victory" if victory else "defeat"]))
 	for i in healed:
 		troops[fallen[i][0]][fallen[i][1]] += 1
-	var standing: int = mini(orcs, int(left.get("orcs", orcs)))
-	orcs = mini(count_of("melee"), standing + int((orcs - standing) * float(rules["wounded"]["victory" if victory else "defeat"])))
+	var upright: int = mini(orcs, int(left.get("orcs", orcs)))
+	orcs = mini(count_of("melee"), upright + int((orcs - upright) * float(rules["wounded"]["victory" if victory else "defeat"])))
 	var dead: int = before - soldiers()
 	if victory:
 		bands[meet]["beaten"] = true
@@ -854,6 +907,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 		food += band_size(meet) / 2 + int(r.get("food", 0))
 		morale = minf(100.0, morale + 10.0)
 		renown += band_size(meet)
+		_word_spreads(int(rules["standing"]["win"]))
 		prisoners += maxi(2, band_size(meet) / int(rules["prisoners"]["one_in"]))
 		won = r.get("boss", false)
 		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts dans vos rangs." % [r["name"], loot, dead] + fate
@@ -868,6 +922,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 		gold = maxi(gold / 2, int(floor_["gold"]))
 		morale = maxf(float(floor_["morale"]), morale - 20.0)
 		prisoners = 0
+		_word_spreads(-int(rules["standing"]["loss"]))
 		# Défaite : la troupe se replie au village de départ avec les rescapés.
 		pos = _point(rules["start"]["at"])
 		goal = pos
@@ -884,7 +939,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -923,6 +978,8 @@ func from_dict(d: Dictionary) -> void:
 	won = d["won"]
 	heroes = d["heroes"].duplicate(true)
 	party = d["party"]
+	standing = d.get("standing", {}).duplicate()
+	gifts = d.get("gifts", {}).duplicate()
 
 
 const SAVE: String = "user://campagne.sav"

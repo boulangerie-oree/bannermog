@@ -15,6 +15,7 @@ func _init() -> void:
 		_test_block_and_parry()
 		_test_dodge_and_range()
 		_test_controls()
+		_test_cunning()
 	if part != "regles":
 		_test_stats(part)
 	print("ECHECS: %d" % failures)
@@ -98,6 +99,20 @@ func _test_controls() -> void:
 
 
 ## Duels IA contre IA : durée et équilibre.
+func _test_cunning() -> void:
+	# À niveau égal, le rusé doit gagner nettement plus souvent (chacun prend le chevalier une fois sur deux).
+	var won: int = 0
+	for n in 120:
+		var duel := Duel.new("knight", "knight", data)
+		var ais: Array[AiInput] = [AiInput.new(data["ai"]["normal"], n * 2 + 1), AiInput.new(data["ai"]["normal"], n * 2 + 2)]
+		ais[n % 2].cunning = 0.8
+		while duel.winner() < 0 and duel.time < 240.0:
+			duel.step([ais[0].command(duel.fighters[0], duel.fighters[1], 1.0 / 60.0), ais[1].command(duel.fighters[1], duel.fighters[0], 1.0 / 60.0)] as Array[Command], 1.0 / 60.0)
+		won += 1 if duel.winner() == n % 2 else 0
+	print("ruse 0,8 contre 0 : %d duels sur 120" % won)
+	check(won >= 66, "la ruse gagne des duels")
+
+
 func _test_stats(only: String) -> void:
 	for level_name: String in data["ai"]:
 		if only != "" and only != level_name:

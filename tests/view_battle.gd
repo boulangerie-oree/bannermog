@@ -101,7 +101,10 @@ func _run(a: PackedStringArray) -> void:
 		await _save(a[3])
 		return
 	if a[0] == "menu":
-		# Deuxième valeur : onglet. Le troisième ouvre aussi un salon.
+		# Deuxième valeur : onglet. Le troisième ouvre aussi un salon. ACCUEIL=<village ou lieu,heure> : décor.
+		if OS.has_environment("ACCUEIL"):
+			main.last_stop = OS.get_environment("ACCUEIL")
+			main._decor("menu")
 		var tabs: TabContainer = main.menu.find_children("*", "TabContainer", true, false)[0]
 		tabs.current_tab = int(a[1])
 		if int(a[1]) == 3 and int(a[2]) == 1:
