@@ -13,7 +13,7 @@ const PEOPLE: Array = [
 	{"name": "La marchande", "model": "marchande", "tint": "7d3b26", "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
 	{"name": "L'ancienne", "model": "ancienne", "tint": "4c4a55", "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
 	{"name": "Le forgeron", "model": "forgeron", "tint": "5a4632", "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
-	{"name": "Le palefrenier", "model": "voyageur", "tint": "6a4a2c", "line": "Regardez les dents, regardez les pieds. Ici, pas de carne.", "ids": ["horse0", "horse1", "horse2"]},
+	{"name": "Le palefrenier", "model": "voyageur", "tint": "6a4a2c", "line": "Regardez les dents, regardez les pieds. Ici, pas de carne.", "ids": ["care", "horse0", "horse1", "horse2"]},
 ]
 
 ## Ceux qui vivent là sans rien vendre : modèle, teinte, immobile ou non. Promenades : VillagePlans, "life".
@@ -101,6 +101,9 @@ func start(c: Campaign, who: String) -> void:
 		_passers.append({"unit": u, "next": 0 if i < 4 else 3, "wait": 1.5 * i if i < 4 else 0.45 * (i - 3)})
 		_folk_all.append(u)
 		_add_view(u, Color(LIFE[i]["tint"]))
+	var own: Dictionary = c.steed_of(player_name)
+	if not own.is_empty():
+		scene.tether(own["coat"])
 	_build_ui()
 	_fov = host.camera.fov
 	host.player.cam_yaw = 0.0
@@ -170,7 +173,7 @@ func _build_ui() -> void:
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_line)
-	for id: String in ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "horse0", "horse1", "horse2"]:
+	for id: String in ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "care", "horse0", "horse1", "horse2"]:
 		var b := Button.new()
 		if id.begins_with("horse"):
 			b.mouse_entered.connect(_show_horse.bind(int(id.right(1))))
@@ -249,6 +252,8 @@ static func offer(c: Campaign, who: String, id: String) -> Array:
 			return ["Rançonner les prisonniers (%d pièces)" % (c.prisoners * int(c.rules["prisoners"]["ransom"])) if c.prisoners > 0 else "", true]
 		"food":
 			return ["Acheter %d vivres (%d pièces)" % [c.rules["food"]["count"], c.rules["food"]["price"]], c.can_buy_food()]
+		"care":
+			return ["Soigner %s, qui boite (%d pièces)" % [c.steed_of(who)["name"], c.rules["stable"]["care"]] if c.lame(who) else "", c.can_care(who)]
 		"horse0", "horse1", "horse2":
 			var n: int = int(id.right(1))
 			var cost: int = c.horse_price(who, n)

@@ -6,6 +6,14 @@
 	"food": {"per_man_day": 0.05, "count": 20, "price": 25},
 	"tiers": {"melee": ["Recrue", "Homme d'armes", "Vétéran"], "ranged": ["Milicien", "Arbalétrier", "Tireur d'élite"], "riders": ["Écuyer", "Cavalier", "Chevalier"]},
 	"upgrade": {"count": 5, "xp": 4, "price": 40},
+	"tourney": {
+		"every": 9, "odds": 3,
+		"foes": [
+			{"name": "Perrin, écuyer d'Orée", "color": "4f7a3a", "nerve": 0.30, "vig": -1, "gold": 30, "renown": 2},
+			{"name": "Sire Aubin des Saules", "color": "8a2f26", "nerve": 0.18, "vig": 0, "gold": 60, "renown": 4},
+			{"name": "Dame Ysoline de Haute-Borne", "color": "6a3a78", "nerve": 0.08, "vig": 1, "gold": 130, "renown": 9, "head": "dame"}
+		]
+	},
 	"stable": {
 		"kinds": [
 			{"name": "coursier", "say": "rapide, mais fragile", "price": 140, "gallop": 1.14, "accel": 1.15, "health": 0.85},
@@ -14,7 +22,7 @@
 		],
 		"coats": ["bai", "alezan", "noir", "gris", "isabelle"],
 		"names": ["Bruyère", "Tison", "Sans-Souci", "Givre", "Corneille", "Brandon", "Mirabelle", "Vif-Argent", "Ardoise", "Tonnerre", "Noisette", "Gué-Hardi", "Belle-Aube", "Ronce", "Charbon", "Farine", "Galopin", "Orage"],
-		"stay": 12, "resale": 0.5
+		"stay": 12, "resale": 0.5, "lame_days": 8, "care": 30, "lame": {"gallop": 0.84, "accel": 0.85, "health": 0.7}
 	},
 	"gear": {"weapon": [0, 90, 220], "armor": [0, 110, 260]},
 	"base_soldiers": 30, "per_command": 6, "renown_per_place": 4,

@@ -45,6 +45,43 @@ func stain(at: Vector2, width: float) -> void:
 		_stains.pop_front().queue_free()
 
 
+## Une lance se brise : éclats de bois clair, et le bout qui tournoie devant.
+func shatter(at: Vector3, speed: Vector2) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = 46
+	p.lifetime = 1.5
+	p.direction = Vector3(speed.x, 3.0, speed.y).normalized()
+	p.spread = 62.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 8.5
+	p.particle_flag_align_y = true
+	p.scale_amount_min = 0.4
+	p.scale_amount_max = 1.7
+	var chip := BoxMesh.new()
+	chip.size = Vector3(0.022, 0.14, 0.013)
+	p.mesh = chip
+	p.material_override = MeshKit.mat(Color("8f6236"), 0.0, 0.9)
+	add_child(p)
+	p.position = at
+	p.emitting = true
+	var wood: Material = Nature.photo("bois", 0.7, Color(0.85, 0.72, 0.55))
+	for k in 2:
+		var long: float = [1.05, 0.45][k]
+		var bit: MeshInstance3D = MeshKit.cyl(self, 0.008, 0.016, long, wood, at, Vector3(PI / 2.0, atan2(speed.x, speed.y), 0.0), 8)
+		var land := Vector3(at.x + speed.x * (0.35 + 0.15 * k), 0.05, at.z + speed.y * (0.35 + 0.15 * k))
+		land.x += (1.3 + k) * signf(at.x if absf(at.x) > 0.05 else 1.0)
+		var fly: Tween = bit.create_tween()
+		fly.set_parallel(true)
+		fly.tween_property(bit, "position:x", land.x, 1.0)
+		fly.tween_property(bit, "position:z", land.z, 1.0)
+		fly.tween_property(bit, "position:y", at.y + 1.1 + 0.5 * k, 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		fly.tween_property(bit, "position:y", 0.04, 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).set_delay(0.4)
+		fly.tween_property(bit, "rotation:x", PI / 2.0 + TAU * (2 + k), 1.0)
+	get_tree().create_timer(2.0).timeout.connect(p.queue_free)
+
+
 func dust(at: Vector2) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true

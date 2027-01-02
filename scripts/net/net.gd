@@ -264,7 +264,7 @@ func launch(setups: Array, seed_value: int) -> void:
 		if colors.get(id, "") != "":
 			tints[_seats[id]] = colors[id]
 	# En duel, l'ami est le chef de l'autre camp.
-	var side: int = 1 if setups[0].get("duel", false) else 0
+	var side: int = 1 if setups[0].get("duel", false) and not setups[0].has("champion") else 0
 	setups[side]["tints"] = tints
 	var loadouts: Array = [my_loadout()]
 	for id: int in guests():

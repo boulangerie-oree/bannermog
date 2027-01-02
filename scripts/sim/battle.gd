@@ -100,9 +100,20 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	t.start_count = count + 1 + captains
 	var loadouts: Array = setup.get("loadouts", [])
 	if joust:
-		# Chacun garde son visage, mais tous prennent la lance et l'écu.
-		var figure: PackedStringArray = str(loadouts[0] if not loadouts.is_empty() else "").split(":")
-		loadouts = ["lance" + (":" + figure[1] if figure.size() > 1 else "")]
+		t.champion = t.heroes[int(setup.get("champion", 0)) % t.heroes.size()]
+		# Chacun garde son visage, mais le champion prend la lance et l'écu.
+		var figure: PackedStringArray = str(loadouts[t.champion - t.leader] if loadouts.size() > t.champion - t.leader else "").split(":")
+		loadouts = loadouts.duplicate()
+		loadouts.resize(t.heroes.size())
+		loadouts[t.champion - t.leader] = "lance" + (":" + figure[1] if figure.size() > 1 else "")
+		for h in t.heroes:
+			if h != t.champion:
+				# Les amis regardent, devant la clôture de leur camp.
+				units[h].steed = Fighter.Steed.NONE
+				units[h].pos = Vector2(-6.4 if i == 0 else 6.4, -5.0 + 3.0 * (h - t.leader))
+				units[h].yaw = PI / 2.0 if i == 0 else -PI / 2.0
+			else:
+				units[h].pos.x = start.x
 	for n in t.heroes.size():
 		if n >= loadouts.size():
 			break
@@ -126,7 +137,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	for g: String in t.orders:
 		t.anchors[g] = start
 		t.facings[g] = facing
-	if not setup.get("human", false):
+	if not setup.get("human", false) and not duel:
 		t.commander = CommanderAi.new()
 	_rank()
 	for u in units:
@@ -441,7 +452,7 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 func winner() -> int:
 	if joust:
 		for t in teams:
-			var u: Unit = units[t.leader]
+			var u: Unit = units[t.champion]
 			if not u.alive() or u.steed != Fighter.Steed.RIDDEN:
 				return 1 - t.index
 		return -1
@@ -680,6 +691,8 @@ func _swing(u: Unit) -> void:
 	for other in units:
 		if other.team != u.team and other.present() and absf(other.pos.x - u.pos.x) < 3.2 and Combat.in_reach(u, other, balance) and (fort == null or (fort.above(u.pos) == fort.above(other.pos) and apart(u, other) < 50.0)):
 			candidates.append(other)
+	if joust and (u.index != teams[u.team].champion or candidates.is_empty() or candidates[0].index != teams[candidates[0].team].champion):
+		candidates.clear()
 	if candidates.is_empty() and hits_gate(u):
 		_strike_gate(u)
 		return
@@ -721,6 +734,8 @@ func _tilt(u: Unit, by: Unit, damage: float) -> void:
 
 ## Le cheval lancé bouscule ceux qu'il rencontre ; une lance tenue face à lui l'arrête.
 func _trample(u: Unit) -> void:
+	if joust:
+		return
 	var h: Dictionary = balance["horse"]
 	var v: float = u.velocity.length()
 	if v < float(h["trample_speed"]):

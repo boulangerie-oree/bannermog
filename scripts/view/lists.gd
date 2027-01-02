@@ -8,6 +8,7 @@ const CLOTHES: Array[String] = ["8a6a34", "6b7a4a", "5d5348", "7d3b26", "3f5260"
 
 var _field: Battlefield
 var _crowd: Array[FighterView] = []
+var _high: Array[FighterView] = []    ## ceux de la tribune
 var _tick: int = 0
 
 
@@ -19,6 +20,7 @@ func build(field: Battlefield, tints: Array[Color]) -> void:
 			_put("cloture", Vector2(SIDE * side, -13.0 + i * 2.6), 90.0)
 		for i in 15:
 			_watcher(i, side)
+	_stand(tints)
 	# Le pavillon de chacun, derrière sa place de départ.
 	for t in 2:
 		var back: float = -1.0 if t == 0 else 1.0
@@ -138,21 +140,59 @@ static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 		st.add_vertex(p)
 
 
+## Tribune du seigneur, à mi-lice : plancher sur pieux, dais rayé, trois hôtes de marque.
+func _stand(tints: Array[Color]) -> void:
+	var root := Node3D.new()
+	add_child(root)
+	root.position = Vector3(-SIDE - 2.3, _floor(-SIDE - 2.3, 0.0), 0.0)
+	var wood: Material = Nature.photo("planche", 1.1, Color(0.70, 0.58, 0.44))
+	var post: Material = Nature.photo("bois", 0.7, Color(0.62, 0.50, 0.38))
+	MeshKit.box(root, Vector3(2.5, 0.08, 6.0), wood, Vector3(0, 1.0, 0))
+	for z: float in [-2.9, 0.0, 2.9]:
+		MeshKit.cyl(root, 0.06, 0.07, 3.5, post, Vector3(1.15, 1.75, z), Vector3.ZERO, 8)
+		MeshKit.cyl(root, 0.06, 0.07, 4.1, post, Vector3(-1.15, 2.05, z), Vector3.ZERO, 8)
+	MeshKit.box(root, Vector3(0.09, 0.09, 6.0), post, Vector3(1.15, 1.95, 0))
+	for k in 3:
+		MeshKit.box(root, Vector3(0.5, 0.07, 1.3), wood, Vector3(-1.5 - 0.35 * k, 0.78 - 0.26 * k, 2.2))
+	var n: int = 10
+	for i in n:
+		var c: Color = tints[0] if i % 2 == 0 else Color("cfc3a4")
+		var z: float = -3.1 + 6.2 * (i + 0.5) / n
+		# Dais en pente vers la lice, lambrequin devant, tenture sous la main courante.
+		MeshKit.box(root, Vector3(2.85, 0.03, 6.2 / n + 0.004), _linen(c), Vector3(0, 3.82, z), Vector3(0, 0, -0.245))
+		MeshKit.box(root, Vector3(0.03, 0.34 + 0.05 * (i % 2), 6.2 / n + 0.004), _linen(c), Vector3(1.40, 3.30, z))
+		MeshKit.box(root, Vector3(0.03, 0.86, 6.0 / n + 0.004), _linen(Color("b98a2e") if i % 2 == 0 else tints[0]), Vector3(1.22, 1.50, z * 0.968))
+	for i in 3:
+		var v: FighterView = _person(["marchande", "percepteur", "villageoise"][i], ["6a3a78", "2c437c", "8a2f26"][i], Vector2(root.position.x + 0.55, (i - 1) * 1.5), 1.0, 300 + i)
+		v.position.y = root.position.y + 1.04
+		_high.append(v)
+
+
 func _watcher(i: int, side: float) -> void:
+	# La tribune tient la place du milieu.
+	if side < 0.0 and i / 3 == 2:
+		return
 	var k: int = (i * 3 + (5 if side > 0.0 else 0)) % FOLK.size()
-	var u: Unit = Battle.new([{"horses": false, "army": "bandits", "count": 1}, {"horses": false, "army": "bandits", "count": 1}], 90 + i + int(side) * 30).units[0]
-	u.stats = u.stats.duplicate()
-	u.stats["look"] = {"model": FOLK[k], "weapon": "sword", "item": "epee", "shield": "", "variant": i % 4}
 	# Serrés par petits groupes, comme on se tient pour regarder.
-	u.pos = Vector2((SIDE + 0.75 + 0.35 * fposmod(i * 0.61, 1.0)) * side, -10.5 + (i / 3) * 5.0 + (i % 3) * 0.95 + 0.5 * sin(i * 2.4))
-	u.yaw = -PI / 2.0 * side
+	var at := Vector2((SIDE + 0.75 + 0.35 * fposmod(i * 0.61, 1.0)) * side, -10.5 + (i / 3) * 5.0 + (i % 3) * 0.95 + 0.5 * sin(i * 2.4))
+	_person(FOLK[k], CLOTHES[k], at, -side, 90 + i + int(side) * 30)
+
+
+## Une personne tournée vers la lice ; `way` : 1 si elle regarde vers les x positifs.
+func _person(model: String, cloth: String, at: Vector2, way: float, seed_value: int) -> FighterView:
+	var u: Unit = Battle.new([{"horses": false, "army": "bandits", "count": 1}, {"horses": false, "army": "bandits", "count": 1}], seed_value).units[0]
+	u.stats = u.stats.duplicate()
+	u.stats["look"] = {"model": model, "weapon": "sword", "item": "epee", "shield": "", "variant": seed_value % 4}
+	u.pos = at
+	u.yaw = PI / 2.0 * way
 	u.velocity = Vector2.ZERO
 	var v := FighterView.new()
 	add_child(v)
-	v.setup(u, Color(CLOTHES[k]), false)
+	v.setup(u, Color(cloth), false)
 	v.rest(false)
 	v.update_view(0.0)
 	_crowd.append(v)
+	return v
 
 
 ## Les têtes suivent le cavalier le plus proche.
@@ -172,6 +212,8 @@ func watch(riders: Array, delta: float) -> void:
 		var way: Vector2 = best - v.fighter.pos
 		v.gaze = clampf(wrapf(atan2(way.x, way.y) - v.fighter.yaw, -PI, PI), -1.2, 1.2)
 		v.update_view(delta * 2.0)
+		if v in _high:
+			v.position.y = 1.04 + _floor(-SIDE - 2.3, 0.0)
 
 
 func cheer(seconds: float) -> void:

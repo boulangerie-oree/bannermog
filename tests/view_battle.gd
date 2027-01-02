@@ -32,7 +32,9 @@ func _run(a: PackedStringArray) -> void:
 			c.meet = -1
 			c.gold = 400
 			c.prisoners = 4
-			c.troop_xp = {"melee": 40, "ranged": 40}
+			c.troop_xp = {"melee": 40, "ranged": 40, "riders": 10}
+			if OS.has_environment("JOUR"):
+				c.day = float(OS.get_environment("JOUR"))
 			c.hero(main.net.my_name)["xp"] = 25
 		if OS.get_environment("HEURE") != "":
 			c.day = 6.0 * (float(OS.get_environment("HEURE")) + 0.7)
@@ -69,6 +71,7 @@ func _run(a: PackedStringArray) -> void:
 		var c := Campaign.new("valbrume", 3)
 		c.gold = 400
 		c.prisoners = 3
+		c.hero(main.net.my_name)["steed"] = {"name": "Givre", "kind": 0, "coat": 3, "price": 140, "lame": 9.0}
 		main.open_campaign(c)
 		main.visit_village()
 		if int(a[1]) >= 0:

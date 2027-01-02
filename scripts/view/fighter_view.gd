@@ -226,6 +226,25 @@ func _glow(on: bool) -> void:
 		(node as MeshInstance3D).material_overlay = _ember if on else null
 
 
+var thrown: bool = false     ## désarçonné à la joute : il reste à terre, sonné
+var _stub: Node3D            ## tronçon de lance brisée, tant qu'il n'en a pas reçu une neuve
+
+
+## La lance casse net dans la main, ou redevient entière.
+func snap_lance(broken: bool) -> void:
+	if broken == (_stub != null) or _weapon_kind != "lance":
+		return
+	for n: Node in weapon.get_children():
+		if n is Node3D and n != _stub:
+			(n as Node3D).visible = not broken
+	if broken:
+		_stub = _scene("res://assets/weapons/lance_brisee.glb")
+		weapon.add_child(_stub)
+	else:
+		_stub.queue_free()
+		_stub = null
+
+
 func flash() -> void:
 	_jolt = 1.0
 	_flash = 0.22
@@ -333,7 +352,7 @@ func update_view(dt: float) -> void:
 	if hurt > _gore + 0.02:
 		_gore = hurt
 		_mesh.set_instance_shader_parameter("gore", _gore)
-	if f.state == Fighter.State.DEAD:
+	if f.state == Fighter.State.DEAD or thrown:
 		if _spray != null:
 			_spray.emitting = false
 		_fall(dt)

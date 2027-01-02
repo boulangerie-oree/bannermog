@@ -45,6 +45,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):    # captures et essais
 			setups[0]["site"] = {"place": a.trim_prefix("--site=").split(",")[0], "hour": a.split(",")[1]}
+	setups[0]["site"]["lists"] = setups[0].get("joust", false)
 	battle = Battle.new(setups, battle_seed)
 	me = battle.units[mine if mine >= 0 else battle.teams[0].leader]
 	if net != null:
@@ -95,7 +96,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	hud.game = self
 	host.ui.add_child(hud)
 	host.ui.move_child(hud, 0)
-	hud.say("Lance au galop, clic relâché au bon moment !" if battle.joust else "En garde !" if battle.duel else "Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
+	hud.say(setups[0].get("title", "Lance au galop, clic relâché au bon moment !") if battle.joust else "En garde !" if battle.duel else "Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
 	host.player.cam_yaw = me.yaw
 	host.player.lock_on = battle.duel and not battle.joust
 	if battle.joust:
@@ -376,6 +377,20 @@ func _on_event(e: Dictionary) -> void:
 	var at := Vector3(at2.x, 1.35 + low, at2.y)
 	var close: bool = at2.distance_to(me.pos) < 25.0
 	match e["kind"]:
+		"hit", "glance", "block", "parry", "guard_break" when battle.joust and from.mounted() and from.velocity.length() > 5.5:
+			# Un beau coup : la lance vole en éclats.
+			_sound("wood", at2, 1.25, 4.0)
+			_sound("wood", at2, 0.8, 2.0)
+			_sound("thud" if e["kind"] == "hit" else "shield", at2)
+			at.y = 1.95
+			_impacts.shatter(at, from.velocity)
+			(_heroes[from.index] as FighterView).snap_lance(true)
+			(_heroes[to.index] as FighterView).flash()
+			hud.feed("Lance brisée" if e["kind"] == "hit" else "Lance brisée sur l'écu", Color("ffe9b0"))
+			if mine or on_me:
+				_shake = 0.3
+				_freeze = 0.05
+			_lists.cheer(2.5)
 		"hit", "kill", "glance", "arrow_hit":
 			_sound("thud", at2)
 			if e["kind"] == "glance":
@@ -468,6 +483,7 @@ func _on_event(e: Dictionary) -> void:
 			_sound("thud", at2, 0.5, 3.0)
 			_sound("neigh", at2, 1.05, -8.0)
 			_impacts.dust(to.pos)
+			(_heroes[to.index] as FighterView).thrown = true
 			hud.say("Désarçonné !" if on_me else "Il vide les étriers !", 2.5)
 			_shake = 0.35
 			if _lists != null:
@@ -577,7 +593,11 @@ var _beats: Dictionary = {}      ## index d'unité -> battues déjà entendues
 ## Sabots : chaque pied posé s'entend, le sien d'abord, puis les deux chevaux les plus proches.
 func _hooves() -> void:
 	if _lists != null:
-		_lists.watch([battle.units[battle.teams[0].leader], battle.units[battle.teams[1].leader]], get_process_delta_time())
+		for t in battle.teams:
+			# Au bout de la lice, l'écuyer tend une lance neuve.
+			if absf(battle.units[t.champion].pos.y) > Battle.RAIL + 1.5:
+				(_heroes[t.champion] as FighterView).snap_lance(false)
+		_lists.watch([battle.units[battle.teams[0].champion], battle.units[battle.teams[1].champion]], get_process_delta_time())
 	var near: Array = []
 	for u in battle.units:
 		if u.steed == Fighter.Steed.NONE or u.steed == Fighter.Steed.DEAD:

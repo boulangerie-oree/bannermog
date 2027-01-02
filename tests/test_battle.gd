@@ -203,6 +203,11 @@ func _rules() -> void:
 	k.gold = 500
 	k.buy_horse("Joueur", 1)
 	check(k.steed_of("Joueur").get("kind", -1) == 1 and k.gold == 340 and k.horse_price("Joueur", 1) == -1 and k.horse_price("Joueur", 0) == 60, "cheval acheté, l'ancien repris à moitié prix")
+	k.hurt_horse("Joueur")
+	var limp: float = Battle.new([k._sheet("Joueur")].map(func(s: Dictionary) -> Dictionary: return {"army": "valbrume", "count": 1, "heroes": [s]}) + [{"army": "bandits", "count": 1}], 2).units[0].steed_max
+	k.pos = Vector2(225, 672)
+	k.care("Joueur")
+	check(k.gold == 310 and not k.lame("Joueur") and limp < 130.0, "cheval boiteux, puis soigné au village")
 	var tilt := Battle.new([{"army": "valbrume", "count": 0, "duel": true, "joust": true}, {"army": "valbrume", "count": 0}], 3)
 	while tilt.winner() < 0 and tilt.time < 240.0:
 		tilt.step({}, 1.0 / 60.0)

@@ -48,7 +48,7 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 		distance = me.pos.distance_to(foe.pos)
 
 	if battle.joust:
-		return _lists(me, foe, battle)
+		return _lists(me, foe, battle) if me.index == team.champion else _wait(me, me.yaw)
 	if me.mounted() and not (me.group == "hero" and team.commander != null and team.orders["melee"] != Team.Order.CHARGE and distance > 14.0):
 		if me.group == "hero" or order == Team.Order.CHARGE or distance < 9.0:
 			return _joust(me, foe, battle, dt)
@@ -189,6 +189,7 @@ func _joust(me: Unit, foe: Unit, battle: Battle, dt: float) -> Command:
 
 var _dice := RandomNumberGenerator.new()
 var _aim: float = 0.0    ## erreur de cette passe, en secondes
+var _poise: float = 0.3  ## avance prise pour coucher la lance : plus il la tient, plus le coup est lourd
 var _cover: bool = false ## cette fois, il reste derrière son écu
 var _end: float = 0.0    ## bout de la lice vers lequel il galope, -1 ou 1
 
@@ -231,7 +232,7 @@ func _lists(me: Unit, foe: Unit, battle: Battle) -> Command:
 		cmd.block_held = way.dot(ahead) > 0.0 and d < 16.0
 		return cmd
 	if me.state == Fighter.State.IDLE:
-		cmd.attack_held = d < reach + closing * (float(me.stats["windup"]) + 0.35) and way.dot(ahead) > 0.0 and me.stamina > 12.0
+		cmd.attack_held = d < reach + closing * (float(me.stats["windup"]) + _poise) and way.dot(ahead) > 0.0 and me.stamina > 12.0
 	elif me.state == Fighter.State.WINDUP:
 		cmd.attack_held = d > reach * 0.9 + closing * (float(me.stats["release"]) * 0.5 + _aim) and way.dot(ahead) > 0.0
 	return cmd
@@ -240,6 +241,7 @@ func _lists(me: Unit, foe: Unit, battle: Battle) -> Command:
 func _choose(battle: Battle) -> void:
 	_aim = _dice.randf_range(-battle.nerve, battle.nerve)
 	_cover = _dice.randf() < 0.2
+	_poise = _dice.randf_range(0.1, 0.75)
 
 
 func _wait(me: Unit, face: float) -> Command:

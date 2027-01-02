@@ -55,7 +55,7 @@ func _ready() -> void:
 	bar.add_child(box)
 	_news = _text(19, UiStyle.INK)
 	box.add_child(_news)
-	_add_buttons(_row(box), ["visit", "fight", "flee", "melee", "ranged", "riders", "food", "ransom", "enlist"])
+	_add_buttons(_row(box), ["visit", "tilt", "fight", "flee", "melee", "ranged", "riders", "food", "ransom", "enlist"])
 	_add_buttons(_row(box), ["up_melee", "up_ranged", "up_riders"])
 	_sheet = _text(17, Color(UiStyle.PALE, 0.85))
 	box.add_child(_sheet)
@@ -122,11 +122,13 @@ func _refresh() -> void:
 	_info.text = "Jour %d  ·  %d pièces  ·  vivres %d  ·  solde %d par jour  ·  moral %d  ·  renommée %d\n%d hommes sur %d : %s%s" % [int(c.day), c.gold, int(c.food), ceili(c.soldiers() * float(c.rules["wage_per_soldier"])), int(c.morale), c.renown, c.soldiers(), c.max_soldiers(), ", ".join(grades), "  ·  %d prisonniers" % c.prisoners if c.prisoners > 0 else ""]
 	var here: Dictionary = c.place_here()
 	var where: String = ""
+	var feast: bool = c.tilt < 0 and c.can_tilt()
 	if c.meet < 0 and not here.is_empty():
 		where = "  (%s)" % here["name"]
-	_news.text = c.news + where + ("\n" + c.quest_line() if c.quest >= 0 else "")
+	_news.text = c.news + where + ("\nOn a dressé la lice : trois joutes, 220 pièces à gagner." if feast else "") + ("\n" + c.quest_line() if c.quest >= 0 else "")
 	var village: bool = c.meet < 0 and here.get("kind", "") == "village"
 	_show("visit", village, true, "ENTRER DANS LE VILLAGE")
+	_show("tilt", c.can_tilt(), true, "JOUTE SUIVANTE (%d sur 3)" % (c.tilt + 1) if c.tilt >= 0 else "TOURNOI : COURIR LA JOUTE")
 	_show("fight", c.meet >= 0, true, "LIVRER BATAILLE")
 	_show("flee", c.meet >= 0, true, "Rompre (25 pièces)")
 	for kind: String in ["melee", "ranged", "riders"]:
@@ -184,6 +186,8 @@ func _draw() -> void:
 	for p: Dictionary in c.rules["places"]:
 		var fort: bool = p["kind"] == "fort"
 		_label(scene.spot(Vector2(p["at"][0], p["at"][1]), 6.4 if fort else 4.0), p["name"], 20 if fort else 19, UiStyle.PALE, true)
+		if p["kind"] == "village" and c.feast(p["name"]) != "" and c.feast(p["name"]) != c.tilted:
+			_label(scene.spot(Vector2(p["at"][0], p["at"][1]), 4.0) + Vector2(0, 20), "jour de tournoi", 16, Color("ffd98a"))
 	for b in c.bands:
 		if b["beaten"] or not c.seen(b):
 			continue

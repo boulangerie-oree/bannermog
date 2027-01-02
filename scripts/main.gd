@@ -367,6 +367,9 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 		"weapon", "armor":
 			campaign.buy_gear(player, kind)
 			campaign.save()
+		"care":
+			campaign.care(player)
+			campaign.save()
 		"horse0", "horse1", "horse2":
 			campaign.buy_horse(player, int(kind.right(1)))
 			campaign.save()
@@ -376,9 +379,28 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 		"flee":
 			campaign.flee()
 			campaign.save()
+		"tilt":
+			_tilt()
 		"fight":
 			if campaign.meet >= 0:
 				_fight()
+
+
+## Une joute du tournoi : la lice pour décor, les amis devant la clôture.
+func _tilt() -> void:
+	_update_party()
+	if not campaign.start_tilt():
+		return
+	campaign.save()
+	var setups: Array = campaign.tilt_setups()
+	setups[0]["loadouts"] = [net.my_loadout()]
+	var friends: int = net.guests().size() if net.hosting else 0
+	_close_map()
+	if friends > 0:
+		setups[0]["captains"] = friends
+		net.launch(setups, randi())
+	else:
+		_open_battle(setups, net_demo, 0)
 
 
 func _fight() -> void:
@@ -409,6 +431,14 @@ func end_campaign_battle() -> void:
 	if campaign == null or battle_game == null or _guest():
 		return
 	var b: Battle = battle_game.battle
+	if b.joust:
+		campaign.settle_tilt(b.winner() == 0)
+		campaign.save()
+		if net.hosting:
+			net.back_to_lobby()
+		_close_battle()
+		_show_map()
+		return
 	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}
 	for u in b.units:
 		if u.team == 0 and u.alive() and u.group != "hero":
@@ -420,6 +450,9 @@ func end_campaign_battle() -> void:
 		skills.append("one" if b.units[i].melee_stats["shield"] else "two")
 	campaign.reward(kills, skills, b.winner() == 0)
 	campaign.settle(b.winner() == 0, left, b.units.filter(func(u: Unit) -> bool: return u.team == 1 and u.alive() and u.group != "hero").size())
+	for n in mini(b.teams[0].heroes.size(), campaign.party.size()):
+		if b.units[b.teams[0].heroes[n]].steed == Fighter.Steed.DEAD:
+			campaign.hurt_horse(campaign.party[n])
 	campaign.save()
 	if net.hosting:
 		net.back_to_lobby()

@@ -1249,6 +1249,10 @@ def weapons():
     W["lance"] = [shaft(-.78, .55, .019), shaft(.50, 1.50, .0165), shaft(1.45, 2.22, .0135), grip(-.12, .10, .022, "leather"),
                   ball((0, .15, 0), (.062, .012, .062), "iron", 8, 14), ball((0, -.78, 0), (.022, .03, .022), "iron", 6, 8), ball((0, 2.22, 0), (.018, .05, .018), "iron", 6, 10),
                   blade([(2.24, -.008, .008), (2.31, -.024, .024), (2.38, -.019, .019), (2.50, -.001, .001)], .009, "blade")] + flame
+    # La même, brisée à la joute : tronçon court hérissé d'éclats.
+    shard = lambda q, h, r: loft([(.010 * math.cos(q) * (1 + t), .98 + h * t, .010 * math.sin(q) * (1 + t)) for t in np.linspace(0, 1, 6)], X, Z, None, M=5, radius=lambda t, a: r * (1.02 - t), grow=0, mat="wood")
+    W["lance_brisee"] = [shaft(-.78, .55, .019), shaft(.50, 1.00, .0165), grip(-.12, .10, .022, "leather"), ball((0, .15, 0), (.062, .012, .062), "iron", 8, 14), ball((0, -.78, 0), (.022, .03, .022), "iron", 6, 8)] \
+        + [shard(k * 1.1, [.26, .12, .19, .09, .15, .22][k], .0075) for k in range(6)]
     lath = [np.array([x, .34 - .10 * (abs(x) / .33) ** 1.7, .0]) for x in np.linspace(-.33, .33, 17)]
     W["arbalete"] = [box((0, .05, 0), (.045, .78, .05), "wood", bevel=.25), box((0, -.28, -.03), (.04, .16, .08), "wood", bevel=.3), cord(lath, .011, "blade_dark"),
                      cord([lath[0], np.array([0, .12, .032]), lath[-1]], .0022, "bone"), box((0, .12, .03), (.03, .03, .02), "brass"), box((0, .02, -.05), (.012, .16, .012), "iron"),

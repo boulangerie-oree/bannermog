@@ -50,6 +50,17 @@ func _go() -> void:
 		main.end_campaign_battle()
 		await wait(2.0)
 		check(main.battle_game == null and main.map_view != null and main.campaign.bands[0]["beaten"] and main.campaign.soldiers() == 20 and main.campaign.hero("ami")["xp"] >= 4, "retour à la carte, butin et troupe intacte")
+		# Deuxième joute du tournoi : c'est à l'ami de courir, l'hôte regarde.
+		main.campaign.tilt = 1
+		main._steer("tilt")
+		await wait(5.0)
+		g = main.battle_game
+		check(g != null and g.battle.joust and g.battle.teams[0].champion == 1 and g.battle.units[1].mounted() and not g.battle.units[0].mounted() and g.battle.time > 1.0, "tournoi : l'ami court la lice")
+		g.battle.units[g.battle.teams[1].leader].unseat()
+		await wait(1.5)
+		main.end_campaign_battle()
+		await wait(1.5)
+		check(main.map_view != null and main.campaign.tilt == 2 and main.campaign.hero("ami")["xp"] >= 7, "tournoi : joute gagnée, la suivante attend")
 		net.close_map()
 		main.show_menu()
 		await wait(1.5)
@@ -82,6 +93,17 @@ func _go() -> void:
 				break
 			await wait(0.1)
 		check(main.battle_game == null and main.map_view != null and main.campaign.bands[0]["beaten"], "ramené sur la carte")
+		for i in 60:
+			if main.battle_game != null:
+				break
+			await wait(0.1)
+		await wait(3.0)
+		var g: BattleGame = main.battle_game
+		check(g != null and g.battle.joust and g.me.mounted() and g.me.index == g.battle.teams[0].champion and g.me.pos.y > -31.5, "tournoi : en selle, lance au poing")
+		for i in 90:
+			if main.battle_game == null and main.map_view != null:
+				break
+			await wait(0.1)
 		for i in 50:
 			if main.map_view == null:
 				break

@@ -11,6 +11,7 @@ var name: String
 var color: Color
 var boon: String = "fer"
 var leader: int = -1
+var champion: int = -1            ## joute : celui qui court la lice, les autres regardent
 var heroes: Array[int] = []       ## le chef puis les capitaines joués par les amis
 var revive: Array = []             ## relevage en cours : [à terre, sauveteur, secondes restantes]
 var bearer: int = -1              ## qui porte l'étendard

@@ -104,6 +104,27 @@ var for_sale: HorseView          ## celui que montre le palefrenier
 var groom := Vector2.INF         ## place du palefrenier, à la tête du cheval
 
 
+## Le cheval du joueur l'attend à l'entrée, sellé.
+func tether(coat: int) -> void:
+	for at: Vector2 in [Vector2(2.4, -7.2), Vector2(-2.4, -7.2), Vector2(2.6, -9.4), Vector2(-2.6, -9.4), Vector2(3.4, -5.8)]:
+		var yaw: float = -0.5 * signf(at.x)
+		var way := Vector2(sin(yaw), cos(yaw))
+		var free: bool = true
+		for step: float in [-1.1, 0.0, 1.1]:
+			free = free and slide(at + way * step, 0.6).distance_to(at + way * step) < 0.05
+		if not free:
+			continue
+		var h := HorseView.new()
+		add_child(h)
+		h.setup(Color("2c437c"), coat, true, 0.37)
+		h.position = Vector3(at.x, 0, at.y)
+		h.rotation.y = yaw
+		_horses.append(h)
+		for step: float in [-0.7, 0.0, 0.7]:
+			blocks.append([at + way * step, 0.55])
+		return
+
+
 ## Place libre à côté de l'encolure, à l'écart des gens et des promenades.
 func _beside(at: Vector2, way: Vector2) -> Vector2:
 	for side: float in [1.0, -1.0]:

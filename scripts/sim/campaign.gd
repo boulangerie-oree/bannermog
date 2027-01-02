@@ -26,6 +26,8 @@ var reply: String = ""              ## leur réponse, une fois le choix fait
 var next_met: float = 4.0           ## jour à partir duquel on peut croiser quelqu'un
 var last_met: Array = []            ## dernières rencontres : on ne recroise pas les mêmes tout de suite
 var news: String = ""
+var tilt: int = -1                  ## tournoi en cours : joute à venir (0 à 2), -1 sinon
+var tilted: String = ""             ## dernier tournoi couru : on ne s'inscrit qu'une fois
 var won: bool = false
 var heroes: Dictionary = {}         ## nom du joueur -> fiche du personnage
 var party: Array = ["Joueur"]       ## joueurs présents, dans l'ordre des capitaines
@@ -87,6 +89,9 @@ func travel(to: Vector2) -> void:
 	if meet >= 0 or met >= 0 or won:
 		return
 	var size: Vector2 = _point(rules["map"])
+	if tilt >= 0:
+		tilt = -1
+		news = "La troupe quitte le tournoi avant la fin."
 	goal = to.clamp(Vector2(20, 20), size - Vector2(20, 20))
 
 
@@ -484,6 +489,28 @@ func steed_name(steed: Dictionary) -> String:
 	return "%s, %s %s" % [steed["name"], rules["stable"]["kinds"][int(steed["kind"])]["name"], rules["stable"]["coats"][int(steed["coat"])]]
 
 
+## Un cheval abattu au combat s'en relève, mais boite quelque temps.
+func hurt_horse(player: String) -> void:
+	if not steed_of(player).is_empty():
+		hero(player)["steed"]["lame"] = day + float(rules["stable"]["lame_days"])
+		news += " %s boite : un palefrenier saurait le soigner." % steed_of(player)["name"]
+
+
+func lame(player: String) -> bool:
+	return float(steed_of(player).get("lame", 0.0)) > day
+
+
+func can_care(player: String) -> bool:
+	return _at_village() and lame(player) and gold >= int(rules["stable"]["care"])
+
+
+func care(player: String) -> void:
+	if can_care(player):
+		gold -= int(rules["stable"]["care"])
+		hero(player)["steed"].erase("lame")
+		news = "%s est remis sur pied." % steed_of(player)["name"]
+
+
 ## Ce qu'il reste à payer : le palefrenier reprend l'ancien cheval. -1 : il n'est pas à vendre.
 func horse_price(player: String, i: int) -> int:
 	var all: Array = horses_here()
@@ -508,6 +535,65 @@ func buy_horse(player: String, i: int) -> void:
 	var h: Dictionary = horses_here()[i]
 	hero(player)["steed"] = h
 	news = "%s monte désormais %s." % [player, steed_name(h)]
+
+
+## Nom du tournoi qui se tient ici en ce moment, vide sinon. Chaque village tire au sort ses fêtes.
+func tourney_here() -> String:
+	return feast(place_here()["name"]) if _at_village() else ""
+
+
+func feast(village: String) -> String:
+	var r: Dictionary = rules["tourney"]
+	var spell: int = int(day / float(r["every"]))
+	var key: String = "%s %d" % [village, spell]
+	return key if int(rand_from_seed(hash(key))[0]) % int(r["odds"]) == 0 else ""
+
+
+func can_tilt() -> bool:
+	return tilt >= 0 or (tourney_here() != "" and tourney_here() != tilted)
+
+
+## S'avancer dans la lice : la première joute, ou la suivante.
+func start_tilt() -> bool:
+	if not can_tilt():
+		return false
+	if tilt < 0:
+		tilt = 0
+		tilted = tourney_here()
+	return true
+
+
+## Les deux camps de la joute à venir. À plusieurs, chacun court à son tour ; l'adversaire a le niveau de celui qui court.
+func tilt_setups() -> Array:
+	var foe: Dictionary = rules["tourney"]["foes"][tilt]
+	var turn: int = tilt % party.size()
+	var sheet: Dictionary = _sheet(party[turn])
+	var theirs: Dictionary = sheet.duplicate(true)
+	theirs["vig"] = int(theirs["vig"]) + int(foe["vig"])
+	theirs["steed"] = {"coat": [1, 3, 2][tilt], "breed": {}}
+	var lists: Dictionary = {"place": "champs", "hour": site()["hour"] if site()["hour"] != "pluie" else "jour", "lists": true}
+	return [{"army": army, "count": 0, "human": true, "duel": true, "joust": true, "champion": turn, "site": lists, "heroes": party.map(func(p: String) -> Dictionary: return _sheet(p)), "title": "Joute %d sur %d : %s contre %s" % [tilt + 1, rules["tourney"]["foes"].size(), party[turn], foe["name"]]},
+		{"army": "valbrume", "count": 0, "color": foe["color"], "nerve": foe["nerve"], "heroes": [theirs], "loadouts": ["lance:" + foe["head"] if foe.has("head") else "lance"]}]
+
+
+func settle_tilt(victory: bool) -> void:
+	var all: Array = rules["tourney"]["foes"]
+	var foe: Dictionary = all[tilt]
+	var who: String = party[tilt % party.size()]
+	if not victory:
+		news = "%s vide les étriers face à %s. Le tournoi s'arrête là." % [who, foe["name"]]
+		tilt = -1
+		return
+	gold += int(foe["gold"])
+	renown += int(foe["renown"])
+	hero(who)["xp"] += 3
+	tilt += 1
+	if tilt >= all.size():
+		tilt = -1
+		morale = minf(100.0, morale + 8.0)
+		news = "%s remporte le tournoi ! %d pièces, et toute la vallée en parle." % [who, foe["gold"]]
+	else:
+		news = "%s désarçonne %s : %d pièces. Au suivant : %s." % [who, foe["name"], foe["gold"], all[tilt]["name"]]
 
 
 ## Après une bataille : chaque joueur gagne ses ennemis abattus (et de l'adresse avec son arme),
@@ -558,7 +644,11 @@ func setups() -> Array:
 func _sheet(player: String) -> Dictionary:
 	var s: Dictionary = hero(player).duplicate(true)
 	if s.has("steed"):
-		s["steed"]["breed"] = rules["stable"]["kinds"][int(s["steed"]["kind"])]
+		var breed: Dictionary = (rules["stable"]["kinds"][int(s["steed"]["kind"])] as Dictionary).duplicate()
+		if lame(player):
+			for key: String in rules["stable"]["lame"]:
+				breed[key] = float(breed.get(key, 1.0)) * float(rules["stable"]["lame"][key])
+		s["steed"]["breed"] = breed
 	return s
 
 
@@ -666,7 +756,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1) -> void:
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "heroes": heroes, "party": party}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -685,6 +775,8 @@ func from_dict(d: Dictionary) -> void:
 	morale = d.get("morale", 60.0)
 	renown = d.get("renown", 0)
 	prisoners = d.get("prisoners", 0)
+	tilt = d.get("tilt", -1)
+	tilted = d.get("tilted", "")
 	quest = d.get("quest", -1)
 	quests_done = d.get("quests_done", []).duplicate()
 	# Une partie d'une version plus ancienne ne connaît pas les dernières bandes : on garde celles du départ.
