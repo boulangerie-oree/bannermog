@@ -39,7 +39,7 @@ const HOURS: Dictionary = {
 	"jour": FIELD,
 	"matin": {
 		"from": Vector3(0.66, 0.42, 0.55), "sky": "matin", "azimuth": 2.401, "gain": Vector3(0.44, 0.50, 0.60), "clip": 1.5,
-		"color": Color("ffd09a"), "energy": 2.7, "ambient": 1.5, "exposure": 0.95, "fog": Color("9db0c6"), "mist": 0.006, "haze": 0.5, "density": 0.0042, "scatter": 0.07, "moon": false,
+		"color": Color("ffd09a"), "energy": 2.7, "ambient": 1.5, "exposure": 0.95, "fog": Color("9db0c6"), "mist": 0.006, "veil": 0.2, "halo": Vector3(1.25, 1.02, 0.80), "haze": 0.5, "density": 0.0042, "scatter": 0.07, "moon": false,
 	},
 	"soir": {
 		"from": Vector3(-0.70, 0.30, 0.62), "sky": "soir_dore", "azimuth": 2.419, "gain": Vector3(0.92, 0.66, 0.50), "clip": 3.0,
@@ -73,6 +73,8 @@ uniform sampler2D pano : filter_linear, source_color, hint_default_black;
 uniform vec3 gain;
 uniform float clip;
 uniform float stars = 0.0;
+uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
+uniform vec3 halo = vec3(0.0);
 float twinkle(vec3 d) {
 	// Une étoile au plus par case d'une grille en trois dimensions.
 	vec3 g = d * 95.0;
@@ -92,6 +94,9 @@ void sky() {
 		c = mix(vec3(0.0050, 0.0095, 0.026), vec3(0.030, 0.042, 0.075), smoothstep(0.25, 1.8, l) * 0.75) + vec3(0.010, 0.016, 0.030) * smoothstep(0.35, 0.0, EYEDIR.y);
 	}
 	if (stars > 0.0) c += vec3(0.80, 0.90, 1.10) * twinkle(EYEDIR) * smoothstep(0.02, 0.30, EYEDIR.y) * (1.0 - smoothstep(0.035, 0.065, c.b)) * stars;
+	// Brume dorée autour du soleil : sans elle, les arbres voilés sortaient plus clairs que le ciel.
+	float near = max(dot(normalize(EYEDIR * vec3(1.0, 0.6, 1.0)), sun_way), 0.0);
+	c = mix(c, max(c, halo), pow(near, 3.0) * smoothstep(0.75, 0.0, EYEDIR.y));
 	COLOR = mix(c, vec3(0.10, 0.11, 0.065), smoothstep(0.02, -0.05, EYEDIR.y));
 }"""
 	var dome := ShaderMaterial.new()
@@ -100,6 +105,8 @@ void sky() {
 	dome.set_shader_parameter("gain", mood["gain"])
 	dome.set_shader_parameter("clip", mood["clip"])
 	dome.set_shader_parameter("stars", mood.get("stars", 0.0))
+	dome.set_shader_parameter("sun_way", Vector3(sin(float(mood["azimuth"])), 0.15, cos(float(mood["azimuth"]))).normalized())    # le ciel tourne avec sa photo
+	dome.set_shader_parameter("halo", mood.get("halo", Vector3.ZERO))
 	var sky := Sky.new()
 	sky.sky_material = dome
 	env.background_mode = Environment.BG_SKY
@@ -127,14 +134,14 @@ void sky() {
 	if mood["mist"] > 0.0:
 		# Brume basse, traversée par les rayons ; reflets des flaques (coupés en qualité moindre : quality.gd).
 		env.fog_aerial_perspective = 0.35 if mood.get("stars", 0.0) == 0.0 else 0.0
-		env.fog_sky_affect = 0.0
+		env.fog_sky_affect = mood.get("veil", 0.0)
 		env.volumetric_fog_enabled = true
 		env.volumetric_fog_density = mood["mist"]
 		env.volumetric_fog_albedo = Color(1.0, 0.93, 0.84)
 		env.volumetric_fog_anisotropy = 0.55
 		env.volumetric_fog_length = 90.0
 		env.volumetric_fog_ambient_inject = mood.get("inject", 0.35)
-		env.volumetric_fog_sky_affect = 0.0
+		env.volumetric_fog_sky_affect = mood.get("veil", 0.0)
 		env.ssr_enabled = true
 		env.ssr_max_steps = 48
 		env.set_meta("rich", true)

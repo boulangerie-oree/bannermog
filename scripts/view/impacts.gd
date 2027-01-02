@@ -82,6 +82,63 @@ func shatter(at: Vector3, speed: Vector2) -> void:
 	get_tree().create_timer(2.0).timeout.connect(p.queue_free)
 
 
+static var _dusty: ShaderMaterial
+
+
+static func _swell() -> Curve:
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(1, 1.0))
+	return grow
+
+
+## Bouffée de terre sèche : bords déchirés qui s'effilochent, éclairée comme le sol et non comme un mur (à contre-jour, elle dore au lieu de noircir).
+static func _puff() -> ShaderMaterial:
+	if _dusty != null:
+		return _dusty
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_lambert, specular_disabled;
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+uniform sampler2D depth : hint_depth_texture, filter_nearest;
+varying float age;
+varying float id;
+void vertex() {
+	float a = INSTANCE_CUSTOM.x;
+	float size = length(MODEL_MATRIX[0].xyz);
+	VERTEX.xy = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy * size;
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+	age = INSTANCE_CUSTOM.y;
+	id = fract(a * 1.7);
+}
+void fragment() {
+	vec2 c = UV - 0.5;
+	float n = texture(grain, UV * 0.55 + id * 7.0).r * 0.65 + texture(grain, UV * 1.3 - id * 3.0).r * 0.35;
+	float body = smoothstep(0.5, 0.05, length(c) + (n - 0.5) * 0.45);
+	body *= smoothstep(age * 0.55 - 0.05, age * 0.55 + 0.35, n);
+	vec4 far = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth, SCREEN_UV).r, 1.0);
+	float near = clamp((VERTEX.z - far.z / far.w) / 0.6, 0.0, 1.0);
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz + vec3(c.x, -c.y, 0.25) * 0.8);
+	ALBEDO = vec3(0.34, 0.27, 0.19) * (0.85 + 0.3 * n);
+	BACKLIGHT = vec3(0.30, 0.24, 0.17);
+	ALPHA = body * COLOR.a * 0.42 * near;
+}"""
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.03
+	noise.fractal_octaves = 4
+	var grain := NoiseTexture2D.new()
+	grain.noise = noise
+	grain.seamless = true
+	grain.width = 128
+	grain.height = 128
+	_dusty = ShaderMaterial.new()
+	_dusty.shader = shader
+	_dusty.set_shader_parameter("grain", grain)
+	return _dusty
+
+
 func dust(at: Vector2) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
@@ -95,20 +152,13 @@ func dust(at: Vector2) -> void:
 	p.gravity = Vector3(0, -0.3, 0)
 	p.damping_min = 1.0
 	p.damping_max = 1.8
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.35
+	p.angle_max = 360.0
+	p.scale_amount_curve = _swell()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.7, 0.7)
-	var m := StandardMaterial3D.new()
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.vertex_color_use_as_albedo = true
-	var soft := GradientTexture2D.new()
-	soft.gradient = Gradient.new()
-	soft.gradient.colors = PackedColorArray([Color(0.55, 0.47, 0.36, 0.4), Color(0.55, 0.47, 0.36, 0.0)])
-	soft.fill = GradientTexture2D.FILL_RADIAL
-	soft.fill_from = Vector2(0.5, 0.5)
-	soft.fill_to = Vector2(1.0, 0.5)
-	m.albedo_texture = soft
-	quad.material = m
+	quad.size = Vector2(1.3, 1.0)
+	quad.material = _puff()
 	p.mesh = quad
 	var fade := Gradient.new()
 	fade.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
@@ -141,28 +191,11 @@ func haze(units: Array) -> void:
 		_trail.damping_max = 0.7
 		_trail.scale_amount_min = 0.7
 		_trail.scale_amount_max = 1.5
-		var grow := Curve.new()
-		grow.add_point(Vector2(0, 0.35))
-		grow.add_point(Vector2(1, 1.0))
-		_trail.scale_amount_curve = grow
+		_trail.angle_max = 360.0
+		_trail.scale_amount_curve = _swell()
 		var quad := QuadMesh.new()
-		quad.size = Vector2(1.5, 1.1)
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		m.billboard_keep_scale = true
-		m.vertex_color_use_as_albedo = true
-		m.proximity_fade_enabled = true
-		m.proximity_fade_distance = 0.6
-		m.roughness = 1.0
-		var soft := GradientTexture2D.new()
-		soft.gradient = Gradient.new()
-		soft.gradient.colors = PackedColorArray([Color(0.62, 0.53, 0.40, 0.34), Color(0.62, 0.53, 0.40, 0.0)])
-		soft.fill = GradientTexture2D.FILL_RADIAL
-		soft.fill_from = Vector2(0.5, 0.5)
-		soft.fill_to = Vector2(1.0, 0.5)
-		m.albedo_texture = soft
-		quad.material = m
+		quad.size = Vector2(1.7, 1.3)
+		quad.material = _puff()
 		_trail.mesh = quad
 		var fade := Gradient.new()
 		fade.offsets = PackedFloat32Array([0.0, 0.18, 1.0])

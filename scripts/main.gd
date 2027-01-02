@@ -1103,11 +1103,11 @@ func _burst(at: Vector3, color: Color, amount: int) -> void:
 	var mesh: PrimitiveMesh
 	if blood:
 		mesh = SphereMesh.new()
-		mesh.radius = 0.016
-		mesh.height = 0.05
+		mesh.radius = 0.010
+		mesh.height = 0.045
 		mesh.radial_segments = 6
 		mesh.rings = 3
-		p.material_override = MeshKit.mat(Color("5a0a08"), 0.0, 0.25)
+		p.material_override = MeshKit.mat(Color("480806"), 0.0, 0.45)
 	else:
 		mesh = BoxMesh.new()
 		mesh.size = Vector3(0.007, 0.07, 0.007)
