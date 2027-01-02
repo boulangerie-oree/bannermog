@@ -216,7 +216,7 @@ func _campaign_tab() -> VBoxContainer:
 	box.visibility_changed.connect(func() -> void: resume.visible = Campaign.has_save())
 	box.add_child(field("Ton personnage", head_choice()))
 	box.add_child(field("Ton arme", weapon_choice()))
-	box.add_child(main_button("NOUVELLE CAMPAGNE", func() -> void: open_campaign(Campaign.new(army, randi()))))
+	box.add_child(main_button("NOUVELLE CAMPAGNE", func() -> void: open_campaign(Campaign.new("valbrume", randi()))))
 	box.add_child(_label("Ton armée se choisit dans l'onglet Bataille.\nÀ plusieurs : héberge d'abord, puis reviens ici.", 15, Color("9fb4d8")))
 	return box
 
@@ -358,7 +358,7 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 	match kind:
 		"goto":
 			campaign.travel(Vector2(a, b))
-		"melee", "ranged", "riders", "orcs":
+		"melee", "ranged", "riders":
 			campaign.recruit(kind)
 			campaign.save()
 		"food":
@@ -497,7 +497,7 @@ func end_campaign_battle() -> void:
 		_close_battle()
 		_show_map()
 		return
-	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0], "orcs": 0}
+	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}
 	for u in b.units:
 		if u.team == 0 and u.id_named != "":
 			if not u.alive():
@@ -505,8 +505,6 @@ func end_campaign_battle() -> void:
 			continue
 		if u.team == 0 and u.alive() and u.group != "hero":
 			left[u.group][u.tier] += 1
-			if u.id == "legionary":
-				left["orcs"] = int(left.get("orcs", 0)) + 1
 	var kills: Array = []
 	var skills: Array = []
 	for i in b.teams[0].heroes:
@@ -563,10 +561,17 @@ func _process_map(delta: float) -> void:
 			net.send_map(campaign.to_dict())
 
 
+## Une armée au menu, précédée de son camp : « Droite : Valbrume, épées et arbalètes ».
+func _side(id: String) -> Array:
+	var known: Dictionary = Battle.load_rules()
+	var a: Dictionary = known["armies"][id]
+	return [id, "%s : %s" % [known["camps"][a["camp"]]["name"], a["pitch"]]]
+
+
 func _battle_tab() -> VBoxContainer:
 	var box: VBoxContainer = _tab("Bataille")
-	box.add_child(field("Ton armée", _choice([["valbrume", "Valbrume : épées et arbalètes"], ["fer_serment", "Fer-Serment : orcs lourds, javelots"]], army, func(v: String) -> void: army = v)))
-	box.add_child(field("Adversaire", _choice([["bandits", "Bandits du Percepteur"], ["rival", "L'autre peuple de la Couronne"]], enemy, func(v: String) -> void: enemy = v)))
+	box.add_child(field("Ton armée", _choice(["valbrume", "fer_serment"].map(_side), army, func(v: String) -> void: army = v)))
+	box.add_child(field("Adversaire", _choice([["bandits", "Bandits du Percepteur"], ["rival", "Le camp d'en face"]], enemy, func(v: String) -> void: enemy = v)))
 	box.add_child(field("Champ de bataille", _choice([["", "Au hasard"], ["champs", "Champs"], ["landes", "Landes"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Fort à prendre"], ["tenu", "Fort à tenir"], ["camp", "Camp, la nuit"]], terrain, func(v: String) -> void: terrain = v)))
 	box.add_child(field("Éclat de ton étendard", _choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v)))
 	box.add_child(field("Ton arme", weapon_choice()))

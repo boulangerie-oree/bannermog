@@ -10,7 +10,7 @@ const VILLAGES: Dictionary = {
 	"Haute-Borne": {"plan": "hauts", "mirror": 1.0, "hour": "pluie", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10},
 	"Les Granges": {"plan": "gue", "mirror": -1.0, "hour": "or", "swap": {"maison_b": "grange", "maison_d": "maison_a"}, "trees_of": ["chene_a"], "heath": 0.12},
 	"Saint-Aubin": {"plan": "hauts", "mirror": -1.0, "hour": "soir", "swap": {"maison_b": "maison_a"}, "trees_of": ["sapin_b", "chene_b"], "heath": 0.05},
-	"Camp des Parjures": {"plan": "camp", "mirror": 1.0, "hour": "soir", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10, "folk": "orc"},
+	"Camp de la Trêve": {"plan": "camp", "mirror": 1.0, "hour": "soir", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10, "folk": "orc"},
 	"Fort": {"plan": "cour", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a"], "folk": "troupe", "heart": Vector2(4.9, 28.0)},
 	"Campement": {"plan": "bivouac", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a", "sapin_a"], "folk": "troupe"},
 }

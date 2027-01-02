@@ -186,7 +186,6 @@ func _run(a: PackedStringArray) -> void:
 		var c := Campaign.new("valbrume", 3)
 		c.meet = int(OS.get_environment("CHEF"))
 		c.bands[c.meet]["last"] = OS.get_environment("DERNIERE")
-		c.orcs = int(OS.get_environment("ORCS"))
 		if OS.has_environment("AMIS"):
 			c.company = {"brune": {"since": 0.0, "bond": true, "hurt": 0.0}, "anselme": {"since": 0.0, "bond": false, "hurt": 0.0}}
 		main._open_battle(c.challenge_setups() if OS.has_environment("DEFI") else c.setups(), true, 5)

@@ -133,7 +133,7 @@ func _build_place() -> void:
 	_news = _text(18, UiStyle.INK)
 	card.add_child(_news)
 	card.add_child(_row(["visit", "hear", "tilt", "fight", "challenge", "flee", "camp", "guard"], 19))
-	card.add_child(_row(["melee", "ranged", "riders", "orcs", "food"], 16))
+	card.add_child(_row(["melee", "ranged", "riders", "food"], 16))
 
 
 ## À gauche : la troupe, un groupe par ligne, avec son expérience.
@@ -346,7 +346,7 @@ func _refresh() -> void:
 	_troop_body.visible = _is_open("troupe")
 	for kind: String in ["melee", "ranged", "riders"]:
 		var r: Dictionary = c.rules["recruit"][kind]
-		_show(kind, village, c.can_recruit(kind), "+%d %s  (%d p.)" % [r["count"], Campaign.KINDS[kind], c.fare(r["price"])])
+		_show(kind, village and not c.at_truce(), c.can_recruit(kind), "+%d %s  (%d p.)" % [r["count"], Campaign.KINDS[kind], c.fare(r["price"])])
 		var g: Dictionary = _groups[kind]
 		var count: int = 0
 		var ranks: PackedStringArray = []
@@ -355,8 +355,6 @@ func _refresh() -> void:
 			count += n
 			if n > 0:
 				ranks.append("%d %s" % [n, _many(str(c.rules["tiers"][kind][t]).to_lower(), n)])
-		if kind == "melee" and mini(c.orcs, count) > 0:
-			ranks.append("dont %d orc%s" % [mini(c.orcs, count), "s" if c.orcs > 1 else ""])
 		g["name"].text = "%d %s" % [count, Campaign.KINDS[kind]]
 		g["ranks"].text = ", ".join(ranks)
 		for node: Control in [g["head"], g["ranks"]]:
@@ -368,7 +366,6 @@ func _refresh() -> void:
 		g["xp"].visible = need > 0
 		_show("up_" + kind, c.meet < 0 and need > 0 and int(c.troop_xp[kind]) >= need, c.can_upgrade(kind),
 			"" if tier < 0 else "Promouvoir : %s  (%d p.)" % [str(c.rules["tiers"][kind][tier + 1]).to_lower(), up["price"]])
-	_show("orcs", village and c.place_here().get("folk", "") == "orc" and c.army != "fer_serment", c.can_recruit("orcs"), "+%d orcs  (%d p.)" % [c.rules["recruit"]["orcs"]["count"], c.fare(c.rules["recruit"]["orcs"]["price"])])
 	_show("food", village, c.can_buy_food(), "+%d vivres  (%d p.)" % [c.rules["food"]["count"], c.fare(c.rules["food"]["price"])])
 	var carts: PackedStringArray = []
 	if c.hurt.size() > 0:

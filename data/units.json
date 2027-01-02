@@ -24,9 +24,13 @@
     "chevalier": {"camail": "chevalier_camail", "nu": "chevalier_nu", "dame": "chevalier_dame"},
     "centurion": {"camail": "centurion_nu", "nu": "centurion_nu", "dame": "centurion_nu"}
   },
+  "camps": {
+    "droite": {"name": "Droite", "color": "2c437c", "peoples": ["humains", "elfes", "nains", "gnomes"]},
+    "gauche": {"name": "Gauche", "color": "8a2f26", "peoples": ["orcs", "morts-vivants", "hommes-taureaux", "trolls"]}
+  },
   "armies": {
-    "valbrume": {"name": "Ost de Valbrume", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "riders": "horseman", "color": "2c437c"},
-    "fer_serment": {"name": "Cohorte de Fer-Serment", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "riders": "orc_rider", "color": "8a2f26"},
+    "valbrume": {"name": "Ost de Valbrume", "camp": "droite", "pitch": "Valbrume, épées et arbalètes", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "riders": "horseman", "color": "2c437c"},
+    "fer_serment": {"name": "Cohorte de Fer-Serment", "camp": "gauche", "pitch": "orcs du Fer-Serment, lourds, javelots", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "riders": "orc_rider", "color": "8a2f26"},
     "bandits": {"name": "Bande du Percepteur", "captain": "captain_bandit", "melee": "brigand", "ranged": "poacher", "riders": "bandit_rider", "color": "5f5a3c"}
   },
   "ai": {

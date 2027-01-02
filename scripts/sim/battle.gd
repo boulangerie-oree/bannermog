@@ -102,8 +102,6 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	var ranged: int = setup.get("ranged", roundi(count * float(rules["battle"]["ranged_share"])))
 	# Les cavaliers ferment la marche de la liste ; devant un fort, ils se battent à pied.
 	var riders: int = mini(int(setup.get("riders", 0)), count)
-	# Des orcs peuvent servir sous une autre bannière.
-	var allies: int = int(setup.get("allies", 0))
 	# Compagnons de campagne : un nom, un visage, un rang dans la ligne.
 	for who: Dictionary in setup.get("named", []):
 		_spawn(who["unit"], i, start, facing)
@@ -117,7 +115,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 		mate.health = mate.melee_stats["health"]
 		mate.promote(int(who["tier"]))
 	for n in count:
-		_spawn(army["riders"] if n >= count - riders else (army["ranged"] if n < ranged else ("legionary" if n < ranged + allies else army["melee"])), i, start, facing)
+		_spawn(army["riders"] if n >= count - riders else (army["ranged"] if n < ranged else army["melee"]), i, start, facing)
 		if n >= count - riders and fort == null:
 			units[-1].climb(balance)
 	t.start_count = count + 1 + captains + (setup.get("named", []) as Array).size()

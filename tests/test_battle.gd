@@ -339,19 +339,21 @@ func _rules() -> void:
 	check(night.winner() >= 0, "la bataille entre les tentes se termine (%d s)" % int(clock))
 	kn.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0], "riders": [3, 0, 0]}, 0)
 	check(not kn.raid, "la nuit est finie")
-	# Des orcs dans la troupe : ils se battent avec leur pavois et se comptent à part.
+	# Le camp de la trêve : on y troque, on n'y engage personne. Les vieilles parties s'ouvrent encore.
 	var k5 := Campaign.new("valbrume", 3)
 	k5.gold = 500
 	k5.pos = Vector2(1060, 545)
 	k5.meet = -1
-	check(k5.place_here().get("folk", "") == "orc" and k5.can_recruit("orcs"), "on engage des orcs au camp")
-	k5.recruit("orcs")
-	k5.recruit("orcs")
-	k5.meet = 0
-	var mixed := Battle.new(k5.setups(), 3)
-	check(k5.orcs == 6 and mixed.units.filter(func(u: Unit) -> bool: return u.team == 0 and u.id == "legionary").size() == 6 and mixed.units.filter(func(u: Unit) -> bool: return u.team == 0).size() == k5.soldiers() + 1, "six pavois orcs en bataille")
-	k5.settle(true, {"melee": [10, 0, 0], "ranged": [4, 0, 0], "orcs": 2}, 0)
-	check(k5.orcs == 4, "la moitié des orcs à terre reviennent")
+	check(k5.at_truce() and not k5.can_recruit("melee") and k5.can_buy_food(), "au camp de la trêve, des vivres mais pas de recrues")
+	var old: Dictionary = k5.to_dict().duplicate(true)
+	old["orcs"] = 3
+	old["standing"] = {"Camp des Parjures": 5}
+	old["gifts"] = {"Camp des Parjures": 2.0}
+	var ranks: int = k5.soldiers()
+	var reopened := Campaign.new("valbrume", 4)
+	reopened.from_dict(old)
+	check(reopened.soldiers() == ranks and reopened.standing == {"Camp de la Trêve": 5}, "une partie d'avant la trêve s'ouvre, estime comprise")
+	check(reopened.pos == k5.pos and reopened.at_truce(), "et la troupe est toujours au même endroit")
 	# L'estime d'un village fait baisser ses prix et finit par un cadeau.
 	var k6 := Campaign.new("valbrume", 3)
 	k6.pos = Vector2(225, 672)

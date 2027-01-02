@@ -9,7 +9,7 @@ const LIMIT: float = 17.0
 const TALK: float = 2.4
 ## Qui, ce qu'il dit, ce qu'on peut faire avec lui.
 const PEOPLE: Array = [
-	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["orcs", "melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
+	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
 	{"name": "La marchande", "model": "marchande", "tint": "7d3b26", "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
 	{"name": "L'ancienne", "model": "ancienne", "tint": "4c4a55", "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
 	{"name": "Le forgeron", "model": "forgeron", "tint": "5a4632", "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
@@ -25,11 +25,11 @@ const LIFE: Array = [
 	{"model": "garcon", "tint": "7a5a2c", "run": true},
 	{"model": "fillette", "tint": "7a4038", "run": true},
 ]
-## Au camp des orcs qui ont rompu leur serment.
+## Au camp orc de la trêve : on y troque sous la même règle pour tous, sans changer de camp.
 const ORCS: Array = [
-	{"name": "Dagra l'éclaireuse", "model": "orc_chasseur", "tint": "5b3a2a", "line": "Des gens de la vallée se cachent chez nous. Ils veulent leur revanche, et nous un hiver tranquille."},
+	{"name": "Dagra l'éclaireuse", "model": "orc_chasseur", "tint": "5b3a2a", "line": "Ici, les lames dorment. Entraîne les tiens si tu veux. Passé le dernier crâne, on redevient ennemis."},
 	{"name": "Oshka", "model": "orc_marchande", "tint": "6e3a2c", "line": "Viande fumée, sel, racines. Vos prisonniers, je les rends à leurs mères, contre pièces."},
-	{"name": "Le vieux Murgh", "model": "orc_chaman", "tint": "3d4a4c", "line": "L'anneau lie ceux qui frappent. Nous l'avons brisé. La Cohorte n'oublie pas, et nous non plus."},
+	{"name": "Le vieux Murgh", "model": "orc_chaman", "tint": "3d4a4c", "line": "Trois crânes, trois règles : pas de sang, pas de dette, pas de bannière plantée. La trêve est plus vieille que ta Couronne."},
 	{"name": "Brok le forgeron", "model": "orc_forgeron", "tint": "5a4632", "line": "L'acier des hommes plie. Le mien mord. Montre ce que tu portes."},
 	{"name": "Le dresseur", "model": "orc_chasseur", "tint": "4a4a30", "line": "Elle m'a porté deux jours sans boire. Parle-lui doucement."},
 ]
@@ -66,7 +66,7 @@ const WARM: Array = ["", "", "Pour vous, je fais un effort sur le prix. ", "Vous
 const KIDS: Array = ["C'est une vraie épée ?", "Moi aussi, je serai chevalier !", "Le cheval, il mord ?", "On joue au Percepteur ! C'est toi qui perds."]
 const CAMP_TALK: Array = ["Capitaine.", "La soupe est claire, mais elle est chaude.", "On repart quand ?", "J'ai rêvé du fort. On gagnait."]
 const HOME_TALK: Array = ["D'ici, on voit arriver l'orage. Et les autres.", "J'ai dormi sous un toit, capitaine. Un vrai.", "Le Percepteur avait douze cheminées. Douze !", "Qu'ils viennent. On a de la pierre à revendre."]
-const ORC_TALK: Array = ["Marche devant, humain. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Le Serment te cherche aussi, non ?"]
+const ORC_TALK: Array = ["Marche devant, humain. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Troque, et repars avant la neige."]
 const STROLL: float = 1.05
 
 const NIGHT_TALK: Array = ["Il est tard pour marcher en armes, capitaine.", "Tout est calme. Pourvu que ça dure.", "Parlez bas, les petits dorment.", "J'ai cru voir des feux, du côté du fort."]
@@ -273,7 +273,7 @@ func _build_ui() -> void:
 	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_state)
-	for id: String in ["orcs", "melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "tend", "feast", "hone", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "care", "horse0", "horse1", "horse2"]:
+	for id: String in ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "tend", "feast", "hone", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "care", "horse0", "horse1", "horse2"]:
 		var b := Button.new()
 		if id.begins_with("horse"):
 			b.mouse_entered.connect(_show_horse.bind(int(id.right(1))))
@@ -355,9 +355,6 @@ func _refresh() -> void:
 ## Texte d'une offre et si on peut la prendre ; texte vide : rien à proposer.
 static func offer(c: Campaign, who: String, id: String) -> Array:
 	match id:
-		"orcs":
-			var o: Dictionary = c.rules["recruit"]["orcs"]
-			return ["Engager %d pavois orcs (%d pièces)" % [o["count"], c.fare(o["price"])] if c.place_here().get("folk", "") == "orc" and c.army != "fer_serment" else "", c.can_recruit("orcs")]
 		"melee", "ranged", "riders":
 			var r: Dictionary = c.rules["recruit"][id]
 			return ["Engager %d %s (%d pièces)" % [r["count"], Campaign.KINDS[id], c.fare(r["price"])], c.can_recruit(id)]
