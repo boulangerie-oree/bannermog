@@ -1171,7 +1171,19 @@ func site() -> Dictionary:
 		hour_ = "soir"    # le dernier combat se joue au couchant
 	if raid and meet >= 0:
 		return {"place": "camp", "hour": "nuit"}
-	return {"place": place_, "hour": hour_, "held": siege() == "held"}
+	return {"place": place_, "hour": hour_, "held": siege() == "held", "folk": folk_at(pos)}
+
+
+## Le peuple qui tient ces terres : celui du lieu le plus proche. Ses bornes et ses clôtures marquent le champ de bataille.
+func folk_at(at: Vector2) -> String:
+	var best: float = INF
+	var who: String = "humain"
+	for p: Dictionary in rules["places"]:
+		var d: float = at.distance_to(Vector2(p["at"][0], p["at"][1]))
+		if d < best:
+			best = d
+			who = p.get("folk", "humain")
+	return who
 
 
 ## Heure du ciel, de 0 (aube) à 1. Un jour de solde passe en cinq secondes : la lumière, elle, met six jours à faire le tour,

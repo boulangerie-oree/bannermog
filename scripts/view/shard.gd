@@ -7,6 +7,9 @@ const HOLDERS: Dictionary = {
 	"clocher": ["eclat", Vector3(0.72, 22.3, 0), 1.0, Color("8fd0ff"), 16.0, 5.0],
 	"tour_fourneau": ["eclat_rouge", Vector3(-0.38, 15.2, 0), 1.15, Color("ff5a2c"), 18.0, 6.0],
 	"reverbere": ["eclat_petit", Vector3(0, 2.70, 0.62), 1.0, Color("9fd6ff"), 6.0, 1.3],
+	"borne_lune": ["eclat_petit", Vector3(0.05, 2.52, 0.03), 0.9, Color("9fd6ff"), 5.0, 1.0],
+	"arche_brisee": ["eclat", Vector3(0, 9.5, 0), 0.72, Color("8fd0ff"), 14.0, 4.0],
+	"monolithe": ["eclat_rouge", Vector3(0, 6.3, 0), 0.55, Color("ff5a2c"), 14.0, 4.5],
 }
 var _seed: float = 0.0
 var _t: float = 0.0

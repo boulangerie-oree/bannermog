@@ -472,8 +472,173 @@ def rempart_os(m, L=2.6):
     chain(m, (-L / 2, 1.85, .26), (L / 2, 1.85, .26), .14, .022, .07)
 
 
-FAR = ["maison_a", "maison_d", "maison_e", "clocher", "salle_echine", "hutte_cornue", "porte_gueule", "tour_fourneau", "rempart_os", "mat_crane"]
-NAMES = [maison_a, maison_d, maison_e, clocher, reverbere, eclat, eclat_rouge, eclat_petit, eclat_petit_rouge, porte_gueule, tour_fourneau, salle_echine, hutte_cornue, rempart_os, mat_crane]
+# --- marques de région, sur les champs de bataille ------------------------------
+def borne_lune(m):
+    """Borne humaine : pierre taillée, chapeau d'ardoise, croissant d'or qui retient un petit éclat (à 2,55 m)."""
+    for k, (w, h, y) in enumerate([(1.05, .34, -.10), (.80, .26, .22)]):
+        m.block((0, y + h / 2, 0), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), w, h, w, "moellon", .8 + .08 * k)
+    m.lathe("dalles", [(.34, .44), (.28, .58), (.235, .75), (.215, 1.35), (.25, 1.48), (.33, 1.58), (.33, 1.68), (.20, 1.72)], sides=8, tone=.95)
+    m.lathe("ardoise", [(.40, 1.66), (.27, 1.80), (.16, 1.96), (.09, 2.12), (.01, 2.14)], sides=12, tone=1.0, tint=BLUES[1])
+    for y in (.72, 1.40):
+        m.lathe("or", [(.235, y - .025), (.27, y), (.235, y + .025)], sides=8)
+    t = np.linspace(-1.22 * np.pi, .22 * np.pi, 26)
+    tube(m, np.stack([np.cos(t) * .30, 2.50 + np.sin(t) * .30, t * 0], 1), .045 * np.sin(np.linspace(.12, np.pi - .12, 26)) + .006, "or", 1.0, sides=8)
+    grow(m, .0, (.05, .03), 2.5)
+
+
+def arche_brisee(m):
+    """Grande arche d'un pont de lune effondré : deux piles, l'arc rompu, et des éclats qui tiennent la place des pierres (à 9,6 m)."""
+    R, n = 5.2, 30
+    for s in (-1, 1):
+        for k in range(12):
+            w = 2.3 - .05 * k
+            for j in range(3):
+                m.block((s * R + (j - 1) * w / 3, -.5 + k * .42, m.rng.uniform(-.03, .03)), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), w / 3 * .97, .41, 1.9 - .03 * k, "moellon", m.rng.uniform(.68, 1.05) * (.7 + .3 * min(1, k / 4)))
+        m.block((s * R, 4.55, 0), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 2.15, .30, 2.0, "dalles", .9)
+        m.block((s * R, 4.74, 0), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 2.0, .07, 1.86, "or", .9)
+    for i in range(n):
+        a = np.pi * (i + .5) / n
+        if 1.20 < a < 1.95:
+            continue    # la clef est tombée
+        q = V3(np.cos(a) * (R + .05), 4.75 + np.sin(a) * (R - .5), 0)
+        d = unit(V3(np.cos(a) * (R - .5), np.sin(a) * R, 0)); tg = V3(-d[1], d[0], 0)
+        for z in (-.55, .55):
+            m.block(q + V3(0, 0, z) + d * m.rng.uniform(-.04, .04), tg, d, V3(0, 0, 1), np.pi * R / n * .98, 1.0, 1.06, "dalles", m.rng.uniform(.72, 1.05))
+        if a < .95 or a > 2.25:    # les tympans montent encore contre l'arc
+            m.block(q + d * .82, tg, d, V3(0, 0, 1), np.pi * R / n * 1.1, .62 * m.rng.uniform(.7, 1.0), 1.7, "moellon", m.rng.uniform(.65, .95))
+    for s, y in ((-1, 2.6), (1, 2.6)):
+        with m.at((s * R, y, 1.0 - .09)):
+            rosace(m, (0, 0, .06), .52, 6)
+    for i in range(16):
+        a = m.rng.uniform(0, 2 * np.pi); r = m.rng.uniform(.6, 3.2)
+        ax = unit(m.rng.normal(0, 1, 3)); b = unit(np.cross(ax, V3(.3, 1, .2)))
+        m.block((np.cos(a) * r, m.rng.uniform(.0, .28), np.sin(a) * r), ax, b, np.cross(ax, b), .6 * m.rng.uniform(.6, 1.5), .45, .55, "dalles", m.rng.uniform(.6, .95))
+
+
+def carcasse(m, L=15.0):
+    """Squelette d'un géant à demi enterré : crâne cornu couché, échine en arche, côtes dressées. Tête vers +z."""
+    n = 37
+    t = np.linspace(0, 1, n)
+    S = np.stack([1.4 * np.sin(t * 4.0), -.25 + 3.9 * np.sin(np.clip(t * 1.12, 0, 1) * np.pi) ** .8, L * (t - .5)], 1)
+    T = unit(np.gradient(S, axis=0))
+    for i in range(n):
+        k = .7 + .7 * np.sin(t[i] * np.pi)
+        up = unit(np.cross(T[i], np.cross(V3(0, 1, 0), T[i]))); sd = np.cross(up, T[i])
+        with Turned(m, S[i], sd, T[i], up):
+            m.lathe("os", [(.01, -.26), (.30 * k, -.26), (.34 * k, -.18), (.22 * k, 0), (.34 * k, .18), (.30 * k, .26), (.01, .26)], sides=12, tone=m.rng.uniform(.75, 1.0), tint=BONE)
+        tube(m, [S[i], S[i] + up * .5 * k, S[i] + up * 1.15 * k - T[i] * .5 * k], [.20 * k, .13 * k, .02], "os", [.8, .95, 1.1], BONE, 7)
+        if 7 <= i <= 29 and i % 3 == 1:
+            for s in (-1, 1):
+                if (i, s) in ((16, 1), (25, -1)):
+                    continue
+                w = 2.6 * np.sin(np.clip((i - 4) / 29, 0, 1) * np.pi) ** .6 + .3
+                h = S[i][1]
+                q = np.linspace(0, 1, 16)
+                C = S[i] + sd * (s * w * np.sin(q * np.pi * .62) ** .9)[:, None] - V3(0, 1, 0) * ((h + .5) * q ** 1.7)[:, None] + T[i] * (.5 * np.sin(q * 3))[:, None]
+                tube(m, C, .17 * (1 - .45 * q) + .01, "os", .95 - .35 * q ** 2, BONE, 9)
+    with m.at((1.1, -.55, L / 2 + 1.2), yaw=.25, roll=.22, pitch=.10):
+        skull(m, 1.35)
+    with m.at((-4.6, -.2, 2.0), yaw=.9, pitch=1.35):
+        tube(m, [(0, 0, 0), (.1, 1.2, .1), (0, 2.6, 0)], [.34, .17, .30], "os", .85, BONE, 10)
+
+
+class Turned:
+    """Repère local donné par ses trois axes (x, y, z)."""
+    def __init__(self, m, c, x, y, z):
+        self.m, self.A, self.c = m, np.stack([unit(np.array(v, float)) for v in (x, y, z)], 1), np.array(c, float)
+
+    def __enter__(self):
+        R, t = self.m.stack[-1]
+        self.m.stack.append((R @ self.A, R @ self.c + t))
+
+    def __exit__(self, *a):
+        self.m.stack.pop()
+
+
+def monolithe(m):
+    """Aiguille du Serment : lame de fer noir fendue, enchaînée, qui serre un éclat rouge (à 5,9 m)."""
+    plates(m, lambda y: 1.15 * np.exp(-max(y, 0) / 2.2) + .62 - .035 * y, -.4, 4.9, 7, 6, .85)
+    for i in range(5):
+        a = i * 2 * np.pi / 5 + .2
+        d = V3(np.cos(a), 0, np.sin(a)); s = V3(-d[2], 0, d[0])
+        q = np.linspace(0, 1, 14)
+        C = d * (.42 + .75 * np.sin(q * np.pi * .9))[:, None] + s * (.35 * np.sin(q * np.pi))[:, None] + V3(0, 1, 0) * (4.6 + 3.4 * q)[:, None]
+        tube(m, C, .20 * (1 - q) ** .7 + .012, "fer_noir", .9, sides=7)
+        spike(m, d * 1.3 + V3(0, .2, 0), d * 2.5 + V3(0, 1.5, 0), .17, tone=.45)
+        horn(m, [d * .55 + V3(0, 3.0, 0), d * 1.15 + V3(0, 3.1, 0), d * 1.55 + V3(0, 3.7, 0), d * 1.45 + V3(0, 4.4, 0)], .13, 1.0)
+        chain(m, d * 1.5 + V3(0, 4.05, 0), d * 3.3 + V3(0, .05, 0), .20, .030, .10)
+        m.log(d * 3.3 + V3(0, -.3, 0), d * 3.42 + V3(0, .45, 0), .09, "fer", .5, 7, taper=.9, bend=0)
+    with m.at((0, 1.9, .98), pitch=-.1):
+        skull(m, .42)
+
+
+def pieu_os(m):
+    """Poteau de clôture orc : côte et pieu ferré liés, deux perches et une chaîne vers le voisin (3,6 m, axe z)."""
+    t = np.linspace(0, 1, 10)
+    tube(m, np.stack([.10 + .32 * np.sin(t * 2.4) * t, -.3 + 2.3 * t, t * 0], 1), .085 * (1 - .9 * t ** 2), "os", .75 + .35 * t, BONE, 7)
+    m.log((0, -.3, 0), (.03, 1.25, .02), .075, tone=.38, sides=7, taper=.95, bend=.01)
+    spike(m, (.03, 1.2, .02), (.03, 1.68, .02), .085, "fer", .5, 5)
+    for y in (.55, .95):
+        m.lathe("fer_noir", [(.16, y - .05), (.18, y), (.16, y + .05)], (.06, 0, 0), 8, .8)
+    m.log((0, .62, -1.95), (.02, .70, 1.95), .045, tone=.34, sides=6, bend=.02)
+    chain(m, (.05, 1.12, -1.8), (.05, 1.12, 1.8), .17, .020, .06)
+
+
+def belier_orc(m):
+    """Bélier de la Cohorte, aux cotes de « belier » : carapace de fer noir, côtes de géant, crâne en proue."""
+    L, W = 5.0, .66
+    for s in (-1, 1):
+        m.beam((s * W, .55, -L / 2), (s * W, .55, L / 2), .19, .22, tone=.32)
+        for z in (-1.38, -.23):
+            m.beam((s * .64, 1.06, z), (s * .25, 1.06, z), .065, tone=.55)
+        for z in (-2.3, -.8, .8, 2.3):
+            m.beam((s * W, .5, z), (s * W, 2.0, z), .13, tone=.34)
+        m.beam((s * W, 1.95, -L / 2), (s * W, 1.95, L / 2), .13, tone=.34)
+        for i in range(6):
+            z = -2.3 + 4.6 * i / 5
+            q = np.linspace(0, 1, 12)
+            tube(m, np.stack([s * (1.16 - 1.10 * q ** 1.6), 1.62 + 1.42 * np.sin(q * np.pi / 2), np.full(12, z)], 1), .10 * (1 - .4 * q), "os", .75 + .3 * q, BONE, 8)
+        for i in range(5):
+            for k in range(3):
+                q = (k + .5) / 3
+                z = -2.02 + 1.01 * i
+                c = V3(s * (1.10 - 1.02 * q ** 1.5), 1.62 + 1.30 * np.sin(q * np.pi / 2), z)
+                e = .01
+                up = unit(V3(s * (1.10 - 1.02 * (q + e) ** 1.5), 1.62 + 1.30 * np.sin((q + e) * np.pi / 2), z) - c)
+                m.block(c, V3(0, 0, 1), up, np.cross(V3(0, 0, 1), up) * s, 1.04, .62, .05, "fer_noir", m.rng.uniform(.7, 1.05))
+        for i in range(4):
+            spike(m, (s * .62, 2.62, -1.75 + 1.15 * i), (s * 1.05, 3.15, -1.75 + 1.15 * i), .07, tone=.5)
+    for z in (-2.3, 0, 2.3):
+        m.beam((-W - .1, .50, z), (W + .1, .50, z), .14, tone=.34)
+    for z in (-1.5, 1.5):
+        m.beam((-W, 2.0, z), (W, 2.0, z), .14, tone=.34)
+    for i in range(11):
+        z = -2.4 + .48 * i
+        tube(m, [(0, 2.92, z), (0, 3.18, z), (0, 3.42, z - .16)], [.15, .10, .015], "os", [.8, .95, 1.1], BONE, 7)
+    with m.at((0, 2.42, 2.45), pitch=.10):
+        skull(m, .42)
+        crystal(m, (0, 1.05, .42), .36, .08, "mog_rouge", (.5, 0))
+
+
+def belier_orc_tronc(m):
+    """Le tronc, pendu à ses chaînes : poing de fer noir à trois pointes. Mêmes cotes que « belier_tronc »."""
+    m.log((0, -.95, -2.1), (0, -.95, 2.75), .20, tone=.34, sides=12, bend=0)
+    for z in (-1.9, -.3, 1.3, 2.2):
+        with m.at((0, -.95, z), pitch=np.pi / 2):
+            m.lathe("fer_noir", [(.18, -.08), (.225, -.08), (.235, 0), (.225, .08), (.18, .08)], sides=14, tone=.9)
+    with m.at((0, -.95, 2.55), pitch=np.pi / 2):
+        m.lathe("fer_noir", [(.20, -.05), (.31, 0), (.34, .16), (.28, .34), (.12, .44), (.001, .46)], sides=10, tone=.95)
+    for i in range(3):
+        a = np.pi / 2 + i * 2 * np.pi / 3
+        spike(m, (np.cos(a) * .14, -.95 + np.sin(a) * .14, 2.88), (np.cos(a) * .22, -.95 + np.sin(a) * .22, 3.20), .07, tone=.55)
+    for z in (-1.5, 1.5):
+        for s in (-1, 1):
+            chain(m, (s * .20, -.95, z), (s * .05, 0, z), .09, .014, 0)
+
+
+FAR = ["maison_a", "maison_d", "maison_e", "clocher", "salle_echine", "hutte_cornue", "porte_gueule", "tour_fourneau", "rempart_os", "mat_crane", "arche_brisee", "carcasse", "monolithe", "pieu_os"]
+NAMES = [maison_a, maison_d, maison_e, clocher, reverbere, eclat, eclat_rouge, eclat_petit, eclat_petit_rouge, porte_gueule, tour_fourneau, salle_echine, hutte_cornue, rempart_os, mat_crane,
+         borne_lune, arche_brisee, carcasse, monolithe, pieu_os, belier_orc, belier_orc_tronc]
 if __name__ == "__main__":
     for i, f in enumerate(NAMES):
         if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]:

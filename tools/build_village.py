@@ -749,21 +749,30 @@ def _creneaux(m, a, b, y, tone=.9):
 
 
 def _cone(m, c, R, tall, w=.30, row=.34):
-    """Toit conique de bardeaux gris posés un à un, bas de pente relevé, épi de fer au sommet."""
-    rad = lambda f: R * ((1 - f) * .88 + .12 * (1 - f) ** 4)
-    n = int(np.hypot(R, tall) / row)
-    m.lathe("noir", [(rad(f) - .07, f * tall - .02) for f in np.linspace(0, .99, 9)] , tuple(c), 24, 1)
+    """Toit de tour humain : chapeau d'ardoise bleue qui s'évase, filet d'or, et au sommet des griffes d'or qui serrent un éclat de lune."""
+    from fantasykit import tiles, tube, crystal
+    c = np.array(c, float)
+    T = tall * 1.22
+    rad = lambda q: R * (.035 + .965 * np.clip(q, 0, 1.05) ** 1.45)
+    def S(u, q):
+        th, r = u * 2 * np.pi, rad(q)
+        k = np.clip(1 - q, 0, 1)
+        return np.stack([c[0] + np.cos(th) * r + .05 * T * k ** 2, c[1] + T * k ** 1.06, c[2] + np.sin(th) * r], -1)
+    tiles(m, S, lambda q: 2 * np.pi * rad(q), int(np.hypot(R, T) / row * .9), tints=[(1, 1, 1), (.92, .98, 1.10), (1.06, 1.0, .96), (.84, .94, 1.12)], wide=w * 1.15, close=True)
+    g = np.meshgrid(np.linspace(0, 1, 25), np.linspace(0, 1, 7), indexing="ij")
+    P = S(*g)
+    m.grid("noir", P * [1, 1, 1] - [0, .10, 0], np.stack(g, 2), np.full(g[0].shape, 1.0))
     m.lathe("planche", [(R * .55, .02), (R - .05, -.02), (R + .02, .05)], tuple(c), 28, .40)
-    for i in range(n):
-        f0, f1 = i / n, min(1, (i + 1.6) / n)
-        k = max(6, int(2 * np.pi * rad(f0) / w))
-        for j in range(k):
-            a = 2 * np.pi * (j + .5 * (i % 2) + m.rng.uniform(-.08, .08)) / k
-            d = V3(np.cos(a), 0, np.sin(a))
-            p, q = c + d * (rad(f0) + .035) + V3(0, f0 * tall - m.rng.uniform(0, .05), 0), c + d * max(.02, rad(f1)) + V3(0, f1 * tall, 0)
-            g = max(0, np.sin(a * 3 + i * .4) * .6 + m.rng.uniform(-.3, .4))
-            m.beam(p, q, 2 * np.pi * rad(f0) / k * .95, .028, "chene", up=unit(d + V3(0, R / tall, 0)), tone=m.rng.uniform(.34, .58), segs=1, bend=0, tint=(.92 - .12 * g, .95, 1 - .35 * g))
-    m.blob("fer", tuple(c + V3(0, tall + .15, 0)), .13, 1.2, (1, 1, 1), 2.2)
+    m.lathe("or", [(R - .02, -.09), (R + .05, -.03), (R - .02, .03)], tuple(c), 36)
+    top = c + V3(.05 * T, T, 0)
+    k = .55 + R * .10
+    m.lathe("or", [(.10 * k, -.28), (.22 * k, -.10), (.22 * k, 0), (.08 * k, .10)], tuple(top), 14)
+    t = np.linspace(0, 1, 9)
+    for i in range(3):
+        a = i * 2 * np.pi / 3
+        d = V3(np.cos(a), 0, np.sin(a))
+        tube(m, top + d * (.10 + .34 * np.sin(t * np.pi * .9))[:, None] * k + V3(0, 1, 0) * (1.25 * t * k)[:, None], .055 * k * (1 - .8 * t), "or", sides=6)
+    crystal(m, top + V3(0, .78 * k, 0), 1.25 * k, .17 * k, "mog")
 
 
 def _tour(m, x, z, r, h, roof=False, tone=.88, slits=3):
@@ -1155,7 +1164,7 @@ def cut(name, surfaces):
         for cell in {tuple(c) for c in where}:
             pick = np.repeat((where == cell).all(1), 3)
             cells.setdefault(cell, []).append((mat, *[a[pick] for a in arrays]))
-    for old in glob.glob(OUT + name + "_*.glb*") + glob.glob(OUT + name + ".glb*"):
+    for old in glob.glob(OUT + name + "_[0-9]*.glb*") + glob.glob(OUT + name + ".glb*"):
         os.remove(old)
     for k, cell in enumerate(sorted(cells)):
         save(OUT + f"{name}_{k}.glb", cells[cell])
