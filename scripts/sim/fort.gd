@@ -3,7 +3,7 @@ extends RefCounted
 ## Plan du fort : où l'on marche, à quelle hauteur, par où l'on passe, et l'état de la porte. Aucun affichage.
 ## Repère local : x le long du mur depuis le milieu de la porte, y vers l'intérieur à partir du parement.
 
-enum Area { NONE, OUT, PASS, COURT, STAIRS, WALK }
+enum Area { NONE, OUT, PASS, COURT, STAIRS, WALK, LADDER }
 
 const TOP: float = 8.5            ## hauteur du chemin de ronde
 const EDGE: float = 0.005         ## marge contre les arrondis
@@ -19,15 +19,25 @@ const BLOCKS: Array[Rect2] = [Rect2(-17.7, 18.3, 17.4, 17.4), Rect2(-4.4, 16.6, 
 const RAM := Vector2(0.95, 2.75)  ## demi-largeur et demi-longueur du bélier, passants compris
 const RAM_END: float = -4.5       ## il touche la porte
 const POSTERN := Vector2(8.0, 42.6)
+const LADDERS: Array[float] = [-11.6225, 11.6225, -17.81, 17.81]  ## échelles, chacune face à un créneau
+const RUNG: float = 0.42          ## demi-largeur d'une échelle
+const FOOT: float = -3.5          ## pied d'une échelle dressée
+const CLIMB: float = 0.25         ## on grimpe quatre fois moins vite qu'on ne marche
 
 var at: Vector2                   ## milieu de la porte sur le terrain
 var gate: float
 var gate_max: float
+var cover: float                  ## part des traits arrêtés par les merlons
+var stone: float                  ## dégâts d'une pierre jetée du rempart
 var ram: float = -32.0            ## milieu du bélier, le long de l'axe de la porte
 var swing: float = 0.0            ## avancée du coup de bélier, de 0 à 1
 var pushers: int = 0              ## hommes qui le poussent
 var plan: Dictionary
+var ropes: Dictionary             ## réglages des échelles
 var crew: int = 0                 ## assaillants au contact de la porte
+var foe: int = 0                  ## le camp qui attaque ; l'autre tient le fort
+var up: Array[float] = [0.0, 0.0, 0.0, 0.0]     ## échelles : 1 dressée, 0 couchée, moins de 0 le temps de se remettre de la chute
+var shove: Array[float] = [0.0, 0.0, 0.0, 0.0]  ## repoussée par les défenseurs, de 0 à 1
 
 
 func _init(rules: Dictionary) -> void:
@@ -35,6 +45,9 @@ func _init(rules: Dictionary) -> void:
 	gate_max = rules["gate"]
 	gate = gate_max
 	plan = rules["ram"]
+	cover = rules["cover"]
+	stone = rules["stone"]
+	ropes = rules["ladders"]
 	ram = plan["start"]
 
 
@@ -50,7 +63,9 @@ static func area(l: Vector2) -> Area:
 		return Area.PASS
 	if l.y >= 4.4:
 		return Area.COURT if a <= 45.4 and l.y <= 43.4 and (a >= 3.2 or l.y >= 6.5) else Area.NONE
-	if a < 8.7 or a > 20.6 or l.y < 0.7:
+	if l.y < 0.7:
+		return Area.LADDER if absf(a - LADDERS[1]) <= RUNG or absf(a - LADDERS[3]) <= RUNG else Area.NONE
+	if a < 8.7 or a > 20.6:
 		return Area.NONE
 	if l.y <= 2.2:
 		return Area.WALK
@@ -63,7 +78,22 @@ static func _rise(l: Vector2) -> float:
 			return TOP
 		Area.STAIRS:
 			return TOP * clampf((20.4 - absf(l.x)) / 9.4, 0.0, 1.0)
+		Area.LADDER:
+			return TOP * clampf((l.y - FOOT) / (-0.15 - FOOT), 0.0, 1.0)
 	return 0.0
+
+
+## Échelle la plus proche de cet endroit du mur.
+static func ladder(l: Vector2) -> int:
+	return (0 if l.x < 0.0 else 1) + (0 if absf(l.x) < 14.7 else 2)
+
+
+func climbing(p: Vector2) -> bool:
+	return area(p - at) == Area.LADDER
+
+
+func foot(k: int) -> Vector2:
+	return at + Vector2(LADDERS[k], -4.9)
 
 
 ## Hauteur des pieds de quelqu'un qui se tient ici.
@@ -118,6 +148,17 @@ func confine(was: Vector2, now: Vector2) -> Vector2:
 	var b: Vector2 = now - at
 	var from: Area = area(a)
 	var to: Area = area(b)
+	if from == Area.LADDER:
+		# Sur les barreaux : lentement, sans pouvoir descendre de côté.
+		var k: int = ladder(a)
+		if up[k] < 1.0:
+			return at + Vector2(a.x, -4.3)
+		b = a + (b - a) * CLIMB
+		b.x = clampf(b.x, LADDERS[k] - RUNG + EDGE, LADDERS[k] + RUNG - EDGE)
+		return b + at
+	if to == Area.LADDER and (from != Area.OUT or up[ladder(b)] < 1.0):
+		b.y = -4.21 if from == Area.OUT else 0.7 + EDGE
+		to = area(b)
 	if to == Area.NONE or absf(_rise(a) - _rise(b)) > 0.9:
 		if from == Area.OUT:
 			b.y = minf(b.y, -4.21)
@@ -171,10 +212,14 @@ func way(from: Vector2, goal: Vector2) -> Vector2:
 	var b: Vector2 = goal - at
 	var here: Area = area(a)
 	var there: Area = area(b)
+	if there == Area.LADDER:
+		there = Area.WALK if b.y > -1.6 else Area.OUT
 	var same: bool = signf(a.x) == signf(b.x)
 	# De part et d'autre du bélier, arrêté sous le châtelet.
 	var lane: float = 1.45 if a.x >= 0.0 else -1.45
 	match here:
+		Area.LADDER:
+			return at + Vector2(LADDERS[ladder(a)], -6.0 if there == Area.OUT else 1.5)
 		Area.OUT:
 			if there == Area.OUT:
 				return goal
@@ -276,7 +321,12 @@ func sees(a: Vector2, b: Vector2) -> bool:
 
 ## Place d'un tireur sur le chemin de ronde, entre deux merlons, ou un point infini s'il n'y en a plus.
 func post(n: int) -> Vector2:
-	var k: int = n / 2
+	var k: int = [0, 2, 3, 5, 9][mini(4, n / 2)]
 	if k > 5:
 		return Vector2.INF
 	return at + Vector2((9.56 + k * 2.0625) * (1.0 if n % 2 == 0 else -1.0), 1.25)
+
+
+## Place d'une lame près du sommet d'une échelle : une par échelle, puis une seconde.
+func guard(n: int) -> Vector2:
+	return at + Vector2(LADDERS[n % 4] + (0.75 if n < 4 else -0.75), 1.45)

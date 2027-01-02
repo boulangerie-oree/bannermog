@@ -99,6 +99,8 @@ func _show(dt: float) -> void:
 		battle.fort.ram = lerpf(f[1], g[1], k)
 		battle.fort.swing = f[2] + (g[2] - f[2]) * k if g[2] >= f[2] else f[2]
 		battle.fort.pushers = f[3]
+		battle.fort.up.assign(Array(f[4]))
+		battle.fort.shove.assign(Array(f[5]))
 	var from: PackedByteArray = a["units"]
 	var to: PackedByteArray = b["units"]
 	for u in battle.units:
@@ -254,7 +256,7 @@ func _play_events() -> void:
 			later.append(e)
 			continue
 		if e["kind"] == "shot":
-			battle.arrows.append({"id": e["arrow"], "pos": e["pos"], "vel": e["vel"], "team": battle.units[e["attacker"]].team, "from": e["attacker"], "kind": battle.units[e["attacker"]].melee_stats["look"]["weapon"], "stuck": -1.0, "high": battle.fort != null and battle.fort.above(battle.units[e["attacker"]].pos)})
+			battle.arrows.append({"id": e["arrow"], "pos": e["pos"], "vel": e["vel"], "team": battle.units[e["attacker"]].team, "from": e["attacker"], "kind": e["shape"], "stuck": -1.0, "high": battle.fort != null and battle.fort.above(battle.units[e["attacker"]].pos)})
 		elif e["arrow"] > 0:
 			for i in battle.arrows.size():
 				if battle.arrows[i]["id"] == e["arrow"]:

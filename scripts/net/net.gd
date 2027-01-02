@@ -386,6 +386,7 @@ func broadcast(battle: Battle) -> void:
 				if a["id"] == e["arrow"]:
 					copy["pos"] = a["pos"]
 					copy["vel"] = a["vel"]
+					copy["shape"] = a["kind"]
 			if not copy.has("pos"):
 				continue
 		list.append(copy)

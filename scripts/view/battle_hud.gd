@@ -62,6 +62,13 @@ func _draw() -> void:
 		UiStyle.frame(self, Rect2(w * 0.5 - 135, 72, 270, 24))
 		draw_rect(Rect2(w * 0.5 - 130, 76, 260 * k, 16), Color("8a6a44"))
 		_text(Vector2(w * 0.5, 90), "Porte du fort", 15, UiStyle.PALE, 0.5)
+	if b.fort != null and mine.alive() and b.fort.above(mine.pos):
+		# Au créneau, devant une échelle dressée.
+		var k: int = Fort.ladder(mine.pos - b.fort.at)
+		if b.fort.up[k] >= 1.0 and absf(mine.pos.x - b.fort.at.x - Fort.LADDERS[k]) < 1.3 and mine.team != b.fort.foe and not b.fort.climbing(mine.pos):
+			UiStyle.frame(self, Rect2(w * 0.5 - 135, h * 0.66, 270, 24))
+			draw_rect(Rect2(w * 0.5 - 130, h * 0.66 + 4, 260 * b.fort.shove[k], 16), Color("4f74b8"))
+			_text(Vector2(w * 0.5, h * 0.66 + 18), "Tu repousses l'échelle", 15, UiStyle.PALE, 0.5)
 	if mine.alive():
 		_bars(Vector2(40, h - 86), 420.0, mine, ThemeDB.fallback_font)
 		if mine.mounted():

@@ -556,6 +556,26 @@ def echelle(m):
         m.log((-.24, .3 + i * .32, 0), (.24, .3 + i * .32, 0), .018, tone=.85, sides=6)
 
 
+def echelle_siege(m):
+    """Échelle d'assaut, dix mètres : deux perches brutes, barreaux liés, crochets de fer en haut."""
+    for s in (-1, 1):
+        m.log((s * .36, -.15, 0), (s * .33, 5.1, .02), .058, tone=.72, sides=8)
+        m.log((s * .335, 4.7, .05), (s * .29, 9.95, 0), .050, tone=.80, sides=8)
+        for y in (4.78, 5.0):
+            m.log((s * .335, y - .05, .025), (s * .335, y + .05, .025), .085, tone=1.3, sides=8)
+        m.beam((s * .30, 9.1, -.05), (s * .30, 9.25, -.55), .05, .03, "fer", tone=.6, bend=0, segs=1)
+        m.beam((s * .30, 9.25, -.55), (s * .30, 8.95, -.60), .05, .03, "fer", tone=.6, bend=0, segs=1)
+    for i in range(29):
+        y = .35 + i * .335
+        m.log((-.42, y, .03), (.42, y + .012 * (-1) ** i, .03), .027, tone=.85 + .1 * (i % 3), sides=7)
+        for s in (-1, 1):
+            m.log((s * .345, y - .035, .03), (s * .345, y + .035, .03), .07, tone=1.35, sides=7)
+
+
+def pierre(m):
+    m.boulder((0, 0, 0), (.17, .15, .16), sub=2)
+
+
 def banniere(m):
     """Mât du recruteur, drap aux couleurs, bouclier au pied."""
     m.log((0, -.2, 0), (0, 4.2, 0), .055, tone=.65, sides=9)
@@ -1111,7 +1131,7 @@ def balluchon(m):
 
 NAMES = [menhir, bloc, muret, brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, belier, belier_tronc, belier_roue, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
-         "essai_pain": lambda m: [miche(m, (x * .34, 0, 0), .13, x % 2 == 1) for x in range(3)] + [chou(m, (x * .34, 0, .42), .13) for x in range(3)], "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False), "baton": baton, "balluchon": balluchon}
+         "essai_pain": lambda m: [miche(m, (x * .34, 0, 0), .13, x % 2 == 1) for x in range(3)] + [chou(m, (x * .34, 0, .42), .13) for x in range(3)], "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False), "baton": baton, "balluchon": balluchon, "echelle_siege": echelle_siege, "pierre": pierre}
 if __name__ == "__main__":
     todo = {f.__name__: f for f in NAMES} | EXTRA
     for i, (name, f) in enumerate(todo.items()):

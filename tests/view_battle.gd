@@ -212,6 +212,20 @@ func _run(a: PackedStringArray) -> void:
 		var d: Vector2 = it.forward().rotated(0.5) * 2.6
 		main.camera.position = Vector3(it.pos.x + d.x, 1.75, it.pos.y + d.y)
 		main.camera.look_at(Vector3(it.pos.x, 1.35, it.pos.y))
+	if OS.has_environment("ECHELLE"):
+		# ECHELLE=4 : on attend qu'un assaillant soit à quatre mètres de haut sur une échelle, et on le filme de côté.
+		for i in 1800:
+			g._physics_process(1.0 / 60.0)
+			g._process(1.0 / 60.0)
+			g.field._process(1.0 / 60.0)
+			var up: Array = g.battle.units.filter(func(u: Unit) -> bool: return u.active() and g.battle.fort.climbing(u.pos) and g.battle.fort.height(u.pos) > float(OS.get_environment("ECHELLE")))
+			if up.is_empty():
+				continue
+			_film(g, 0.0)
+			var h: float = g.battle.fort.height(up[0].pos)
+			main.camera.position = Vector3(up[0].pos.x - 2.6, h + 0.6, up[0].pos.y - 3.4)
+			main.camera.look_at(Vector3(up[0].pos.x, h + 0.9, up[0].pos.y))
+			break
 	if OS.has_environment("SUIVRE"):
 		# SUIVRE=frappe|abattu|galop : au plus près d'un cavalier dans cet état (on attend qu'il y en ait un).
 		var what: String = OS.get_environment("SUIVRE")
@@ -236,6 +250,8 @@ func _run(a: PackedStringArray) -> void:
 				main.camera.look_at(Vector3(at.x, 1.0 if what == "abattu" else 1.5, at.y))
 				break
 	await _save(a[3], false)
+	if g.battle.fort != null:
+		print("affichage échelles ", g.battle.fort.up, " ", g.battle.time)
 	print("affichage côté processeur : %.2f ms par image ; appels de dessin %d ; triangles %d ; restants %d / %d" % [us / 1000.0 / maxi(n, 1),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		g.battle.active_count(0), g.battle.active_count(1)])

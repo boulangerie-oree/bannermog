@@ -49,7 +49,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 		setups[0]["site"] = Battlefield.any_site(battle_seed)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):    # captures et essais
-			setups[0]["site"] = {"place": a.trim_prefix("--site=").split(",")[0], "hour": a.split(",")[1]}
+			setups[0]["site"] = {"place": a.trim_prefix("--site=").split(",")[0], "hour": a.split(",")[1], "held": OS.has_environment("TENU")}
 	setups[0]["site"]["lists"] = setups[0].get("joust", false)
 	battle = Battle.new(setups, battle_seed)
 	me = battle.units[mine if mine >= 0 else battle.teams[0].leader]
@@ -64,12 +64,19 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	Battlefield.woods = battle.grove
 	field = Battlefield.new()
 	add_child(field)
+	Battlefield.keeper = [] if battle.fort == null or battle.teams[1 - battle.fort.foe].army == "bandits" else [battle.teams[1 - battle.fort.foe].color, battle.teams[1 - battle.fort.foe].emblem]
 	field.build(battle.rules["battle"]["radius"], setups[0]["site"])
+	Battlefield.walls = battle.fort
 	if battle.joust:
 		_lists = Lists.new()
 		add_child(_lists)
 		_lists.build(field, [battle.teams[0].color, battle.teams[1].color])
-	Battlefield.walls = battle.fort
+	if battle.fort != null:
+		field.crashed.connect(func(at: Vector2) -> void:
+			_sound("thud", at, 0.6, 4.0)
+			_sound("wood", at, 0.5, 4.0)
+			for n in 4:
+				_impacts.dust(at + Vector2(0, n * 2.2 - 4.0)))
 	host.sfx.weather(field.hour, field.place == "landes")
 	var leaders: Array = []
 	for t in battle.teams:
@@ -95,7 +102,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	_trample = Trample.new()
 	if field.hour == "nuit":
 		_torches()
-	for kind: String in ["crossbow", "bow", "spear"]:
+	for kind: String in ["crossbow", "bow", "spear", "stone"]:
 		_arrows[kind] = _arrow_pool(kind)
 	hud = BattleHud.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -105,7 +112,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	hud.game = self
 	host.ui.add_child(hud)
 	host.ui.move_child(hud, 0)
-	hud.say(setups[0].get("title", "Lance au galop, clic relâché au bon moment !") if battle.joust else "En garde !" if battle.duel else "Alerte ! Ils sont dans le camp !" if field.place == "camp" else "Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
+	hud.say(setups[0].get("title", "Lance au galop, clic relâché au bon moment !") if battle.joust else "En garde !" if battle.duel else "Alerte ! Ils sont dans le camp !" if field.place == "camp" else "Aux armes !" if battle.fort == null else "Tenez le fort ! Un homme au créneau repousse une échelle" if battle.fort.foe == 1 else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
 	# Le chef d'en face se présente (campagne).
 	if setups.size() > 1 and setups[1].get("line", "") != "":
 		_rival = battle.units[battle.teams[1].leader].stats["name"]
@@ -138,6 +145,8 @@ func _exit_tree() -> void:
 
 
 func _arrow_pool(kind: String) -> MultiMesh:
+	if kind == "stone":
+		return _pool(Nature.model("pierre"))
 	var model := Node3D.new()
 	var thick: float = 1.0 if kind == "spear" else 0.5
 	var length: float = {"crossbow": 0.5, "bow": 0.75, "spear": 1.5}[kind]
@@ -146,16 +155,21 @@ func _arrow_pool(kind: String) -> MultiMesh:
 	if kind != "spear":
 		for turn: float in [0.0, PI / 2.0]:
 			MeshKit.box(model, Vector3(0.05, 0.004, 0.12), MeshKit.mat(Color("cfc6ae")), Vector3(0, 0, -length * 0.42), Vector3(0, 0, turn))
+	var mm: MultiMesh = _pool(MeshKit.bake(model))
+	model.free()
+	return mm
+
+
+func _pool(mesh: Mesh) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = MeshKit.bake(model)
+	mm.mesh = mesh
 	mm.instance_count = 200
 	mm.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-80, -2, -80), Vector3(160, 40, 160))
 	add_child(node)
-	model.free()
 	return mm
 
 
@@ -554,10 +568,20 @@ func _on_event(e: Dictionary) -> void:
 				host._burst(Vector3(front.x, 1.1, front.y), Color("8a6a44"), 26)
 				_shake = maxf(_shake, 0.16)
 				_impacts.dust(front)
+		"ladder_up":
+			var head: Vector2 = battle.fort.at + Vector2(Fort.LADDERS[e["attacker"]], 0.0)
+			_sound("wood", head, 0.6, 3.0)
+			if battle.fort.foe == 1:
+				hud.say("Une échelle %s de la porte !" % ("à droite" if Fort.LADDERS[e["attacker"]] < 0.0 else "à gauche"), 1.8)
+		"ladder_down":
+			_sound("wood", battle.fort.at + Vector2(Fort.LADDERS[e["attacker"]], 0.0), 0.8, 3.0)
+			hud.say("L'échelle est repoussée !" if battle.fort.foe == 1 else "Ils ont repoussé l'échelle !", 1.8)
+		"fall":
+			_sound("thud", at2, 0.7)
 		"gate_down":
 			field.gate_fall()
-			hud.say("La porte cède ! À l'assaut !", 2.5)
-			_cheer(0, 1.0)
+			hud.say("La porte cède ! À l'assaut !" if battle.fort.foe == 0 else "La porte cède ! Tenez la cour !", 2.5)
+			_cheer(battle.fort.foe, 1.0)
 			_shake = 0.3
 			host.sfx.play("thud", 0.45, 2.0)
 			host.sfx.play("horn", 1.1, -4.0)
@@ -614,7 +638,8 @@ func _on_event(e: Dictionary) -> void:
 				hud.say("Garde brisée !")
 				_shake = 0.22
 		"shot":
-			_sound("bow", from.pos, 0.75 if from.stats["look"]["weapon"] == "spear" else 1.0, -4.0)
+			if not from.ranged_stats.is_empty():
+				_sound("bow", from.pos, 0.75 if from.stats["look"]["weapon"] == "spear" else 1.0, -4.0)
 		"banner_planted":
 			host.sfx.play("parry", 0.5)
 			host._burst(Vector3(battle.teams[from.team].banner_pos.x, 1.0, battle.teams[from.team].banner_pos.y), BannerView.GLOW[battle.teams[from.team].boon], 40)
@@ -678,6 +703,8 @@ func _witnesses(setups: Array) -> void:
 
 func _stick(view: FighterView, from: Unit, to: Unit, on_shield: bool) -> void:
 	var d: Vector2 = to.pos - from.pos
+	if from.ranged_stats.is_empty():
+		return      # une pierre ne reste pas plantée
 	# Le tireur a pu reprendre son épée entre-temps : on regarde son arme de tir.
 	var kind: String = (from.ranged_stats if from.ranged_stats.has("look") else from.stats)["look"]["weapon"]
 	if not _arrows.has(kind):
@@ -794,7 +821,7 @@ func _hooves() -> void:
 
 
 func _draw_arrows() -> void:
-	var used: Dictionary = {"crossbow": 0, "bow": 0, "spear": 0}
+	var used: Dictionary = {"crossbow": 0, "bow": 0, "spear": 0, "stone": 0}
 	for a in battle.arrows:
 		var n: int = used[a["kind"]]
 		if n >= 200:

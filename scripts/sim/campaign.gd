@@ -43,6 +43,7 @@ var tilted: String = ""             ## dernier tournoi couru : on ne s'inscrit q
 var won: bool = false              ## le fort vient de tomber : la scène de victoire attend le jugement
 var freed: bool = false            ## la vallée est libre, la campagne continue
 var verdict: int = -1              ## sort du Percepteur (rules["free"]["verdicts"])
+const WALLS: float = 50.0          ## à cette distance du fort, la troupe est dans ses murs
 var lost_fort: bool = false        ## la Cohorte l'a repris : plus de part de la vallée
 var heroes: Dictionary = {}         ## nom du joueur -> fiche du personnage
 var party: Array = ["Joueur"]       ## joueurs présents, dans l'ordre des capitaines
@@ -154,15 +155,32 @@ func step(dt: float) -> void:
 		if r.get("late", false):
 			_besiege(b, dt)
 		if b["id"] != away_from and (b["at"] as Vector2).distance_to(pos) < 30.0:
-			meet = b["id"]
-			goal = pos
-			news = "%s : %d hommes vous barrent la route." % [r["name"], band_size(b["id"]) + 1]
+			_met(b)
 			return
 
 
 	_welcome()
 	if day >= next_met and quiet():
 		_cross()
+
+
+## Nez à nez avec une bande. La Cohorte peut aussi nous trouver derrière nos murs, ou derrière ceux qu'elle a pris.
+func _met(b: Dictionary) -> void:
+	meet = b["id"]
+	goal = pos
+	var who: Array = [band_rules(meet)["name"], band_size(meet) + 1]
+	news = "%s est sous vos murs : %d hommes, un bélier et des échelles." % who if siege() == "held" else "%s tient votre fort : %d hommes sur les remparts." % who if siege() == "assault" else "%s : %d hommes vous barrent la route." % who
+
+
+## La rencontre en cours se joue-t-elle au fort ? « held » : nous le tenons ; « assault » : il est à prendre.
+func siege() -> String:
+	if meet < 0 or raid:
+		return ""
+	if band_rules(meet).get("boss", false):
+		return "assault"
+	if not band_rules(meet).get("late", false) or pos.distance_to(fort_at()) > WALLS + 20.0:
+		return ""
+	return "assault" if lost_fort else "held"
 
 
 ## Le fort change de nom avec ses maîtres.
@@ -194,6 +212,9 @@ func _besiege(b: Dictionary, dt: float) -> void:
 	b["to"] = fort
 	b["at"] = (b["at"] as Vector2).move_toward(fort, float(rules["speed"]) * float(rules["free"]["pace"]) * dt)
 	if freed and not lost_fort and (b["at"] as Vector2).distance_to(fort) < 2.0:
+		if pos.distance_to(fort_at()) < WALLS and b["id"] != away_from:
+			_met(b)
+			return
 		lost_fort = true
 		news = "%s a repris le fort. La vallée ne vous verse plus rien tant qu'elle s'y tient." % band_rules(b["id"])["name"]
 
@@ -224,7 +245,13 @@ func onward() -> void:
 
 
 ## Peut-on monter les tentes ici ? Pas au village, ni sous le nez d'une bande.
+func at_home() -> bool:
+	return holds_fort() and pos.distance_to(fort_at()) < WALLS
+
+
 func can_camp() -> bool:
+	if at_home():
+		return meet < 0 and met < 0 and not won and tilt < 0
 	if meet >= 0 or met >= 0 or won or tilt >= 0 or not place_here().is_empty() or absf(pos.y - river(pos.x)) < 42.0:
 		return false
 	return bands.all(func(b: Dictionary) -> bool: return b["beaten"] or pos.distance_to(b["at"]) > float(rules["camp"]["away"]))
@@ -234,15 +261,17 @@ func can_camp() -> bool:
 func camp() -> void:
 	if camping:
 		camping = false
-		news = "On plie les toiles. En route."
+		news = "La troupe quitte le fort." if at_home() else "On plie les toiles. En route."
 	elif can_camp():
 		goal = pos
 		camping = true
-		news = "Les tentes sont montées. Les hommes soufflent, les blessés se remettent."
+		news = "La troupe prend ses quartiers au fort. Derrière ces murs, personne ne vous surprendra." if at_home() else "Les tentes sont montées. Les hommes soufflent, les blessés se remettent."
 
 
 ## En pleine nuit, la bande la plus proche tente sa chance, si elle se croit assez nombreuse.
 func _ambush() -> bool:
+	if at_home():
+		return false
 	var rule: Dictionary = rules["camp"]["ambush"]
 	var near: Dictionary = {}
 	for b in bands:
@@ -1113,16 +1142,16 @@ func site() -> Dictionary:
 			place_ = "champs"
 	if absf(pos.y - river(pos.x)) < 75.0:
 		place_ = "gue"
-	if meet >= 0 and band_rules(meet).get("boss", false):
+	if siege() != "":
 		place_ = "fort"
 	var hour_: String = ["matin", "jour", "jour", "soir"][mini(3, int(light_hour() * 4.0))]
 	if hash(int(day)) % 4 == 0:
 		hour_ = "pluie"
-	if place_ == "fort":
+	if meet >= 0 and band_rules(meet).get("boss", false):
 		hour_ = "soir"    # le dernier combat se joue au couchant
 	if raid and meet >= 0:
 		return {"place": "camp", "hour": "nuit"}
-	return {"place": place_, "hour": hour_}
+	return {"place": place_, "hour": hour_, "held": siege() == "held"}
 
 
 ## Heure du ciel, de 0 (aube) à 1. Un jour de solde passe en cinq secondes : la lumière, elle, met six jours à faire le tour,

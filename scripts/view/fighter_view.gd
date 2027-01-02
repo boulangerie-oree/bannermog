@@ -43,6 +43,7 @@ var at_ease: bool = false      ## hors combat
 var _dead: bool = false
 var _stowed: bool = false      ## au village : tout est rangé
 var _sheath: Node3D
+var _rungs: float = -1.0       ## à l'échelle : où il en est de ses deux barreaux, de 0 à 1 ; sinon -1
 var _free: bool = false        ## mains libres pour pousser le bélier : lame au côté, écu dans le dos
 var _weapon_in_hand := Transform3D.IDENTITY
 var _shield_in_hand := Transform3D.IDENTITY
@@ -622,6 +623,13 @@ func update_view(dt: float) -> void:
 		grip = Vector3(-0.15, 1.07, 0.50 + 0.10 * heave)
 		lean = Vector3(0.42 + 0.14 * heave + 0.05 * sin(_t * 3.4), 0.0, 0.0)
 		sharp = 9.0
+	_rungs = -1.0
+	if f is Unit and f.state == Fighter.State.IDLE and mount == null and position.y > 0.25 and Battlefield.walls != null and position.y < Fort.TOP - 0.3 and Battlefield.walls.climbing(f.pos):
+		# À l'échelle : la hauteur atteinte règle mains et pieds, donc ils ne glissent pas sur les barreaux.
+		_rungs = fposmod(position.y / 0.62, 1.0)
+		_free = true
+		lean = Vector3(0.30, 0.0, 0.10 * sin(_rungs * TAU))
+		sharp = 9.0
 	# Un coup reçu secoue le buste.
 	_jolt = maxf(0.0, _jolt - dt * 5.0)
 	lean.x -= 0.28 * _jolt
@@ -821,6 +829,11 @@ func _pose() -> void:
 			else:
 				var x: Vector3 = thumb.cross(Vector3.RIGHT if absf(thumb.x) < 0.9 else Vector3.UP).normalized()
 				tool.transform = Transform3D(Basis(thumb.cross(x), thumb, x), palm)
+		_hang(at, chest, turn)
+		return
+	if _rungs >= 0.0:
+		for s_: float in [-1.0, 1.0]:
+			_arm("R" if s_ < 0.0 else "L", chest, turn, _rung(s_, 1.62, 0.20) * _k, Vector3(-s_, 0.0, 0.0), Vector3(0, 0.75, 0.65))
 		_hang(at, chest, turn)
 		return
 	if _free:
@@ -1050,6 +1063,14 @@ var _lift: float = 0.0           ## hauteur du pied qui fait le pas
 var _side_hit: float = 1.0       ## de quel côté le choc l'a tourné
 
 
+## Barreau tenu par une main ou un pied : il descend à mesure que l'homme monte, puis le membre va chercher le suivant.
+func _rung(side: float, top: float, wide: float) -> Vector3:
+	var p: float = fposmod(_rungs + (0.5 if side * top > 0.0 else 0.0), 1.0)
+	var y: float = top - 0.62 * p if p < 0.7 else lerpf(top - 0.434, top, smoothstep(0.7, 1.0, p))
+	var off: float = 0.10 * sin((p - 0.7) / 0.3 * PI) if p > 0.7 else 0.0
+	return Vector3(side * wide, y, y * 0.394 - off + 0.06)
+
+
 ## Appuis : on recule sur la jambe arrière pour armer, on fend en frappant, on rattrape le choc d'un pas en arrière.
 func _footing(f: Fighter, dt: float) -> void:
 	var hold: float = 0.0
@@ -1086,6 +1107,9 @@ func _footing(f: Fighter, dt: float) -> void:
 	hold *= 1.0 - smoothstep(0.9, 1.9, f.velocity.length() / _k)
 	if f is Unit and f.shooting or mount != null:
 		hold = 0.0
+	if _rungs >= 0.0:
+		hold = 1.0
+		weight = Vector3(0, 0.0, -0.06)
 	_plant = move_toward(_plant, hold, dt * 9.0)
 	var k: float = 1.0 - exp(-quick * dt)
 	_weight = _weight.lerp(weight * (hold if hold < 1.0 else 1.0), k)
@@ -1103,6 +1127,8 @@ func _footing(f: Fighter, dt: float) -> void:
 		var walk: Transform3D = shin * s.get_bone_pose(_b["foot_" + side])
 		var heel: float = clampf((_weight.z - 0.06) * 0.35, 0.0, 0.07) if i == 1 else 0.0
 		var at := Vector3(out * 0.13, 0.095 + (_lift if i == 0 else heel), _feet[i]) * _k
+		if _rungs >= 0.0:
+			at = (_rung(-out, -0.5, -0.16) * Vector3(1, 1, 1) + Vector3(0, 1.07, 0.394 * 1.07 - 0.14)) * _k
 		at -= Vector3(_weight.x, _weight.y, _weight.z) / body.scale
 		var sole := Basis.from_euler(Vector3(heel * 7.0 - (_lift * 3.0 if i == 0 else 0.0), out * (0.12 if i == 0 else 0.60), 0))
 		var was: Quaternion = (walk.basis.orthonormalized() * (_rest["foot_" + side] as Basis).inverse()).get_rotation_quaternion()

@@ -324,6 +324,8 @@ func _refresh() -> void:
 		lines.append("Ta troupe est assez forte pour attaquer le fort du Percepteur, au nord-est.")
 	if c.holds_fort() and not c.news.begins_with("Le fort est à vous") and (here.get("kind", "") == "fort" or c.meet < 0 and not village and not c.moving()):
 		lines.append("Le fort est à vous : la vallée verse %d pièces par jour." % c.tribute())
+		if not c.bands[-1]["beaten"]:
+			lines.append("La Cohorte marche sur lui : attends-la au fort, derrière tes murs." if c.pos.distance_to(c.fort_at()) > Campaign.WALLS else "%d hommes de la Cohorte approchent. Prends tes quartiers au fort pour les attendre derrière tes murs." % c.band_size(c.bands[-1]["id"]))
 	elif c.lost_fort:
 		lines.append("La Cohorte du Fer-Serment tient votre fort, au nord-est : reprenez-le.")
 	if c.quest >= 0:
@@ -336,8 +338,8 @@ func _refresh() -> void:
 	_show("tilt", c.can_tilt(), true, "Joute suivante (%d sur 3)" % (c.tilt + 1) if c.tilt >= 0 else "Courir la joute")
 	_show("fight", c.meet >= 0, true, "Livrer bataille")
 	_show("challenge", c.can_challenge(), true, "Défier le chef")
-	_show("camp", c.camping or c.can_camp(), true, "Lever le camp" if c.camping else "Monter le camp")
-	_show("guard", c.camping, true, "Laisser dormir tout le monde" if c.guard else "Poster des sentinelles")
+	_show("camp", c.camping or c.can_camp(), true, ("Quitter le fort" if c.camping else "Prendre ses quartiers au fort") if c.at_home() else "Lever le camp" if c.camping else "Monter le camp")
+	_show("guard", c.camping and not c.at_home(), true, "Laisser dormir tout le monde" if c.guard else "Poster des sentinelles")
 	_show("flee", c.meet >= 0 and not c.raid, true, "Rompre (25 pièces)")
 
 	_titles["troupe"].text = "Troupe  %d / %d" % [c.soldiers(), c.max_soldiers()]

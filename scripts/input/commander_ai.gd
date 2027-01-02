@@ -4,6 +4,7 @@ extends RefCounted
 
 var charge_at: float = 13.0
 var _think: float = 0.0
+var _rushed: bool = false
 var _goal: Vector2 = Vector2.ZERO
 
 
@@ -20,10 +21,20 @@ func step(battle: Battle, team: Team, dt: float) -> void:
 	if battle.fort != null:
 		# Assaut : les uns foncent à la porte, les autres l'attendent de pied ferme.
 		# Porte ouverte, la garnison garde sa ligne dans la cour jusqu'à ce que le gros des assaillants soit entré.
-		if team.index == 0 or (not battle.fort.shut() and battle.units.filter(func(u: Unit) -> bool: return u.team == 0 and u.active() and u.within and not battle.fort.in_pass(u.pos)).size() >= mini(8, battle.active_count(0) / 2)):
-			for g: String in team.orders:
-				if team.orders[g] != Team.Order.CHARGE:
-					battle.give_order(team.index, [g], Team.Order.CHARGE)
+		# Dès que l'ennemi prend pied sur les remparts, elle monte l'en chasser.
+		var fort: Fort = battle.fort
+		var inside: int = battle.units.filter(func(u: Unit) -> bool: return u.team == fort.foe and u.active() and u.within and not fort.in_pass(u.pos)).size()
+		var order: int = Team.Order.CHARGE
+		if team.index != fort.foe and not _rushed and inside < (5 if fort.shut() else mini(8, battle.active_count(fort.foe) / 2)):
+			order = Team.Order.HOLD
+		elif not fort.shut():
+			_rushed = true      # porte ouverte et ennemi dans la cour : plus de retour en arrière
+		for g: String in team.orders:
+			if order >= 0 and team.orders[g] != order and (g != "ranged" or not fort.shut()):
+				if order == Team.Order.HOLD:
+					team.orders[g] = order      # chacun retrouve sa place derrière la porte
+				else:
+					battle.give_order(team.index, [g], order)
 		return
 	var foe: Unit = battle.nearest_enemy(team.index, chief.pos)
 	if foe == null:

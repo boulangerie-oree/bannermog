@@ -37,9 +37,9 @@ func think(me: Unit, battle: Battle, dt: float) -> Command:
 			foe = _prey(me, battle) if me.mounted() and me.group == "riders" else battle.nearest_enemy(me.team, me.pos, INF, true)
 		me.target = foe.index if foe != null else -1
 	if battle.fort != null and battle.fort.shut():
-		if me.team == 1 and me.group == "hero":
+		if me.team != battle.fort.foe and me.group == "hero" and (foe == null or battle.apart(me, foe) > 12.0):
 			return _wait(me, PI)
-		if me.team == 0 and (foe == null or me.ranged_stats.is_empty()) and order == Team.Order.CHARGE and (foe == null or battle.apart(me, foe) > 30.0):
+		if me.team == battle.fort.foe and not me.within and (foe == null or me.ranged_stats.is_empty()) and order == Team.Order.CHARGE and (foe == null or battle.apart(me, foe) > 30.0):
 			return _ram(me, battle)
 	if foe == null:
 		return _to_slot(me, battle, team) if me.group != "hero" else _wait(me, me.yaw)
@@ -295,10 +295,33 @@ func _push(me: Unit, fort: Fort) -> Command:
 	return cmd
 
 
+## Aux échelles : on la dresse, on attend son tour au pied, puis on grimpe.
+func _scale(me: Unit, battle: Battle) -> Command:
+	var fort: Fort = battle.fort
+	if fort.climbing(me.pos):
+		var k: int = Fort.ladder(me.pos - fort.at)
+		return _advance(me, fort.at + Vector2(Fort.LADDERS[k], 1.5), false)
+	var mine: int = me.index % (4 if battle.teams[me.team].start_count > 48 else 2)
+	var foot: Vector2 = fort.foot(mine)
+	var turn: bool = fort.up[mine] >= 1.0 and not battle.ally_ahead(me, foot + Vector2(0, 2.0))
+	if turn and me.pos.distance_to(foot) < 3.2:
+		return _advance(me, foot if absf(me.pos.x - foot.x) > 0.3 and me.pos.y > foot.y - 0.2 else foot + Vector2(0, 2.5), false)
+	var place: Vector2 = foot + Vector2(((me.index / 4) % 3 - 1) * 1.25, -0.1 - ((me.index / 12) % 3) * 1.3)
+	var cmd: Command = _advance(me, place, me.pos.distance_to(place) > 8.0 and me.stamina > 45.0)
+	if me.pos.distance_to(place) < 0.8:
+		cmd.move = Vector2.ZERO
+		cmd.face = 0.0
+		cmd.block_held = me.stats["shield"] and fort.up[mine] >= 1.0
+		cmd.dir = Fighter.Dir.THRUST
+	return cmd
+
+
 ## À la porte : quatre hommes cognent de part et d'autre du bélier, les autres attendent derrière, bouclier levé.
 func _ram(me: Unit, battle: Battle) -> Command:
 	me.use_ranged(false)
 	var fort: Fort = battle.fort
+	if fort.climbing(me.pos) or (me.index % 5 < (3 if fort.foe == 1 else 1) and me.ranged_stats.is_empty() and me.group != "hero" and not fort.in_pass(me.pos)):
+		return _scale(me, battle)
 	var here: bool = fort.in_pass(me.pos)
 	if not here and fort.crew >= 6:
 		var place: Vector2 = fort.at + Vector2((2.2 + (me.index % 4) * 1.3) * (1.0 if me.index % 2 == 0 else -1.0), -7.5 - (me.index % 3) * 1.4)
@@ -371,13 +394,15 @@ func _archery(me: Unit, foe: Unit, distance: float, order: int, battle: Battle, 
 
 func _run_away(me: Unit, battle: Battle) -> Command:
 	var foe: Unit = battle.nearest_enemy(me.team, me.pos, 12.0)
-	var way := Vector2(0, -1.0 if me.team == 0 else 1.0)
+	var way := Vector2(0, -1.0 if me.team == (battle.fort.foe if battle.fort != null else 0) else 1.0)
 	if foe != null:
 		way += (me.pos - foe.pos).normalized()
 	if battle.fort != null and battle.fort.inside(me.pos):
 		# Du fort, on sort par la poterne ou par la porte.
-		var exit: Vector2 = battle.fort.at + (Fort.POSTERN if me.team == 1 else Vector2(0, -40))
+		var exit: Vector2 = battle.fort.at + (Fort.POSTERN if me.team != battle.fort.foe or battle.fort.shut() else Vector2(0, -40))
 		return _advance(me, battle.fort.way(me.pos, exit), true)
-	if battle.fort != null and me.team == 1:
+	if battle.fort != null and battle.fort.climbing(me.pos):
+		return _advance(me, me.pos + Vector2(0, -3), false)
+	if battle.fort != null and me.team != battle.fort.foe:
 		way = Vector2(1.0 if me.pos.x > battle.fort.at.x else -1.0, -0.15)
 	return _advance(me, me.pos + way, true)

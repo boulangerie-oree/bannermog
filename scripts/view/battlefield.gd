@@ -27,6 +27,7 @@ const PLACES: Array[String] = ["champs", "foret", "landes", "gue"]
 const SHORE := 7.0             ## demi-largeur de la rivière au gué
 static var walls: Fort = null  ## le fort en cours d'assaut : hauteur des remparts
 static var taken: bool = false  ## le fort est à nous : nos couleurs sur le donjon
+static var keeper: Array = []   ## [couleur, emblème] de ceux qui le tiennent ; vide : le Percepteur
 static var woods: Grove = null  ## la futaie de la bataille en cours
 static var ford: bool = false  ## le combat en cours se livre dans l'eau
 
@@ -736,8 +737,9 @@ func _trodden(x: float, z: float) -> float:
 func _fort() -> void:
 	var node: MeshInstance3D = _put("rempart", FORT, PI)
 	node.position.y = 0.0
+	var colours: Array = [Color("5f5a3c"), "piece"] if keeper.is_empty() else keeper
 	for x: float in [-15.0, 15.0, -35.0, 35.0]:
-		var flag: MeshInstance3D = BannerView.cloth(Color("5f5a3c"), "piece", Vector2(2.2, 4.6))
+		var flag: MeshInstance3D = BannerView.cloth(colours[0], colours[1], Vector2(2.2, 4.6))
 		flag.position = Vector3(FORT.x + x, 7.6, FORT.y - 0.75)
 		flag.rotation.y = PI
 		add_child(flag)
@@ -756,7 +758,7 @@ func _fort() -> void:
 		l.light_energy = 4.0
 		l.omni_range = 11.0
 		add_child(l)
-	for p: Array in [["foin", -13.0, 0.4], ["charrette_vide", 14.0, 2.4], ["tonneau", 10.2, 0.0], ["tonneau", 11.0, 1.0], ["caisse", 10.6, 0.6], ["bois", -10.5, 1.5]]:
+	for p: Array in [["foin", -28.5, 0.4], ["charrette_vide", 30.0, 2.4], ["tonneau", 14.2, 0.0], ["tonneau", 15.0, 1.0], ["caisse", 14.6, 0.6], ["bois", -14.5, 1.5]]:
 		_put(p[0], Vector2(FORT.x + p[1], FORT.y - 2.9), p[2])
 	_put("cour", FORT, PI).position.y = 0.0
 	# Vie de la cour, rangée contre les murs : rien au milieu, on s'y bat.
@@ -772,11 +774,18 @@ func _fort() -> void:
 		add_child(fire)
 	# Étendards du Percepteur sur le donjon, au-dessus de sa porte et au revers du châtelet.
 	for p: Array in [[-11.9, 18.15, 9.4, PI], [-6.1, 18.15, 9.4, PI], [0.0, 2.75, 10.2, 0.0]]:
-		var flag: MeshInstance3D = BannerView.cloth(Color("2c437c") if taken else Color("5f5a3c"), "couronne" if taken else "piece", Vector2(1.7, 4.4))
+		var flag: MeshInstance3D = BannerView.cloth(Color("2c437c") if taken else colours[0], "couronne" if taken else colours[1], Vector2(1.7, 4.4))
 		flag.position = Vector3(FORT.x + p[0], p[2], FORT.y + p[1])
 		flag.rotation.y = p[3]
 		add_child(flag)
 	_build_ram()
+	for k in Fort.LADDERS.size():
+		var rope := MeshInstance3D.new()
+		rope.mesh = Nature.model("echelle_siege")
+		rope.position = Vector3(FORT.x + Fort.LADDERS[k], 0.0, FORT.y + Fort.FOOT)
+		rope.visible = false
+		add_child(rope)
+		_ladders.append(rope)
 	for s: float in [-1.0, 1.0]:
 		var leaf: MeshInstance3D = _put("battant", FORT + Vector2(s * 2.38, Fort.DOOR), 0.0)
 		leaf.position.y = 0.02
@@ -815,6 +824,32 @@ func _build_ram() -> void:
 			_log = node
 		elif p[0] == "belier_roue":
 			_wheels.append(node)
+
+
+var _ladders: Array[MeshInstance3D] = []
+var _lean: Array[float] = [-1.5, -1.5, -1.5, -1.5]    ## inclinaison de chaque échelle : couchée dans l'herbe, 0 debout, puis contre le mur
+var _topple: Array[float] = [0.0, 0.0, 0.0, 0.0]
+
+
+func _move_ladders(dt: float) -> void:
+	for k in _ladders.size():
+		var up: float = walls.up[k]
+		var goal: float = lerpf(-1.5, 0.375, ease(maxf(up, 0.0), 1.3))
+		if up < 0.0 and _lean[k] > -1.5:
+			# Repoussée : elle part lentement, puis s'abat.
+			_topple[k] += dt * 2.2
+			_lean[k] = maxf(-1.5, _lean[k] - _topple[k] * dt)
+			if _lean[k] <= -1.5:
+				crashed.emit(walls.foot(k) + Vector2(0, -4.0))
+		else:
+			_topple[k] = 0.0
+			_lean[k] = move_toward(_lean[k], goal - 0.12 * walls.shove[k] * (1.0 + 0.4 * sin(walls.shove[k] * 40.0)), dt * 1.2)
+		_ladders[k].visible = true
+		_ladders[k].rotation = Vector3(_lean[k], 0.0, 0.0)
+		_ladders[k].position.y = 0.06 * smoothstep(-1.0, -1.5, _lean[k])
+
+
+signal crashed(at: Vector2)
 
 
 ## Le bélier roule, son tronc recule lentement puis frappe.
@@ -1073,5 +1108,7 @@ func _process(delta: float) -> void:
 	if not _leaves.is_empty():
 		_gate(delta)
 		_move_ram()
+		if walls != null:
+			_move_ladders(delta)
 	if _sails != null:
 		_sails.rotation.z += delta * 0.5

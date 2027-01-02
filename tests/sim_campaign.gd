@@ -114,6 +114,14 @@ func _march(c: Campaign) -> void:
 		if not late["beaten"]:
 			best = late["id"]
 			bold = c.soldiers() >= c.max_soldiers() * 0.85
+		if not late["beaten"] and c.holds_fort() and c.pos.distance_to(c.fort_at()) < 50.0:
+			if not c.camping:
+				c.camp()
+			for i in 400:
+				c.step(0.05)
+				if c.meet >= 0:
+					return
+			return
 	var need_men: bool = not bold and best < 0 or not bold and c.soldiers() < c.band_size(best) * 1.2
 	var to: Vector2 = c.bands[best]["at"] if best >= 0 else c.pos
 	if (need_men and c.gold >= 40 and c.soldiers() < c.max_soldiers()) or c.food < 3.0 and c.gold >= 25:
@@ -125,10 +133,11 @@ func _march(c: Campaign) -> void:
 				to = at
 		if near < 30.0:
 			_shop(c)
-			if best >= 0:
-				to = c.bands[best]["at"]
+			to = c.bands[best]["at"] if best >= 0 else c.pos
 	if best < 0 and c.freed and to == c.pos:
 		to = Vector2(1250, 700) if c.pos.distance_to(Vector2(1250, 700)) > 60.0 else Vector2(1060, 540)
+	if c.holds_fort() and best == c.bands[-1]["id"] and to == c.bands[best]["at"]:
+		to = c.fort_at()
 	c.travel(to)
 	for i in 120:
 		c.step(1.0 / 10.0 / 2.0)

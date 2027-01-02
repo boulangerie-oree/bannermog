@@ -15,6 +15,7 @@ var within: bool = false           ## dans le fort (tenu à jour par la bataille
 var lofty: bool = false            ## sur le rempart ou ses escaliers
 var haul: int = -1                 ## place au bélier, ou -1
 var post: Vector2 = Vector2.INF   ## poste fixe sur un rempart
+var rock: float = 0.0             ## quand il pourra jeter une autre pierre du rempart
 var shooting: bool = false     ## le geste en cours est un tir
 var kills: int = 0
 var trampled: float = 0.0          ## jusqu'à quand un cheval ne peut plus le bousculer

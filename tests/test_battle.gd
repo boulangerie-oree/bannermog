@@ -213,7 +213,41 @@ func _rules() -> void:
 			break
 	check(kf.lost_fort and kf.tribute() == 0, "sans personne pour le défendre, le fort est repris")
 	kf.meet = kf.bands.size() - 1
-	check(Battle.new(kf.setups(), 2).units.size() > 60 and not kf.can_challenge(), "la Cohorte se bat en rase campagne")
+	check(Battle.new(kf.setups(), 2).fort == null and not kf.can_challenge(), "loin du fort, la Cohorte se bat en rase campagne")
+	kf.pos = kf.fort_at()
+	check(kf.siege() == "assault" and Battle.new(kf.setups(), 2).fort.foe == 0, "le fort perdu se reprend d'assaut")
+	kf.lost_fort = false
+	kf.meet = -1
+	kf.bands[-1]["beaten"] = false
+	kf.bands[-1]["at"] = kf.fort_at() + Vector2(60, 120)
+	kf.camping = false
+	kf.camp()
+	check(kf.camping, "la troupe prend ses quartiers au fort")
+	for i in 3000:
+		kf.step(0.05)
+		if kf.meet >= 0:
+			break
+	check(kf.meet == kf.bands.size() - 1 and kf.holds_fort(), "la Cohorte nous y trouve")
+	var wall := Battle.new(kf.setups(), 2)
+	check(kf.siege() == "held" and wall.fort.foe == 1 and wall.fort.inside(wall.units[0].pos) and not wall.fort.inside(wall.units[wall.teams[1].leader].pos), "au fort, on attend la Cohorte derrière les murs")
+	# Échelles : dressées, montées, repoussées.
+	wall.fort.up[1] = 1.0
+	var mate: Unit = wall.units.filter(func(u: Unit) -> bool: return u.team == 1 and u.group == "melee")[0]
+	var rung: Vector2 = wall.fort.foot(1)
+	var tries: int = 0
+	while wall.fort.area(rung - wall.fort.at) != Fort.Area.WALK and tries < 900:
+		rung = wall.fort.confine(rung, rung.move_toward(wall.fort.way(rung, wall.fort.at + Vector2(Fort.LADDERS[1], 1.4)) if tries > 20 else wall.fort.foot(1) + Vector2(0, 3), 0.05))
+		tries += 1
+	check(tries < 900 and wall.fort.above(rung), "on monte au rempart par l'échelle (%.1f s)" % (tries / 60.0))
+	wall.fort.up[1] = 0.0
+	check(wall.fort.confine(wall.fort.foot(1), wall.fort.foot(1) + Vector2(0, 1.5)).y < wall.fort.at.y - 4.2, "une échelle couchée ne mène nulle part")
+	mate.pos = wall.fort.at + Vector2(Fort.LADDERS[1], -1.5)
+	mate.was = mate.pos
+	wall.fort.up[1] = 1.0
+	wall.fort.shove[1] = 0.999
+	var sound: float = mate.health
+	wall._step_ladders(0.1)
+	check(wall.fort.up[1] < 0.0 and mate.health < sound, "l'échelle repoussée, celui qui montait tombe")
 	kf.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0]}, 0, true)
 	check(kf.holds_fort() and not kf.won and kf.bands[-1]["beaten"], "le fort est de nouveau à nous")
 	# Une compagne : on l'écoute au village, elle se bat sous son nom, tombe, revient, et raconte son histoire.
@@ -396,14 +430,16 @@ func _rules() -> void:
 	check(k.won and k.soldiers() == 17, "le fort pris, la campagne est gagnée")
 	# Assaut du fort : la porte retient tout le monde, puis cède ; personne ne traverse les murs.
 	var siege := Battle.new([{"army": "valbrume", "count": 24, "site": {"place": "fort"}}, {"army": "bandits", "count": 14}], 2)
-	check(siege.units.filter(func(u: Unit) -> bool: return siege.fort.above(u.pos)).size() == 5, "les tireurs du fort sont sur le rempart")
+	check(siege.units.filter(func(u: Unit) -> bool: return siege.fort.above(u.pos)).size() == 8, "tireurs et gardes du fort sont sur le rempart")
 	var held: bool = true
+	var ladders: bool = false
 	var lost: int = 0
 	while siege.winner() < 0 and siege.time < 200.0:
 		siege.step({}, DT)
 		for u in siege.units:
 			if u.present():
-				held = held and (not siege.fort.shut() or siege.fort.inside(u.pos) == (u.team == 1))
+				ladders = ladders or siege.fort.up.any(func(k: float) -> bool: return k >= 1.0)
+				held = held and (not siege.fort.shut() or siege.fort.inside(u.pos) == (u.team == 1) or u.team == 0 and u.routed or ladders)
 				lost += int(Fort.area(u.pos - siege.fort.at) == Fort.Area.NONE)
 	check(held and not siege.fort.shut(), "la porte tient, puis cède (%.0f s)" % siege.time)
 	check(lost == 0 and siege.winner() >= 0, "personne dans les murs (%d), le siège se termine" % lost)
