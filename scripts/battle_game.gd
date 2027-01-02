@@ -284,6 +284,7 @@ func _physics_process(delta: float) -> void:
 	for u in battle.units:
 		if u.state == Fighter.State.DODGE and u.state_time <= delta * 1.5:
 			_impacts.dust(u.pos)
+	_impacts.haze(battle.units)
 	_heard = 0
 	for e in battle.events:
 		_on_event(e)

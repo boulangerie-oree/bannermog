@@ -108,6 +108,10 @@ static var _wet: float = 0.0
 
 
 ## Sous la pluie, le bois, la pierre et le chaume foncent et luisent un peu.
+static func soaked() -> bool:
+	return _wet > 0.5
+
+
 static func soak(wet: float) -> void:
 	_wet = wet
 	grass_material().set_shader_parameter("wet", wet)
@@ -615,7 +619,7 @@ void vertex() {
 	// Trois essences qui se partagent le pré : herbe grasse et sombre, herbe claire, graminées blondes.
 	float drift = sin(w.x * 0.083 + sin(w.z * 0.061 + 0.7) * 2.3) * sin(w.z * 0.071 + sin(w.x * 0.047) * 1.9);
 	fresh *= mix(vec3(0.62, 0.78, 0.80), vec3(1.30, 1.16, 0.80), smoothstep(-0.55, 0.55, drift + (patch - 0.5) * 0.6));
-	tone = mix(fresh, dry, smoothstep(0.50, 0.95, COLOR.r * 0.58 + patch * 0.42 + drift * 0.16 + dry_add));
+	tone = mix(fresh, dry, smoothstep(0.58, 1.02, COLOR.r * 0.58 + patch * 0.42 + drift * 0.16 + dry_add));
 	vec2 worn = textureLod(trample, w.xz / 160.0 + 0.5, 0.0).rg;
 	float flat_ = worn.r;
 	VERTEX.xz *= 1.0 + flat_ * 0.35;

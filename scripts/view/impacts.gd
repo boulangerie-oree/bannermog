@@ -118,3 +118,64 @@ func dust(at: Vector2) -> void:
 	p.position = Vector3(at.x, 0.2, at.y)
 	p.emitting = true
 	get_tree().create_timer(1.6).timeout.connect(p.queue_free)
+
+
+var _trail: CPUParticles3D
+
+
+## Poussière soulevée par ceux qui courent, tant que la terre est sèche. Un seul nuage pour toute la bataille.
+func haze(units: Array) -> void:
+	if Nature.soaked():
+		return
+	if _trail == null:
+		_trail = CPUParticles3D.new()
+		_trail.amount = 160
+		_trail.lifetime = 2.2
+		_trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+		_trail.direction = Vector3.UP
+		_trail.spread = 70.0
+		_trail.initial_velocity_min = 0.15
+		_trail.initial_velocity_max = 0.7
+		_trail.gravity = Vector3(0.10, 0.06, 0.05)
+		_trail.damping_min = 0.3
+		_trail.damping_max = 0.7
+		_trail.scale_amount_min = 0.7
+		_trail.scale_amount_max = 1.5
+		var grow := Curve.new()
+		grow.add_point(Vector2(0, 0.35))
+		grow.add_point(Vector2(1, 1.0))
+		_trail.scale_amount_curve = grow
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.5, 1.1)
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true
+		m.vertex_color_use_as_albedo = true
+		m.proximity_fade_enabled = true
+		m.proximity_fade_distance = 0.6
+		m.roughness = 1.0
+		var soft := GradientTexture2D.new()
+		soft.gradient = Gradient.new()
+		soft.gradient.colors = PackedColorArray([Color(0.62, 0.53, 0.40, 0.34), Color(0.62, 0.53, 0.40, 0.0)])
+		soft.fill = GradientTexture2D.FILL_RADIAL
+		soft.fill_from = Vector2(0.5, 0.5)
+		soft.fill_to = Vector2(1.0, 0.5)
+		m.albedo_texture = soft
+		quad.material = m
+		_trail.mesh = quad
+		var fade := Gradient.new()
+		fade.offsets = PackedFloat32Array([0.0, 0.18, 1.0])
+		fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)])
+		_trail.color_ramp = fade
+		_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_trail.local_coords = false
+		add_child(_trail)
+	var feet := PackedVector3Array()
+	for u: Unit in units:
+		if u.present() and u.velocity.length() > (6.0 if u.mounted() else 2.4):
+			feet.append(Vector3(u.pos.x, 0.15, u.pos.y))
+	# Peu de coureurs, peu de poussière.
+	_trail.emitting = feet.size() > 0
+	if feet.size() > 0:
+		_trail.emission_points = feet

@@ -171,6 +171,7 @@ uniform sampler2D hairs : filter_linear_mipmap_anisotropic, repeat_enable;   // 
 uniform sampler2D blood : filter_linear_mipmap_anisotropic, repeat_enable;   // lèvres, rougeurs, cernes
 global uniform float rain;
 instance uniform float gore = 0.0;
+instance uniform float mire = 0.0;      // boue ramassée en courant, de 0 à 1
 instance uniform float soak = 0.0;      // hauteur trempée, même échelle que UV2.x
 
 void fragment() {
@@ -186,7 +187,7 @@ void fragment() {
 	float r = o.g * rough;
 	float me = metal * mix(1.0, o.b, step(0.001, metal));
 	float mud = 0.0;
-	if (kind != 3) mud = smoothstep(0.24, 0.0, UV2.x + (big - 0.5) * 0.30 + (fine - 0.5) * 0.22) * 0.55;
+	if (kind != 3) mud = smoothstep(0.24 + mire * 0.20, mire * 0.10, UV2.x + (big - 0.5) * 0.30 + (fine - 0.5) * 0.22) * (0.55 + mire * 0.30);
 	if (kind == 0) {
 		// Le métal se ternit dans les creux et brille sur les arêtes frottées.
 		float dull = clamp(hollow * 1.1 + smoothstep(0.50, 0.68, big * 0.6 + fine * 0.4) * 0.45, 0.0, 0.85) * age;
@@ -200,9 +201,11 @@ void fragment() {
 		col = mix(col, vec3(lum) * vec3(1.06, 1.0, 0.92), 0.34 + 0.24 * smoothstep(0.42, 0.62, big));
 		col *= 0.78 + 0.42 * fine;
 		col *= mix(1.0, 1.35, edge * 0.5) * mix(1.0, 0.70, hollow);
+		// Les étoffes sombres gardent leur couleur à contre-jour.
+		col = col * 1.22 + vec3(0.004);
 		r = 0.95;
 	} else if (kind == 2) {
-		col *= 0.95 + 0.65 * big;
+		col *= 1.12 + 0.65 * big;
 		col = mix(col, col * 1.9 + vec3(0.02, 0.012, 0.006), edge * 0.55);
 		r = clamp(r - edge * 0.2, 0.3, 1.0);
 	} else {

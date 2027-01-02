@@ -422,6 +422,10 @@ func hand_at(side: String) -> Vector3:
 
 
 ## Posé là où la simulation le place ; au gué, il enfonce jusqu'aux mollets.
+var _mire: float = 0.0
+var _mired: float = 0.0
+
+
 func settle() -> void:
 	var at: Vector2 = fighter.pos
 	var low: float = Battlefield.walls.height(at) if Battlefield.walls != null else 0.0
@@ -440,6 +444,11 @@ func update_view(dt: float) -> void:
 	if hurt > _gore + 0.02:
 		_gore = hurt
 		_mesh.set_instance_shader_parameter("gore", _gore)
+	# La boue monte à force de courir, plus vite sous la pluie.
+	_mire = minf(1.0, _mire + f.velocity.length() * dt * (0.012 if Nature.soaked() else 0.0035))
+	if _mire > _mired + 0.04:
+		_mired = _mire
+		_mesh.set_instance_shader_parameter("mire", _mired)
 	if f.state == Fighter.State.DEAD or thrown:
 		if _spray != null:
 			_spray.emitting = false
