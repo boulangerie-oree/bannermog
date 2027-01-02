@@ -816,7 +816,7 @@ def cape(m, mat="cloth"):
             x = s * half
             h = src.ray_cast(Vector((np.clip(x, -.16 * k, .16 * k), max(y, b.p("hips")[1]), -.8)), Vector((0, 0, 1)), .9)
             back = h[0][2] if h[0] is not None else -.05
-            z = min(back, -.10 * k) - .050 - .20 * t + .10 * abs(s) ** 3 * (1 - t * .6) + .022 * t * math.sin(s * 13 + 1) + .008 * math.sin(s * 29)
+            z = min(back, -.10 * k) - .050 - .20 * t - .060 * math.exp(-((t - .72) / .22) ** 2) + .10 * abs(s) ** 3 * (1 - t * .6) + .022 * t * math.sin(s * 13 + 1) + .008 * math.sin(s * 29)
             V.append((x, y + .02 * abs(s) ** 2 * (1 - t), z))
             w = np.zeros(len(rig.names))
             q = np.clip((t - .12) / .4, 0, 1)
