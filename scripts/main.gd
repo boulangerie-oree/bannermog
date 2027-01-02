@@ -604,6 +604,7 @@ func _open_battle(setups: Array, demo: bool, seed_value: int, mine: int = -1, se
 	battle_game.host = self
 	world.add_child(battle_game)
 	battle_game.start(setups, demo, seed_value, mine, session, names)
+	net.set_busy(true)
 	menu.visible = false
 	quality.refresh()
 	quality.watching = true
@@ -620,6 +621,7 @@ func _close_battle() -> void:
 	world.remove_child(battle_game)
 	battle_game.queue_free()
 	battle_game = null
+	net.set_busy(false)
 	sfx.weather("jour")
 	player.free_look = false
 	quality.watching = false

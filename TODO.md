@@ -58,7 +58,7 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.37 : forme de cavalerie à l'aile visible au déploiement, chemin dégagé devant elle
 - [x] v0.38 : mêlée vue de près : poids des coups, appuis des pieds, réaction au choc ; reprendre les trois défauts les plus visibles
 - [x] v0.39 : alléger la bataille (triangles et ombres) sans différence visible, pour tenir 60 images/s sur la RTX 2060
-- [ ] v0.41 : homme d'armes et brigand de près (visage, mains, tissu) face à une image cible
+- [x] v0.41 : homme d'armes et brigand de près (visage, mains, tissu) face à une image cible
 - [x] v0.38 : carte de campagne : figurines de la troupe et des bandes, fumées, circulation sur les routes
 - [x] v0.38 : cheval (crins, poil, sabots), cotte de mailles, panneaux de la carte
 - [x] v0.39 : campagne graine 4 pas finie en 82 jours (30 batailles, 1 perdue, 250 or, niveau 15) : pourquoi l'automate n'attaque-t-il pas le fort ?
@@ -66,9 +66,14 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.39 : panneaux du village et de la bataille dans le style de la carte
 - [x] v0.40 : visages et silhouettes des femmes (pèlerine, villageoises) : trop masculines, cheveux absents sous la capuche, mains et poignets raides
 - [x] v0.40 : bandeaux du bord de route au style des panneaux du village (nom en titre, prix à droite)
-- [ ] v0.41 : village vu de près au matin : reprendre les trois défauts les plus visibles (sol, façades, accessoires)
-- [ ] v0.41 : écrans du menu et À plusieurs relus au style des panneaux ; messages d'erreur réseau compréhensibles
-- [ ] v0.41 : revue de code complète du réseau (déconnexion en bataille, rejoindre en cours, sauvegarde partagée)
+- [x] v0.41 : village vu de près au matin : reprendre les trois défauts les plus visibles (sol, façades, accessoires)
+- [x] v0.41 : écrans du menu et À plusieurs relus au style des panneaux ; messages d'erreur réseau compréhensibles
+- [x] v0.41 : revue de code complète du réseau (déconnexion en bataille, rejoindre en cours, sauvegarde partagée)
+- [ ] v0.42 : bataille du matin trop blanche : ciel et brume moins brûlés, ombres visibles
+- [ ] v0.42 : épaules et emmanchures des cuirasses (jour entre manche et plastron bras levés)
+- [ ] v0.42 : voix et cris de bataille synthétisés moins répétitifs ; bruit de foule à la joute
+- [ ] v0.42 : tutoriel court au premier lancement (se battre, commander, étendard)
+- [ ] v0.42 : village : animer les métiers (forgeron qui frappe, marchande qui range, puits)
 - [x] v0.34 : difficulté de la campagne : automate 2 à 3 victoires sur 4 en 30 batailles (Patrouille et fort trop durs depuis les cavaliers)
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt

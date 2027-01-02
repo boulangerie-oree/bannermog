@@ -30,6 +30,23 @@ func _go() -> void:
 	net.my_name = role
 	net.started.connect(func(_a: Array, _b: int, _c: int, _d: Dictionary) -> void: starts += 1)
 	net.lost.connect(func(r: String) -> void: reasons.append(r))
+	if role == "tard":
+		# Arrive en pleine bataille : il attend au salon, prévenu. Puis l'adresse choisie parmi de fausses cartes réseau.
+		await wait(8.6)
+		net.join("127.0.0.1")
+		await wait(1.0)
+		check(net.active and net.busy and starts == 0, "arrivé en pleine bataille : il attend la suivante")
+		net.close()
+		net._find_addresses([{"friendly": "vEthernet (WSL)", "addresses": ["172.28.64.1"]}, {"friendly": "VirtualBox Host-Only", "addresses": ["192.168.56.1"]},
+			{"friendly": "Wi-Fi", "addresses": ["fe80::1", "192.168.1.24"]}, {"friendly": "Tailscale", "addresses": ["100.101.5.6"]}])
+		check(Wire.address_of(net.lan_code) == "192.168.1.24" and Wire.address_of(net.vpn_code) == "100.101.5.6", "la bonne carte réseau est choisie")
+		net.close()
+		reasons.clear()
+		net.join("192.0.2.1")
+		await wait(Net.JOIN_LIMIT + 1.0)
+		check(not net.active and reasons.size() == 1, "code sans réponse : %s" % str(reasons))
+		get_tree().quit()
+		return
 	if role == "host":
 		net.host()
 		await wait(5.0)
@@ -39,6 +56,11 @@ func _go() -> void:
 		var g: BattleGame = main.battle_game
 		check(g.battle.time > 1.0, "la bataille a commencé (%.1f s)" % g.battle.time)
 		check(net.names.size() == 2 and net.take().size() == 1, "le départ d'un invité est pris en compte")
+		for i in Net.SILENCE + 7:
+			net._queues[net.guests()[0]].clear()
+			net.take()
+		net._queues[net.guests()[0]].clear()
+		check(net.take().is_empty(), "sans nouvelles d'un ami, l'ordinateur mène son capitaine")
 		net.back_to_lobby()
 		main.show_menu()
 		await wait(1.5)

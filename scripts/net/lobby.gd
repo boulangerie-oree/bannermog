@@ -126,6 +126,8 @@ func refresh() -> void:
 	_web_copy.visible = net.hosting and net.web_code != ""
 	_web.text = "Code pour tes amis : %s" % (net.web_code if net.web_code != "" else net.web_state)
 	_lan.text = "Même box ou même wifi : %s" % (net.lan_code if net.lan_code != "" else "aucun réseau local")
+	if net.vpn_code != "":
+		_lan.text += "     Réseau privé (Tailscale) : %s" % net.vpn_code
 	var who: Array = net.names.values()
 	if net.hosting:
 		_status.text = "" if net.web_state != "ta box n'a pas ouvert l'accès" else "Pour jouer par internet, ouvre le port UDP %d de ta box vers ce PC, ou utilise un réseau privé comme Tailscale." % Net.PORT
@@ -134,4 +136,4 @@ func refresh() -> void:
 		_people.text = "Connexion…"
 	else:
 		_status.text = ""
-		_people.text = "Dans la partie : %s\nL'hôte lance la bataille." % ", ".join(who)
+		_people.text = "Dans la partie : %s\n%s" % [", ".join(who), "Une bataille est en cours : tu entreras à la prochaine." if net.busy else "L'hôte lance la bataille."]

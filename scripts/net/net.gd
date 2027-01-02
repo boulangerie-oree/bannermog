@@ -15,6 +15,8 @@ const PORT: int = 24565
 const MAX_PLAYERS: int = 3
 const SNAP_EVERY: int = 3          ## un état toutes les 3 images de calcul : 20 par seconde
 const LOAD_LIMIT: float = 25.0
+const JOIN_LIMIT: float = 12.0     ## au-delà, le code est faux ou la box ferme la porte
+const SILENCE: int = 45            ## pas de calcul sans nouvelle d'un ami avant que l'ordinateur mène son capitaine
 
 var active: bool = false
 var hosting: bool = false
@@ -26,6 +28,8 @@ var my_weapon: String = "longue"
 var my_head: String = ""            ## apparence : "" heaume, camail, nu, dame
 var weapons: Dictionary = {}       ## hôte : joueur -> arme
 var lan_code: String = ""
+var vpn_code: String = ""          ## réseau privé entre amis (Tailscale et semblables)
+var busy: bool = false             ## l'hôte est en pleine bataille : un nouvel arrivant attend la suivante
 var web_code: String = ""
 var web_state: String = ""
 var puppet: Puppet
@@ -39,6 +43,8 @@ var _load_time: float = 0.0
 var _queues: Dictionary = {}       ## joueur -> commandes reçues
 var _last: Dictionary = {}         ## joueur -> dernière commande appliquée
 var _acks: Dictionary = {}
+var _quiet: Dictionary = {}        ## joueur -> pas de calcul sans commande
+var _tries: int = 0
 var _seen: Dictionary = {}
 var _sent: Array = []
 var _upnp_thread: Thread
@@ -79,10 +85,9 @@ func host() -> bool:
 	colors = {}
 	weapons = {}
 	lan_code = ""
-	for ip in IP.get_local_addresses():
-		if ip.begins_with("192.168.") or ip.begins_with("10.") or (ip.begins_with("172.") and int(ip.split(".")[1]) in range(16, 32)):
-			lan_code = Wire.code_of(ip)
-			break
+	vpn_code = ""
+	busy = false
+	_find_addresses(IP.get_local_interfaces())
 	web_code = ""
 	web_state = "recherche…"
 	if DisplayServer.get_name() != "headless" and _upnp_thread == null:
@@ -90,6 +95,27 @@ func host() -> bool:
 		_upnp_thread.start(_open_router)
 	changed.emit()
 	return true
+
+
+## Adresse de ce PC chez lui, et sur un réseau privé entre amis s'il y en a un.
+## Les cartes réseau virtuelles de Windows (Hyper-V, WSL, VirtualBox…) ont aussi une adresse, où personne ne peut entrer.
+func _find_addresses(cards: Array) -> void:
+	var spare: String = ""
+	for card: Dictionary in cards:
+		var label: String = (str(card.get("friendly", "")) + " " + str(card.get("name", ""))).to_lower()
+		var fake: bool = ["virtual", "vmware", "vethernet", "hyper-v", "wsl", "docker", "vbox", "bluetooth"].any(func(w: String) -> bool: return label.contains(w))
+		for ip: String in card.get("addresses", []):
+			if ip.contains(":") or not ip.is_valid_ip_address():
+				continue
+			if ip.begins_with("100.") and _is_private(ip):
+				vpn_code = Wire.code_of(ip)
+			elif _is_private(ip):
+				if fake or ip.ends_with(".1"):
+					spare = ip if spare == "" else spare
+				elif lan_code == "" or (ip.begins_with("192.168.") and not Wire.address_of(lan_code).begins_with("192.168.")):
+					lan_code = Wire.code_of(ip)
+	if lan_code == "" and spare != "":
+		lan_code = Wire.code_of(spare)
 
 
 ## Demande à la box d'ouvrir le port (UPnP). Lent : dans un fil à part.
@@ -142,6 +168,11 @@ func join(text: String) -> bool:
 	active = true
 	hosting = false
 	changed.emit()
+	_tries += 1
+	var mine: int = _tries
+	get_tree().create_timer(JOIN_LIMIT).timeout.connect(func() -> void:
+		if mine == _tries and active and not hosting and names.is_empty():
+			_drop("Personne ne répond à ce code. Vérifie les 7 caractères, que l'hôte a bien ouvert sa partie, et que son pare-feu Windows autorise BannerMog."))
 	return true
 
 
@@ -153,6 +184,8 @@ func close() -> void:
 	active = false
 	hosting = false
 	names = {}
+	busy = false
+	_tries += 1
 	puppet = null
 	_seats = {}
 	_waiting = {}
@@ -168,9 +201,9 @@ func _on_left(id: int) -> void:
 		return
 	# Son capitaine continue seul, mené par l'ordinateur.
 	names.erase(id)
-	for table: Dictionary in [_seats, _waiting, _queues, _last, _acks, _seen, colors, weapons]:
+	for table: Dictionary in [_seats, _waiting, _queues, _last, _acks, _seen, _quiet, colors, weapons]:
 		table.erase(id)
-	_roster.rpc(names)
+	_roster.rpc(names, busy)
 	changed.emit()
 
 
@@ -199,7 +232,7 @@ func _hello(their_version: String, their_name: String, their_color: String, thei
 	names[id] = wanted
 	colors[id] = their_color if their_color.length() == 6 and their_color.is_valid_hex_number() else ""
 	weapons[id] = their_weapon.left(20)
-	_roster.rpc(names)
+	_roster.rpc(names, busy)
 	changed.emit()
 
 
@@ -224,9 +257,17 @@ func _refused(reason: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _roster(list: Dictionary) -> void:
+func _roster(list: Dictionary, in_battle: bool) -> void:
 	names = list
+	busy = in_battle
 	changed.emit()
+
+
+## L'hôte entre en bataille ou en sort : ceux qui attendent au salon le savent.
+func set_busy(on: bool) -> void:
+	if hosting and busy != on:
+		busy = on
+		_roster.rpc(names, busy)
 
 
 # --- Hôte ----------------------------------------------------------------------
@@ -246,6 +287,7 @@ func launch(setups: Array, seed_value: int) -> void:
 	_last = {}
 	_acks = {}
 	_seen = {}
+	_quiet = {}
 	_waiting = {}
 	_load_time = 0.0
 	# Le chef est l'unité 0, les capitaines le suivent.
@@ -315,10 +357,17 @@ func take() -> Dictionary:
 			var next: Array = q.pop_front()
 			_acks[id] = next[0]
 			_last[id] = next[1]
+			_quiet[id] = 0
 			if dodge:
 				next[1].dodge = true
-		elif _last.has(id):
-			_last[id].dodge = false
+		else:
+			_quiet[id] = _quiet.get(id, 0) + 1
+			if _last.has(id):
+				_last[id].dodge = false
+			if _quiet[id] > SILENCE:
+				# Plus de nouvelles (coupure, chargement trop long) : l'ordinateur mène son capitaine en attendant.
+				_last.erase(id)
+				continue
 		out[_seats[id]] = _last.get(id, Command.new())
 	return out
 
