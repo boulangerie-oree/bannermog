@@ -254,6 +254,8 @@ uniform bool yard = false;
 uniform bool woods = false;
 uniform sampler2D litter_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D litter_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float lift;
 uniform float mirror = 1.0;
 uniform sampler2D lay : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -340,10 +342,16 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = mix(0.95, texture(dirt_r, p / 2.6).g, dirt);
 	SPECULAR = 0.3;
-	// La berge : boue sombre et luisante au ras de l'eau.
-	float soak = smoothstep(1.35, 0.98, bank + (small - 0.5) * 0.12);
-	ALBEDO *= mix(1.0, 0.42, soak);
-	ROUGHNESS = mix(ROUGHNESS, 0.32, soak);
+	if (ford) {
+		// Lit de galets, grève semée de pierres, puis la boue ; le tout sombre et luisant au ras de l'eau.
+		float beach = smoothstep(1.34, 1.14, bank + (mid - 0.5) * 0.55 + (small - 0.5) * 0.25);
+		vec3 stones = mix(texture(stone_c, p / 1.5).rgb, texture(stone_c, p.yx / 3.1 + 0.4).rgb, smoothstep(0.4, 0.6, mid) * 0.8) * 0.85;
+		ALBEDO = mix(ALBEDO, stones, beach);
+		NORMAL_MAP = mix(NORMAL_MAP, texture(stone_n, p / 1.5).rgb, beach);
+		float soak = smoothstep(1.16, 1.02, bank + (small - 0.5) * 0.10);
+		ALBEDO *= mix(1.0, 0.50, soak);
+		ROUGHNESS = mix(ROUGHNESS, 0.30, soak);
+	}
 	if (wetness > 0.0) {
 		// Sous la pluie : terre sombre, flaques dans les ornières.
 		float pool = wetness * dirt * smoothstep(0.52, 0.60, mid * 0.5 + (1.0 - small) * 0.5);
@@ -403,7 +411,10 @@ void fragment() {
 		m.set_shader_parameter("litter_c", Mats.texture("litiere_couleur"))
 		m.set_shader_parameter("litter_n", Mats.texture("litiere_relief"))
 	m.set_shader_parameter("yard", place == "fort" and lay == null)
-	m.set_shader_parameter("ford", place == "gue" and lay == null)
+	if place == "gue" and lay == null:
+		m.set_shader_parameter("ford", true)
+		m.set_shader_parameter("stone_c", Mats.texture("galets_couleur"))
+		m.set_shader_parameter("stone_n", Mats.texture("galets_relief"))
 	m.set_shader_parameter("mud_c", Mats.texture("boue_couleur"))
 	m.set_shader_parameter("mud_n", Mats.texture("boue_relief"))
 	var node := MeshInstance3D.new()
@@ -735,25 +746,41 @@ global uniform float rain;
 varying vec3 w;
 void vertex() { w = VERTEX; NORMAL = vec3(0.0, 1.0, 0.0); }
 float wave(vec2 p) {
-	return texture(grain, p * vec2(0.10, 0.21) + vec2(-TIME * 0.060, 0.0)).r + 0.6 * texture(grain, p * vec2(0.23, 0.41) + vec2(-TIME * 0.11, TIME * 0.012)).r
-		+ rain * 0.5 * texture(grain, p * 1.7 + vec2(TIME * 0.9, -TIME * 0.7)).r;
+	float swell = texture(grain, p * vec2(0.045, 0.085) + vec2(-TIME * 0.030, 0.0)).r * 1.5;
+	float rip = texture(grain, p * vec2(0.16, 0.27) + vec2(-TIME * 0.085, TIME * 0.012)).r;
+	return swell + 0.45 * rip + rain * 0.5 * texture(grain, p * 1.7 + vec2(TIME * 0.9, -TIME * 0.7)).r;
 }
 void fragment() {
 	vec2 p = w.xz;
-	float e = 0.10;
+	float e = 0.14;
 	float h = wave(p);
-	float far = smoothstep(60.0, 8.0, length(VERTEX));
-	vec3 n = normalize(vec3(h - wave(p + vec2(e, 0.0)), 2.4 - 1.1 * far, h - wave(p + vec2(0.0, e))));
+	float away = length(VERTEX);
+	float calm = mix(1.9, 7.0, smoothstep(6.0, 70.0, away));
+	vec3 n = normalize(vec3(h - wave(p + vec2(e, 0.0)), calm * e * 3.2, h - wave(p + vec2(0.0, e))));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	float side = abs(UV.y) + (texture(grain, p * 0.16).r - 0.5) * 0.22;
-	float deep = smoothstep(1.02, 0.45, side);
-	// Écume par filets, au milieu du courant et contre les berges.
-	float lace = texture(grain, p * vec2(0.55, 0.9) + vec2(-TIME * 0.16, 0.0)).r;
-	float foam = smoothstep(0.50, 0.80, lace * 0.6 + 0.30 * smoothstep(0.80, 1.0, side) + (h - 0.8) * 0.5) * 0.6;
-	ALBEDO = mix(mix(vec3(0.055, 0.050, 0.030), vec3(0.020, 0.034, 0.028), deep), vec3(0.55, 0.58, 0.58), foam * 0.6);
-	ROUGHNESS = mix(0.06, 0.35, foam);
-	SPECULAR = 0.55;
-	ALPHA = smoothstep(1.06, 0.94, side) * mix(0.55, 0.90, deep);
+	float side = abs(UV.y) + (texture(grain, p * 0.16).r - 0.5) * 0.16;
+	float deep = smoothstep(1.02, 0.35, side);
+	// Écume : filets dans le courant, liseré clair contre la grève.
+	float lace = texture(grain, p * vec2(0.50, 1.1) + vec2(-TIME * 0.16, 0.0)).r;
+	float fine = texture(grain, p * vec2(1.7, 2.6) + vec2(-TIME * 0.30, 0.0)).r;
+	float lap = side + sin(TIME * 0.9 + p.x * 0.7) * 0.008;
+	float edge = smoothstep(0.955, 0.985, lap) * smoothstep(1.03, 1.0, lap);
+	float foam = smoothstep(0.66, 0.84, lace * 0.62 + fine * 0.38 + deep * 0.03) * 0.55 + edge * smoothstep(0.35, 0.6, fine) * 0.55;
+	foam *= smoothstep(70.0, 20.0, away) * 0.8 + 0.2;
+	// Reflet des bois de la rive : sous une certaine hauteur, l'eau renvoie du feuillage sombre et non du ciel.
+	vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	// Une vaguelette trop penchée viserait sous l'horizon : elle renvoie le ciel bas à la place.
+	back.y = abs(back.y) + 0.015;
+	NORMAL = normalize(VIEW + normalize((VIEW_MATRIX * vec4(back, 0.0)).xyz));
+	float crest = 0.15 + 0.13 * texture(grain, vec2(atan(back.x, back.z) * 0.55, 0.3)).r;
+	float trees = smoothstep(crest + 0.13, crest - 0.10, back.y);
+	vec3 body = mix(vec3(0.050, 0.046, 0.026), vec3(0.018, 0.030, 0.024), deep);
+	body = mix(body, vec3(0.024, 0.029, 0.015), trees * 0.7);
+	ALBEDO = mix(body, vec3(0.62, 0.66, 0.66), foam);
+	ROUGHNESS = mix(0.05, 0.5, foam);
+	SPECULAR = mix(0.5, 0.24, trees);
+	float graze = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	ALPHA = smoothstep(1.03, 0.97, side) * clamp(max(mix(0.28, 0.72, deep) + graze * 0.5, foam), 0.0, 0.97);
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = shader
@@ -770,13 +797,8 @@ void fragment() {
 		return Vector2(x, river_z(x) + rng.randf_range(-1.25, 1.25) * SHORE)
 	for name: String in ["rocher", "rocher_b"]:
 		_strew(Nature.model(name), 16, bed, 0.25, 0.5, rng)
-	var pebble := SphereMesh.new()
-	pebble.radius = 1.0
-	pebble.height = 1.1
-	pebble.radial_segments = 9
-	pebble.rings = 4
-	pebble.material = Nature.photo("granit", 0.7, Color(0.95, 0.90, 0.82), true)
-	_strew(pebble, 900, bed, 0.03, 0.13, rng)
+	for k in 3:
+		_strew(Nature.pebble(rng), 330, bed, 0.035, 0.15, rng, Color(0.55, 0.50, 0.44), Color(0.95, 0.92, 0.88))
 	# Joncs : touffes hautes au ras de l'eau, par bouquets, jamais sur le chemin.
 	var clump: Vector2 = Vector2.ZERO
 	var reeds: Array[Vector2] = []
@@ -799,14 +821,17 @@ void fragment() {
 		Sfx.spot(self, "stream", Vector3(x, 0.3, river_z(x)), -6.0, 34.0, true)
 
 
-func _strew(mesh: Mesh, count: int, where: Callable, low: float, high: float, rng: RandomNumberGenerator) -> void:
+func _strew(mesh: Mesh, count: int, where: Callable, low: float, high: float, rng: RandomNumberGenerator, dark := Color.WHITE, pale := Color.WHITE) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = dark != pale
 	mm.mesh = mesh
 	mm.instance_count = count
 	for i in count:
 		var at: Vector2 = where.call()
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(low, high)), Vector3(at.x, height(at.x, at.y) - 0.02, at.y)))
+		if mm.use_colors:
+			mm.set_instance_color(i, dark.lerp(pale, rng.randf()))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

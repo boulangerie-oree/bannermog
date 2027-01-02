@@ -431,6 +431,31 @@ static func rock(rng: RandomNumberGenerator) -> ArrayMesh:
 	return mesh
 
 
+## Galet roulé : sphère aplatie et cabossée.
+static func pebble(rng: RandomNumberGenerator) -> ArrayMesh:
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 14
+	ball.rings = 7
+	var arrays: Array = ball.get_mesh_arrays()
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var ph := Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU
+	var squash := Vector3(1.0, rng.randf_range(0.42, 0.60), rng.randf_range(0.65, 0.9))
+	for i in v.size():
+		var d: Vector3 = v[i]
+		v[i] = d * (1.0 + 0.10 * sin(d.x * 2.6 + ph.x) + 0.08 * sin(d.z * 3.1 + ph.y) + 0.05 * sin(d.y * 4.0 + d.x * 3.0 + ph.z)) * squash
+		n[i] = (d / squash).normalized()
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_TANGENT] = null
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, photo("granit", 0.9, Color(0.78, 0.74, 0.68), true))
+	return mesh
+
+
 ## Touffe d'herbe : brins courbés en vraie géométrie.
 static func tuft(rng: RandomNumberGenerator, blades: int, spread: float, thick: float = 1.0) -> ArrayMesh:
 	var b := Builder.new()

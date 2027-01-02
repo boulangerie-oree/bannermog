@@ -108,6 +108,8 @@ static func drop_mesh() -> QuadMesh:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.vertex_color_use_as_albedo = true
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.disable_fog = true
 		# Une giclée : une vingtaine de gouttes de tailles diverses sur la même image.
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 4
@@ -124,3 +126,43 @@ static func drop_mesh() -> QuadMesh:
 		m.albedo_texture = ImageTexture.create_from_image(img)
 		_drop.material = m
 	return _drop
+
+
+static var _ring: PlaneMesh
+
+
+## Remous autour des jambes au gué : collier d'écume, et un sillage quand on avance.
+static func ripple() -> MeshInstance3D:
+	if _ring == null:
+		_ring = PlaneMesh.new()
+		_ring.size = Vector2(2.4, 2.4)
+		var shader := Shader.new()
+		shader.code = """
+shader_type spatial;
+render_mode depth_draw_never, shadows_disabled;
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+instance uniform float stir = 0.0;
+varying vec2 w;
+void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
+void fragment() {
+	// L'avant du corps est du côté +y ; le sillage s'ouvre en V derrière.
+	vec2 q = (UV - 0.5) * 2.4;
+	float n = texture(grain, w * vec2(0.9, 1.4) + vec2(-TIME * 0.2, 0.0)).r;
+	float d = length(q * vec2(1.25, 1.0)) + (n - 0.5) * 0.22;
+	float collar = smoothstep(0.17, 0.25, d) * smoothstep(0.46 + stir * 0.10, 0.28, d);
+	float waves = (0.5 + 0.5 * sin(d * 26.0 - TIME * 5.0)) * smoothstep(1.15, 0.35, d) * 0.20;
+	float back = max(-q.y, 0.0);
+	float wake = smoothstep(0.17, 0.0, abs(abs(q.x) - 0.16 - back * 0.42) + (n - 0.5) * 0.10) * smoothstep(1.15, 0.2, back) * step(0.01, back) * stir;
+	float foam = (collar * (0.30 + 0.35 * stir) + wake * 0.45) * smoothstep(0.30, 0.62, n + 0.12 * stir);
+	ALBEDO = vec3(0.66, 0.70, 0.70);
+	ROUGHNESS = 0.5;
+	ALPHA = clamp(foam + waves * (0.25 + 0.5 * stir), 0.0, 0.85);
+}"""
+		var m := ShaderMaterial.new()
+		m.shader = shader
+		m.set_shader_parameter("grain", Mats.texture("boue_hauteur"))
+		_ring.material = m
+	var node := MeshInstance3D.new()
+	node.mesh = _ring
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node

@@ -478,13 +478,25 @@ func update_view(dt: float) -> void:
 
 
 var _spray: CPUParticles3D
+var _ripple: MeshInstance3D
+var _stir: float = 0.0
 
 
 ## Au gué : gerbes d'eau sous les pas.
 func _wade(f: Fighter) -> void:
 	if not Battlefield.ford:
 		return
-	var wet: bool = f.velocity.length() > 0.8 and Battlefield.shore(f.pos.x, f.pos.y) < 0.95
+	var inside: bool = Battlefield.shore(f.pos.x, f.pos.y) < 0.95
+	var wet: bool = f.velocity.length() > 0.8 and inside
+	if inside and _ripple == null:
+		_ripple = Rain.ripple()
+		add_child(_ripple)
+	if _ripple != null:
+		_ripple.visible = inside
+		_ripple.global_position = Vector3(global_position.x, 0.085, global_position.z)
+		_ripple.global_rotation = Vector3(0.0, atan2(f.velocity.x, f.velocity.y), 0.0)
+		_stir = lerpf(_stir, clampf(f.velocity.length() / 3.5, 0.0, 1.0), 0.06)
+		_ripple.set_instance_shader_parameter("stir", _stir)
 	if wet and _spray == null:
 		_spray = CPUParticles3D.new()
 		_spray.amount = 16

@@ -50,6 +50,41 @@ def litter(px=1024, up=2, count=5200):
     Image.fromarray(np.uint8((nrm * .5 + .5) * 255)).save(OUT + "textures/litiere_relief.jpg", quality=90)
 
 
+def pebbles(px=1024, count=2600):
+    """Lit de galets roulés : des dômes posés les uns sur les autres, sur 1,6 m qui se répète sans couture."""
+    rng = np.random.default_rng(23)
+    hi = gaussian_filter(rng.normal(0, 1, (px, px)), 1.6, mode="wrap") * .05
+    sand = gaussian_filter(rng.normal(0, 1, (px, px)), 1.0, mode="wrap")
+    co = np.array([112, 98, 80.]) * (1 + .5 * sand[..., None])
+    tones = np.array([[128, 124, 116], [150, 140, 122], [98, 100, 102], [142, 120, 94], [84, 82, 78], [168, 162, 150], [112, 92, 76]], float)
+    vein = gaussian_filter(rng.normal(0, 1, (px, px)), 5, mode="wrap") * 12
+    grain = gaussian_filter(rng.normal(0, 1, (px, px)), .8, mode="wrap")
+    size = np.sort(.008 + .034 * rng.random(count) ** 3.2)
+    for i in rng.permutation(count):
+        r = size[i] * px / 1.6 * 1.25
+        sq, a, c = rng.uniform(.58, .95), rng.uniform(0, 7), rng.integers(0, px, 2)
+        R = int(r * 1.15) + 2
+        y, x = np.mgrid[-R:R + 1, -R:R + 1]
+        th = np.arctan2(y, x)
+        u, v = (x * np.cos(a) + y * np.sin(a)) / r, (y * np.cos(a) - x * np.sin(a)) / (r * sq)
+        d = (np.abs(u) ** 2.3 + np.abs(v) ** 2.3) ** (1 / 2.3) * (1 + .05 * np.sin(th * 3 + a * 9) + .03 * np.sin(th * 5 + a * 4))
+        h = np.sqrt(np.clip(1 - d ** 2.4, 0, 1)) * (r / px * 9) + rng.uniform(0, .10)
+        iy, ix = np.ix_((c[0] + np.arange(-R, R + 1)) % px, (c[1] + np.arange(-R, R + 1)) % px)
+        on = (d < 1) & (h > hi[iy, ix])
+        tone = tones[rng.integers(7)] * rng.uniform(.75, 1.15)
+        px_c = tone * (1 + .10 * vein[iy, ix] * rng.uniform(.2, 1.2) + .22 * grain[iy, ix])[..., None]
+        co[iy, ix] = np.where(on[..., None], px_c, co[iy, ix])
+        hi[iy, ix] = np.where(on, h, hi[iy, ix])
+    # Creux assombris : l'ombre entre les pierres.
+    hole = np.clip((gaussian_filter(hi, 7, mode="wrap") - hi) * 5.0, 0, .72)
+    co *= (1 - hole)[..., None]
+    hi = gaussian_filter(hi, .8, mode="wrap")
+    gx, gy = np.roll(hi, -1, 1) - np.roll(hi, 1, 1), np.roll(hi, -1, 0) - np.roll(hi, 1, 0)
+    nrm = unit(np.dstack([-gx * 9, gy * 9, np.ones_like(hi)]))
+    Image.fromarray(np.uint8(np.clip(co, 0, 255))).save(OUT + "textures/galets_couleur.jpg", quality=91)
+    Image.fromarray(np.uint8((nrm * .5 + .5) * 255)).save(OUT + "textures/galets_relief.jpg", quality=90)
+
+
 def fronds():
     """Quatre frondes de fougère aigle, folioles dentées, pied en bas."""
     rng = np.random.default_rng(7)
@@ -284,9 +319,11 @@ def log(name, path, rad, bark, seed, sides=30):
 
 
 if __name__ == "__main__":
-    what = sys.argv[1:] or ["litiere", "fougeres", "bruyere", "bois", "arbres"]
+    what = sys.argv[1:] or ["litiere", "galets", "fougeres", "bruyere", "bois", "arbres"]
     if "litiere" in what:
         litter()
+    if "galets" in what:
+        pebbles()
     if "fougeres" in what:
         fronds()
         fern("fougere_a", 11, .95, 3)
