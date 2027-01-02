@@ -160,9 +160,10 @@
 		{"name": "Ramelune", "kind": "village", "folk": "elfe", "at": [900, 135]},
 		{"name": "Sonnebraise", "kind": "village", "folk": "nain", "at": [1130, 330]},
 		{"name": "Tournecoque", "kind": "village", "folk": "gnome", "at": [505, 790]},
-		{"name": "Mille-Veilles", "kind": "village", "folk": "mort", "at": [345, 385]}
+		{"name": "Mille-Veilles", "kind": "village", "folk": "mort", "at": [345, 385]},
+		{"name": "Hautes-Jarres", "kind": "village", "folk": "taureau", "at": [1470, 400]}
 	],
-	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 10], [10, 5], [5, 3], [0, 6], [6, 2], [7, 3], [2, 8], [8, 9], [9, 7], [11, 6], [11, 1]],
+	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 10], [10, 5], [5, 3], [0, 6], [6, 2], [7, 3], [2, 8], [8, 9], [9, 7], [11, 6], [11, 1], [12, 7], [12, 3]],
 	"free": {"line": "Tu crois avoir gagné ? La vallée paie depuis trente ans. Dans un mois, ils chercheront à qui payer.",
 		"next": "Le fort est à vous : la vallée y verse sa part chaque jour. Mais la Cohorte du Fer-Serment voudra le reprendre.",
 		"tribute": 30, "room": 15, "host_days": 9, "host_back": 16, "host_grows": 7, "host_max": 72, "pace": 0.13,
@@ -206,7 +207,21 @@
 				"2": {"village": "Mille-Veilles", "text": "Nous ne mangeons pas. Les vivants qui nous rendent visite, si, et ils repartent fâchés. Du miel, du lard, du pain, vingt parts : on a une réputation à refaire."},
 				"7": {"text": "Je n'aurais jamais cru demander ça à un mort. Trente parts de vivres. Vous, au moins, vous n'en mangerez pas en route."}
 			}
+		}},
+		"taureau": {"side": "gauche", "name": "Homme-taureau", "home": "Hautes-Jarres", "army": "hautes_jarres", "captain": "captain_taureau", "say": "Départ : Hautes-Jarres, la ville où l'on habite des pots.\nEnviron deux mètres, sans les cornes. Ils frappent très fort, avancent sans hâte, et tirent de près.", "patch": {
+			"intro": "Le Percepteur a cassé nos jarres pour voir s'il y avait de l'or dedans. Rassemble une fournée, puis prends son fort.",
+			"fort": "Fort des Grandes Cornes",
+			"retreat": "Défaite. Vous rentrez à Hautes-Jarres avec %d des vôtres. On recolle ce qu'on peut.",
+			"kinds": {"melee": "maillets", "ranged": "archers de corne", "riders": "cavaliers"},
+			"tiers": {"melee": ["Terre crue", "Maillet", "Grand maillet"], "ranged": ["Terre crue", "Archer de corne", "Maître archer"], "riders": ["Terre crue en selle", "Cavalier cornu", "Cornes du Grand Four"]},
+			"free": {"line": "Des bœufs dans ma cour. J'ai connu des huissiers plus fins. La vallée regrettera mes manières."},
+			"bands": {"4": {"chief": {"hello": "Deux cents livres de viande par tête, et pas une pièce de plomb à l'oreille. Vous êtes en infraction."}}, "0": {"name": "Casseurs de pots", "at": [1330, 480], "roam": 55}},
+			"quests": {
+				"0": {"village": "Hautes-Jarres", "text": "Les Casseurs de pots passent la nuit et tapent dans les murs, pour rire. Chez nous, un mur, c'est la chambre de quelqu'un. Ils sont au sud-ouest. Va rire avec eux."},
+				"2": {"village": "Hautes-Jarres", "text": "Le Grand Four tient depuis onze jours et personne ne veut le quitter pour aller moissonner. Vingt parts de vivres. Du pain, du chou. Pas de bœuf, merci."},
+				"7": {"text": "On m'avait dit que vous mangiez du foin. Non ? Alors trente parts de vivres, pour nous. Et pardon pour le foin."}
+			}
 		}}
 	},
-	"soon": {"gauche": ["Homme-taureau", "Troll"]}
+	"soon": {"gauche": ["Troll"]}
 }

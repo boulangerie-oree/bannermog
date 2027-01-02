@@ -60,6 +60,12 @@
 - Toute nouvelle image `village_sol_*` doit être importée sans compression (compress/mode=0), sinon l'herbe et les ornières disparaissent ; `tests/run.sh` l'attrape.
 - Fusion sur main : Paul a accepté le 2027-01-02 que Claude valide lui-même chaque version livrée.
 
+## v0.55
+- Hommes-taureaux : on les reconnaît d'abord à la tête (leçon des bougies) ; la fantaisie est dans la vaisselle. Têtes sculptées par surfaces implicites (`carved`), poils en mèches fines, peinture des jarres réutilisée sur les armures.
+- Les frises portées sont plus sombres que celles des murs : près du corps, le blanc brûlait au soleil.
+- Forts et lents, réglés sur 20 batailles contre chaque armée de Droite : humains 11, elfes 14, gnomes 11, nains 6. Puis elfes renforcés (vie 61, armure 15 %) : gnomes 11 sur 20, humains 8, hommes-taureaux 10, orcs 14.
+- « Épée longue » donne un maillet à un homme-taureau : mêmes coups, autre objet.
+
 ## v0.54.1
 - Un peuple doit se reconnaître d'abord à ses gens, au premier coup d'œil : si l'idée originale masque le peuple (des bougies au lieu de morts), c'est le peuple qui gagne.
 - `troue()` taille les trous d'un tissu au travers des mailles (isoligne), au lieu d'ôter des faces carrées ; `carved()` sculpte un os par champ de distance.

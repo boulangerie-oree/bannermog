@@ -109,7 +109,7 @@ const MATTERS: Dictionary = {
 	"bronze": ["acier", Color(0.84, 0.50, 0.265), 1.0, 0.8, 0.85],
 	"vert_de_gris": ["torchis", Color(0.30, 0.58, 0.50), 0.8, 0.7, 0.25],
 	"bois_noir": ["ecorce", Color(0.62, 0.58, 0.66), 0.9, 1.5, 0.0],
-	"terre_cuite": ["torchis", Color(0.82, 0.53, 0.32), 0.9, 1.1, 0.0],
+	"terre_cuite": ["torchis", Color(0.62, 0.35, 0.20), 0.9, 1.1, 0.0],
 	"boue": ["boue", Color(0.9, 0.8, 0.7), 1.0, 1.0, 0.0],
 	"email": ["torchis", Color(1.0, 1.0, 1.0), 0.28, 0.25, 0.0],
 	"fer_noir": ["fer", Color(0.50, 0.48, 0.50), 0.85, 1.0, 0.8],

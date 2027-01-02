@@ -53,12 +53,15 @@ const ELF_HAIRS: Array[Color] = [Color("cfc9b8"), Color("c2a66a"), Color("8a4a26
 const DWARF_HAIRS: Array[Color] = [Color("8f3d16"), Color("4a2a17"), Color("1b1512"), Color("7d6a55")]
 ## Gnomes : paille, menthe, lilas, corail.
 const GNOME_HAIRS: Array[Color] = [Color("c9ab62"), Color("7aa892"), Color("9482b0"), Color("c0785f")]
+## Hommes-taureaux : roux, noir fumé, crème, brun brûlé. La mèche claire va avec.
+const HIDES: Array[Color] = [Color("7d3a16"), Color("231a17"), Color("b08a5c"), Color("4c2a18")]
+const HIDES_PALE: Array[Color] = [Color("b0602a"), Color("4a3526"), Color("d2b387"), Color("80502c")]
 const FADE: Array[float] = [0.0, 0.12, -0.14, -0.06]
 const WORN: Array[float] = [1.0, 1.25, 1.1, 1.45]
 
 
 static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0) -> Material:
-	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "hair_elfe", "hair_nain", "hair_gnome", "steel", "iron"]
+	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "hair_elfe", "hair_nain", "hair_gnome", "steel", "iron", "pelage", "pelage_clair", "mufle"]
 	var v: int = variant % 4 if varies else 0
 	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "") + str(v)
 	if not _cache.has(key):
@@ -71,13 +74,15 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D stain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 tint;
+uniform vec4 grain = vec4(5.0, 0.5, 23.0, 1.1);
+uniform vec2 depth = vec2(0.28, 1.45);
 global uniform float rain;
 void fragment() {
 	// Mèches : le grain étiré de la racine à la pointe.
-	float lock = texture(stain, vec2(UV.x * 5.0, UV.y * 0.5)).r;
-	float strand = texture(stain, vec2(UV.x * 23.0, UV.y * 1.1 + 0.3)).r;
+	float lock = texture(stain, UV * grain.xy).r;
+	float strand = texture(stain, UV * grain.zw + vec2(0.0, 0.3)).r;
 	float v = smoothstep(0.25, 0.75, lock * 0.45 + strand * 0.55);
-	ALBEDO = tint * mix(0.28, 1.45, v) * COLOR.r * (1.0 - 0.35 * rain);
+	ALBEDO = tint * mix(depth.x, depth.y, v) * COLOR.r * (1.0 - 0.35 * rain);
 	ROUGHNESS = mix(0.75, 0.48, v) * (1.0 - 0.4 * rain);
 	SPECULAR = 0.35;
 	AO = mix(0.5, 1.0, v) * COLOR.r;
@@ -101,6 +106,16 @@ static func _hair(color: Color) -> ShaderMaterial:
 static func _plain(name: String, v: int) -> Material:
 	if name.begins_with("hair"):
 		return _hair(Color("8d8880") if name == "hair_grey" else (ELF_HAIRS[v] if name == "hair_elfe" else DWARF_HAIRS[v] if name == "hair_nain" else GNOME_HAIRS[v] if name == "hair_gnome" else HAIRS[v]))
+	if name.begins_with("pelage"):
+		var hide: ShaderMaterial = _hair(HIDES_PALE[v] if name == "pelage_clair" else HIDES[v])
+		hide.set_shader_parameter("grain", Vector4(7.0, 2.2, 46.0, 5.5))
+		hide.set_shader_parameter("depth", Vector2(0.48, 1.28))
+		return hide
+	if name == "frise":
+		# La même peinture que les jarres, moins claire : près du corps, le blanc brûlait au soleil.
+		var paint: StandardMaterial3D = Nature.matter("frise").duplicate()
+		paint.albedo_color = Color(0.80, 0.77, 0.72)
+		return paint
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	if name.begins_with("emblem_"):
@@ -147,6 +162,27 @@ static func _plain(name: String, v: int) -> Material:
 			m.emission_enabled = true
 			m.emission = Color(0.9, 1.0, 0.3)
 			m.emission_energy_multiplier = 2.5
+		"glaze", "glaze_noir", "glaze_ocre", "clay":
+			# Terre vernissée de Hautes-Jarres.
+			m.albedo_color = {"glaze": Color(0.035, 0.30, 0.31), "glaze_noir": Color(0.03, 0.025, 0.03), "glaze_ocre": Color(0.62, 0.34, 0.08), "clay": Color(0.52, 0.22, 0.11)}[name]
+			m.roughness = 0.75 if name == "clay" else 0.3
+			if name != "clay":
+				m.clearcoat_enabled = true
+				m.clearcoat = 0.8
+				m.clearcoat_roughness = 0.12
+		"mufle":
+			m.albedo_color = [Color("6b463c"), Color("2b2322"), Color("a5766a"), Color("4a3029")][v]
+			m.roughness = 0.34
+		"corne":
+			m.albedo_color = Color("b9a47c")
+			m.roughness = 0.38
+		"sabot":
+			m.albedo_color = Color("2e241e")
+			m.roughness = 0.45
+		"eye_bull":
+			m.albedo_color = Color(0.030, 0.014, 0.008)
+			m.roughness = 0.06
+			m.clearcoat_enabled = true
 		"bone":
 			m.albedo_color = Color("d8caa4")
 			m.roughness = 0.45

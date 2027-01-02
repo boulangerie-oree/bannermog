@@ -93,6 +93,7 @@ const WEAR: Dictionary = {
 	"elfe_": {"ecu": "ecu_feuille", "epee": "lame_elfe", "epee_longue": "lame_elfe"},
 	"nain_": {"ecu": "pavois_nain", "hache": "grand_marteau"},
 	"mort_": {"ecu": "couvercle", "epee": "eteignoir", "hache": "faux_mort", "lance": "lance_cierge"},
+	"taureau_": {"ecu": "plat", "epee": "maillet", "epee_longue": "maillet", "hache": "hache_croissant", "lance": "lance_taureau"},
 	"gnome_": {"ecu": "rondache_gnome", "epee": "crochet_gnome", "hache": "perche_moulinet", "lance": "lance_gnome"},
 }
 

@@ -591,7 +591,7 @@ func _side(id: String) -> Array:
 
 func _battle_tab() -> VBoxContainer:
 	var box: VBoxContainer = _tab("Bataille")
-	box.add_child(field("Ton armée", _choice(["valbrume", "ramelune", "sonnebraise", "tournecoque", "fer_serment", "mille_veilles"].map(_side), army, func(v: String) -> void: army = v)))
+	box.add_child(field("Ton armée", _choice(["valbrume", "ramelune", "sonnebraise", "tournecoque", "fer_serment", "mille_veilles", "hautes_jarres"].map(_side), army, func(v: String) -> void: army = v)))
 	box.add_child(field("Adversaire", _choice([["bandits", "Bandits du Percepteur"], ["rival", "Le camp d'en face"]], enemy, func(v: String) -> void: enemy = v)))
 	box.add_child(field("Champ de bataille", _choice([["", "Au hasard"], ["champs", "Champs"], ["landes", "Landes"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Fort à prendre"], ["tenu", "Fort à tenir"], ["camp", "Camp, la nuit"]], terrain, func(v: String) -> void: terrain = v)))
 	box.add_child(field("Éclat de ton étendard", _choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v)))
@@ -721,7 +721,7 @@ func _duel_tab() -> VBoxContainer:
 func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 	var foe: String = enemy
 	if foe == "rival":
-		var left: Array = ["fer_serment", "mille_veilles"]
+		var left: Array = ["fer_serment", "mille_veilles", "hautes_jarres"]
 		foe = (["valbrume", "ramelune", "sonnebraise", "tournecoque"] if army in left else left).pick_random()
 	var mine: Dictionary = {"army": army, "count": army_size, "riders": army_size / 7, "boon": boon, "human": not demo, "loadouts": [net.my_loadout()]}
 	if army_color != "":
