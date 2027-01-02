@@ -240,6 +240,8 @@ void fragment() {
 	m.set_shader_parameter("relief", Mats.texture(name + "_relief"))
 	if name.contains("chene"):
 		m.set_shader_parameter("tint", Color(0.97, 1.0, 0.92))
+	if name == "rameau_bruyere":
+		m.set_shader_parameter("tint", Color(0.80, 0.84, 1.0))    # mauve : la lumière rasante la tirait au rouge
 	m.set_shader_parameter("gain", {"rameau_chene_a": 1.0, "rameau_chene_b": 1.0}.get(name, 0.85))
 	_mats[name] = m
 	return m
@@ -464,13 +466,13 @@ static func flower(rng: RandomNumberGenerator, color: Color) -> ArrayMesh:
 		var green := Color(0.10, 0.16, 0.05)
 		var q: Array[int] = []
 		for p: Vector3 in [root, top]:
-			for s: float in [-0.005, 0.005]:
+			for s: float in [-0.0022, 0.0022]:
 				q.append(b.vert(p + Vector3(s, 0, s), Vector3.UP, green, Vector2.ZERO))
 		b.quad(q[0], q[1], q[3], q[2])
 		for k in 6:
 			var a: float = TAU * k / 6.0
-			var d := Vector3(cos(a), 0.35, sin(a)) * 0.032
-			var e := Vector3(-sin(a), 0, cos(a)) * 0.014
+			var d := Vector3(cos(a), 0.35, sin(a)) * 0.040
+			var e := Vector3(-sin(a), 0, cos(a)) * 0.019
 			var c0: int = b.vert(top, Vector3.UP, color.darkened(0.45), Vector2.ZERO)
 			var c1: int = b.vert(top + d + e, Vector3.UP, color, Vector2.ZERO)
 			var c2: int = b.vert(top + d - e, Vector3.UP, color, Vector2.ZERO)

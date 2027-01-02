@@ -2,7 +2,7 @@ extends SceneTree
 ## Bataille en forêt : combien de temps, combien d'hommes coincés. Lancer : godot --headless -s tests/sim_grove.gd
 func _init():
 	for s in 4:
-		var b := Battle.new([{"army": "valbrume", "count": 40, "site": {"place": "foret"}}, {"army": "fer_serment", "count": 40}], s + 1)
+		var b := Battle.new([{"army": "valbrume", "count": 40, "site": {"place": OS.get_environment("SITE") if OS.get_environment("SITE") != "" else "foret"}}, {"army": "fer_serment", "count": 40}], s + 1)
 		var wood: int = 0
 		var t0: int = Time.get_ticks_msec()
 		while b.winner() < 0 and b.time < 200:

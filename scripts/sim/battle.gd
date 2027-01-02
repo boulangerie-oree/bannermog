@@ -17,7 +17,7 @@ var rng := RandomNumberGenerator.new()
 var pressure: PackedInt32Array = []   ## nombre d'ennemis en train de frapper chaque unité
 var _grid: Dictionary = {}
 var _arrow_id: int = 0
-var grove: Grove = null               ## nul hors des bois
+var grove: Grove = null               ## obstacles du champ, ou nul
 var fort: Fort = null                 ## nul en rase campagne
 var puppet: bool = false              ## copie chez un invité : l'état vient de l'hôte
 
@@ -38,8 +38,8 @@ func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> v
 	(balance["ai"] as Dictionary).merge(rules["ai"])
 	if setups[0].get("site", {}).get("place", "") == "fort":
 		fort = Fort.new(rules["fort"])
-	elif setups[0].get("site", {}).get("place", "") == "foret":
-		grove = Grove.new(seed_value, rules["battle"]["radius"])
+	elif Grove.PLACES.has(setups[0].get("site", {}).get("place", "")):
+		grove = Grove.new(seed_value, rules["battle"]["radius"], setups[0]["site"]["place"])
 	for i in setups.size():
 		_deploy(i, setups[i])
 	if fort != null:

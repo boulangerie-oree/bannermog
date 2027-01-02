@@ -624,6 +624,37 @@ def rocher_b(m):
     m.boulder((-.55, .0, .55), (.3, .26, .34), sub=2)
 
 
+def menhir(m):
+    """Pierre levée, usée par le vent."""
+    with m.at((0, 0, 0), roll=.06, pitch=.05):
+        m.boulder((0, 1.10, 0), (.60, 1.62, .42), sub=4, facets=12, moss=.35)
+    m.boulder((.62, .0, .30), (.30, .22, .26), sub=2)
+    m.boulder((-.55, .0, -.28), (.34, .20, .30), sub=2)
+
+
+def bloc(m):
+    """Gros bloc bas, moussu."""
+    m.boulder((0, .25, 0), (.98, .62, .80), sub=4)
+    m.boulder((.9, .0, .2), (.32, .24, .3), sub=2)
+
+
+def muret(m):
+    """Mur de pierres sèches, écroulé aux deux bouts."""
+    r = m.rng
+    for k in range(5):
+        x = -2.45 + k * .12 + r.uniform(0, .2)
+        end = 2.45 - k * .14 - r.uniform(0, .2)
+        while x < end:
+            w = r.uniform(.16, .36) if r.random() < .4 else r.uniform(.34, .72)
+            h = (.20 if k < 4 else .14) * r.uniform(.82, 1.12)
+            m.block((x + w / 2, .08 + k * .20 + (0 if k < 4 else -.03), r.uniform(-.05, .05)), V3(1, r.uniform(-.07, .07), r.uniform(-.10, .10)), V3(r.uniform(-.10, .10), 1, r.uniform(-.09, .09)), V3(0, 0, 1),
+                    w - .012, h - .006, .50 - k * .035 + (.06 if k == 4 else 0), "granit", r.uniform(.55, 1.25))
+            x += w
+    for s in (-1, 1):
+        for i in range(4):
+            m.boulder((s * r.uniform(2.2, 3.0), .03, r.uniform(-.45, .45)), (r.uniform(.12, .22), r.uniform(.09, .15), r.uniform(.12, .2)), sub=2)
+
+
 def crenels(m, x0, x1, y, z, tone=.9):
     n = max(1, int((x1 - x0) / 1.5))
     for i in range(n):
@@ -1030,7 +1061,7 @@ def brasero(m):
         m.blob("braise" if i % 4 else "noir", (np.cos(a) * q * .25, 1.03 + .09 * (1 - q), np.sin(a) * q * .25), m.rng.uniform(.035, .06), 1.0, (1, 1, 1), .8, .3, 6)
 
 
-NAMES = [brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, belier, belier_tronc, belier_roue, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+NAMES = [menhir, bloc, muret, brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, belier, belier_tronc, belier_roue, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
          "essai_pain": lambda m: [miche(m, (x * .34, 0, 0), .13, x % 2 == 1) for x in range(3)] + [chou(m, (x * .34, 0, .42), .13) for x in range(3)], "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
 if __name__ == "__main__":

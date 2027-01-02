@@ -60,52 +60,64 @@ func build(radius: float, site: Dictionary = {}) -> void:
 	match place:
 		"champs":
 			_fence(radius, rng)
+			_obstacles()
 			_farm(Vector3(radius * 0.72, 0, radius * 0.95))
 			_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
 		"landes":
 			_ruins(radius, rng)
+			_obstacles()
+			_thicket(["bruyere_a", "bruyere_b"], 5200, _heather, rng)
 		"fort":
 			_fort()
 		"gue":
 			_river(rng)
 		"foret":
-			_undergrowth(rng)
+			_obstacles()
+			_thicket(["fougere_a", "fougere_b"], 900, func(x: float, z: float) -> float: return _relief.get_noise_2d(x * 3.1 + 40.0, z * 3.1) - 0.085, rng)
 	Nature.grass_material().set_shader_parameter("dry_add", {"champs": 0.0, "foret": -0.25, "fort": 0.05, "gue": -0.18, "landes": 0.08}[place])
 	if hour == "pluie":
 		add_child(Rain.new())
 
 
-## Futaie de la bataille en cours (scripts/sim/grove.gd), et le sous-bois autour.
-func _undergrowth(rng: RandomNumberGenerator) -> void:
-	var grove: Grove = woods if woods != null else Grove.new(1, _radius)
-	for kind: String in ["futaie", "sapin", "couche", "souche"]:
+## Troncs, pierres levées, murets et meules de la bataille en cours (scripts/sim/grove.gd).
+func _obstacles() -> void:
+	var grove: Grove = woods if woods != null else Grove.new(1, _radius, place)
+	for kind: String in Grove.KINDS:
 		var spots: Array[Transform3D] = []
 		for t in grove.trees:
 			if t["kind"] == kind:
 				spots.append(Transform3D(Basis(Vector3.UP, t["turn"]).scaled(Vector3.ONE * t["size"]), Vector3(t["at"].x, -0.02, t["at"].y)))
-		_lay(Nature.model({"futaie": "futaie", "sapin": "sapin_haut", "couche": "tronc_couche", "souche": "souche"}[kind]), spots, true)
-	# Les fougères poussent par nappes, au pied des arbres, jamais sur le chemin.
-	for i in 2:
-		var spots: Array[Transform3D] = []
-		for k in 9000:
-			if spots.size() >= 900:
+		if not spots.is_empty():
+			_lay(Nature.model({"sapin": "sapin_haut", "couche": "tronc_couche", "meule": "foin"}.get(kind, kind)), spots, true)
+
+
+## Nappes de fougères ou de bruyère, denses là où `dense` est positif ; jamais sur le chemin.
+func _thicket(models: Array[String], count: int, dense: Callable, rng: RandomNumberGenerator) -> void:
+	for name in models:
+		var squares: Dictionary = {}
+		var laid: int = 0
+		for k in count * 12:
+			if laid >= count:
 				break
 			var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (_radius + 24.0) * sqrt(rng.randf())
-			if _relief.get_noise_2d(at.x * 3.1 + 40.0, at.y * 3.1) < rng.randf_range(-0.05, 0.22) or absf(at.x - path_x(at.y)) < 2.8 or at.length() < 7.0:
+			if dense.call(at.x, at.y) < rng.randf_range(-0.13, 0.13) or absf(at.x - path_x(at.y)) < 2.8 or at.length() < 5.0:
 				continue
-			spots.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.1)), Vector3(at.x, height(at.x, at.y) - 0.02, at.y)))
-		# Par carrés : on ne dessine que ceux qui sont devant, et pas trop loin.
-		var squares: Dictionary = {}
-		for s in spots:
-			squares.get_or_add(Vector2i((s.origin / 24.0).floor().x, (s.origin / 24.0).floor().z), []).append(s)
-		for c: Vector2i in squares:
+			laid += 1
+			# Par carrés : on ne dessine que ceux qui sont devant, et pas trop loin.
+			var c := Vector2i(floori(at.x / 24.0), floori(at.y / 24.0))
 			var mid := Vector3(c.x + 0.5, 0, c.y + 0.5) * 24.0
-			var local: Array[Transform3D] = []
-			for s: Transform3D in squares[c]:
-				local.append(s.translated(-mid))
-			var node: MultiMeshInstance3D = _lay(Nature.model(["fougere_a", "fougere_b"][i]), local, false)
-			node.position = mid
-			node.visibility_range_end = 75.0
+			squares.get_or_add(c, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.65, 1.35)), Vector3(at.x, height(at.x, at.y) - 0.02, at.y) - mid))
+		for c: Vector2i in squares:
+			var spots: Array[Transform3D] = []
+			spots.assign(squares[c])
+			var node: MultiMeshInstance3D = _lay(Nature.model(name), spots, false)
+			node.position = Vector3(c.x + 0.5, 0, c.y + 0.5) * 24.0
+			node.visibility_range_end = 80.0
+
+
+## Là où pousse la bruyère : positif au coeur des nappes.
+func _heather(x: float, z: float) -> float:
+	return _relief.get_noise_2d(x * 3.4 + 80.0, z * 3.4) - 0.02
 
 
 func _lay(mesh: Mesh, spots: Array[Transform3D], shadow: bool) -> MultiMeshInstance3D:
@@ -279,6 +291,8 @@ void fragment() {
 	float lum = dot(g, vec3(0.33));
 	vec3 green = mix(g, lum * vec3(0.62, 0.86, 0.26), 0.70) * 0.50;
 	vec3 col = mix(green, mix(d, lum * vec3(0.95, 0.78, 0.40), 0.5) * 0.45, smoothstep(0.42, 0.75, big * 0.6 + mid * 0.4));
+	// Landes : tourbe sombre et lande rase entre les touffes.
+	col = mix(col, lum * mix(vec3(0.42, 0.30, 0.20), vec3(0.50, 0.46, 0.22), smoothstep(0.35, 0.7, mid)) * 0.75, heath * 0.8);
 	// Au loin : prairies, chaumes et labours se partagent les collines, et la teinte rejoint celle des brins.
 	float far = smoothstep(22.0, 70.0, length(w - CAMERA_POSITION_WORLD));
 	vec2 cell = vec2(p.x * 0.83 + p.y * 0.56, p.y * 0.83 - p.x * 0.56) / vec2(46.0, 31.0) + (mid - 0.5) * 0.10;
@@ -450,6 +464,8 @@ func _grass(rng: RandomNumberGenerator) -> void:
 						continue
 				elif (_bare > 0.0 and Vector2(x, z).length() < _bare + 1.2) or (_bare == 0.0 and absf(off - 1.05) < 0.55):
 					continue
+				if heath > 0.0 and lay == null and _heather(x, z) > rng.randf_range(0.0, 0.14):
+					continue
 				var s: float = rng.randf_range(0.16, 0.36) * (1.0 + 0.5 * _relief.get_noise_2d(x * 6.0, z * 6.0))
 				if off < 2.6 and _bare == 0.0 and lay == null:
 					s *= 0.6
@@ -490,7 +506,7 @@ func _wide_grass(rng: RandomNumberGenerator) -> void:
 				var s: float = rng.randf_range(0.18, 0.38)
 				if absf(absf(x - path_x(z)) - 1.05) < 0.9:
 					s = 0.02
-				if place == "gue" and shore(x, z) < 1.35 or _trodden(x, z) > 0.5 or place == "foret" and _relief.get_noise_2d(x * 5.0, z * 5.0) < rng.randf_range(0.0, 0.4):
+				if place == "gue" and shore(x, z) < 1.35 or _trodden(x, z) > 0.5 or place == "foret" and _relief.get_noise_2d(x * 5.0, z * 5.0) < rng.randf_range(0.0, 0.4) or heath > 0.0 and _heather(x, z) > rng.randf_range(0.0, 0.14):
 					s = 0.0
 				# Là où rien ne pousse, la touffe est enterrée (aplatie, elle faisait des points noirs).
 				mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, maxf(s, 0.02), 1.0)), Vector3(x, height(x, z) - (0.02 if s > 0.0 else 3.0), z)))
@@ -511,7 +527,7 @@ func _flowers(rng: RandomNumberGenerator) -> void:
 	for kind in 3:
 		var mesh: ArrayMesh = Nature.flower(rng, ([Color(0.62, 0.28, 0.48), Color(0.72, 0.40, 0.58), Color(0.50, 0.22, 0.42)] if place == "landes" else [Color(0.90, 0.90, 0.88), Color(0.45, 0.40, 0.72), Color(0.85, 0.80, 0.45)] if place == "foret" else [Color(0.95, 0.93, 0.85), Color(0.75, 0.10, 0.05), Color(0.90, 0.68, 0.10)])[kind])
 		var spots: Array[Vector3] = []
-		while spots.size() < (1500 if place == "landes" else (160 if place == "foret" else 420)):
+		while spots.size() < (1 if place == "landes" else (160 if place == "foret" else 420)):
 			var mid: Vector2 = Vector2.from_angle(rng.randf() * TAU) * (_radius + 15.0) * sqrt(rng.randf())
 			for i in rng.randi_range(8, 30):
 				var at: Vector2 = mid + Vector2(rng.randfn(), rng.randfn()) * 1.8

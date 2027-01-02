@@ -110,6 +110,72 @@ def fronds():
     img(rel).save(OUT + "textures/rameau_fougere_relief.jpg", quality=90)
 
 
+def heather():
+    """Quatre bouquets de bruyère en fleur : tiges droites, aiguilles, clochettes roses."""
+    rng = np.random.default_rng(5)
+    full, rel = np.zeros((2 * CELL, 2 * CELL, 4)), np.zeros((2 * CELL, 2 * CELL, 3)) + [.5, .5, 1]
+    S = CELL * UP
+    for k in range(4):
+        co, al = Image.new("RGB", (S, S)), Image.new("L", (S, S))
+        dc, da = ImageDraw.Draw(co), ImageDraw.Draw(al)
+        bloom = [.62, .50, .70, .12][k]
+        for i in range(46):
+            z = i / 46
+            p = np.array([.5 + rng.normal(0, .13), .995])
+            d = unit(np.array([(p[0] - .5) * 2.2 + rng.normal(0, .22), -1.0]))
+            L = rng.uniform(.55, .93) * (1 - .5 * abs(p[0] - .5))
+            n = int(L / .012)
+            pink = np.array([[128, 86, 116], [146, 104, 132], [106, 66, 96]][rng.integers(3)], float) * (.55 + .55 * z)
+            for j in range(n):
+                f = j / n
+                d = unit(d + rng.normal(0, .035, 2) + [0, -.01])
+                q = p + d * L / n
+                dc.line([tuple(p * S), tuple(q * S)], fill=ink(np.array([72, 52, 36]) * (.6 + .5 * z)), width=max(2, int(6 * (1 - f))))
+                da.line([tuple(p * S), tuple(q * S)], fill=255, width=max(2, int(6 * (1 - f))))
+                side = np.array([-d[1], d[0]])
+                for s in (-1, 1):
+                    if f > 1 - bloom and rng.random() < .8:
+                        c, r = q + side * s * rng.uniform(.006, .014), rng.uniform(.0055, .0085) * (1.25 - .5 * f)
+                        box = [(c[0] - r) * S, (c[1] - r * 1.25) * S, (c[0] + r) * S, (c[1] + r * 1.25) * S]
+                        dc.ellipse(box, fill=ink(pink * rng.uniform(.75, 1.25)))
+                        da.ellipse(box, fill=255)
+                    else:
+                        e = q + (side * s + d * .9) * rng.uniform(.010, .018)
+                        dc.line([tuple(q * S), tuple(e * S)], fill=ink(np.array([66, 78, 40]) * (.55 + .6 * z) * rng.uniform(.8, 1.2)), width=UP + 1)
+                        da.line([tuple(q * S), tuple(e * S)], fill=255, width=UP + 1)
+                p = q
+        small = lambda im: np.asarray(im.resize((CELL, CELL), Image.BOX), float) / 255
+        a = small(al)
+        c = small(co) / np.maximum(a, 1e-3)[..., None]
+        box = np.s_[(k // 2) * CELL:(k // 2 + 1) * CELL, (k % 2) * CELL:(k % 2 + 1) * CELL]
+        full[box] = np.dstack([np.where(a[..., None] > .05, c, (c * a[..., None]).sum((0, 1)) / a.sum()), np.clip(a * 1.35, 0, 1)])
+    img = lambda m: Image.fromarray(np.uint8(np.clip(m, 0, 1) * 255))
+    img(full).save(OUT + "textures/rameau_bruyere.png")
+    img(rel).save(OUT + "textures/rameau_bruyere_relief.jpg", quality=90)
+
+
+def cushion(name, count, wide, tall, seed):
+    """Touffe de bruyère : cartes en couronne, plus couchées au bord."""
+    rng = np.random.default_rng(seed)
+    V, N, T, C, W = [], [], [], [], []
+    for i in range(count):
+        a, d = 2.4 * i, wide * (i / count) ** .6
+        out = np.array([np.cos(a), 0, np.sin(a)])
+        face = unit(np.array([np.cos(a + rng.normal(0, .8)), 0, np.sin(a + rng.normal(0, .8))]))
+        side = np.cross([0, 1.0, 0], face)
+        up = unit(np.array([0, 1.0, 0]) + out * (.15 + .75 * d / wide))
+        h = tall * rng.uniform(.8, 1.15) * (1 - .25 * d / wide)
+        k = 3 if rng.random() < .12 else rng.integers(3)
+        o = out * d - [0, .03, 0]
+        for x, y in [(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)]:
+            V.append(o + side * (x - .5) * h * 1.15 + up * h * y)
+            N.append(unit(out * .5 * d / wide + [0, 1, 0]))
+            T.append(((k % 2 + x) * .5, (k // 2 + 1 - y) * .5))
+            C.append([.40 + .60 * y] * 3)
+            W.append((.5 * y, 0))
+    save(OUT + f"nature/{name}.glb", [("rameau_bruyere", *(np.array(a, float) for a in (V, N, T, C, W)))])
+
+
 def fern(name, count, long, seed):
     """Un pied : des frondes en gerbe, pliées en gouttière, qui retombent au bout."""
     rng = np.random.default_rng(seed)
@@ -218,13 +284,17 @@ def log(name, path, rad, bark, seed, sides=30):
 
 
 if __name__ == "__main__":
-    what = sys.argv[1:] or ["litiere", "fougeres", "bois", "arbres"]
+    what = sys.argv[1:] or ["litiere", "fougeres", "bruyere", "bois", "arbres"]
     if "litiere" in what:
         litter()
     if "fougeres" in what:
         fronds()
         fern("fougere_a", 11, .95, 3)
         fern("fougere_b", 7, .70, 4)
+    if "bruyere" in what:
+        heather()
+        cushion("bruyere_a", 13, .42, .40, 1)
+        cushion("bruyere_b", 8, .26, .30, 2)
     if "bois" in what:
         # Tronc de 5,6 m posé au sol, souche évasée (mêmes places que dans scripts/sim/grove.gd).
         log("tronc_couche", [(x, .20 + .03 * np.sin(x), .05 * np.sin(x * 1.3)) for x in np.linspace(-2.8, 2.8, 64)], lambda r, a: .27 - .016 * r, "ecorce_chene_a2", 3)
