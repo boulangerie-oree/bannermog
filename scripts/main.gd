@@ -39,7 +39,7 @@ var army_color: String = ""
 var quality: Quality
 var showcase: Showcase
 var net: Net
-const WEAPONS: Array = [["longue", "Épée longue"], ["bouclier", "Épée et bouclier"], ["hache", "Hache lourde"]]
+const WEAPONS: Array = [["longue", "Épée longue"], ["bouclier", "Épée et bouclier"], ["hache", "Hache lourde"], ["lance", "Lance de cavalerie et bouclier"]]
 const HEADS: Array = [["", "Heaume"], ["camail", "Camail"], ["nu", "Tête nue"], ["dame", "Chevaleresse"]]
 var _weapon_rows: Array[HBoxContainer] = []
 var _head_rows: Array[HBoxContainer] = []

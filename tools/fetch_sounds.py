@@ -111,7 +111,32 @@ def dog():
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ac", "1", "-ar", "44100", "-i", "-", "-c:a", "libvorbis", "-q:a", "4", OUT + f"dog_{v + 1}.ogg"], input=(a / abs(a).max() * .85).astype(np.float32).tobytes(), check=True)
 
 
+def horse():
+    """Cinq battues isolées d'un vrai trot, adoucies pour l'herbe, et un hennissement (OpenGameArt, CC0)."""
+    import numpy as np
+    from scipy.signal import butter, sosfilt
+    def read(repo, path):
+        data = subprocess.run(["git", "-C", T + repo, "show", "HEAD:" + path], check=True, capture_output=True).stdout
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-f", "f32le", "-ac", "1", "-ar", "44100", "-"], input=data, capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.float32).astype(float)
+    def write(name, a, peak):
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ac", "1", "-ar", "44100", "-i", "-", "-c:a", "libvorbis", "-q:a", "4", OUT + name], input=(a / abs(a).max() * peak).astype(np.float32).tobytes(), check=True)
+    a = read("opengameart-sound-effect-10", "horse-trotting/Trot.ogg")
+    for v, at in enumerate((.065, .485, 1.10, 1.335, 1.675)):
+        n = int(.15 * 44100)
+        x = a[int(at * 44100):][:n].copy()
+        t = np.arange(n) / 44100
+        x = sosfilt(butter(2, 2600, fs=44100, output="sos"), x) / abs(x).max()
+        x += .55 * np.sin(2 * np.pi * (74 - 130 * t) * t) * np.exp(-t * 34)      # le poids dans la terre
+        write(f"hoof_{v + 1}.ogg", x * np.clip(t * 900, 0, 1) * np.clip((.15 - t) * 18, 0, 1), .85)
+    write("neigh_1.ogg", read("opengameart-sound-effect-8", "baby-animals-sounds-pack/baby-animals_0/Whinny.ogg"), .85)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["horse"]:
+        horse()
+        sys.exit()
+    horse()
     if sys.argv[1:] == ["dog"]:
         dog()
         sys.exit()

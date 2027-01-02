@@ -143,7 +143,7 @@ func _joust(me: Unit, foe: Unit, battle: Battle, dt: float) -> Command:
 			_past = 2.2
 			_side = -_side
 		# Il vise un pas à côté, pour passer et non s'arrêter dessus.
-		var goal: Vector2 = foe.pos + way.normalized().orthogonal() * _side * 1.25 + foe.velocity * minf(d / 9.0, 0.8)
+		var goal: Vector2 = foe.pos + way.normalized().orthogonal() * _side * (0.95 if me.lancer() else 1.25) + foe.velocity * minf(d / 9.0, 0.8)
 		cmd.move = (goal - me.pos).normalized()
 		cmd.sprint = absf(ahead.angle_to(cmd.move)) < 0.7
 	var reach: float = float(me.stats["reach"]) + float(battle.balance["horse"]["reach"])

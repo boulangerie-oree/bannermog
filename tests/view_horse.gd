@@ -44,7 +44,7 @@ func _shoot(a: PackedStringArray) -> void:
 		var p: PackedFloat64Array = list[i].split_floats(":")
 		if OS.has_environment("CAVALIER"):
 			# CAVALIER=rest|garde : un capitaine en selle.
-			var u: Unit = Battle.new([{"army": "valbrume", "count": 1, "loadouts": ["longue:nu" if i % 2 else "bouclier"]}, {"army": "bandits", "count": 1}], 3).units[0]
+			var u: Unit = Battle.new([{"army": "valbrume", "count": 1, "horses": false, "loadouts": [OS.get_environment("ARME") if OS.has_environment("ARME") else ("longue:nu" if i % 2 else "bouclier")]}, {"army": "bandits", "count": 1}], 3).units[0]
 			u.pos = Vector2((i % 2 - 0.5) * 2.9, -2.6 * (i / 2))
 			u.yaw = deg_to_rad(p[3])
 			u.velocity = Vector2(sin(u.yaw), cos(u.yaw)) * p[0]
@@ -54,7 +54,14 @@ func _shoot(a: PackedStringArray) -> void:
 			v.ride(int(p[2]), Color("2c437c"))
 			if OS.get_environment("CAVALIER") == "rest":
 				v.rest(true)
+			if OS.get_environment("CAVALIER") == "coup":
+				# Le coup qui part, à mi-course.
+				u.set_state(Fighter.State.WINDUP, 0.5)
+				u.dir = Fighter.Dir.THRUST
 			for k in 90:
+				if k == 80 and u.state == Fighter.State.WINDUP:
+					u.set_state(Fighter.State.RELEASE, 0.3)
+				u.state_time += 1.0 / 60.0
 				v.update_view(1.0 / 60.0)
 			continue
 		var h := HorseView.new()

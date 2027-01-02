@@ -243,6 +243,10 @@ func _physics_process(delta: float) -> void:
 		_replace_chief()
 		if net != null:
 			net.broadcast(battle)
+	if me.mounted() and me.velocity.length() > 8.0 and not _galloped:
+		# Première mise au galop : il s'annonce.
+		_galloped = true
+		host.sfx.play("neigh", 0.9, -12.0)
 	if me.state == Fighter.State.RELEASE and _previous != Fighter.State.RELEASE:
 		host.sfx.play("whoosh", 1.0)
 	_previous = me.state
@@ -453,6 +457,7 @@ func _on_event(e: Dictionary) -> void:
 				hud.say("Arrêté par une lance !", 1.2)
 				_shake = 0.25
 		"horse_down":
+			_sound("neigh", at2, randf_range(0.8, 0.95), -5.0)
 			_sound("thud", at2, 0.45, 2.0)
 			_impacts.dust(to.pos)
 			_impacts.stain(to.steed_pos, 1.4)
@@ -541,10 +546,34 @@ func _process(delta: float) -> void:
 	_trample.update(visual, battle.units)
 	_draw_arrows()
 	_step_timer -= visual * me.velocity.length()
-	if _step_timer <= 0.0 and me.velocity.length() > 1.0:
+	if _step_timer <= 0.0 and not me.mounted() and me.velocity.length() > 1.0:
 		host.sfx.play("step", 1.0, -10.0)
 		_step_timer = 1.25
+	_hooves()
 	_move_camera(real)
+
+
+var _galloped: bool = false
+var _beats: Dictionary = {}      ## index d'unité -> battues déjà entendues
+
+
+## Sabots : chaque pied posé s'entend, le sien d'abord, puis les deux chevaux les plus proches.
+func _hooves() -> void:
+	var near: Array = []
+	for u in battle.units:
+		if u.steed == Fighter.Steed.NONE or u.steed == Fighter.Steed.DEAD:
+			continue
+		var view: FighterView = _heroes[u.index] if _heroes.has(u.index) else _army.views[u.index]
+		if view.steed == null:
+			continue
+		var new: bool = view.steed.beats != _beats.get(u.index, 0)
+		_beats[u.index] = view.steed.beats
+		var d: float = u.pos.distance_to(me.pos) if u.mounted() else 99.0
+		if new and d < 30.0:
+			near.append([d, view.steed.speed])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for k in mini(near.size(), 2):
+		host.sfx.play("hoof", randf_range(0.9, 1.08), -13.0 + minf(near[k][1], 9.0) * 0.6 - near[k][0] * 0.6)
 
 
 func _draw_arrows() -> void:

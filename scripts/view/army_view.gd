@@ -36,7 +36,7 @@ func update_army(dt: float, eye: Vector3) -> void:
 			v.visible = false
 			continue
 		# Les corps à terre ne bougent plus.
-		if u.state == Fighter.State.DEAD and u.state_time > 2.5:
+		if u.state == Fighter.State.DEAD and u.state_time > (16.0 if u.steed == Fighter.Steed.WAITING else 2.5):
 			continue
 		var distance: float = Vector2(u.pos.x - eye.x, u.pos.y - eye.z).length()
 		var every: int = 1 if distance < NEAR else (2 if distance < FAR else 4)

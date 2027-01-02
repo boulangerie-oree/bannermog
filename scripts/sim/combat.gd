@@ -43,7 +43,11 @@ static func strike(attacker: Fighter, target: Fighter, balance: Dictionary, scal
 	var closing: float = (attacker.velocity - target.velocity).dot(to_target.normalized())
 	var damage: float = float(attacker.stats["damage"]) * float(d["damage"]) * factor * scale * attacker.damage_bonus
 	damage *= 1.0 + float(balance["charge"]["bonus"]) * attacker.charge
-	damage *= clampf(1.0 + float(momentum["per_mps"]) * closing, momentum["min"], momentum["max"])
+	if attacker.lancer() and attacker.mounted():
+		# Lance couchée : tout le poids du cheval est dans la pointe.
+		damage *= clampf(0.8 + float(balance["horse"]["lance_per_mps"]) * closing, 0.6, balance["horse"]["lance_max"])
+	else:
+		damage *= clampf(1.0 + float(momentum["per_mps"]) * closing, momentum["min"], momentum["max"])
 	if absf(target.forward().angle_to(-to_target)) > deg_to_rad(110):
 		damage *= float(balance["backstab_bonus"])
 	if target.mounted() and not attacker.mounted():

@@ -1196,6 +1196,31 @@ def blade(profile, thick, mat, n=2):
     return p
 
 
+def pennon(y, half, length, n=16, m=7):
+    """Flamme à deux queues, ondulée, des deux côtés."""
+    V, F, UV = [], [], []
+    for face in (1, -1):
+        base = len(V)
+        for i in range(n + 1):
+            t = i / n
+            for j in range(m + 1):
+                s = 2 * j / m - 1
+                notch = 1 - .38 * max(0, 1 - abs(s) * 1.25)      # échancrure au bout
+                z = -.014 - length * t * notch
+                h = half * (1 - .45 * t) * s - .035 * t * t
+                V.append((.030 * math.sin(t * 7.5 + s * .5) * t ** .6 + face * .0015, y + h, z))
+        for i in range(n):
+            for j in range(m):
+                a = base + i * (m + 1) + j
+                q = [a, a + 1, a + m + 2, a + m + 1]
+                uv = [(i / n * .5, j / m * .25), (i / n * .5, (j + 1) / m * .25), ((i + 1) / n * .5, (j + 1) / m * .25), ((i + 1) / n * .5, j / m * .25)]
+                F.append(q if face > 0 else q[::-1]); UV.append(uv if face > 0 else uv[::-1])
+    p = Part(V, F, UV, "cloth", angle=60)
+    if p.face_normals()[0][0] < 0:
+        p.F = [f[::-1] for f in F]; p.UV = [f[::-1] for f in UV]
+    return p
+
+
 def grip(y0, y1, r, mat="leather_dark"):
     return loft([(0, y, 0) for y in np.linspace(y0, y1, 25)], X, Z, None, M=12, grow=0, mat=mat, angle=80,
                 radius=lambda t, a: r * (1 + .10 * math.sin(t * math.pi)) * (1 + .09 * abs(math.sin(t * 38 + a / 2))) * (1 + .18 * abs(math.cos(a + math.pi / 2))))
@@ -1219,6 +1244,11 @@ def weapons():
     W["hache"] = [shaft(-.14, .62), blade([(.44, .0, .05), (.47, .0, .10), (.52, .0, .135), (.56, .0, .145), (.60, .0, .135), (.64, .03, .115)], .010, "blade_dark"),
                   ball((0, .54, 0), (.019, .075, .021), "iron", 6, 10), ball((0, -.14, 0), (.018, .016, .018), "iron", 5, 8)]
     W["javelot"] = [shaft(-.62, .78, .0115), blade([(.76, -.008, .008), (.82, -.022, .022), (.90, -.016, .016), (1.0, -.001, .001)], .006, "blade_dark"), ball((0, .76, 0), (.016, .03, .016), "iron", 6, 8)]
+    # Lance de cavalerie : hampe de frêne qui s'affine, rondelle de garde, fer long, flamme aux couleurs du camp.
+    flame = [pennon(1.93, .115, .50)]
+    W["lance"] = [shaft(-.78, .55, .019), shaft(.50, 1.50, .0165), shaft(1.45, 2.22, .0135), grip(-.12, .10, .022, "leather"),
+                  ball((0, .15, 0), (.062, .012, .062), "iron", 8, 14), ball((0, -.78, 0), (.022, .03, .022), "iron", 6, 8), ball((0, 2.22, 0), (.018, .05, .018), "iron", 6, 10),
+                  blade([(2.24, -.008, .008), (2.31, -.024, .024), (2.38, -.019, .019), (2.50, -.001, .001)], .009, "blade")] + flame
     lath = [np.array([x, .34 - .10 * (abs(x) / .33) ** 1.7, .0]) for x in np.linspace(-.33, .33, 17)]
     W["arbalete"] = [box((0, .05, 0), (.045, .78, .05), "wood", bevel=.25), box((0, -.28, -.03), (.04, .16, .08), "wood", bevel=.3), cord(lath, .011, "blade_dark"),
                      cord([lath[0], np.array([0, .12, .032]), lath[-1]], .0022, "bone"), box((0, .12, .03), (.03, .03, .02), "brass"), box((0, .02, -.05), (.012, .16, .012), "iron"),

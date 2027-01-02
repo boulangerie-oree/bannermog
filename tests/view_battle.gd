@@ -154,6 +154,8 @@ func _run(a: PackedStringArray) -> void:
 			g._process(1.0 / 60.0)
 			var it: Unit = null
 			for u in g.battle.units:
+				if OS.has_environment("LANCE") and not u.lancer():
+					continue
 				if (what == "frappe" and u.mounted() and u.state == Fighter.State.RELEASE and u.progress() > 0.35 and u.progress() < 0.6) or (what == "galop" and u.mounted() and u.velocity.length() > 9.0) or (what == "abattu" and u.steed == Fighter.Steed.DEAD and u.pos.distance_to(u.steed_pos) < 3.0 and g.battle.time > 9.0 and i > 60):
 					it = u
 			if it != null:

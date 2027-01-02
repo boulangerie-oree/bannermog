@@ -692,7 +692,7 @@ func _trample(u: Unit) -> void:
 				if o.team == u.team or not o.present() or o.mounted() or o.trampled > time or o.pos.distance_to(nose) > 1.0:
 					continue
 				o.trampled = time + 1.2
-				if o.stats["look"]["weapon"] == "spear" and not o.routed and o.state in [Fighter.State.IDLE, Fighter.State.BLOCK, Fighter.State.WINDUP] and absf(o.forward().angle_to(-way)) < 0.8:
+				if o.stats["look"]["weapon"] in ["spear", "lance"] and not o.routed and o.state in [Fighter.State.IDLE, Fighter.State.BLOCK, Fighter.State.WINDUP] and absf(o.forward().angle_to(-way)) < 0.8:
 					Combat.hurt_steed(u, v * float(h["brace_damage"]), balance)
 					u.velocity *= 0.25
 					_emit("brace", o.index, u.index)

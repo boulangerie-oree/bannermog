@@ -157,10 +157,10 @@ func _rules() -> void:
 	var k2 := Campaign.new("valbrume", 5)
 	k2.meet = 0
 	k2.settle(false, {"melee": [3, 0, 0], "ranged": [2, 0, 0]}, 2)
-	check(k2.soldiers() == 18 and k2.gold >= 100 and k2.band_size(0) < 14, "défaite : de quoi repartir, et la bande affaiblie")
+	check(k2.soldiers() == int(k2.rules["after_defeat"]["soldiers"]) and k2.gold >= int(k2.rules["after_defeat"]["gold"]) and k2.band_size(0) < 14, "défaite : de quoi repartir, et la bande affaiblie")
 	k2.meet = 0
 	k2.settle(true, {"melee": [0, 0, 0], "ranged": [0, 0, 0]})
-	check(k2.soldiers() == 9, "la moitié des hommes à terre ne sont que blessés")
+	check(k2.soldiers() == int(k2.rules["after_defeat"]["soldiers"]) / 2, "la moitié des hommes à terre ne sont que blessés")
 	k.rules = k.rules.duplicate(true)
 	k.rules["wounded"] = {"victory": 0.0, "defeat": 0.0}
 	var spirits: float = k.morale

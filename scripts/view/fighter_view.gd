@@ -12,7 +12,7 @@ const LOOKS: Dictionary = {
 ## Vitesse au sol (m/s) pour laquelle chaque animation a été filmée.
 const GAIT: Dictionary = {"Walk": 1.03, "Jog_Fwd": 4.4, "Sprint": 5.0}
 const PALM := Vector3(0.0, 0.085, 0.0)
-const TIP: Dictionary = {"sword": 1.1, "cleaver": 0.82, "axe": 0.62, "spear": 0.9}
+const TIP: Dictionary = {"sword": 1.1, "cleaver": 0.82, "axe": 0.62, "spear": 0.9, "lance": 2.3}
 
 static var _scenes: Dictionary = {}
 static var _fists: Dictionary = {}       ## animation de repos -> doigts fermés
@@ -159,6 +159,8 @@ func set_shadow(kind: int) -> void:
 	if kind == _shadow:
 		return
 	_shadow = kind
+	if steed != null:
+		steed.set_shadow(kind)
 	if kind == 2 and _shade == null:
 		_shade = MeshInstance3D.new()
 		_shade.mesh = Shade.of(_mesh.mesh)
@@ -459,6 +461,25 @@ func update_view(dt: float) -> void:
 			if _weapon_kind == "spear":
 				lean = Vector3(-0.12, -0.6, 0) if f.state == Fighter.State.WINDUP else Vector3(0.3, 0.3, 0)
 
+	if _weapon_kind == "lance" and not at_ease:
+		# Haute au pas, couchée sous le bras dès qu'on frappe ou qu'on charge.
+		grip = Vector3(-0.33, 1.04, 0.24)
+		blade = Vector3(-0.03, 1.0, 0.16)
+		var level: bool = mount != null and f.velocity.length() > 6.5 and f.state == Fighter.State.IDLE
+		match f.state:
+			Fighter.State.WINDUP:
+				grip = Vector3(-0.27, 1.16, -0.02)
+				blade = Vector3(0.05, -0.02 if mount == null else -0.16, 1.0)
+				sharp = 10.0
+			Fighter.State.RELEASE:
+				grip = Vector3(-0.25, 1.17, lerpf(-0.02, 0.46, minf(1.0, f.progress() * 2.0)))
+				blade = Vector3(0.05, -0.02 if mount == null else -0.16, 1.0)
+			_:
+				if level:
+					grip = Vector3(-0.27, 1.14, 0.02)
+					blade = Vector3(0.0, 0.22, 1.0)
+					sharp = 6.0
+
 	if f is Unit and f.routed:
 		# En fuite : arme basse, tête rentrée.
 		grip = Vector3(-0.42, 0.88, 0.10)
@@ -492,7 +513,7 @@ func update_view(dt: float) -> void:
 		# Il frappe d'en haut : penché sur l'encolure, la lame descend vers l'homme à pied.
 		lean.x += 0.26
 		lean.z += 0.16 * (-1.0 if f.dir == Fighter.Dir.LEFT else 1.0)
-		if f.state != Fighter.State.WINDUP:
+		if f.state != Fighter.State.WINDUP and _weapon_kind != "lance":
 			blade.y -= 0.55
 			grip.y -= 0.16
 	_glow(f.state == Fighter.State.WINDUP and f.state_time > float(f.stats["windup"]) + 0.15)
@@ -675,7 +696,7 @@ func _pose() -> void:
 		_arm("R", chest, turn, _string_hand(held, weapon.basis), Vector3(0.3, 1, 0))
 	elif _weapon_kind == "crossbow":
 		_arm("L", chest, turn, held + up * 0.26 - weapon.basis.z * 0.03, weapon.basis.x, up)
-	elif _weapon_kind == "spear":
+	elif _weapon_kind in ["spear", "lance"]:
 		_arm(off_side, chest, turn, turn * Vector3(0.30, 1.02, 0.34) * _k, Vector3(0, 0.3, 1))
 	else:
 		_arm(off_side, chest, turn, held - up * 0.15, up)
@@ -763,6 +784,8 @@ var _twist: float = 0.0        ## du regard vers le cheval
 var _last_course: float = 0.0
 var steed: HorseView           ## le cheval, même quand il attend ou gît
 var _steed_down: float = 0.0
+var _bolt: float = 0.0
+var _loose: float = 0.0
 var _saddled: float = 1.0      ## 0 : il vient de se mettre en selle
 
 
@@ -775,6 +798,7 @@ func _horse(f: Fighter, dt: float) -> void:
 		steed = mount
 		steed.top_level = true
 		_last_course = f.course
+		steed.set_shadow(_shadow)
 	if f.steed == Fighter.Steed.RIDDEN:
 		if mount == null:
 			mount = steed
@@ -800,6 +824,19 @@ func _horse(f: Fighter, dt: float) -> void:
 		steed.graze = 0.35
 		steed.global_transform = Transform3D(Basis(Vector3.UP, f.course) * Basis(Vector3.BACK, -k * 1.52), spot + Vector3(0, 0.30 * k, 0))
 		if _steed_down < 1.0:
+			steed.pose(dt)
+		return
+	if f.state == Fighter.State.DEAD and f is Unit and f.group != "hero" and f.state_time > 0.4:
+		# Plus personne en selle : il s'emballe et quitte le champ.
+		_bolt += dt
+		steed.graze = 0.0
+		steed.speed = minf(9.0, _bolt * 5.0)
+		_loose += steed.speed * dt
+		var away: float = f.course + 0.25 * sin(f.index * 1.7 + _bolt * 0.5) * minf(1.0, _bolt)
+		spot += Vector3(sin(away), 0, cos(away)) * _loose
+		steed.visible = spot.length() < 95.0
+		if steed.visible:
+			steed.global_transform = Transform3D(Basis(Vector3.UP, away), spot)
 			steed.pose(dt)
 		return
 	steed.global_transform = Transform3D(Basis(Vector3.UP, f.course), spot)

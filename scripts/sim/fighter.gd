@@ -198,8 +198,12 @@ func _ride(move: Vector2, gallop: bool, dt: float, h: Dictionary) -> void:
 	velocity = Vector2(sin(course), cos(course)) * v
 
 
+func lancer() -> bool:
+	return stats.get("look", {}).get("weapon", "") == "lance"
+
+
 func _start_attack(d: int, costs: Dictionary) -> void:
-	dir = d
+	dir = Dir.THRUST if lancer() else d
 	charge = 0.0
 	_queued_attack = 0.0
 	stamina = maxf(0.0, stamina - float(costs["attack"]))

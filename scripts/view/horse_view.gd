@@ -16,6 +16,7 @@ const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("7d4526"
 var speed: float = 0.0          ## mètres par seconde
 var graze: float = 0.0          ## 1 : la tête dans l'herbe
 var turn: float = 0.0           ## virage, de -1 à 1 : il se penche et regarde où il va
+var beats: int = 0              ## pieds posés depuis le début, pour le bruit des sabots
 var _skeleton: Skeleton3D
 var _mesh: MeshInstance3D
 var _b: Dictionary = {}
@@ -45,6 +46,25 @@ func setup(tint: Color, coat: int = 0, tacked: bool = true, seed_value: float = 
 			m = _nothing()
 		_mesh.set_surface_override_material(i, m)
 	pose(0.0)
+
+
+var _shade: MeshInstance3D
+
+
+## 0 : pas d'ombre, 1 : celle du modèle complet, 2 : silhouette allégée. Comme pour les hommes.
+func set_shadow(kind: int) -> void:
+	if kind == 2 and _shade == null:
+		_shade = MeshInstance3D.new()
+		_shade.mesh = Shade.of(_mesh.mesh)
+		_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_shade.custom_aabb = _mesh.custom_aabb
+		_mesh.get_parent().add_child(_shade)
+		_shade.transform = _mesh.transform
+		_shade.skin = _mesh.skin
+		_shade.skeleton = _shade.get_path_to(_skeleton)
+	if _shade != null:
+		_shade.visible = kind == 2
+	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static var _furs: Dictionary = {}
@@ -122,12 +142,15 @@ func pose(dt: float) -> void:
 	# Foulées plus fréquentes et plus longues quand il accélère, sans changer d'allure.
 	var base: Dictionary = high if k > 0.5 else low
 	var rate: float = lerpf(low["rate"], high["rate"], k) * pow(maxf(speed, 0.3) / lerpf(low["speed"], high["speed"], k), 0.5)
+	var before: float = _phase
 	_phase = fposmod(_phase + dt * rate * (1.0 if speed > 0.05 else 0.0), 1.0)
 	var ground: float = lerpf(low["ground"], high["ground"], k)
 	var fold: float = lerpf(low["fold"], high["fold"], k)
 	var reach: float = asin(clampf(speed * ground / rate / 2.1, 0.0, 0.75))
 	for i in 4:
 		var off: float = lerp_angle(low["off"][i] * TAU, high["off"][i] * TAU, k) / TAU
+		if speed > 0.3 and dt > 0.0 and fposmod(_phase + off, 1.0) < fposmod(before + off, 1.0):
+			beats += 1
 		_leg(i, fposmod(_phase + off, 1.0), ground, reach, fold * _going)
 	var bob: float = lerpf(low["bob"], high["bob"], k) * _going
 	var nod: float = lerpf(low["nod"], high["nod"], k) * _going
