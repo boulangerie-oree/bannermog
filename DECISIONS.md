@@ -52,3 +52,10 @@
 - Les elfes servent dans la troupe commune : `elves` (par groupe) dans la partie sauvegardée, `elves` dans la mise en place d'une bataille (les premiers de chaque groupe prennent les fiches de l'armée « ramelune »). Même prix et mêmes grades que les humains.
 - Humains renforcés (homme d'armes : vie 65, dégâts 14,5, armure 0,17) : ils perdaient sept batailles sur huit contre la Cohorte.
 - Vêtements presque cachés sous des plates taillés sans subdivision (`coarse`), plates du torse sans revers : un combattant elfe tient en 64 000 triangles.
+
+## v0.52
+- Ce qui tourne au vent (moulinets, girouettes) passe par `Vane.hang` (scripts/view/vane.gd), appelé à côté de `Shard.hang` partout où l'on pose un bâtiment.
+- Rayures des coquilles cuites dans des textures (`coquille_0..5.png`) : peintes aux sommets, elles étaient floues.
+- Gnomes : même déformation du corps que les nains (`squat`), réglée par le dictionnaire `SHAPE` de build_dwarf_folk.py.
+- Toute nouvelle image `village_sol_*` doit être importée sans compression (compress/mode=0), sinon l'herbe et les ornières disparaissent ; `tests/run.sh` l'attrape.
+- Fusion sur main : Paul a accepté le 2027-01-02 que Claude valide lui-même chaque version livrée.

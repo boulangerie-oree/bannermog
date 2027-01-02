@@ -388,15 +388,15 @@ def horns():
     o, d, u = np.array([0, 1.90, .94]), np.array([0, -s_, c_]), np.array([0, c_, s_])
     parts = []
     for s in (1, -1):
-        t = np.linspace(0, 1, 40); a = 1.9 - t * 7.6; R = .150 * (1 - .74 * t)
-        c = o + d * .045 + u * .050
+        t = np.linspace(0, 1, 40); a = 1.9 - t * 7.6; R = .195 * (1 - .76 * t)
+        c = o + d * .060 + u * .000
         P = c + d * (np.cos(a) * R * .95 - .060)[:, None] + u * (np.sin(a) * R)[:, None] + np.array([s, 0, 0]) * (.050 + .125 * t ** .8)[:, None]
         q = cord(P, 1.0, "tusk", sides=10)
         for i in range(40):
-            r = .034 * (1 - .80 * t[i]) * (1 + .09 * math.sin(i * 2.1)); q.V[i * 10:i * 10 + 10] = P[i] + (q.V[i * 10:i * 10 + 10] - P[i]) * r
+            r = .044 * (1 - .80 * t[i]) * (1 + .09 * math.sin(i * 2.1)); q.V[i * 10:i * 10 + 10] = P[i] + (q.V[i * 10:i * 10 + 10] - P[i]) * r
         q.ao = np.clip(np.repeat(.78 + .22 * np.sin(np.arange(40) * 2.1), 10), .4, 1)
         parts.append(q)
-        parts.append(cord([P[0] + (np.array([0, math.cos(w), math.sin(w)])) * .036 for w in np.linspace(0, 2 * math.pi, 15)], .006, "brass"))
+        parts.append(cord([P[0] + (np.array([0, math.cos(w), math.sin(w)])) * .046 for w in np.linspace(0, 2 * math.pi, 15)], .006, "brass"))
     for p in parts:
         p.W = np.zeros((len(p.V), 1)) + 1
     export_static(OUT + "../weapons/cornes_belier.glb", parts)
