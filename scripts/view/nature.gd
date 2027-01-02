@@ -112,6 +112,8 @@ const MATTERS: Dictionary = {
 	"terre_cuite": ["torchis", Color(0.62, 0.35, 0.20), 0.9, 1.1, 0.0],
 	"boue": ["boue", Color(0.9, 0.8, 0.7), 1.0, 1.0, 0.0],
 	"email": ["torchis", Color(1.0, 1.0, 1.0), 0.28, 0.25, 0.0],
+	"chapeau": ["torchis", Color(1.05, 1.0, 1.0), 0.62, 0.9, 0.0],
+	"mousse": ["boue", Color(0.62, 0.86, 0.24), 1.0, 2.2, 0.0],
 	"fer_noir": ["fer", Color(0.50, 0.48, 0.50), 0.85, 1.0, 0.8],
 }
 

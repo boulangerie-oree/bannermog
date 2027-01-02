@@ -305,7 +305,7 @@ func build(radius: float) -> void:
 		var at := Vector3(cos(a), 0, sin(a)) * (radius - 0.4)
 		var wood := Nature.photo("bois", 1.5, Color(0.55, 0.44, 0.34), true)
 		MeshKit.cyl(self, 0.05, 0.065, 4.6, wood, at + Vector3(0, 2.3, 0), Vector3.ZERO, 10)
-		var flag := BannerView.cloth(Color("2c437c") if i % 4 == 1 else Color("8a2f26"), "couronne" if i % 4 == 1 else "anneau", Vector2(1.1, 2.2))
+		var flag := BannerView.cloth(Color("2450a2") if i % 4 == 1 else Color("9c2a1e"), "couronne" if i % 4 == 1 else "anneau", Vector2(1.1, 2.2))
 		flag.position = at + Vector3(0, 4.35, 0)
 		flag.rotation.y = -a - PI / 2.0
 		add_child(flag)

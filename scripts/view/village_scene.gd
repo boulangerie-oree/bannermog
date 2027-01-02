@@ -89,7 +89,7 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 ## Sol, ciel et lumière du village.
 func _land(rng: RandomNumberGenerator, light: Dictionary) -> void:
 	ground = Battlefield.new()
-	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp", "clairiere": "_elfe", "orgues": "_nain", "spirale": "_gnome", "veillee": "_mort", "potiers": "_taureau"}[plan["plan"]])
+	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp", "clairiere": "_elfe", "orgues": "_nain", "spirale": "_gnome", "veillee": "_mort", "potiers": "_taureau", "peage": "_troll"}[plan["plan"]])
 	ground.lay_mirror = plan["mirror"]
 	ground.hour = plan["hour"]
 	ground.folk = plan.get("folk", "")
@@ -118,7 +118,7 @@ func _courtyard() -> void:
 		Battlefield.taken = false
 		Battlefield.keeper = [])
 	ground = Battlefield.new()
-	Battlefield.keeper = [Color("2c437c"), "couronne"]
+	Battlefield.keeper = [Color("2450a2"), "couronne"]
 	add_child(ground)
 	ground.build(60.0, {"place": "fort", "hour": plan["hour"]})
 	for b: Array in plan["masonry"]:
@@ -149,7 +149,7 @@ var groom := Vector2.INF         ## place du palefrenier, à la tête du cheval
 
 
 ## Le cheval du joueur l'attend à l'entrée, sellé.
-func tether(coat: int, tint := Color("2c437c")) -> void:
+func tether(coat: int, tint := Color("2450a2")) -> void:
 	for at: Vector2 in [Vector2(2.4, -7.2), Vector2(-2.4, -7.2), Vector2(2.6, -9.4), Vector2(-2.6, -9.4), Vector2(3.4, -5.8)]:
 		var yaw: float = -0.5 * signf(at.x)
 		at += heart
@@ -214,7 +214,7 @@ func _stable(rng: RandomNumberGenerator) -> void:
 				continue
 			var h := HorseView.new()
 			add_child(h)
-			h.setup(Color("2c437c"), HorseView.STAG if k == 1 and plan.get("folk", "") == "elfe" else HorseView.PONY if k == 1 and plan.get("folk", "") == "nain" else HorseView.RAM if k == 1 and plan.get("folk", "") == "gnome" else HorseView.BONES if k == 1 and plan.get("folk", "") == "mort" else HorseView.HORNED if k == 1 and plan.get("folk", "") == "taureau" else rng.randi() % 5, k == 0, rng.randf())
+			h.setup(Color("2450a2"), HorseView.STAG if k == 1 and plan.get("folk", "") == "elfe" else HorseView.PONY if k == 1 and plan.get("folk", "") == "nain" else HorseView.RAM if k == 1 and plan.get("folk", "") == "gnome" else HorseView.BONES if k == 1 and plan.get("folk", "") == "mort" else HorseView.HORNED if k == 1 and plan.get("folk", "") == "taureau" else HorseView.RIVER if k == 1 and plan.get("folk", "") == "troll" else rng.randi() % 5, k == 0, rng.randf())
 			h.graze = float(k)
 			if k == 0:
 				for_sale = h
@@ -315,7 +315,7 @@ func _night() -> void:
 			if slide(at, 0.3).distance_to(at) > 0.05 or not _clear(at, 0.8):
 				continue
 			var yaw: float = rad_to_deg(atan2(who.x - at.x, who.y - at.y))
-			_place({"elfe": "lampe_fleur", "nain": "lampe_creuset", "gnome": "lampe_bocal", "mort": "lampe_veille", "taureau": "lampe_percee"}.get(plan.get("folk", ""), "lanterne_mat"), at, yaw)
+			_place({"elfe": "lampe_fleur", "nain": "lampe_creuset", "gnome": "lampe_bocal", "mort": "lampe_veille", "taureau": "lampe_percee", "troll": "lampe_champi"}.get(plan.get("folk", ""), "lanterne_mat"), at, yaw)
 			blocks.append([at, 0.12])
 			var lamp: Vector3 = Vector3(at.x, 2.0, at.y) + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0.02, 0.0, 0.46)
 			_lamps.append(_glow(lamp, {"elfe": Color("bfe8d0"), "gnome": Color("f4ec9c"), "mort": Color("8f8cff")}.get(plan.get("folk", ""), Color("ffa858")), 2.6, 8.5))
@@ -467,6 +467,8 @@ func listen() -> void:
 	if plan.has("bridge"):
 		for x: float in [-9.0, 0.0, 9.0]:
 			Sfx.spot(self, "stream", Vector3(x, 0.0, 6.0), -12.0, 16.0, true).seek((x + 9.0) * 0.4)
+	for at: Vector2 in plan.get("brook", []):
+		Sfx.spot(self, "stream", Vector3(at.x, 0.0, at.y), -12.0, 16.0, true).seek(at.x * 0.4)
 	for b in beasts:
 		b.voice = Sfx.spot(b, "dog" if b.dog else ("hen" if b.hen else "sheep"), Vector3(0, 0.3, 0), -12.0 if b.hen else (-10.0 if b.dog else -8.0), 18.0, false)
 

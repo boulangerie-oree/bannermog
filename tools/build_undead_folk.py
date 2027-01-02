@@ -2,6 +2,7 @@
 De vrais morts (Paul, 2027-01-02 : « on dirait des bougies » pour la première version, en cire) : crâne aux orbites où luit un regard froid, côtes à l'air sur un corps desséché, os des bras et des mains, drap et fer mangés par la terre."""
 import build_dwarf_folk as N
 import build_elf_folk as E
+import heroique as H
 from build_dwarf_folk import *
 import fantasykit as K
 from build_characters import _kin
@@ -22,8 +23,8 @@ N.SHAPE |= {"bougeon_boy": (1.30, 1.30, 1.10, .62, .84, .86), "bougeon_girl": (1
 
 
 class Mort(Nain):
-    def __init__(self, body):
-        super().__init__(body)
+    def __init__(self, body, hero=None):
+        super().__init__(body, hero)
         self.k = .74 if "bougeon" in body else BODIES[body][0] / 1.8
 
 
@@ -211,14 +212,14 @@ def heaume(m, seed=0, horns=False):
     g = np.linalg.norm((cc - (c + np.array([(-1) ** seed * .070, .085, .035]) * k)) / k, axis=1); ok = [i for i in range(len(p.F)) if g[i] > .027]
     p.F, p.UV = [p.F[i] for i in ok], [p.UV[i] for i in ok]
     at = lambda a, y, e=0.0: np.array([math.sin(a) * (R(0, a) + e), c[1] + y * k, c[2] + math.cos(a) * (R(0, a) + e)])
-    for y, r in ((.026, .0065), (.050, .0045)):
+    for y, r in ((.026, .0115), (.050, .0070)):
         m.add(cord([at(a, y, .002) for a in np.linspace(0, 2 * math.pi, 41)], r * k, "rust"), head=1)
     nose = [at(0, y, .004 + .006 * (y < .0)) for y in (.05, .02, -.01, -.035)]; q = cord(nose, 1.0, "rust", 6)
     for i, w in enumerate((.010, .012, .011, .007)):
         q.V[i * 6:i * 6 + 6] = nose[i] + (q.V[i * 6:i * 6 + 6] - nose[i]) * np.array([w, w, .004]) * k
     m.add(q, head=1)
     for i in range(9):
-        m.add(ball(at(i * .698 + .35, .038, .004), [.0042 * k] * 3, "iron", 4, 6), head=1)
+        m.add(ball(at(i * .698 + .35, .038, .004), [.0085 * k] * 3, "iron", 5, 8), head=1)
     return at
 
 
@@ -226,18 +227,18 @@ def couronne(m, grand=True):
     """Couronne de la Grande Veilleuse : un cercle noirci, des lames hautes, des pierres froides."""
     k = m.k; c, rx, rz, top = E.head_axes(m); R = lambda a, e: 1 / math.sqrt((math.sin(a) / (rx + .012 + e)) ** 2 + (math.cos(a) / (rz + .012 + e)) ** 2)
     at = lambda a, y, e=0.0: np.array([math.sin(a) * R(a, e), c[1] + y * k, c[2] + math.cos(a) * R(a, e)])
-    for y, r in ((.052, .0060), (.074, .0045)):
+    for y, r in ((.052, .0095), (.074, .0070)):
         m.add(cord([at(a, y) for a in np.linspace(0, 2 * math.pi, 41)], r * k, "brass"), head=1)
     n = 11
     for i in range(n):
-        a = i * 2 * math.pi / n; h = (.060 + .045 * (math.cos(a) * .5 + .5) ** 2 + .018 * (i % 2)) * k; P = [at(a, .056 + (h / k) * t, .004 + .020 * t ** 1.6) for t in np.linspace(0, 1, 7)]; q = cord(P, 1.0, "brass", 6)
+        a = i * 2 * math.pi / n; h = (.105 + .075 * (math.cos(a) * .5 + .5) ** 2 + .018 * (i % 2)) * k; P = [at(a, .056 + (h / k) * t, .004 + .020 * t ** 1.6) for t in np.linspace(0, 1, 7)]; q = cord(P, 1.0, "brass", 6)
         for j in range(7):
-            t = j / 6; w = .0125 * (1 - t) ** .7 * (1 + .5 * math.sin(t * 5)) + .0008
+            t = j / 6; w = .0200 * (1 - t) ** .7 * (1 + .5 * math.sin(t * 5)) + .0008
             o = np.array([math.cos(a), 0, -math.sin(a)]); d = q.V[j * 6:j * 6 + 6] - P[j]
             q.V[j * 6:j * 6 + 6] = P[j] + (np.outer(d @ o, o) * w + (d - np.outer(d @ o, o)) * .0032) * k
         m.add(q, head=1)
         if i % 2 == 0:
-            m.add(ball(at(a, .063, .007), np.array([.0070, .0090, .0070]) * k, "cold" if i == 0 else "dark", 6, 8), head=1)
+            m.add(ball(at(a, .063, .007), np.array([.0120, .0150, .0100]) * k, "cold" if i == 0 else "dark", 6, 8), head=1)
 
 
 def meches(m, seed=2, long=1.0, n=44, mat="hair_grey", bald=.15):
@@ -257,14 +258,15 @@ def head_hit(m, a, y, g=0.0, far=.4):
     return (np.array(h) if h is not None else np.array([0, y, c[2]]) + o * rx * .8) + o * g
 
 
-def epaule(m, s, seed=0, spikes=2):
-    """Spallière de fosse : une vieille plaque rouillée, des pointes d'os."""
+def epaule(m, s, seed=0, spikes=2, skull_=True):
+    """Épaule de fosse : plaques rouillées à étages, pointes d'os, un crâne cloué dessus."""
     k = m.k; g = 1 if s == "L" else -1
-    m.pauldron(s, 3, "rust", "rust", .104)
-    o = m.b.p(f"upper_arm.{s}") + np.array([-.01 * g, .070, 0]) * k
+    o, ax, R, P, W = H.epauliere(m, s, "rust", "iron", R=.168 if spikes < 3 else .184, tiers=2 if spikes > 1 else 1, rim=.0105, rivets=7, crest=False)
     for i in range(spikes):
-        z = (i - (spikes - 1) / 2) * .050 * k; P = [o + [0, -.012 * k, z], o + np.array([.018 * g, .035, 0]) * k + [0, 0, z * 1.2], o + np.array([.010 * g, .082, 0]) * k + [0, 0, z * 1.35]]
-        m.add(cordcone(P, .0125 * k, "old_bone"), **{f"shoulder__{s}": .6, f"upper_arm__{s}": .4})
+        q = (i - (spikes - 1) / 2) * (.95 if spikes == 3 else 1.5); d = norm(ax * math.cos(q) + Z * math.sin(q) + U * .35)
+        H.pique(m, o + (ax * .76 * math.cos(q) + Z * .88 * math.sin(q)) * R, d, (.175 - .030 * abs(q)) * k, .021 * k, W, mat="old_bone", bend=(-g * .15, .55, 0), base="iron")
+    if skull_:
+        petit_crane(m, o + ax * R * (.60 if spikes == 3 else .66) + np.array([0, -.035, .060]) * k, .80 if spikes < 3 else .88, g * .75, W)
 
 
 def cordcone(P, r, mat, sides=8):
@@ -320,7 +322,7 @@ def wraps(m, s, a="forearm", c="hand", t0=.05, t1=.95, turns=8, grow=.010, mat="
 
 def fighter(name, body, kind="veilleur", helm=True, seed=3, candles=1):
     """Veilleur (fer de fosse), archer (côtes à l'air), ou Grande Veilleuse (capitaine)."""
-    m = Mort(body); b, k = m.b, m.k; captain, bow = kind == "garde", kind == "arc"; lady = body.startswith("morte")
+    m = Mort(body, dict(hand=1.38, forearm=1.20, foot=1.22, shin=1.08, chest=1.05)); b, k = m.b, m.k; captain, bow = kind == "garde", kind == "arc"; lady = body.startswith("morte")
     waist = b.p("spine.001")[1] - .006
     torse(m); crane(m, seed, .55 if seed % 3 == 0 else .2 if seed % 3 == 1 else .0, gold=captain)
     for s in "LR":
@@ -334,7 +336,7 @@ def fighter(name, body, kind="veilleur", helm=True, seed=3, candles=1):
     for lo, g, mat, fl, e, d in ((b.p("foot.L")[1] + (.12 if not captain else .03), .014, "shroud", .07, seed + 5, .22), (b.p("shin.L")[1] - (.02 if not captain else .18), .026, "cloth", .10, seed, .26)):
         q = tatter(m, m.skirt(waist, lo, g, mat, flare=fl, depth=.020, folds=8), e, d)
         troue(q, e, .20 if not captain else .10, .13, lambda c: np.clip((c[:, 1] - waist + .10) / .06, 0, 1))
-    m.belt(waist + .006, .034, "leather_dark", h=.042, buckle="rust")
+    H.ceinturon(m, waist + .006, "leather_dark", "iron", h=.072, grow=.038, boss=.060, device="old_bone")
     for i in range(3 if captain else 1):      # crânes pendus à la ceinture
         a = (-.75, .75, 2.4)[i]; o = np.array([math.sin(a) * .170, waist - .075 * k, b.p("hips")[2] + math.cos(a) * .140]) if captain else np.array([-.165 * k, waist - .065 * k, b.p("hips")[2] + .070 * k])
         petit_crane(m, o, .36, a if captain else -.9, {"hips": 1})
@@ -354,14 +356,14 @@ def fighter(name, body, kind="veilleur", helm=True, seed=3, candles=1):
         heaume(m, seed) if helm else meches(m, seed, .9, 30)
         epaule(m, "L" if seed % 2 else "R", 0, 2)
         if seed % 4 == 0:
-            epaule(m, "R" if seed % 2 == 0 else "L", 0, 0)
+            epaule(m, "L" if seed % 2 == 0 else "R", 0, 1, False)
     for s in "LR":
         m.boots(s, "leather_dark", tall=.24)
         if (s == "L") == bool(seed % 2) and not captain:
             wraps(m, s, turns=6, t0=.35)
     if not bow:
-        bracers(m, "rust", "brass" if captain else "rust", .34, .86, .012)
-        greaves(m, "rust", "brass" if captain else "rust")
+        bracers(m, "rust", "brass" if captain else "iron", .34, .86, .012)
+        greaves(m, "rust", "brass" if captain else "iron")
     m.write(name)
 
 
@@ -435,23 +437,23 @@ def arms():
         prof = [(0, 1.0), (.04, 1.08), (.10, 1.0), (.35, .70), (.65, .38), (.88, .16), (1.0, .01)]
         p = loft([(0, y, z0 + (z1 - z0) * t) for t, _ in prof], X, U, None, M=16, grow=0, mat=mat, radius=lambda t, a: R * prof[int(round(t * 6))][1], angle=50)
         return [p.solid(.003), cord([(R * 1.05 * math.cos(a), y + R * 1.05 * math.sin(a), z0) for a in np.linspace(0, 2 * math.pi, 21)], R * .13, mat), cord([(R * .74 * math.cos(a), y + R * .74 * math.sin(a), z0 + (z1 - z0) * .33) for a in np.linspace(0, 2 * math.pi, 21)], R * .08, "brass")]
-    W["eteignoir"] = [shaft(-.15, .62, .0135), grip(-.13, .10, .0175), ball((0, -.17, 0), (.022, .028, .022), "iron", 6, 10), cord([(0, .12, 0), (0, .145, 0)], .022, "brass", 10), cord([(0, .30, 0), (0, .315, 0)], .019, "iron", 10)] + cone(.60, -.060, .190, .062)
+    W["eteignoir"] = [shaft(-.15, .64, .0175), grip(-.13, .10, .0175), ball((0, -.17, 0), (.022, .028, .022), "iron", 6, 10), cord([(0, .12, 0), (0, .145, 0)], .022, "brass", 10), cord([(0, .30, 0), (0, .315, 0)], .019, "iron", 10)] + cone(.60, -.075, .250, .092)
     W["eteignoir"] += [box((0, .60, -.02), (.040, .060, .050), "iron", bevel=.25), blade([(.62, -.014, .014), (.68, -.010, .010), (.75, -.001, .001)], .008, "blade_dark")] + [wax(N.strand(np.array([[x, .565 - q * L, z] for q in np.linspace(0, 1, 5)]), .008, "cire", lambda t: 1 if t < .8 else 1.4, 1, 5)) for x, z, L in ((.02, .0, .10), (-.018, .03, .06), (.0, .06, .08))]
     # Faux : longue lame en croissant, tranchant vers le bas.
-    t = np.linspace(0, 1, 18); cz = -.05 + .74 * t; cy = 1.16 + .17 * np.sin(t * 2.3) - .36 * t ** 2.2; w = .088 * (1 - t ** 2.6) ** .8 + .001
+    t = np.linspace(0, 1, 18); cz = -.05 + .74 * t; cy = 1.16 + .17 * np.sin(t * 2.3) - .36 * t ** 2.2; w = .135 * (1 - t ** 2.6) ** .8 + .001
     d = np.stack([np.gradient(cy), np.gradient(cz)], 1); d /= np.linalg.norm(d, axis=1)[:, None]
     V = []
     for i in range(18):
-        for s, x in ((.28, 0), (.16, .0055), (-.20, .0040), (-.72, 0), (-.20, -.0040), (.16, -.0055)):
+        for s, x in ((.28, 0), (.16, .0095), (-.20, .0070), (-.72, 0), (-.20, -.0070), (.16, -.0095)):
             V.append((x, cy[i] + d[i, 1] * s * w[i], cz[i] - d[i, 0] * s * w[i]))
     F = [[i * 6 + j, i * 6 + (j + 1) % 6, (i + 1) * 6 + (j + 1) % 6, (i + 1) * 6 + j] for i in range(17) for j in range(6)] + [[0, 1, 2, 3, 4, 5]]
     V = np.array(V); scythe = Part(V, F, [[(V[q][2], V[q][1]) for q in f] for f in F], "blade", angle=14)
     if scythe.face_normals()[6][0] < 0:
         scythe.F = [f[::-1] for f in scythe.F]; scythe.UV = [u[::-1] for u in scythe.UV]
     bend = lambda y: .035 * math.sin((y + .5) * 2.6)
-    wood = loft([(0, y, bend(y)) for y in np.linspace(-.52, 1.20, 20)], X, Z, None, M=10, radius=lambda t, q: .0165 * (1 + .05 * math.sin(t * 40)), grow=0, mat="wood_dark")
+    wood = loft([(0, y, bend(y)) for y in np.linspace(-.52, 1.20, 20)], X, Z, None, M=10, radius=lambda t, q: .0205 * (1 + .05 * math.sin(t * 40)), grow=0, mat="wood_dark")
     wood.V[:, 2] -= 0
-    W["faux_mort"] = [scythe, wood, cord([(0, -.04 + .008 * i, bend(-.04)) for i in range(18)], .0195, "leather_dark", 10), cord([(0, -.42 + .008 * i, bend(-.4)) for i in range(18)], .0195, "leather_dark", 10), box((0, 1.17, bend(1.17) + .012), (.044, .11, .070), "iron", bevel=.25), ball((0, -.53, bend(-.53)), (.022, .035, .022), "iron", 6, 10)]
+    W["faux_mort"] = [scythe, wood, cord([(0, -.04 + .008 * i, bend(-.04)) for i in range(18)], .0240, "leather_dark", 10), cord([(0, -.42 + .008 * i, bend(-.4)) for i in range(18)], .0240, "leather_dark", 10), box((0, 1.17, bend(1.17) + .012), (.044, .11, .070), "iron", bevel=.25), ball((0, -.53, bend(-.53)), (.022, .035, .022), "iron", 6, 10)]
     for i, (y, zz) in enumerate(((1.235, .020), (1.225, -.018))):
         W["faux_mort"] += candle((0, y, zz + bend(1.2)), .0125, .060 - .02 * i, .075, seed=i)
     W["faux_mort"] += [wax(N.strand(np.array([[x, 1.12 - q * L, bend(1.1) + z] for q in np.linspace(0, 1, 5)]), .009, "cire", lambda u: 1 if u < .8 else 1.4, 1, 5), .1) for x, z, L in ((.018, .01, .16), (-.018, .0, .10), (.0, -.02, .13))]
@@ -459,7 +461,7 @@ def arms():
     a = np.linspace(-1, 1, 37); y = .76 * np.sin(a * 1.35) / math.sin(1.35); z = .035 - .30 * np.abs(a) ** 1.9 + .10 * np.exp(-((np.abs(a) - .22) / .16) ** 2)
     L = np.stack([a * 0, y, z], 1); limb = cord(L, 1.0, "bone", sides=8)
     for i in range(37):
-        limb.V[i * 8:i * 8 + 8] = L[i] + (limb.V[i * 8:i * 8 + 8] - L[i]) * np.array([1.0, 1.3, 1.3]) * (.0165 - .0105 * abs(a[i]) ** 1.3) * (1 + .05 * math.sin(i * 1.7))
+        limb.V[i * 8:i * 8 + 8] = L[i] + (limb.V[i * 8:i * 8 + 8] - L[i]) * np.array([1.0, 1.3, 1.3]) * (.0240 - .0145 * abs(a[i]) ** 1.3) * (1 + .05 * math.sin(i * 1.7))
     W["arc_cotes"] = [limb, grip(-.07, .07, .020), cord([L[1], L[-2]], .0018, "linen"), cord([(0, .075, L[18][2] - .0), (0, .09, L[18][2])], .022, "iron", 10), cord([(0, -.09, L[18][2]), (0, -.075, L[18][2])], .022, "iron", 10)]
     W["arc_cotes"][1].V[:, 2] += L[18][2]
     for s in (1, -1):
@@ -486,9 +488,9 @@ def arms():
     rim = [(s * hw(y_), y_) for s, seq in ((1, ys), (-1, ys[::-1])) for y_ in seq]; rim.append(rim[0]); dense = []
     for p, q in zip(rim[:-1], rim[1:]):
         dense += [np.array(p) + (np.array(q) - np.array(p)) * u for u in np.linspace(0, 1, 5)[:-1]]
-    dense.append(dense[0]); parts.append(cord([(x, y_, zf(x, y_) + .002) for x, y_ in dense], .0130, "iron", 7))
+    dense.append(dense[0]); parts.append(cord([(x, y_, zf(x, y_) + .002) for x, y_ in dense], .0210, "iron", 9))
     for y_ in (-.34, .20):
-        w_ = hw(y_); parts.append(cord([(x, y_, zf(x, y_) + .012) for x in np.linspace(-w_, w_, 13)], .0105, "iron", 6)); parts += [ball((x, y_, zf(x, y_) + .022), [.011] * 3, "brass", 4, 6) for x in (-w_ * .75, -w_ * .38, w_ * .38, w_ * .75)]
+        w_ = hw(y_); parts.append(cord([(x, y_, zf(x, y_) + .012) for x in np.linspace(-w_, w_, 13)], .0165, "iron", 8)); parts += [ball((x, y_, zf(x, y_) + .022), [.019] * 3, "brass", 5, 9) for x in (-w_ * .75, -w_ * .38, w_ * .38, w_ * .75)]
     seal = loft([(0, -.06, zf(0, 0) + .008 + z_) for z_ in (0, .014, .022, .0225, .017, .0171)], X, U, None, M=28, grow=0, radius=lambda t, q: [.098, .096, .084, .066, .060, .002][int(round(t * 5))] * (1 + .09 * math.sin(q * 5 + 1) * (t < .5)), angle=60)
     seal.mat = "rust"; parts.append(seal); parts.append(applique(None, parts[-1:], "crane", (0, -.06), .050))
     for i in range(7):

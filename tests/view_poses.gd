@@ -37,7 +37,7 @@ func _shoot(a: PackedStringArray) -> void:
 			u.use_ranged(true)
 		var v := FighterView.new()
 		world.add_child(v)
-		v.setup(u, Color("2c437c") if a[0] in ["captain_valbrume", "man_at_arms", "crossbowman"] else Color("8a2f26"))
+		v.setup(u, Color("2450a2") if a[0] in ["captain_valbrume", "man_at_arms", "crossbowman"] else Color("9c2a1e"))
 		if p[0] == S.IDLE:
 			u.velocity = u.forward() * p[2]
 		u.dir = maxi(0, p[1])
@@ -47,7 +47,7 @@ func _shoot(a: PackedStringArray) -> void:
 			v.update_view(0.03)
 	var cam := Camera3D.new()
 	world.add_child(cam)
-	cam.fov = 42
+	cam.fov = 42 if a.size() < 5 else float(a[4])
 	cam.position = Vector3(0, 1.9, -6.4)
 	cam.look_at(Vector3(0, 0.95, 1.0))
 	for i in 5:

@@ -56,6 +56,8 @@ func promote(grade: int) -> void:
 	tier = grade
 	skill_damage = 1.0 + 0.10 * grade
 	skill_armor = 0.04 * grade
+	wear("wear", grade)
+	wear("steel", grade)
 	damage_bonus = skill_damage
 	armor_bonus = skill_armor
 
@@ -65,6 +67,8 @@ func develop(sheet: Dictionary) -> void:
 	var skill: int = int(sheet.get("one" if melee_stats["shield"] else "two", 0))
 	skill_damage = 1.0 + 0.06 * int(sheet.get("vig", 0)) + 0.10 * int(sheet.get("weapon", 0)) + 0.004 * skill
 	skill_armor = 0.05 * int(sheet.get("armor", 0))
+	wear("wear", int(sheet.get("armor", 0)))
+	wear("steel", int(sheet.get("weapon", 0)))
 	# Trophées pris aux chefs.
 	var gains: Dictionary = sheet.get("gains", {})
 	skill_damage += float(gains.get("damage", 0.0))
@@ -94,6 +98,7 @@ const WEAR: Dictionary = {
 	"nain_": {"ecu": "pavois_nain", "hache": "grand_marteau"},
 	"mort_": {"ecu": "couvercle", "epee": "eteignoir", "hache": "faux_mort", "lance": "lance_cierge"},
 	"taureau_": {"ecu": "plat", "epee": "maillet", "epee_longue": "maillet", "hache": "hache_croissant", "lance": "lance_taureau"},
+	"troll_": {"ecu": "ecu_proue", "epee": "ancre", "epee_longue": "ancre", "hache": "grande_ancre", "lance": "gaffe"},
 	"gnome_": {"ecu": "rondache_gnome", "epee": "crochet_gnome", "hache": "perche_moulinet", "lance": "lance_gnome"},
 }
 
@@ -113,6 +118,15 @@ func equip(loadout: Dictionary) -> void:
 			look["shield"] = WEAR[people].get(look["shield"], look["shield"])
 	melee_stats["look"] = look
 	stats = melee_stats
+
+
+## Palier de tenue (« wear ») ou d'arme (« steel »), 0 à 2 : la vue choisit le modèle qui va avec.
+func wear(what: String, level: int) -> void:
+	melee_stats = melee_stats.duplicate()
+	melee_stats["look"] = (melee_stats["look"] as Dictionary).duplicate()
+	melee_stats["look"][what] = level
+	if not shooting:
+		stats = melee_stats
 
 
 ## Prénom d'un compagnon, ou nom de troupe.

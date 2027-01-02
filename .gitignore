@@ -6,3 +6,5 @@ __pycache__/
 !assets/textures/village_sol*.import
 !assets/nature/chene_*_loin.glb.import
 !assets/nature/sapin_*_loin.glb.import
+assets/partage/
+assets/characters/*_essai.glb*

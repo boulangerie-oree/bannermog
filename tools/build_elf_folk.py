@@ -1,5 +1,6 @@
 """Personnages et armes des elfes (Droite). Usage : ~/bl/bin/python tools/build_elf_folk.py [nom…]
 Grands, minces, oreilles longues ; des plates en forme de feuilles, d'un métal vert pâle, et des cheveux clairs qui tombent dans le dos."""
+import heroique as H
 from build_characters import *
 import build_characters
 from build_characters import _kin
@@ -23,8 +24,8 @@ BODIES |= {
 
 
 class Elf(Maker):
-    def __init__(self, body, ears=.11):
-        super().__init__(body)
+    def __init__(self, body, ears=.17, hero=None):
+        super().__init__(body, hero=hero or dict(hand=1.14, forearm=1.10, foot=1.12, shin=1.05, chest=1.02))
         b = self.b
         raw = Body.src[0]
         eye = raw[[q[0] for f in b.faces["helper-l-eye"] for q in f]].mean(0)
@@ -44,7 +45,7 @@ class Elf(Maker):
         self.head = BVHTree.FromPolygons([Vector(p) for p in b.V], [f for f in b.polys if not any(q in drop for q in f)])
 
 
-def leaf_plate(S, side, w, mat="jade", cup=.22, full=.42, n=11, c=7, rib=True, thick=.0028, base=.35):
+def leaf_plate(S, side, w, mat="jade", cup=.22, full=.42, n=11, c=7, rib=True, thick=.0028, base=.35, edge=0):
     """Plate en forme de feuille le long de S, large de 2w à `full`, creusée, avec sa nervure."""
     from scipy.interpolate import CubicSpline
     S = np.array(S, float); t0 = np.linspace(0, 1, len(S)); t = np.linspace(0, 1, n)
@@ -65,6 +66,8 @@ def leaf_plate(S, side, w, mat="jade", cup=.22, full=.42, n=11, c=7, rib=True, t
     if rib:
         k = cord(C[:-1] + nrm[:-1] * (cup * W[:-1] + .0012)[:, None], .0026, "brass", sides=5)
         out.append(k)
+    if edge:      # gros liseré d'or, du pied à la pointe
+        G = V.reshape(n, c, 3); out.append(H.jonc(np.concatenate([G[:, 0], G[-2::-1, -1]]), edge, "brass", 8))
     return out
 
 
@@ -195,10 +198,10 @@ def diadem(m, mat="jade"):
     k = m.k
     c, rx, rz, top = head_axes(m)
     at = lambda a, y, g: (lambda o: (lambda h: np.array(h) + o * g if h is not None else np.array([0, y, c[2]]) + o * rz)(m.head.ray_cast(Vector(tuple(np.array([0, y, c[2]]) + o * .3)), Vector(tuple(-o)), .4)[0]))(np.array([math.sin(a), 0, math.cos(a)]))
-    m.add(cord([at(a, c[1] + (.052 + .010 * math.cos(a)) * k, .016 * k) for a in np.linspace(-math.pi, math.pi, 49)], .0032 * k, "brass"), head=1)
-    for a, L in ((0, .050), (-.30, .038), (.30, .038)):
+    m.add(cord([at(a, c[1] + (.052 + .010 * math.cos(a)) * k, .016 * k) for a in np.linspace(-math.pi, math.pi, 49)], .0062 * k, "brass"), head=1)
+    for a, L in ((0, .085), (-.30, .062), (.30, .062), (-.58, .045), (.58, .045)):
         p = at(a, c[1] + .060 * k, .017 * k)
-        for q in leaf_plate([p - [0, .008, 0], p + [0, L * .5 * k, .004], p + [math.sin(a) * .01, L * k, -.002]], (math.cos(a), 0, -math.sin(a)), .010 * k, mat, .3, .4, n=7, c=5):
+        for q in leaf_plate([p - [0, .008, 0], p + [0, L * .5 * k, .004], p + [math.sin(a) * .01, L * k, -.002]], (math.cos(a), 0, -math.sin(a)), .017 * k, mat, .3, .4, n=7, c=5, edge=.0026 * k):
             m.add(q, head=1)
 
 
@@ -216,10 +219,10 @@ def leaf_helm(m, crest=3, mat="jade", high=1.0):
     if p.face_normals()[-1][1] < 0:
         p.F[-1] = p.F[-1][::-1]
     m.add(p.solid(.0035), head=1)
-    m.add(cord([np.array(ctr[0]) + R(0, a) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 49)], .0045, "brass"), head=1)
+    m.add(cord([np.array(ctr[0]) + R(0, a) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 49)], .0085 * k, "brass"), head=1)
     # Frontal en feuille, pointe entre les sourcils.
     f = np.array(ctr[0]) + [0, 0, R(0, 0)]
-    for q in leaf_plate([f + [0, -.030 * k, .000], f + [0, .02 * k, .008], f + [0, .075 * k, -.004], f + [0, .135 * k, -.040 * k]], X, .026 * k, mat, .25, .45):
+    for q in leaf_plate([f + [0, -.030 * k, .000], f + [0, .02 * k, .008], f + [0, .075 * k, -.004], f + [0, .135 * k, -.040 * k]], X, .032 * k, mat, .3, .45, edge=.0042 * k):
         m.add(q, head=1)
     # Joues longues et nuque.
     for s in (1, -1):
@@ -229,8 +232,8 @@ def leaf_helm(m, crest=3, mat="jade", high=1.0):
             m.add(q, head=1)
         # Aile : feuille couchée au-dessus de l'oreille, vers l'arrière.
         a = s * 1.35; o = np.array([math.sin(a), 0, math.cos(a)]); q0 = np.array(ctr[0]) + o * (R(0, a) + .004)
-        for L, y, w in ((.20, .030, .030), (.15, .058, .024)):
-            for q in leaf_plate([q0 + [0, y * .6 * k, .02], q0 + [s * .012, (y + .02) * k, -.05 * k], q0 + [s * .034, (y + .06) * k, -.12 * k], q0 + [s * .056, (y + .10) * k, -L * k]], (-.55, -.7 * s, -.45 * s), w * k * high, mat, .18, .4):
+        for L, y, w in ((.29, .034, .044), (.20, .066, .034)):
+            for q in leaf_plate([q0 + [0, y * .6 * k, .02], q0 + [s * .012, (y + .02) * k, -.05 * k], q0 + [s * .034, (y + .06) * k, -.12 * k], q0 + [s * .056, (y + .10) * k, -L * k]], (-.55, -.7 * s, -.45 * s), w * k * high, mat, .18, .4, edge=.0044 * k):
                 m.add(q, head=1)
     for i in range(7):
         a = math.pi + (i - 3) * .30; o = np.array([math.sin(a), 0, math.cos(a)]); q0 = np.array(ctr[0]) + o * (R(0, a) - .002)
@@ -240,22 +243,25 @@ def leaf_helm(m, crest=3, mat="jade", high=1.0):
     for i in range(crest):
         x = (i - (crest - 1) / 2) * .016 * k
         q0 = np.array(ctr[6]) + [x, .0, .02]
-        for q in leaf_plate([q0, q0 + [x, .045 * k, -.045 * k], q0 + [x * 1.8, .050 * k * high, -.15 * k], q0 + [x * 2.5, -.030 * k, -.26 * k * high]], X, .017 * k, "cloth", .3, .5, n=9, c=5, rib=False):
+        for q in leaf_plate([q0, q0 + [x, .075 * k, -.045 * k], q0 + [x * 1.8, .100 * k * high, -.17 * k], q0 + [x * 2.5, -.010 * k, -.33 * k * high]], X, .026 * k, "cloth", .3, .5, n=9, c=5, rib=False):
             m.add(q, head=1)
 
 
 def leaf_pauldron(m, s, mat="jade", big=1.0):
+    """Épaule héroïque : trois étages de grandes feuilles bordées d'or, une feuille dressée qui la couronne."""
     b, k, g = m.b, m.k, 1 if s == "L" else -1
-    o = b.p(f"upper_arm.{s}") + [0, .0, -.004]
-    w = {f"shoulder__{s}": .45, f"upper_arm__{s}": .55}
-    for dz, lean in ((.0, 0), (.055, .5), (-.055, -.5)):
-        S = [o + np.array([-.075 * g, .052, dz * .4]) * k, o + np.array([-.01 * g, .088 - abs(dz) * .25, dz * .9]) * k, o + np.array([.065 * g, .060 - abs(dz) * .4, dz * 1.3]) * k, o + np.array([.135 * g * big, -.020 - abs(dz) * .5, dz * 1.5]) * k]
-        for q in leaf_plate(S, (0, -lean * .9 * g, g), .058 * k, mat, .35, .45, base=.6):
-            m.add(q, **w)
-    # Feuille relevée qui couronne l'épaule.
-    S = [o + np.array([-.05 * g, .070, .0]) * k, o + np.array([.02 * g, .112, -.005]) * k, o + np.array([.10 * g * big, .135 * big, -.02]) * k, o + np.array([.165 * g * big, .195 * big, -.045]) * k]
-    for q in leaf_plate(S, (0, 0, g), .034 * k, mat, .3, .45):
-        m.add(q, **w)
+    o = b.p(f"upper_arm.{s}") + np.array([.012 * g, .004, -.004]) * k
+    w0, w1 = {f"shoulder__{s}": .55, f"upper_arm__{s}": .45}, {f"shoulder__{s}": .25, f"upper_arm__{s}": .75}; e = .0062 * k
+    for tier, (drop, far, wide, w) in enumerate(((.085, .150, .075, w1), (.0, .175, .100, w0))):
+        for dz, lean in ((.085, .75), (-.085, -.75), (.0, 0)):
+            S = [o + np.array([-.085 * g, .085 - drop, dz * .35]) * k, o + np.array([.0, .125 - drop - abs(dz) * .30, dz * .95]) * k, o + np.array([.095 * g, .085 - drop - abs(dz) * .45, dz * 1.45]) * k, o + np.array([far * g * big, -.045 - drop * 1.1 - abs(dz) * .5, dz * 1.75]) * k]
+            for q in leaf_plate(S, (0, -lean * .9 * g, g), wide * k * (1 if dz == 0 else .9), mat, .38, .45, base=.6, edge=e):
+                m.add(q, **w)
+    for i, (h, z, L) in enumerate(((.245, -.035, 1.0), (.185, .055, .8))[:2 if big > 1 else 1]):
+        S = [o + np.array([-.055 * g, .105, z * .4]) * k, o + np.array([.015 * g, .155, z * .7]) * k, o + np.array([.10 * g * big, .195 * L * big, z]) * k, o + np.array([.155 * g * big, (.105 + h * .9) * L * big, z * 1.6]) * k]
+        for q in leaf_plate(S, (0, 0, g), .052 * k * L, mat, .3, .42, edge=e * .8):
+            m.add(q, **w0)
+    m.add(ball(o + np.array([.005 * g, .128, .012]) * k, np.array([.024, .018, .024]) * k, "email_bleu", 7, 12), **w0)
 
 
 def leaf_limb(m, s, a, c, t0, t1, w, mat="jade", front=Z, grow=.012, leg=True):
@@ -268,7 +274,7 @@ def leaf_limb(m, s, a, c, t0, t1, w, mat="jade", front=Z, grow=.012, leg=True):
         h = tree.ray_cast(Vector(tuple(p + np.array(front) * .3)), Vector(tuple(-np.array(front, float))), .4)[0]
         P.append((np.array(h) if h is not None else p) + np.array(front) * (grow + .006))
     P = np.array(P); P = gaussian_filter(P, (1, 0), mode="nearest")
-    for q in leaf_plate(P[::-1], X if leg else Z * (-1 if s == "L" else 1), w, mat, .55, .55, base=.7):
+    for q in leaf_plate(P[::-1], X if leg else Z * (-1 if s == "L" else 1), w * 1.18, mat, .55, .55, base=.7, edge=.0060 * m.k):
         m.add(q, **{f"{a}__{s}": 1})
 
 
@@ -298,7 +304,7 @@ def leaf_collar(m, mat="jade"):
 
 def fighter(name, body, kind="lame", helm=True, loose=True):
     """Lame de Ramelune, traqueur à l'arc, ou gardien (capitaine)."""
-    m = Elf(body, 0 if kind == "arc" and helm else .11); b, k = m.b, m.k
+    m = Elf(body, 0 if kind == "arc" and helm else .17, dict(hand=1.20, forearm=1.14, foot=1.16, shin=1.08, chest=1.04)); b, k = m.b, m.k
     waist = b.p("spine.001")[1] - .01
     face(m, beard=1.0, brow=.75, lash="hair_elfe", scalp=0)
     low = b.p("shin.L")[1]
@@ -316,7 +322,7 @@ def fighter(name, body, kind="lame", helm=True, loose=True):
         drape(m, sk, waist - .004, 12, .30 * k, .056 * k, .006, legs=True, zc=b.p("hips")[2], lift=.035)
         drape(m, sk, waist - .003, 12, .17 * k, .050 * k, .014, legs=True, zc=b.p("hips")[2], phase=.5, lift=.03, rib=False)
         sleeves(m, "cloth2", fore="cloth2", grow=.010)
-    m.belt(waist + .006, .056 if kind != "arc" else .042, "leather_dark", h=.036)
+    H.ceinturon(m, waist + .006, "leather_dark", "brass", h=.066, grow=.060 if kind != "arc" else .046, boss=.056, device="jade")
     if helm:
         leaf_helm(m, crest=5 if kind == "garde" else 3, high=1.25 if kind == "garde" else 1.0) if kind != "arc" else hood(m, "leather_leaf", point=True, grow=.020)
     else:
@@ -336,7 +342,7 @@ def fighter(name, body, kind="lame", helm=True, loose=True):
         m.boots(s, "leather_leaf" if kind == "arc" else "leather_dark", tall=.25)
     if kind == "arc":
         bracers(m, "leather_dark", "brass", .2, .92, .014); quiver(m, "leather_leaf")
-        m.add(*[q for q in leaf_plate([b.p("upper_arm.L") + np.array(p) * k for p in ((-.06, .070, .02), (.0, .085, .01), (.07, .055, 0), (.12, -.01, -.01))], (0, -.1, 1), .060 * k, "leaf", .4, .45, base=.6)], shoulder__L=.5, upper_arm__L=.5)
+        leaf_pauldron(m, "L", "leaf", .95)
     hands(m, "leather_leaf" if kind != "arc" else "skin", .003 if kind != "arc" else 0)
     trousers(m, "leather_dark" if kind == "arc" else "cloth2", grow=.011)
     m.write(name)
@@ -344,7 +350,7 @@ def fighter(name, body, kind="lame", helm=True, loose=True):
 
 def folk(name, body, kind="robe"):
     """Gens de Ramelune : longues robes croisées, ourlets dorés, cheveux libres."""
-    m = Elf(body, .11 if body not in ("elf_boy", "elf_girl") else .075); b, k = m.b, m.k
+    m = Elf(body, .17 if body not in ("elf_boy", "elf_girl") else .075); b, k = m.b, m.k
     small = body in ("elf_boy", "elf_girl")
     old = body == "elf_old"
     hm = "hair_grey" if old else "hair_elfe"
@@ -386,20 +392,20 @@ def arms():
     """Lame courbe, arc long à volutes, écu en feuille."""
     W = {}
     bend = lambda y: .055 * max(0, y - .1) ** 2 - .012
-    prof = [(y, bend(y) - w * .9, bend(y) + w) for y, w in ((.07, .012), (.16, .015), (.34, .017), (.55, .021), (.72, .024), (.86, .020), (.96, .012), (1.04, .001))]
-    gold = leaf_plate([(0, .05, 0), (0, .075, .045), (0, .060, .10), (0, .015, .135)], X, .016, "brass", .2, .4, rib=False) + leaf_plate([(0, .05, 0), (0, .085, -.045), (0, .095, -.09), (0, .12, -.12)], X, .014, "brass", .2, .4, rib=False)
-    W["lame_elfe"] = [blade(prof, .0042, "blade"), grip(-.16, .055, .0122, "leather_leaf"), ball((0, -.175, 0), (.011, .026, .015), "brass", 8, 12), cord([(0, .05 + .02 * t, 0) for t in range(2)], .016, "brass", 10)] + gold
+    prof = [(y, bend(y) - w * .9, bend(y) + w) for y, w in ((.07, .020), (.14, .030), (.24, .025), (.50, .034), (.72, .046), (.86, .040), (.96, .022), (1.04, .001))]
+    gold = leaf_plate([(0, .05, 0), (0, .075, .045), (0, .060, .10), (0, .015, .165)], X, .027, "brass", .2, .4, rib=False) + leaf_plate([(0, .05, 0), (0, .085, -.045), (0, .095, -.09), (0, .135, -.155)], X, .024, "brass", .2, .4, rib=False)
+    W["lame_elfe"] = [blade(prof, .0085, "blade"), grip(-.16, .055, .0152, "leather_leaf"), ball((0, -.18, 0), (.021, .042, .027), "brass", 8, 12), ball((.014, .050, .0), (.014, .020, .020), "email_bleu", 7, 12), ball((-.014, .050, .0), (.014, .020, .020), "email_bleu", 7, 12), cord([(0, .05 + .02 * t, 0) for t in range(2)], .016, "brass", 10)] + gold
     a = np.linspace(-1, 1, 33)
     y = .80 * np.sin(a * 1.25) / math.sin(1.25)
     z = -.26 * np.abs(a) ** 1.7 + .17 * np.clip(np.abs(a) - .72, 0, 1) ** 1.5 * 6.0 * .28
     limb = np.stack([a * 0, y, z + .02], 1)
     wood = cord(limb, 1.0, "wood_pale", sides=8)
     for i in range(33):
-        wood.V[i * 8:i * 8 + 8] = limb[i] + (wood.V[i * 8:i * 8 + 8] - limb[i]) * (.0135 - .0075 * abs(a[i]))
+        wood.V[i * 8:i * 8 + 8] = limb[i] + (wood.V[i * 8:i * 8 + 8] - limb[i]) * (.0205 - .0100 * abs(a[i]))
     tip = lambda s: cord([limb[0 if s < 0 else -1] + np.array([0, s * (.03 * math.sin(q)), .025 * (1 - math.cos(q))]) for q in np.linspace(0, 4.2, 12)], .0052, "brass")
     W["arc_elfe"] = [wood, grip(-.07, .07, .0155, "leather_leaf"), cord([limb[2], limb[-3]], .0017, "bone"), tip(1), tip(-1)]
     for s in (1, -1):
-        W["arc_elfe"] += leaf_plate([limb[16 + s * 3], limb[16 + s * 6] + [0, 0, .010], limb[16 + s * 10] + [0, 0, .014]], X, .014, "jade", .3, .4, n=7, c=5)
+        W["arc_elfe"] += leaf_plate([limb[16 + s * 3], limb[16 + s * 6] + [0, 0, .010], limb[16 + s * 10] + [0, 0, .014]], X, .026, "jade", .3, .4, n=7, c=5)
     # Écu : une seule grande feuille de métal, nervurée, bord d'or.
     S = [(0, -.56, -.07), (0, -.30, .01), (0, .0, .045), (0, .30, .02), (0, .50, -.05)]
     face_, rib = leaf_plate(S, X, .235, "jade", .22, .60, n=23, c=15, thick=.007, base=.06)
@@ -408,11 +414,11 @@ def arms():
     if P[11, 7, 2] < P[11, 0, 2]:
         raise SystemExit("écu creusé à l'envers")
     for q in (P[:, 0], P[:, 14]):
-        parts.append(cord(q, .0068, "brass"))
+        parts.append(H.jonc(q, .0150, "brass", 9))
     for i in (5, 8, 11, 14):
         for s in (1, -1):
             j = [7 + s * d for d in range(0, 7)]
-            parts.append(cord([P[min(22, i + int(d * .7)), jj] + [0, 0, .004] for d, jj in enumerate(j)], .0030, "brass", sides=5))
+            parts.append(cord([P[min(22, i + int(d * .7)), jj] + [0, 0, .004] for d, jj in enumerate(j)], .0052, "brass", sides=5))
     parts.append(applique(None, [face_], "feuille", (0, .06), .15))
     # Le dos, qu'on voit toute la bataille : bois clair, d'une seule pièce.
     n_, c_ = 23, 15

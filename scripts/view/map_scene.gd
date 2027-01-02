@@ -500,6 +500,28 @@ func _pottery(at: Vector2) -> void:
 	Battlefield._smoke(self, Vector3(at.x, height(at.x, at.y) + 3.7, at.y - 4.4), 0.34)
 
 
+## Pont-Goulu : la tête du pont, des bateaux à sec, la vigie, des champignons plus hauts qu'un cheval.
+func _tollhouse(at: Vector2) -> void:
+	_put("grand_pont_loin", at + Vector2(0.0, -3.4), 0.0, 0.34)
+	_put("tour_vigie_loin", at + Vector2(3.6, 0.6), -0.6, 0.34)
+	_built.append_array([at + Vector2(-2.6, -3.4), at + Vector2(0.0, -3.4), at + Vector2(2.6, -3.4), at + Vector2(3.6, 0.6)])
+	var kinds: Array[String] = ["maison_coque_loin", "maison_debout_loin", "maison_champi_loin", "maison_double_loin"]
+	for i in 4:
+		var a: float = [0.75, 2.05, 2.75, 3.5][i]
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.8
+		_built.append(spot)
+		_put(kinds[i], spot, atan2(at.x - spot.x, at.y - spot.y), 0.31)
+	_put("butin_peage_loin", at, 0.0, 0.5)
+	_put("porte_goulue_loin", at + Vector2(0.0, 4.6), 0.0, 0.36)
+	for k in 7:
+		var a: float = k * 2.4 + 0.4
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * (5.9 + fmod(k * 1.7, 2.0))
+		if _road_gap(spot) > 1.0:
+			_built.append(spot)
+			_put("bosquet_champi_loin" if k % 3 else "borne_ancre_loin", spot, a, 0.36)
+	Battlefield._smoke(self, Vector3(at.x + 3.2, height(at.x, at.y) + 2.6, at.y - 3.6), 0.3)
+
+
 var _built: Array[Vector2] = []    ## maisons et moulins : rien ne pousse dessous
 
 
@@ -523,6 +545,8 @@ func _settle(rng: RandomNumberGenerator) -> void:
 				_vigil(at)
 			elif p["folk"] == "taureau":
 				_pottery(at)
+			elif p["folk"] == "troll":
+				_tollhouse(at)
 			else:
 				_camp(at)
 			continue

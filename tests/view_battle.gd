@@ -59,7 +59,7 @@ func _run(a: PackedStringArray) -> void:
 		return
 	if a[0] == "face":
 		# Duel entre amis : face,<unité regardée>,<secondes>,<sortie.png>. Les deux sont joués par l'ordinateur.
-		main._open_battle([{"army": "valbrume", "count": 0, "human": true, "duel": true, "site": {"place": "landes", "hour": "soir"}, "loadouts": ["longue:nu"]}, {"army": "valbrume", "count": 0, "human": true, "color": "8a2f26", "loadouts": ["bouclier:dame"]}], true, 5, int(a[1]), null, {0: "Hôte", 1: "Ami"})
+		main._open_battle([{"army": "valbrume", "count": 0, "human": true, "duel": true, "site": {"place": "landes", "hour": "soir"}, "loadouts": ["longue:nu"]}, {"army": "valbrume", "count": 0, "human": true, "color": "9c2a1e", "loadouts": ["bouclier:dame"]}], true, 5, int(a[1]), null, {0: "Hôte", 1: "Ami"})
 		var duel: BattleGame = main.battle_game
 		duel.set_physics_process(false)
 		duel.set_process(false)

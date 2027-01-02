@@ -2,6 +2,7 @@
 import sys
 from charkit import *
 from scipy.ndimage import gaussian_filter
+import heroique as H
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "characters", "")
 M = "macrodetails/"
@@ -71,12 +72,14 @@ BODIES |= {
 
 
 class Maker:
-    def __init__(self, kind):
+    def __init__(self, kind, hero=None):
         height, targets = BODIES[kind]
         targets = {k: v for k, v in targets.items() if os.path.exists(MH + "targets/" + k + ".target")}
         self.kind, self.b = kind.split("_")[0] if kind.startswith(("human", "orc")) else kind, Body(rig, targets, height)
         self.k = height / 1.8
-        b = self.b
+        b = self.b; self.hero = hero
+        if hero is not None:      # style héroïque : extrémités plus fortes (tools/heroique.py)
+            H.enfler(b, **hero)
         self.torso = b.region(lambda n: n.startswith(("hips", "spine", "neck", "shoulder")))
         self.trunk = b.region(lambda n: n.startswith(("hips", "spine", "thigh")))
         self.leg = {s: b.region(lambda n, s=s: n in (f"thigh.{s}", f"shin.{s}", f"foot.{s}", f"toe.{s}")) for s in "LR"}
@@ -211,6 +214,8 @@ class Maker:
 
     def pauldron(self, s, lames=4, mat="steel", trim="brass", r=.098, wide=1.0):
         """Spallière : lames qui se recouvrent, de l'épaule au haut du bras."""
+        if self.hero is not None:
+            return H.epauliere(self, s, mat, trim or "iron", R=.112 + .012 * lames, tiers=1 if lames < 4 else 2, rim=.0092, rivets=7)
         b, k, sg = self.b, self.k, 1 if s == "L" else -1
         o = b.p(f"upper_arm.{s}") + [0, -.012, -.004]
         for i in range(lames):
@@ -231,6 +236,8 @@ class Maker:
                     self.add(ball(lam.V[3 * 23 + j], [.0055 * k] * 3, trim, n=4, m=6), **w)
 
     def belt(self, y, grow, mat="leather", h=.045, buckle="brass", bones=None):
+        if self.hero is not None:
+            return H.ceinturon(self, y, mat, buckle, h=h * 1.55, grow=grow + .003, boss=.050, device="iron")
         b = self.b
         c = [(0, y + h * (t - .5), b.p("hips")[2] - .005) for t in (0, .33, .67, 1)]
         p = loft(c, Z, X, self.trunk[0], M=40, grow=lambda t, a: grow + .004 * math.sin(t * math.pi), mat=mat, soft=(3, 1))
@@ -585,7 +592,7 @@ def spiked_helm(m):
     m.add(nape.solid(.004), head=1)
 
 
-def legion_helm(m, crest=True, high=1.0):
+def legion_helm(m, crest=True, high=1.0, trim="brass"):
     """Casque des légions orques : calotte nervurée, couvre-nuque, joues, cimier aux couleurs."""
     c, rx, rz, top = head_axes(m)
     k = m.k
@@ -600,7 +607,7 @@ def legion_helm(m, crest=True, high=1.0):
     neck = loft([(0, c[1] + (.02 - .05 * t) * k, c[2]) for t in np.linspace(0, 1, 6)], Z, X, None, M=19, arc=(math.pi - 1.25, math.pi + 1.25), mat="iron",
                 radius=lambda t, a: R(1, a) + .055 * k * t ** 1.4, grow=0)
     m.add(neck.solid(.004), head=1)
-    m.add(cord([(0, c[1] + .034 * k, c[2]) + R(1, a) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 41)], .006, "brass"), head=1)
+    m.add(cord([(0, c[1] + .034 * k, c[2]) + R(1, a) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 41)], .006, trim), head=1)
     for s in (1, -1):
         ch = loft([(0, c[1] + (.02 - .115 * t) * k, c[2]) for t in np.linspace(0, 1, 8)], Z, X, None, M=9, arc=(s * 1.75, s * .80), mat="iron",
                   radius=lambda t, a: R(1, a) + .012 - .010 * t, grow=0)
@@ -614,10 +621,10 @@ def legion_helm(m, crest=True, high=1.0):
         if ch.face_normals()[20][0] * s < 0:
             ch.F = [f[::-1] for f in ch.F]; ch.UV = [f[::-1] for f in ch.UV]
         m.add(ch.solid(.003), head=1)
-        m.add(ball(ch.V[2 * 9 + 2], [.006] * 3, "brass", n=4, m=6), head=1)
+        m.add(ball(ch.V[2 * 9 + 2], [.006] * 3, trim, n=4, m=6), head=1)
     if crest:
         pts = [np.array([0, c[1] + .03 * k, c[2]]) + np.array([0, math.sin(a) * (top - c[1] + .012 - .02 * k), math.cos(a) * (rz + .018)]) for a in np.linspace(.55, math.pi - .15, 16)]
-        m.add(cord(pts, .010, "brass"), head=1)
+        m.add(cord(pts, .010, trim), head=1)
         V, F, UV = [], [], []
         o = np.array([0, c[1] + .03 * k, c[2]])
         for i, q in enumerate(pts):
@@ -707,7 +714,7 @@ def hood(m, mat="cloth", point=True, grow=.012, wide=.74, tall=.088, mid=-.030):
     coif(m, mat, low=-.10 if point else -.085, grow=.030, high=-.062)
 
 
-def tusks(m):
+def tusks(m, big=1.0):
     """Défenses du bas : elles sortent de la lèvre inférieure, un peu écartées, usées et jaunies."""
     b, k = m.b, m.k
     eye = b.V[[c[0] for f in b.faces["helper-l-eye"] for c in f]].mean(0)
@@ -716,15 +723,15 @@ def tusks(m):
         near = b.bvh.ray_cast(Vector((x, y, .6)), Vector((0, 0, -1)), 1.0)
         o = np.array(near[0]) if near[0] is not None else np.array([x, y, eye[2] + .03])
         o[2] -= .006 * k
-        long = .030 * k * (1.0 if s > 0 else .88)
-        pts = [o + np.array([s * (.004 * t + .004 * t * t) * k, long * t, (.013 * math.sin(t * 1.9)) * k]) for t in np.linspace(0, 1, 9)]
+        long = .030 * k * (1.0 if s > 0 else .88) * big
+        pts = [o + np.array([s * (.004 * t + .004 * t * t) * k * big ** 2, long * t, (.013 * math.sin(t * 1.9)) * k * big]) for t in np.linspace(0, 1, 9)]
         q = cord(pts, 1.0, "tusk", sides=10)
         for i, t in enumerate(np.linspace(0, 1, 9)):
-            q.V[i * 10:(i + 1) * 10] = pts[i] + (q.V[i * 10:(i + 1) * 10] - pts[i]) * (.0060 * k * (1 - t ** 1.5) + .0007)
+            q.V[i * 10:(i + 1) * 10] = pts[i] + (q.V[i * 10:(i + 1) * 10] - pts[i]) * (.0060 * k * big ** .7 * (1 - t ** 1.5) + .0007)
         m.add(q, head=1)
 
 
-def bands(m, mat="iron", y0=None, n=5, grow=.022):
+def bands(m, mat="iron", y0=None, n=5, grow=.022, trim=None):
     """Cuirasse à bandes des légions : cerclages qui se recouvrent, rigides et lisibles de loin."""
     b, k = m.b, m.k
     y0 = y0 or b.p("spine.001")[1] - .005
@@ -739,13 +746,13 @@ def bands(m, mat="iron", y0=None, n=5, grow=.022):
         order = ["spine.001", "spine.002", "spine.003"]
         w = {"spine__001": max(0, 1 - i / 1.5), "spine__002": max(0, 1 - abs(i - 1.5) / 1.5), "spine__003": min(1, max(0, (i - 1.5) / 1.5))}
         m.add(p.solid(.004), **w)
-        m.add(cord([p.V[48 * 0 + j % 48] for j in range(49)], .0028, mat), **w)
+        m.add(H.jonc([p.V[j % 48] for j in range(49)], .0070 * k, trim, 8, True) if trim else cord([p.V[48 * 0 + j % 48] for j in range(49)], .0028, mat), **w)
         for a in (-2, 2):
             m.add(ball(p.V[48 * 2 + a % 48] + [0, 0, .002], [.006] * 3, "brass", n=4, m=6), **w)
     return y1
 
 
-def strips(m, y, length, count=18, mat="leather", grow=.03, tip="brass"):
+def strips(m, y, length, count=18, mat="leather", grow=.03, tip="brass", wide=.028):
     """Lambrequins de cuir cloutés autour des hanches."""
     b = m.b
     zc = b.p("hips")[2]
@@ -755,7 +762,7 @@ def strips(m, y, length, count=18, mat="leather", grow=.03, tip="brass"):
         a, a2 = ring[2 * i], low[2 * i]
         out = norm((a - [0, y, zc]) * [1, 0, 1])
         side = np.cross(U, out)
-        w = .028 * m.k
+        w = wide * m.k
         V, F, UV = [], [], []
         L = length * (1.12 if min(i, count - i) < 3 else 1)
         for j, t in enumerate(np.linspace(0, 1, 7)):
@@ -799,7 +806,7 @@ def quiver(m, mat="leather"):
         m.add(box(rot @ (c + [0, .09, 0]) + o, (.022, .055, .002), "embroidery", rot=rot @ quat_to_mat([0, math.sin(a / 2), 0, math.cos(a / 2)])), **w)
 
 
-def cape(m, mat="cloth"):
+def cape(m, mat="cloth", trim="brass"):
     """Cape : tombe des épaules, évasée, plis verticaux."""
     b, k = m.b, m.k
     y0, y1 = b.p("neck")[1] - .045 * k, b.p("foot.L")[1] + .20
@@ -813,7 +820,7 @@ def cape(m, mat="cloth"):
             x = s * half
             h = src.ray_cast(Vector((np.clip(x, -.16 * k, .16 * k), max(y, b.p("hips")[1]), -.8)), Vector((0, 0, 1)), .9)
             back = h[0][2] if h[0] is not None else -.05
-            z = min(back, -.10 * k) - .050 - .20 * t + .10 * abs(s) ** 3 * (1 - t * .6) + .022 * t * math.sin(s * 13 + 1) + .008 * math.sin(s * 29)
+            z = min(back, -.10 * k) - .050 - .20 * t - .060 * math.exp(-((t - .72) / .22) ** 2) + .10 * abs(s) ** 3 * (1 - t * .6) + .022 * t * math.sin(s * 13 + 1) + .008 * math.sin(s * 29)
             V.append((x, y + .02 * abs(s) ** 2 * (1 - t), z))
             w = np.zeros(len(rig.names))
             q = np.clip((t - .12) / .4, 0, 1)
@@ -832,10 +839,10 @@ def cape(m, mat="cloth"):
     wave = np.array([math.sin(s * 13 + 1) for s in np.linspace(-1, 1, M_)])
     p.ao = np.clip(.82 - .22 * np.repeat(np.linspace(0, 1, n), M_) * np.tile(wave, n), .45, 1); p.tag = "cape"
     m.parts.append(p)
-    for q in p.edge_trim(.005, "brass"):
+    for q in p.edge_trim(.005 if trim == "brass" else .0085, trim):
         m.parts.append(q)
     for s in (1, -1):
-        m.add(ball((s * .145 * k, y0 + .005, b.p("neck")[2] + .085 * k), np.array([.022, .022, .010]) * k, "brass", n=6, m=12), spine__003=1)
+        m.add(ball((s * .145 * k, y0 + .005, b.p("neck")[2] + .085 * k), np.array([.022, .022, .010]) * k, trim, n=6, m=12), spine__003=1)
 
 
 def sleeves(m, mat, t1=.98, grow=.014, fore=None):
@@ -857,6 +864,9 @@ def trousers(m, mat, grow=.016, t1=1.05):
 
 def bracers(m, mat, trim, t0=.18, t1=.9, grow=.010):
     for s in "LR":
+        if m.hero is not None:
+            H.canon(m, s, mat, trim, "arm", max(.22, t0), min(.87, t1), grow + .002, grow + .020, rim=.0085)
+            continue
         v = m.sleeve(s, t0, t1, lambda t, a: grow + .004 * (1 - t), mat, src=("forearm", "hand"), M=22, soft=(2.5, 1.5))
         m.add(v.solid(.003), **{f"forearm__{s}": 1})
         for q in v.edge_trim(.004, trim):
@@ -865,6 +875,9 @@ def bracers(m, mat, trim, t0=.18, t1=.9, grow=.010):
 
 def greaves(m, mat, trim):
     for s in "LR":
+        if m.hero is not None:
+            H.canon(m, s, mat, trim, "leg", .14, .90, .018, .032); H.genouillere(m, s, mat, trim)
+            continue
         g = m.legging(s, "shin", "foot", .10, .90, lambda t, a: .018 + .006 * math.exp(-(a if a < math.pi else a - 2 * math.pi) ** 2 / .03), mat, n=14, M=26, soft=(1.6, 1.2))
         m.add(g.solid(.003), **{f"shin__{s}": 1})
         for q in g.edge_trim(.0042, trim):
@@ -883,51 +896,61 @@ def circlet(m):
         m.add(cord([(q[0], q[1] + dy, q[2]) for q in ring], r, "brass"), head=1)
 
 
+def helm_crown(m, trim="brass"):
+    """La couronne fendue de Valbrume, posée sur le heaume : hautes pointes, une brèche à droite du front, et un panache."""
+    b, k = m.b, m.k; hd = b.V[[i for i, d in enumerate(b.dom) if d == "DEF-head" and i < 13380]]; top, zc = hd[:, 1].max(), (hd[:, 2].min() + hd[:, 2].max()) / 2 - .008
+    y0 = top - .058 * k; rx, rz = .112 * k, .136 * k; at = lambda a, y, g=0.0: np.array([(rx + g) * math.sin(a), y, zc + (rz + g) * math.cos(a)]); n = 9; gap = .20
+    A = np.linspace(gap, 2 * math.pi - .10, 109); tip = lambda a: abs(((a - gap) / (2 * math.pi - .10 - gap) * n) % 1 - .5) * 2
+    G = np.array([[at(a, y0 + (.030 + .066 * tip(a) ** 1.3 * (1.25 if math.cos(a) > .2 else 1)) * k * t, (.004 + .018 * t ** 1.5) * k) for a in A] for t in np.linspace(0, 1, 6)])
+    m.add(H.coque(G, trim, .0055, out=(0, y0, zc)), head=1)
+    for dy, r in ((.000, .0072), (.022, .0042)):
+        m.add(H.jonc([at(a, y0 + dy * k, .005 * k) for a in A], r * k, trim), head=1)
+    for i in range(n + 1):
+        a = gap + (2 * math.pi - .10 - gap) * i / n; q = at(a, y0 + (.030 + .066 * (1.25 if math.cos(a) > .2 else 1) + .006) * k, .024 * k); m.add(ball(q, [.0105 * k] * 3, trim, 6, 9), head=1)
+        if i < n:
+            a += math.pi / n; m.add(ball(at(a, y0 + .012 * k, .010 * k), np.array([.0095, .0095, .0095]) * k, "email_bleu", 6, 9), head=1)
+
+
 def knight(name="chevalier", body="human", head="heaume"):
-    """Chevalier. Tête : heaume, camail de mailles (visage découvert) ou nue, camail rabattu sur les épaules."""
-    m = Maker(body); b, k = m.b, m.k
+    """Chevalier, style héroïque. Tête : heaume couronné, camail de mailles (visage découvert) ou nue, camail rabattu sur les épaules."""
+    lady = body == "woman"; m = Maker(body, hero=dict(hand=1.16, forearm=1.10, foot=1.12, shin=1.06, chest=1.03) if lady else {}); b, k = m.b, m.k
     hauberk(m)
     waist = surcoat(m, second="cloth2", emblem=None if name == "chevalier" else "couronne")      # le chevalier ciselé porte la sienne brodée
     m.skirt(waist - .05, b.p("shin.L")[1] + .10, .014, "mail", depth=.008, flare=.07, folds=5)
-    m.belt(waist - .012, .034)
+    H.ceinturon(m, waist - .004, "leather_dark", boss=.056 if lady else .066, h=.070 if lady else .085)
     if head == "heaume":
         coif(m, grow=.034, high=-.020)
-        great_helm(m)
+        great_helm(m); helm_crown(m)
     else:
-        face(m, beard=1.0 if body == "woman" else (.85 if head == "nu" else .5))
+        face(m, beard=1.0 if lady else (.85 if head == "nu" else .5))
         if head == "camail":
             hood(m, "mail", point=False)
             circlet(m)
         else:
             coif(m, "mail", low=-.085, grow=.022, high=-.045)
             hair(m, "hair", low=-.075)
-            if body == "woman":
+            if lady:
                 tresses(m, braid=False)
     cape(m)
     hands(m, "leather_dark", .0035)
-    greaves(m, "steel", "brass")
-    bracers(m, "steel", "brass", .16, .80, .011)
     for s in "LR":
-        m.pauldron(s); m.elbow(s); m.knee(s); m.boots(s, plates="steel")
+        H.epauliere(m, s, R=.150 if lady else .186, guard=.0 if lady else .140 if s == "L" else .105, tiers=2); m.elbow(s); m.boots(s, plates="steel")
+        H.canon(m, s, "steel", "brass", "arm", .22, .84, .016, .040); H.canon(m, s, "steel", "brass", "leg", .14, .90, .020, .040); H.genouillere(m, s, r=.88 if lady else 1.0)
         m.add(m.sleeve(s, -.10, .40, .009, "mail", src=("upper_arm", "forearm", "hand"), n=8, soft=(2, 1)).solid(.003), W=m.arm[s])
-        cuff = m.sleeve(s, .72, 1.06, lambda t, a: .010 + .026 * (1 - t) ** 1.5, "steel", src=("forearm", "hand"), M=22, soft=(2.5, 1.5), n=9)
-        m.add(cuff.solid(.003), **{f"hand__{s}": 1})
-        for q in cuff.edge_trim(.0038, "brass"):
-            m.add(q, **{f"hand__{s}": 1})
         h, f = b.p(f"hand.{s}"), b.p(f"f_middle.01.{s}")
         for i in range(3):
-            c = h + (f - h) * (.38 + .27 * i)
-            lam = loft([c + (f - h) * d for d in (-.17, 0, .17)], U, Z, None, M=9, arc=(-.85, .85), radius=lambda t, a: .037 * k - .003 * t, grow=0, mat="steel")
-            lam.V[:, 1] -= .015 * k
-            m.add(lam.solid(.0025), **{f"hand__{s}": 1})
+            c = h + (f - h) * (.30 + .30 * i)
+            lam = loft([c + (f - h) * d for d in (-.19, 0, .19)], U, Z, None, M=11, arc=(-.95, .95), radius=lambda t, a: .046 * k - .003 * t, grow=0, mat="steel")
+            lam.V[:, 1] -= .016 * k
+            m.add(lam.solid(.0035), **{f"hand__{s}": 1}); m.add(H.jonc(lam.V[-11:], .0034 * k, "brass", 6), **{f"hand__{s}": 1})
         m.add(m.legging(s, "thigh", "shin", .05, 1.1, .010, "mail", n=14, soft=(2, 1)), W=m.leg[s])
-        cu = m.legging(s, "thigh", "shin", .62, .93, .015, "steel", n=7, arc=(-1.7, 1.7), M=21, soft=(2, 1.5))
-        m.add(cu.solid(.003), **{f"thigh__{s}": 1})
+        cu = m.legging(s, "thigh", "shin", .55, .93, .020, "steel", n=7, arc=(-1.7, 1.7), M=21, soft=(2, 1.5)); line = cu.V[:21].copy()
+        m.add(cu.solid(.004), **{f"thigh__{s}": 1}); m.add(H.jonc(line, .0070 * k, "brass"), **{f"thigh__{s}": 1})
     m.write(name, fine="chevalier" if name == "chevalier" else None)
 
 
 def man_at_arms(name="homme_armes", hat=True, style=0, helm=None):
-    m = Maker("human_d" if helm == "nasal" else "human" if hat else ("human_b" if style == 0 else "human_c")); b = m.b
+    m = Maker("human_d" if helm == "nasal" else "human" if hat else ("human_b" if style == 0 else "human_c"), hero=HOMME); b = m.b
     hauberk(m, sleeve_to=.98)
     waist = surcoat(m, low=b.p("shin.L")[1] + .12, trim=None, second="cloth2", emblem="couronne", grow=.026, flare=.08)
     m.skirt(waist - .05, b.p("shin.L")[1] + .06, .013, "mail", depth=.008, flare=.06, folds=5)
@@ -948,13 +971,15 @@ def man_at_arms(name="homme_armes", hat=True, style=0, helm=None):
     for s in "LR":
         m.add(m.sleeve(s, -.05, .9, .012, "mail", src=("forearm", "hand"), n=12, soft=(2, 1)).solid(.004), W=m.arm[s])
         m.boots(s, tall=.35)
+        H.epauliere(m, s, "steel", "brass", R=.158, tiers=1, rim=.0095, rivets=7, guard=.085 if s == "L" and style == 0 else 0)
+    bracers(m, "steel", "brass", .24, .86, .014); greaves(m, "steel", "brass")
     hands(m, "leather", .003)
     trousers(m, "cloth2" if style == 0 else "leather_dark")
     m.write(name)
 
 
 def crossbowman(name="arbaletrier", hat=True, style=0, helm=None):
-    m = Maker("human_b" if helm else "human_d" if hat else ("human_c" if style == 0 else "human")); b = m.b
+    m = Maker("human_b" if helm else "human_d" if hat else ("human_c" if style == 0 else "human"), hero=HOMME); b = m.b
     waist = b.p("spine.001")[1] - .01
     polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
     sx = b.p("upper_arm.L")[0] + .01
@@ -976,7 +1001,8 @@ def crossbowman(name="arbaletrier", hat=True, style=0, helm=None):
     hands(m, "skin"); trousers(m, "cloth"); quiver(m)
     bracers(m, "leather", "leather_dark", .3, .9, .016)
     for s in "LR":
-        m.boots(s, "leather", tall=.5)
+        m.boots(s, "leather", tall=.5); H.genouillere(m, s, "leather_dark", "brass", r=.92)
+    H.epauliere(m, "L", "leather", "brass", R=.160, tiers=2, rim=.0095, rivets=8, mat2="leather_dark"); H.epauliere(m, "R", "leather", "brass", R=.136, tiers=1, rim=.0085, rivets=7)
     m.write(name)
 
 
@@ -984,7 +1010,7 @@ def companion(name):
     """Compagnons de la troupe : chacun sa silhouette, reconnaissable de loin."""
     if name == "sergente":
         # Brune Talvard : surcot aux couleurs de la troupe, camail rabattu, natte, une épaule de fer, fourrure au col.
-        m = Maker("woman_c"); b = m.b
+        m = Maker("woman_c", hero=DAME); b = m.b
         hauberk(m, sleeve_to=.98)
         waist = surcoat(m, low=b.p("shin.L")[1] + .16, trim="leather_dark", second="cloth2", emblem="couronne", grow=.026, flare=.08)
         m.skirt(waist - .05, b.p("shin.L")[1] + .09, .013, "mail", depth=.008, flare=.06, folds=5)
@@ -1001,7 +1027,7 @@ def companion(name):
             m.boots(s, tall=.5)
     else:
         # Anselme le Maigre : capuche et mantelet, long gambison, carquois.
-        m = Maker("human_b"); b = m.b
+        m = Maker("human_b", hero=GENS); b = m.b
         waist = b.p("spine.001")[1] - .01
         surcoat(m, "leather", low=b.p("shin.L")[1] + .04, trim="leather_dark", grow=.026, shoulders=-.005, flare=.10)
         sleeves(m, "cloth", fore="padding", grow=.015)
@@ -1016,7 +1042,7 @@ def companion(name):
 
 
 def bandit(name, captain=False, archer=False, bare=False, style=0, helm=None):
-    m = Maker("human_c" if captain else ["human", "human_b", "human_d"][style]); b = m.b
+    m = Maker("human_c" if captain else ["human", "human_b", "human_d"][style], hero=HOMME); b = m.b
     waist = b.p("spine.001")[1] - .01
     if captain:
         hauberk(m)
@@ -1057,18 +1083,20 @@ def bandit(name, captain=False, archer=False, bare=False, style=0, helm=None):
     m.write(name)
 
 
-def pelt(m, under, rows=9, seed=4):
+def pelt(m, under, rows=9, seed=4, big=1.0, front=True):
     """Fourrure : mèches aplaties couchées vers le bas, semées sur la pièce du dessous."""
     rng = np.random.default_rng(seed)
     V = np.asarray(under.V); c = V.mean(0)
     y0, y1 = V[:, 1].max(), V[:, 1].min()
     out = V[np.linalg.norm((V - c)[:, [0, 2]], axis=1) > .05]
+    if not front:      # dégage le plastron
+        out = out[~((out[:, 2] > c[2] + .02) & (np.abs(out[:, 0]) < .105 * m.k))]
     P, F, UV, AO = [], [], [], []
     for v in out[rng.permutation(len(out))][:900]:
         t = (y0 - v[1]) / (y0 - y1)
         d = norm((v - [0, v[1], m.b.p("neck")[2]]) * [1, 0, 1])
         d = norm(d + rng.normal(0, .18, 3) * [1, 0, 1])
-        side = np.cross(U, d); L = rng.uniform(.035, .062) * m.k; w = rng.uniform(.006, .011) * m.k
+        side = np.cross(U, d); L = rng.uniform(.035, .062) * m.k * big; w = rng.uniform(.006, .011) * m.k * big
         fall = norm(-U * 1.0 + d * (.25 + .9 * t) + side * rng.normal(0, .35))
         root = v + d * rng.uniform(-.002, .006)
         i = len(P); s = rng.uniform(0, 3)
@@ -1082,7 +1110,7 @@ def pelt(m, under, rows=9, seed=4):
 
 def chief(name, body, kind):
     """Chefs de bande : chacun sa tête et sa carrure, qu'on reconnaît d'une bataille à l'autre."""
-    m = Maker(body); b, k = m.b, m.k
+    m = Maker(body, hero=DAME if kind == "pie" else HOMME); b, k = m.b, m.k
     waist = b.p("spine.001")[1] - .01
     if kind != "pie":
         hauberk(m)
@@ -1145,51 +1173,110 @@ def legion_helm_human(m):
         m.add(ball((0, c[1] + .055 * k, c[2]) + R(1, a) * np.array([math.sin(a), 0, math.cos(a)]), (.015, .015, .015), "brass", n=5, m=8), head=1)
 
 
+HOMME = dict(hand=1.26, forearm=1.16, foot=1.22, shin=1.10, chest=1.06)      # soldats
+DAME = dict(hand=1.16, forearm=1.10, foot=1.13, shin=1.06, chest=1.02)
+GENS = dict(hand=1.14, forearm=1.10, foot=1.13, shin=1.05, chest=1.02)       # habitants
+ORC = dict(hand=1.44, forearm=1.36, foot=1.30, shin=1.16, chest=1.10)
+
+
+def orc_shoulder(m, s, big=True, spikes=3):
+    """Épaulière orque : fer noir bordé de cuivre, crocs plantés sur l'arête."""
+    k, g = m.k, 1 if s == "L" else -1
+    o, ax, R, P, W = H.epauliere(m, s, "iron", "cuivre", R=.190 if big else .150, tiers=2 if big else 1, rim=.0115, rivets=7, crest=True)
+    for i in range(spikes):
+        q = (i - (spikes - 1) / 2) * .62
+        d = norm(ax * math.cos(q) + Z * math.sin(q) + U * .25)
+        L = (.155 if big else .105) * k * (1 - .22 * abs(q))
+        H.pique(m, o + (ax * .78 * math.cos(q) + Z * .88 * math.sin(q)) * R, d, L, .024 * k * (1 if big else .8), W, bend=(-g * .28, .45, 0), base="cuivre")
+
+
+def boar_tusks(m, L=.15):
+    """Deux défenses de sanglier montées aux tempes du casque."""
+    c, rx, rz, top = head_axes(m); k = m.k
+    for s in (1, -1):
+        H.pique(m, (s * (rx + .012), c[1] + .050 * k, c[2] + .030 * k), (s * .9, .05, .45), L * k, .020 * k, {"head": 1}, bend=(-s * .55, .95, .10), base="cuivre")
+
+
 def orc(name, captain=False, light=False, bare=False, helm=None):
-    m = Maker("orc_b" if bare or light or helm else "orc"); b, k = m.b, m.k
+    """Orc, style héroïque : gros poings, épaules à crocs, fer noir, cuivre et rouge."""
+    m = Maker("orc_b" if bare or light or helm else "orc", hero=ORC); b, k = m.b, m.k
     waist = b.p("spine.001")[1] - .01
-    face(m, "orc_skin", beard=1.0, brow=.45, scalp=1); tusks(m)
-    m.flesh(lambda n: n.startswith(("upper_arm", "forearm", "hand", "f_", "thumb", "shoulder", "thigh", "shin")) or (light and n.startswith("spine")), "orc_skin")
-    m.skirt(waist, b.p("shin.L")[1] + .09, .022, "cloth", flare=.07, folds=9, trim="brass" if captain else None)
-    strips(m, waist + .01, .27 * k, grow=.036)
+    face(m, "orc_skin", beard=1.0, brow=.45, scalp=1); tusks(m, 1.75)
+    m.flesh(lambda n: n.startswith(("upper_arm", "forearm", "hand", "f_", "thumb", "shoulder", "thigh", "shin", "neck")) or (light and n.startswith("spine")), "orc_skin")
+    m.skirt(waist, b.p("shin.L")[1] + .09, .022, "cloth", flare=.07, folds=9, trim="cuivre" if captain else None)
+    strips(m, waist + .01, .27 * k, count=14, grow=.036, tip="cuivre", wide=.036)
     if light:
-        polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
-        sx = b.p("upper_arm.L")[0] - .07
-        v = shell(b, polys, "leather", .016, [((0, waist - .03, 0), (0, 1, 0)), ((sx, 0, 0), (-1, 0, 0)), ((-sx, 0, 0), (1, 0, 0)), ((0, b.p("neck")[1] - .05, 0), (0, -1, 0))], smooth=14)
-        m.add(v.solid(.006))
-        for q in v.edge_trim(.006, "leather_dark"):
-            m.add(q)
-        m.pauldron("L", lames=3, mat="iron", trim="brass")
+        # Baudrier large en travers du torse nu, une seule épaule armée.
+        for s, h in ((1, 0.0),):
+            V = []
+            for t in np.linspace(0, 1, 15):
+                y = waist + .02 + (b.p("neck")[1] - .050 * k - waist) * t; x = (-.15 + .30 * t) * k * s; row = []
+                for e in np.linspace(-1, 1, 5):
+                    px, py = x - e * .030 * k, y + e * .034 * k; f = m.torso[0].ray_cast(Vector((px, py, .8)), Vector((0, 0, -1)), 1.4)[0]; row.append([px, py, (f[2] if f is not None else .1) + .012 + .004 * (1 - e * e)])
+                V.append(row)
+            G = np.array(V); G[:, :, 2] = (G[:, :, 2] + np.roll(G[:, :, 2], 1, 0) * (np.arange(15) > 0)[:, None] + G[:, :, 2] * (np.arange(15) == 0)[:, None]) / 2
+            m.add(H.coque(G, "leather_dark", .006, out=(0, waist, -.5)))
+            for e in (0, -1):
+                m.add(H.jonc(G[:, e], .006 * k, "cuivre", 7))
+            for i in (3, 7, 11):
+                m.add(ball(G[i, 2] + [0, 0, .004], [.012 * k] * 3, "iron", 6, 9))
+        orc_shoulder(m, "L", False, 2)
         quiver(m, "leather_dark")
         c, rx, rz, top = head_axes(m)
-        m.add(cord([(0, c[1] + .045, c[2]) + 1.05 / math.sqrt((math.sin(a) / rx) ** 2 + (math.cos(a) / rz) ** 2) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 41)], .011, "cloth"), head=1)
+        m.add(H.jonc([(0, c[1] + .045, c[2]) + 1.05 / math.sqrt((math.sin(a) / rx) ** 2 + (math.cos(a) / rz) ** 2) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 41)], .0125, "cloth", 8, True), head=1)
         if helm:
-            skullcap(m, "leather_dark", "brass", .050)
+            skullcap(m, "leather_dark", "cuivre", .050); boar_tusks(m, .11)
         else:
-            hair = ball((0, top - .002, c[2] - .01), np.array([.016, .055, .115]) * k, "hair", n=8, m=12)
-            m.add(hair, head=1)
+            topknot(m)
     else:
-        y1 = bands(m)
+        y1 = bands(m, n=4, trim="cuivre")
         polys = b.region(lambda q: q.startswith(("spine", "shoulder", "neck")), ("helper-tights",))[1]
         sx = b.p("upper_arm.L")[0] - .035
-        up = shell(b, polys, "iron", .026, [((0, y1 - .03, 0), (0, 1, 0)), ((sx, 0, 0), (-1, 0, 0)), ((-sx, 0, 0), (1, 0, 0)), ((0, b.p("neck")[1] - .035, 0), (0, -1, 0))], smooth=16)
-        m.add(up.solid(.004))
-        for q in up.edge_trim(.006, "brass"):
+        up = shell(b, polys, "iron", .030, [((0, y1 - .03, 0), (0, 1, 0)), ((sx, 0, 0), (-1, 0, 0)), ((-sx, 0, 0), (1, 0, 0)), ((0, b.p("neck")[1] - .035, 0), (0, -1, 0))], smooth=16)
+        m.add(up.solid(.005))
+        for q in up.edge_trim(.0095 * k, "cuivre"):
             m.add(q)
-        for s in "LR":
-            m.pauldron(s, lames=5, mat="iron", trim="brass", r=.112, wide=1.15)
+        # Plaque de poitrine ronde, cernée, deux crocs croisés dessous.
+        y = y1 + .075 * k; f = m.torso[0].ray_cast(Vector((0, y, .8)), Vector((0, 0, -1)), 1.4)[0]; c0 = np.array([0, y, f[2] + .034]); R = (.098 if captain else .078) * k
+        D = H.dome(c0, Z, U, R, [(-.20, 1.06), (.06, 1.0), (.20, .80), (.24, .58), (.40, .46), (.52, .26), (.56, .02)], m_=33)
+        m.add(H.coque(D, "iron", 0, out=c0 - Z * .1), spine__003=1); m.add(H.jonc(D[1], .0095 * k, "cuivre", 9, True), spine__003=1); m.add(H.jonc(D[3], .0055 * k, "cuivre", 8, True), spine__003=1)
+        for a in np.arange(8) * math.pi / 4 + .39:
+            m.add(ball(c0 + Z * R * .22 + R * .78 * np.array([math.sin(a), math.cos(a), 0]), [.0088 * k] * 3, "cuivre", 5, 8), spine__003=1)
+        orc_shoulder(m, "L", True, 3); orc_shoulder(m, "R", captain, 3 if captain else 2)
         if helm:
-            spiked_helm(m)
+            spiked_helm(m); boar_tusks(m, .12)
         elif not bare:
-            legion_helm(m, high=1.25 if captain else .7)
-        greaves(m, "iron", "brass")
+            legion_helm(m, high=1.9 if captain else 1.15, trim="cuivre"); boar_tusks(m, .19 if captain else .13)
+        else:
+            topknot(m)
         if captain:
-            cape(m)
-    m.belt(waist + .012, .040, "leather_dark", h=.06)
-    bracers(m, "iron" if not light else "leather_dark", "brass", .15, .88, .012)
+            cape(m, trim="cuivre")
+            coif(m, "leather_dark", low=-.105, grow=.058, high=-.085); pelt(m, m.parts[-1], seed=7, big=1.8, front=False)
+    H.ceinturon(m, waist + .012, "leather_dark", "cuivre", h=.092, grow=.046, boss=.080 if captain else .070, device="iron")
+    zf = m.trunk[0].ray_cast(Vector((0, waist, .8)), Vector((0, 0, -1)), 1.4)[0][2]
+    for s in (1, -1):
+        H.pique(m, (s * .078 * k, waist - .006, zf + .058 * k), (s * .8, -.35, .25), .120 * k, .019 * k, {"hips": .7, "spine__001": .3}, bend=(s * .10, .75, 0), base="cuivre")
     for s in "LR":
+        if light:
+            H.canon(m, s, "leather_dark", "cuivre", "arm", .24, .86, .014, .026)
+            H.canon(m, s, "leather_dark", "cuivre", "leg", .30, .92, .016, .030)
+        else:
+            H.canon(m, s, "iron", "cuivre", "arm", .22, .86, .016, .040); H.canon(m, s, "iron", "cuivre", "leg", .14, .90, .016, .026); H.genouillere(m, s, "iron", "cuivre", r=1.05)
+            g = 1 if s == "L" else -1; e, h = b.p(f"forearm.{s}"), b.p(f"hand.{s}"); d = norm(h - e); out = norm(np.cross(d, Z)) ; out = out if out[1] > 0 else -out
+            for t in (.34, .58):
+                H.pique(m, e + (h - e) * t + out * (.088 - .030 * t) * k, out - d * .5, .070 * k, .015 * k, {f"forearm__{s}": 1}, bend=-d * .4, base="cuivre")
         m.boots(s, "leather", tall=.5 if light else .86)
     m.write(name)
+
+
+def topknot(m):
+    """Crête nouée : haut toupet serré d'un anneau, mèches qui retombent derrière."""
+    c, rx, rz, top = head_axes(m); k = m.k; o = np.array([0, top - .010 * k, c[2] - .030 * k]); rng = np.random.default_rng(5)
+    m.add(H.jonc([o + np.array([.026 * math.sin(a), .034 + .004 * math.cos(a), .026 * math.cos(a)]) * k for a in np.linspace(0, 2 * math.pi, 17)], .009 * k, "cuivre", 8, True), head=1)
+    for i in range(34):
+        a = i * 2.4; r = math.sqrt((i + .5) / 34); q = np.array([math.sin(a), 0, math.cos(a)]) * r * .022 * k; L = rng.uniform(.15, .25) * k; T = np.linspace(0, 1, 8)
+        P = [o + q + np.array([q[0] * 3.0 * t + math.sin(a) * .02 * k * t, L * (.95 * t - 1.05 * t * t) + .03 * k * min(1, t * 4), q[2] * 2 * t - L * .62 * t ** 1.3]) for t in T]
+        m.add(H.jonc(P, [.0085 * k * (.7 + .8 * t) * (1 - t ** 4) + .0008 for t in T], "hair", 6), head=1)
 
 
 # --- gens du village ------------------------------------------------------------
@@ -1334,7 +1421,7 @@ def cuffs(m, mat, grow=.015):
 
 
 def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, hat=None, grey=False, beard=.5, bald=False, rolled=False, hem=.02):
-    m = Maker(body); b = m.b
+    m = Maker(body, hero=GENS); b = m.b
     waist = b.p("spine.001")[1] - .01
     main = "linen" if rolled else mat
     top = hauberk(m, main, grow=.017)
@@ -1365,7 +1452,7 @@ def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, h
 
 
 def woman(name, body="woman", mat="cloth", apron_="linen", scarf="linen", grey=False, shawl_=False, bun=True):
-    m = Maker(body); b = m.b
+    m = Maker(body, hero=GENS); b = m.b
     waist = b.p("spine.002")[1] - .03
     top = hauberk(m, mat, grow=.013)
     collar(m, top)
@@ -1391,13 +1478,13 @@ def woman(name, body="woman", mat="cloth", apron_="linen", scarf="linen", grey=F
 def clan(name, body="orc_b", kind="chasseur"):
     """Gens du campement orc : peaux, fourrures et tabliers, sans armure."""
     she = body.startswith("orc_f")
-    m = Maker(body); b, k = m.b, m.k
+    m = Maker(body, hero=dict(hand=1.16, forearm=1.14, foot=1.14, shin=1.06, chest=1.03) if she or kind in ("petit", "chaman") else ORC); b, k = m.b, m.k
     waist = b.p("spine.001")[1] - .01
     grey = kind == "chaman"
     lash = "hair_grey" if grey else "hair"
     face(m, "orc_skin", beard=1.0, brow=.5, lash=lash, scalp=3 if she or kind == "petit" else 1)
     if kind != "petit":
-        tusks(m)
+        tusks(m, 1.15 if she else 1.6)
     bare = ("upper_arm", "forearm", "hand", "f_", "thumb", "shoulder") + (() if grey or she else ("shin", "thigh")) + (("spine", "neck") if kind == "forgeron" else ())
     m.flesh(lambda n: n.startswith(bare), "orc_skin")
     top = None
@@ -1413,13 +1500,17 @@ def clan(name, body="orc_b", kind="chasseur"):
     sk = m.skirt(waist, long, .022, "cloth" if she or grey else "leather", trim="leather_dark", flare=.08, folds=9, slits=not (she or grey))
     if kind == "forgeron":
         apron(m, None, sk, "leather_dark", .19 * k, b.p("neck")[1] - .16)
-    m.belt(waist - .004, .034, "leather_dark", h=.055 * k)
+    H.ceinturon(m, waist - .004, "leather_dark", "cuivre", h=.055 if kind == "petit" else .078, grow=.040, boss=.044 if kind == "petit" else .056 if she else .068, device="iron")
     for s in "LR":
         m.boots(s, "leather", tall=.6)
-    bracers(m, "leather_dark", "leather", .35, .88, .012)
+    if kind == "petit":
+        bracers(m, "leather_dark", "leather", .35, .88, .012)
+    else:
+        for s in "LR":
+            H.canon(m, s, "leather_dark", "cuivre", "arm", .30, .86, .012, .022, rim=.0075)
     c, rx, rz, top_ = head_axes(m)
     if kind == "chasseur":
-        m.add(ball((0, top_ - .002, c[2] - .01), np.array([.016, .055, .115]) * k, "hair", n=8, m=12), head=1)
+        topknot(m); orc_shoulder(m, "L", False, 2)
         coif(m, "leather_dark", low=-.13, grow=.030, high=-.085); pelt(m, m.parts[-1], seed=7)
     elif kind == "chaman":
         hair(m, "hair_grey", low=-.12, grow=.012)
@@ -1498,16 +1589,21 @@ def bow_arc(r=.55, half=1.0, pull=.0):
 
 def weapons():
     W = {}
-    W["epee"] = [blade([(.10, -.026, .026), (.5, -.022, .022), (.86, -.017, .017), (.96, -.009, .009), (1.0, -.001, .001)], .0045, "blade"),
-                 box((0, .09, 0), (.022, .022, .20), "brass", bevel=.3), ball((0, .09, .105), (.014, .016, .012), "brass", 6, 10), ball((0, .09, -.105), (.014, .016, .012), "brass", 6, 10),
-                 grip(-.07, .08, .0125), ball((0, -.095, 0), (.014, .027, .027), "brass", 8, 14)]
-    W["epee_longue"] = [blade([(.11, -.027, .027), (.55, -.023, .023), (.98, -.018, .018), (1.09, -.010, .010), (1.14, -.001, .001)], .005, "blade"),
-                        box((0, .10, 0), (.022, .022, .25), "brass", bevel=.3), ball((0, .10, .13), (.015, .017, .013), "brass", 6, 10), ball((0, .10, -.13), (.015, .017, .013), "brass", 6, 10),
-                        grip(-.20, .09, .0130), ball((0, -.225, 0), (.015, .029, .029), "brass", 8, 14)]
-    W["fendoir"] = [blade([(.09, -.020, .022), (.35, -.022, .032), (.55, -.022, .050), (.72, -.012, .062), (.80, .010, .052), (.84, .038, .042)], .0055, "blade_dark"),
-                    box((0, .08, .0), (.028, .024, .12), "iron", bevel=.3), grip(-.08, .07, .015), ball((0, -.10, 0), (.02, .024, .024), "iron", 6, 10)]
+    def hilt(y, half, drop, low, r=.0155, mat="brass", gem="email_bleu"):
+        """Monture héroïque : quillons épais qui s'évasent, écusson, gros pommeau rond à cabochon."""
+        q = [np.array([0, y + drop * (abs(t) ** 2.2), half * t]) for t in np.linspace(-1, 1, 19)]
+        out = [H.jonc(q, [.0115 + .0085 * abs(t) ** 2 for t in np.linspace(-1, 1, 19)], mat, 10), ball((0, y + .004, 0), (.026, .036, .046), mat, 8, 14)]
+        out += [ball(q[i], (.022, .022, .022), mat, 7, 12) for i in (0, -1)] + [ball((g * .019, y + .004, 0), (.012, .017, .017), gem, 7, 12) for g in (1, -1)]
+        out += [grip(low + .01, y - .005, r), H.jonc([(r * 1.25 * math.sin(a), low + .022, r * 1.25 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 17)], .0055, mat, 8, True)]
+        return out + [ball((0, low - .018, 0), (.025, .040, .040), mat, 9, 16)] + [ball((g * .020, low - .018, 0), (.011, .019, .019), gem, 7, 12) for g in (1, -1)]
+    W["epee"] = [blade([(.10, -.034, .034), (.16, -.046, .046), (.50, -.040, .040), (.84, -.036, .036), (.94, -.020, .020), (1.0, -.001, .001)], .0085, "blade"), *hilt(.095, .135, .030, -.085)]
+    W["epee_longue"] = [blade([(.10, -.036, .036), (.17, -.052, .052), (.24, -.044, .044), (.60, -.043, .043), (.96, -.039, .039), (1.07, -.022, .022), (1.14, -.001, .001)], .0095, "blade"), *hilt(.10, .165, .040, -.215, .0160)]
+    W["fendoir"] = [blade([(.09, -.026, .030), (.20, -.036, .050), (.40, -.038, .078), (.58, -.036, .112), (.70, -.024, .124), (.78, .012, .108), (.84, .066, .074)], .0095, "blade_dark"),
+                    H.jonc([(0, .11 + .60 * t, -.030 - .012 * math.sin(t * math.pi)) for t in np.linspace(0, 1, 12)], .0095, "cuivre", 8), *[ball((0, y, .012), (.016, .016, .016), "cuivre", 6, 10) for y in (.22, .36, .50)],
+                    H.jonc([(0, .085 + .05 * abs(t) ** 2, .10 * t + .01) for t in np.linspace(-1, 1, 13)], [.012 + .006 * abs(t) for t in np.linspace(-1, 1, 13)], "iron", 9), grip(-.10, .08, .0185),
+                    ball((0, -.115, 0), (.030, .034, .034), "cuivre", 8, 12)]
     shaft = lambda a, c, r=.014: loft([(0, y, 0) for y in np.linspace(a, c, 8)], X, Z, None, M=10, radius=lambda t, q: r, grow=0, mat="wood")
-    W["hache"] = [shaft(-.14, .62), blade([(.44, .0, .05), (.47, .0, .10), (.52, .0, .135), (.56, .0, .145), (.60, .0, .135), (.64, .03, .115)], .010, "blade_dark"),
+    W["hache"] = [shaft(-.14, .64, .017), blade([(.38, .02, .125), (.42, .0, .150), (.48, .0, .172), (.55, .0, .180), (.62, .0, .172), (.68, .03, .140)], .014, "blade_dark"), blade([(.50, -.11, .0), (.55, -.075, .0), (.60, -.03, .0)], .012, "blade_dark"),
                   ball((0, .54, 0), (.019, .075, .021), "iron", 6, 10), ball((0, -.14, 0), (.018, .016, .018), "iron", 5, 8)]
     W["javelot"] = [shaft(-.62, .78, .0115), blade([(.76, -.008, .008), (.82, -.022, .022), (.90, -.016, .016), (1.0, -.001, .001)], .006, "blade_dark"), ball((0, .76, 0), (.016, .03, .016), "iron", 6, 8)]
     # Lance de cavalerie : hampe de frêne qui s'affine, rondelle de garde, fer long, flamme aux couleurs du camp.
@@ -1526,7 +1622,7 @@ def weapons():
     arc = bow_arc()
     W["arc"] = [cord(arc, .0105, "wood"), grip(-.05, .05, .015, "leather"), cord([arc[0], arc[-1]], .0018, "bone")]
 
-    def board(outline, n, bend, mat, mat2=None):
+    def board(outline, n, bend, mat, mat2=None, rim="iron"):
         """Bouclier cintré : outline(y) = demi-largeur. Face avant +Z."""
         ys = np.linspace(outline[0][0], outline[-1][0], n)
         hw = np.interp(ys, [o[0] for o in outline], [o[1] for o in outline])
@@ -1541,7 +1637,7 @@ def weapons():
                 UV.append([(V[q][0], V[q][1]) for q in F[-1]])
         p = Part(V, F, UV, mat, angle=70)
         out = [p]
-        trim = p.edge_trim(.010, "iron")
+        trim = p.edge_trim(.0175, rim)
         back = Part(p.V - [0, 0, .012], [f[::-1] for f in F], [u[::-1] for u in UV], "wood_dark", angle=70)
         return out + trim + [back], p
 
@@ -1607,9 +1703,9 @@ def weapons():
             parts.append(ball((0, cy, .0), (boss, boss, boss * .8), "iron", 8, 16))
         return parts + list(back)
     ecu = [(-.52, .02), (-.40, .13), (-.2, .22), (.05, .275), (.28, .285), (.36, .27), (.40, .22)]
-    pts, f = board(ecu, 24, .9, "cloth")
+    pts, f = board(ecu, 24, .9, "cloth", rim="brass")
     W["ecu"] = finish(pts, f, "couronne", .19, .12, None, "cloth2", behind(.9, ecu, -.52, .40, .04))
-    pts, f = board([(-.50, .29), (-.47, .31), (.47, .31), (.50, .29)], 20, 1.5, "cloth")
+    pts, f = board([(-.50, .29), (-.47, .31), (.47, .31), (.50, .29)], 20, 1.5, "cloth", rim="cuivre")
     W["pavois"] = finish(pts, f, "anneau", .23, .0, .065, None, behind(1.5, [(-.50, .29), (-.47, .31), (.47, .31), (.50, .29)], -.50, .50))
     rond = [(-.33 + .66 * t, .33 * math.sqrt(max(.01, 1 - (2 * t - 1) ** 2))) for t in np.linspace(.01, .99, 23)]
     pts, f = board(rond, 23, .5, "wood")

@@ -10,7 +10,7 @@
 		"every": 9, "odds": 3,
 		"foes": [
 			{"name": "Perrin, écuyer d'Orée", "color": "4f7a3a", "nerve": 0.30, "vig": -1, "gold": 30, "renown": 2},
-			{"name": "Sire Aubin des Saules", "color": "8a2f26", "nerve": 0.18, "vig": 0, "gold": 60, "renown": 4},
+			{"name": "Sire Aubin des Saules", "color": "9c2a1e", "nerve": 0.18, "vig": 0, "gold": 60, "renown": 4},
 			{"name": "Dame Ysoline de Haute-Borne", "color": "6a3a78", "nerve": 0.08, "vig": 1, "gold": 130, "renown": 9, "head": "dame"}
 		]
 	},
@@ -161,9 +161,10 @@
 		{"name": "Sonnebraise", "kind": "village", "folk": "nain", "at": [1130, 330]},
 		{"name": "Tournecoque", "kind": "village", "folk": "gnome", "at": [505, 790]},
 		{"name": "Mille-Veilles", "kind": "village", "folk": "mort", "at": [345, 385]},
-		{"name": "Hautes-Jarres", "kind": "village", "folk": "taureau", "at": [1470, 400]}
+		{"name": "Hautes-Jarres", "kind": "village", "folk": "taureau", "at": [1470, 400]},
+		{"name": "Pont-Goulu", "kind": "village", "folk": "troll", "at": [1040, 790]}
 	],
-	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 10], [10, 5], [5, 3], [0, 6], [6, 2], [7, 3], [2, 8], [8, 9], [9, 7], [11, 6], [11, 1], [12, 7], [12, 3]],
+	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 10], [10, 5], [5, 3], [0, 6], [6, 2], [7, 3], [2, 8], [8, 9], [9, 7], [11, 6], [11, 1], [12, 7], [12, 3], [13, 3], [13, 5]],
 	"free": {"line": "Tu crois avoir gagné ? La vallée paie depuis trente ans. Dans un mois, ils chercheront à qui payer.",
 		"next": "Le fort est à vous : la vallée y verse sa part chaque jour. Mais la Cohorte du Fer-Serment voudra le reprendre.",
 		"tribute": 30, "room": 15, "host_days": 9, "host_back": 16, "host_grows": 7, "host_max": 72, "pace": 0.13,
@@ -221,7 +222,21 @@
 				"2": {"village": "Hautes-Jarres", "text": "Le Grand Four tient depuis onze jours et personne ne veut le quitter pour aller moissonner. Vingt parts de vivres. Du pain, du chou. Pas de bœuf, merci."},
 				"7": {"text": "On m'avait dit que vous mangiez du foin. Non ? Alors trente parts de vivres, pour nous. Et pardon pour le foin."}
 			}
+		}},
+		"troll": {"side": "gauche", "name": "Troll", "home": "Pont-Goulu", "army": "pont_goulu", "captain": "captain_troll", "say": "Départ : Pont-Goulu, la ville sous le pont qui regarde.\nGrands, longs bras, ancres et harpons. Ils guérissent mal leur mauvaise humeur et portent leur maison sur l'épaule.", "patch": {
+			"intro": "Le Percepteur fait payer les ponts. Nos ponts. Sans même en construire un. Rassemble des péagers, puis prends son fort.",
+			"fort": "Fort du Juste Péage",
+			"retreat": "Défaite. Vous rentrez à Pont-Goulu avec %d des vôtres. Le pont ne dit rien, mais il vous regarde.",
+			"kinds": {"melee": "péagers", "ranged": "haleurs", "riders": "cavaliers"},
+			"tiers": {"melee": ["Gratte-mousse", "Péager", "Grand péager"], "ranged": ["Gratte-mousse", "Haleur", "Maître haleur"], "riders": ["Gratte-mousse en selle", "Cavalier de rivière", "Bras du Pont"]},
+			"free": {"line": "Des trolls dans ma cour. Nous étions du même métier, pourtant. J'aurais pu vous louer la route."},
+			"bands": {"4": {"chief": {"hello": "Un péager qui vient se plaindre du péage. Vous comprenez que c'est amusant ? Non. Évidemment."}}, "0": {"name": "Passeurs sans payer", "at": [900, 695], "roam": 50}, "3": {"at": [740, 640], "roam": 110}},
+			"quests": {
+				"0": {"village": "Pont-Goulu", "text": "Les Passeurs sans payer traversent la nuit, à la nage, en riant. En riant ! Ils campent au nord-ouest. Va leur présenter la note."},
+				"2": {"village": "Pont-Goulu", "text": "L'anguille ne monte plus et la mousse, ça ne nourrit que la mousse. Vingt parts de vivres. On te fera passer gratis. Une fois."},
+				"7": {"text": "Trente parts de vivres, pour nous. Et rends la passerelle, s'il te plaît. On sait que c'est vous."}
+			}
 		}}
 	},
-	"soon": {"gauche": ["Troll"]}
+	"soon": {}
 }

@@ -22,7 +22,7 @@ func _shoot(a: PackedStringArray) -> void:
 			world.add_child(m)
 			m.position = Vector3((c - 2.5) * 2.1, 0, (r - 1.5) * 2.6)
 			m.rotation.y = 0.9
-			Mats.dress(m, Color("2c437c"))
+			Mats.dress(m, Color("2450a2"))
 			var p: AnimationPlayer = m.find_children("*", "AnimationPlayer", true, false)[0]
 			Falls.teach(p, m.find_children("*", "Skeleton3D", true, false)[0])
 			p.play(rows[r])

@@ -9,7 +9,7 @@ const LIMIT: float = 17.0
 const TALK: float = 2.4
 ## Qui, ce qu'il dit, ce qu'on peut faire avec lui.
 const PEOPLE: Array = [
-	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
+	{"name": "Le recruteur", "model": "", "tint": "2450a2", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
 	{"name": "La marchande", "model": "marchande", "tint": "7d3b26", "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
 	{"name": "L'ancienne", "model": "ancienne", "tint": "4c4a55", "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
 	{"name": "Le forgeron", "model": "forgeron", "tint": "5a4632", "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
@@ -109,6 +109,23 @@ const BULL_LIFE: Array = [
 	{"model": "taureau_veau", "tint": "7a4a2c", "run": true},
 	{"model": "taureau_veau_b", "tint": "3f6a66", "run": true},
 ]
+const TROLLS: Array = [
+	{"name": "Gorbane, qui tient la barrière", "model": "troll_peager_d", "tint": "9c2a1e", "line": "On passe, on paie. On ne passe pas, on paie aussi, mais moins. Mes péagers s'ennuient : emmène-les."},
+	{"name": "La mère Limande", "model": "troll_marchande", "tint": "4f6a6a", "line": "Anguille fumée, brème séchée, champignon. Le bleu, non, c'est la lampe. Tes prisonniers, je les mets à gratter la mousse du pont."},
+	{"name": "Le vieux Tréfonds", "model": "troll_ancien", "tint": "4a4636", "line": "Le pont est plus vieux que la rivière. Il a attendu qu'elle passe. Puis il lui a demandé trois pièces."},
+	{"name": "Cabestan le forgeron", "model": "troll_forgeron", "tint": "5a3422", "line": "Une ancre, ça ne se perd pas. Ça tombe. Je les remonte, je mets un manche, et voilà une arme."},
+	{"name": "Le passeur aux algues", "model": "troll_marin", "tint": "4f6a5a", "line": "Il sort de l'eau, il y retourne. Entre les deux, il veut bien qu'on monte dessus."},
+]
+const TROLL_LIFE: Array = [
+	{"model": "troll_marine", "tint": "8a3a24", "still": true},
+	{"model": "troll_marin", "tint": "3f5f66"},
+	{"model": "troll_marchande", "tint": "a07a30", "still": true},
+	{"model": "troll_peager_c", "tint": "9c2a1e"},
+	{"model": "troll_petit", "tint": "7a4a2c", "run": true},
+	{"model": "troll_petite", "tint": "3f6a66", "run": true},
+]
+const TROLL_TALK: Array = ["Tu as payé, toi ? Tu as une tête à ne pas avoir payé.", "Ne t'appuie pas sur le pont. Il n'aime pas.", "Ma maison flottait, avant. Le capitaine n'avait pas de monnaie.", "Le Percepteur a volé notre métier. Il n'a même pas de pont."]
+const TROLL_KIDS: Array = ["Mot de passe ! Non. Encore non. Trois pièces !", "J'ai un champignon qui pousse ! Là ! Touche pas !", "On joue au pont ! Toi, tu fais la rivière.", "Ton nez est cassé ? Il est tout petit."]
 const BULL_TALK: Array = ["Attention au mur. Il résonne, et le voisin dort.", "Non, le rouge ne nous énerve pas. Les questions, si.", "J'habite le grand pot, là-bas. Celui avec la fenêtre.", "Baissez la voix, il y a une fournée en cours."]
 const BULL_KIDS: Array = ["Mes cornes ont poussé d'un doigt !", "On joue à charger ! Toi, tu fais la barrière !", "J'ai fait un pot ! Il est raté, mais il est à moi.", "Tu n'as pas de queue ? Comment tu chasses les mouches ?"]
 ## À Sonnebraise, chez les nains.
@@ -129,17 +146,17 @@ const DWARF_LIFE: Array = [
 ]
 ## Au campement de la troupe.
 const TROOP: Array = [
-	{"name": "Le doyen de la troupe", "mate": "brune", "model": "", "tint": "2c437c", "home": "Les gardes sont montées au rempart, la porte est barrée. Ceux qui ont tenu ce mur méritent mieux que des hardes de recrue.", "line": "Les tentes sont droites, les gardes sont prises. Ceux qui ont assez vu le feu méritent mieux que des hardes de recrue.", "ids": ["up_melee", "up_ranged", "up_riders"]},
+	{"name": "Le doyen de la troupe", "mate": "brune", "model": "", "tint": "2450a2", "home": "Les gardes sont montées au rempart, la porte est barrée. Ceux qui ont tenu ce mur méritent mieux que des hardes de recrue.", "line": "Les tentes sont droites, les gardes sont prises. Ceux qui ont assez vu le feu méritent mieux que des hardes de recrue.", "ids": ["up_melee", "up_ranged", "up_riders"]},
 	{"name": "L'infirmière", "mate": "odile", "model": "marchande", "tint": "5a5f4a", "line": "Je recouds ce que les haches défont. Donnez-moi du linge propre et de quoi payer les herbes.", "ids": ["tend"]},
 	{"name": "Le cuistot", "model": "vieux", "work": "mains", "tint": "7a4a2c", "line": "Un homme qui a le ventre plein oublie la moitié de ses raisons de partir.", "ids": ["feast"]},
 	{"name": "Le maître d'armes", "model": "forgeron", "tint": "4a4238", "line": "Une lame ébréchée, c'est un coup de plus à donner. Et le coup de plus, c'est toujours l'autre qui le place.", "ids": ["hone"]},
 	{"name": "Le palefrenier", "model": "voyageur", "tint": "6a4a2c", "line": "Ils ont marché dur. Laissez-les souffler une nuit, ils vous le rendront.", "ids": ["care"]},
 ]
 const TROOP_LIFE: Array = [
-	{"model": "arbaletrier", "tint": "2c437c", "still": true},
-	{"model": "homme_armes", "tint": "2c437c"},
+	{"model": "arbaletrier", "tint": "2450a2", "still": true},
+	{"model": "homme_armes", "tint": "2450a2"},
 	{"model": "paysan", "tint": "3d4f78", "still": true},
-	{"model": "arbaletrier", "tint": "2c437c"},
+	{"model": "arbaletrier", "tint": "2450a2"},
 ]
 ## Ce que lancent les passants quand on les croise, selon l'estime du village (0 à 3). Les enfants ont les leurs.
 const HAILS: Array = [
@@ -166,6 +183,7 @@ const HOMECOMING: Dictionary = {
 	"gnome": ["Ah, c'est toi ! On a parié sur ton retour. J'ai perdu. Combien tu en veux ?", ["Ta maison a tourné d'un demi-tour. C'est le vent.", "J'ai nourri ta luciole. Elle a pris du ventre.", "Raconte encore le coup du genou !", "Tu n'as pas grandi. Bien. Continue."]],
 	"mort": ["Ils t'ont vu partir, ils t'ont vu revenir. Ici, c'est déjà beaucoup. Je t'en réveille quelques-uns ?", ["Tu as raccourci d'un pouce. Ménage-toi.", "On a gardé ta place au chaud. Enfin, au tiède.", "Les petits ont trouvé ton tibia. Ils te le rendront.", "Reviens entier. Ou reviens en morceaux, on a de la ficelle."]],
 	"taureau": ["Tu as laissé ton tour en plan. On te l'a fini. Prends qui tu veux, mais ramène-les sans fêlure.", ["Ta jarre est libre. On a mis des oignons dedans, mais elle est libre.", "Tes cornes ont pris la pluie. Passe me voir, je les vernis.", "Le Grand Four a demandé après toi. Enfin, il a fumé.", "Tu as mangé, au moins ?"]],
+	"troll": ["Te revoilà. Le pont a froncé un sourcil, c'est sa façon d'être content. Prends ceux que tu veux, ils sont à jour de péage.", ["Tu paies quand même, hein. C'est le principe.", "Ta barque est sèche. J'ai dormi dedans pour vérifier.", "La rivière a rapporté une de tes bottes.", "Tes champignons ont bonne mine."]],
 	"orc": ["Ceux-là ont faim, froid, et de bonnes épaules. Ils marchent si tu marches devant.", ["Chef.", "Ici, pas de chaînes. Là-bas, casses-en.", "Ta bannière sent la pluie. C'est bon signe.", "Rapporte du sel. Et ta tête."]],
 }
 ## Un orc chez ceux de la Droite : on vend, on surveille ses mains, et personne ne s'engage.
@@ -190,7 +208,15 @@ const UNWELCOME_BULL: Dictionary = {
 	"nain": ["De la terre cuite. Contre des marteaux. Non, on ne te suivra pas, on tient à nos oreilles.", ["Les cornes ne passeront pas la porte.", "C'est du beau travail, cet émail. Je ne l'ai pas dit.", "Une armure en vaisselle. J'aurai tout vu."]],
 	"gnome": ["Derrière toi, on ne voit rien. Devant toi, on se fait marcher dessus. C'est non.", ["Une vache debout ! Elle est debout !", "Attention à la coquille. Attention à la… trop tard.", "Je peux suspendre ma lanterne à ta corne ?"]],
 }
-const UNWELCOME_BY: Dictionary = {"mort": UNWELCOME_DEAD, "taureau": UNWELCOME_BULL}
+## Les mêmes, devant une troupe de trolls.
+const UNWELCOME_TROLL: Dictionary = {
+	"humain": ["Le dernier troll du coin nous a pris la passerelle. Entière. Personne d'ici ne marchera derrière toi.", ["Comptez les ponts avant qu'il parte.", "Il y a quelque chose qui pousse sur lui.", "Donne-lui une pièce et souris.", "C'est lui, l'odeur de rivière ?"]],
+	"elfe": ["La mousse te va bien. C'est la seule chose ici qui te fasse confiance.", ["Il a plus de plantes que mon jardin.", "L'arbre-cœur le trouve… intéressant. Nous, non.", "Il marche comme une berge qui s'effondre."]],
+	"nain": ["Une ancre. Au bout d'un bâton. Du bon fer, gâché. Non, personne ne te suit.", ["Nos ponts n'ont pas de bouche, et c'est très bien.", "Il va rouiller, non ?", "Cent pièces que ce galet est porteur. N'y touche pas."]],
+	"gnome": ["Mes gars tiennent dans ta narine. C'est un motif de refus.", ["Il a des champignons ! Je peux habiter dedans ?", "Ne passe pas dessous. Ne passe pas dessus non plus.", "Il m'a demandé trois pièces. Chez moi !"]],
+}
+const UNWELCOME_TROLL_KIDS: Array = ["Ton nez, il touche par terre ?", "C'est toi qui habites sous le pont ?", "Je peux cueillir celui-là ?"]
+const UNWELCOME_BY: Dictionary = {"mort": UNWELCOME_DEAD, "taureau": UNWELCOME_BULL, "troll": UNWELCOME_TROLL}
 const UNWELCOME_BULL_KIDS: Array = ["Meuh ?", "Je peux monter sur ton dos ?", "Il a un anneau dans le nez, comme tonton !"]
 const UNWELCOME_KIDS: Array = ["C'est des vraies dents ?", "Maman a dit que tu n'existais pas.", "Tu manges quoi ? Pas nous ?"]
 ## Les mêmes métiers chez chaque peuple : qui remplace qui, au camp de la troupe comme à la fête du fort.
@@ -200,6 +226,7 @@ const DOUBLES: Dictionary = {
 	"gnome": {"homme_armes": "gnome_crochet", "arbaletrier": "gnome_tireur", "paysan": "gnome_meunier", "marchande": "gnome_marchande", "vieux": "gnome_ancien", "forgeron": "gnome_forgeron", "voyageur": "gnome_meuniere"},
 	"mort": {"homme_armes": "mort_veilleur", "arbaletrier": "mort_archer", "paysan": "mort_porteur", "marchande": "mort_marchande", "vieux": "mort_ancien", "ancienne": "mort_ancien", "forgeron": "mort_forgeron", "voyageur": "mort_porteuse", "villageoise": "mort_porteuse", "garcon": "mort_bougeon", "fillette": "mort_bougeon_b"},
 	"taureau": {"homme_armes": "taureau_massier", "arbaletrier": "taureau_archer", "paysan": "taureau_porteur", "marchande": "taureau_marchande", "vieux": "taureau_ancien", "ancienne": "taureau_ancien", "forgeron": "taureau_forgeron", "voyageur": "taureau_porteuse", "villageoise": "taureau_porteuse", "garcon": "taureau_veau", "fillette": "taureau_veau_b"},
+	"troll": {"homme_armes": "troll_peager", "arbaletrier": "troll_haleur", "paysan": "troll_marin", "marchande": "troll_marchande", "vieux": "troll_ancien", "ancienne": "troll_ancien", "forgeron": "troll_forgeron", "voyageur": "troll_marine", "villageoise": "troll_marine", "garcon": "troll_petit", "fillette": "troll_petite"},
 	"orc": {"homme_armes": "legionnaire", "arbaletrier": "lanceur", "paysan": "orc_chasseur", "marchande": "orc_marchande", "vieux": "orc_chaman", "ancienne": "orc_chaman", "forgeron": "orc_forgeron", "voyageur": "orc_chasseur", "villageoise": "orc_marchande", "garcon": "orc_petit", "fillette": "orc_petit"},
 }
 
@@ -283,6 +310,11 @@ func start(c: Campaign, who: String) -> void:
 		people = []
 		for i in PEOPLE.size():
 			people.append((PEOPLE[i] as Dictionary).merged(BULLS[i], true))
+	elif scene.plan.get("folk", "") == "troll":
+		life = TROLL_LIFE
+		people = []
+		for i in PEOPLE.size():
+			people.append((PEOPLE[i] as Dictionary).merged(TROLLS[i], true))
 	elif scene.plan.get("folk", "") == "nain":
 		life = DWARF_LIFE
 		people = []
@@ -298,7 +330,7 @@ func start(c: Campaign, who: String) -> void:
 		life = TROOP_LIFE.duplicate(true)
 		for p: Dictionary in people + life:
 			p["model"] = double(p["model"], c.origin)
-			if p["tint"] == "2c437c":
+			if p["tint"] == "2450a2":
 				p["tint"] = Battle.load_rules()["armies"][c.colours()]["color"]
 	var folk: String = scene.plan.get("folk", "humain")
 	_camp = folk == "troupe"
@@ -313,7 +345,7 @@ func start(c: Campaign, who: String) -> void:
 	if dark:
 		# Les enfants dorment ; un veilleur fait la ronde, flambeau au poing.
 		life = life.slice(0, 4).duplicate(true)
-		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "elfe_lame" if life[0]["model"].begins_with("elfe") else "nain_battant" if life[0]["model"].begins_with("nain") else "gnome_crochet" if life[0]["model"].begins_with("gnome") else "mort_veilleur" if life[0]["model"].begins_with("mort") else "taureau_massier_b" if life[0]["model"].begins_with("taureau") else "homme_armes", "tint": "3a4658"}
+		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "elfe_lame" if life[0]["model"].begins_with("elfe") else "nain_battant" if life[0]["model"].begins_with("nain") else "gnome_crochet" if life[0]["model"].begins_with("gnome") else "mort_veilleur" if life[0]["model"].begins_with("mort") else "taureau_massier_b" if life[0]["model"].begins_with("taureau") else "troll_peager_b" if life[0]["model"].begins_with("troll") else "homme_armes", "tint": "3a4658"}
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
@@ -324,7 +356,7 @@ func start(c: Campaign, who: String) -> void:
 	_add_view(me, crowd.teams[0].color)
 	var cast: Array[Unit] = []
 	# Le recruteur porte les couleurs du lieu, pas celles de la troupe.
-	var locals := Battle.new([{"horses": false, "army": Battle.FOLK_ARMIES[c.origin] if _camp else "fer_serment" if folk in ["orc", "mort", "taureau"] else "valbrume", "count": 3, "ranged": 1}, {"horses": false, "army": "bandits", "count": 2}], 7)
+	var locals := Battle.new([{"horses": false, "army": Battle.FOLK_ARMIES[c.origin] if _camp else "fer_serment" if folk in ["orc", "mort", "taureau", "troll"] else "valbrume", "count": 3, "ranged": 1}, {"horses": false, "army": "bandits", "count": 2}], 7)
 	for u in locals.units:
 		if u.group != "hero":
 			cast.append(u)
@@ -385,7 +417,7 @@ func _dress(u: Unit, model: String, variant: int) -> void:
 	u.stats["look"] = {"model": model, "weapon": "sword", "item": "epee", "shield": "", "variant": variant}
 
 
-func _add_view(u: Unit, tint := Color("2c437c")) -> void:
+func _add_view(u: Unit, tint := Color("2450a2")) -> void:
 	u.velocity = Vector2.ZERO
 	var v := FighterView.new()
 	add_child(v)
@@ -684,7 +716,7 @@ func _greet(delta: float) -> void:
 		if _hailed.has(i) or me.pos.distance_to(u.pos) > 2.9:
 			continue
 		_hailed[i] = true
-		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if _camp else ((UNWELCOME_DEAD_KIDS if campaign.origin == "mort" else UNWELCOME_BULL_KIDS if campaign.origin == "taureau" else UNWELCOME_KIDS) if life[i].has("run") and campaign.foreign() else _words[1]) if not _words.is_empty() and not (life[i].has("run") and not campaign.foreign()) else ORC_TALK if people[0]["model"] == "orc_chasseur" else (ELF_KIDS if life[i].has("run") else ELF_TALK) if people[0]["model"] == "elfe_lame_c" else (DWARF_KIDS if life[i].has("run") else DWARF_TALK) if people[0]["model"] == "nain_battant_b" else (GNOME_KIDS if life[i].has("run") else GNOME_TALK) if people[0]["model"] == "gnome_crochet_b" else (DEAD_KIDS if life[i].has("run") else DEAD_TALK) if people[0]["model"] == "mort_veilleur_b" else (BULL_KIDS if life[i].has("run") else BULL_TALK) if people[0]["model"] == "taureau_massier_d" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
+		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if _camp else ((UNWELCOME_DEAD_KIDS if campaign.origin == "mort" else UNWELCOME_BULL_KIDS if campaign.origin == "taureau" else UNWELCOME_TROLL_KIDS if campaign.origin == "troll" else UNWELCOME_KIDS) if life[i].has("run") and campaign.foreign() else _words[1]) if not _words.is_empty() and not (life[i].has("run") and not campaign.foreign()) else ORC_TALK if people[0]["model"] == "orc_chasseur" else (ELF_KIDS if life[i].has("run") else ELF_TALK) if people[0]["model"] == "elfe_lame_c" else (DWARF_KIDS if life[i].has("run") else DWARF_TALK) if people[0]["model"] == "nain_battant_b" else (GNOME_KIDS if life[i].has("run") else GNOME_TALK) if people[0]["model"] == "gnome_crochet_b" else (DEAD_KIDS if life[i].has("run") else DEAD_TALK) if people[0]["model"] == "mort_veilleur_b" else (BULL_KIDS if life[i].has("run") else BULL_TALK) if people[0]["model"] == "taureau_massier_d" else (TROLL_KIDS if life[i].has("run") else TROLL_TALK) if people[0]["model"] == "troll_peager_d" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
 		_hail.text = "« %s »" % words[(i + int(campaign.day)) % words.size()]
 		_hail_for = 3.6
 		return

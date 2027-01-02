@@ -2,6 +2,7 @@
 Une tête de moins qu'un homme, larges comme une porte ; bronze coulé, écailles à six pans, barbes et nattes baguées."""
 import tempfile
 import build_elf_folk as E
+import heroique as H
 from build_elf_folk import *
 from build_characters import _kin
 
@@ -68,12 +69,12 @@ def squat(kind):
 
 
 class Nain(Maker):
-    def __init__(self, body):
+    def __init__(self, body, hero=None):
         if Body.src is None:
             Body(rig, {}, 1.8)
         if not any("/" + body in k and ".." in k for k in BODIES[body][1]):
             squat(body)
-        super().__init__(body)
+        super().__init__(body, hero=hero or dict(hand=1.14, forearm=1.10, foot=1.14, shin=1.05, chest=1.02))
         self.head = self.b.bvh
         self.k = {"nain_boy": .86, "nain_girl": .84, "naine_a": 1.05, "naine_b": 1.07}.get(body, 1.14)
 
@@ -259,12 +260,12 @@ def bell_helm(m, tall=1.0, nose=True, crown=False, mat="bronze"):
     prof = [(.012, 1.46), (.020, 1.47), (.034, 1.24), (.060, 1.14), (.095, 1.08), (.126, .97), (.148, .78), (.162, .50), (.168, .20), (.169, .03)]
     prof = [(y if y < .05 else .05 + (y - .05) * tall, r) for y, r in prof]
     p, c, R, ring = skull(m, prof, mat, grow=.012, M_=40)
-    ring(.016, 1, .0065, "brass"); ring(prof[3][0], 3, .0050, "brass"); ring(prof[6][0], 6, .0045, "brass")
+    ring(.016, 1, .0115, "brass"); ring(prof[3][0], 3, .0080, "brass"); ring(prof[6][0], 6, .0070, "brass")
     for a in np.linspace(0, 2 * math.pi, 17)[:-1]:
-        m.add(ball((0, c[1] + prof[4][0] * k, c[2]) + (R(4, a) + .002) * np.array([math.sin(a), 0, math.cos(a)]), np.array([.0075] * 3) * k, "brass", n=3, m=4), head=1)
+        m.add(ball((0, c[1] + prof[4][0] * k, c[2]) + (R(4, a) + .002) * np.array([math.sin(a), 0, math.cos(a)]), np.array([.0115] * 3) * k, "brass", n=4, m=7), head=1)
     o = np.array([0, c[1] + prof[-1][0] * k, c[2]])
     for e in (X, Z):
-        m.add(cord([o + np.array(e, float) * math.cos(t) * .026 * k + np.array(U) * (math.sin(t) * .036 + .004) * k for t in np.linspace(-.2, math.pi + .2, 12)], .0068 * k, mat), head=1)
+        m.add(cord([o + np.array(e, float) * math.cos(t) * .036 * k + np.array(U) * (math.sin(t) * .050 + .004) * k for t in np.linspace(-.2, math.pi + .2, 12)], .0105 * k, mat), head=1)
     if nose:
         m.add(box((0, c[1] - .012 * k, c[2] + R(3, 0) + .008), (.020 * k, .085 * k, .007), mat, bevel=.25), head=1)
         m.add(ball((0, c[1] - .052 * k, c[2] + R(3, 0) + .010), np.array([.014, .016, .007]) * k, "brass", n=4, m=6), head=1)
@@ -272,8 +273,8 @@ def bell_helm(m, tall=1.0, nose=True, crown=False, mat="bronze"):
         for i in range(13):
             a = (i - 6) * .30
             d = np.array([math.sin(a), 0, math.cos(a)]); q0 = np.array([0, c[1] + .045 * k, c[2]]) + d * (R(2, a) + .006)
-            hgt = (.150 - .012 * abs(i - 6) + .016 * (i % 2)) * k
-            pr = loft([q0 + np.array(U) * y for y in (0, hgt * .97, hgt)], X, Z, None, M=6, grow=0, mat="iron", radius=lambda t, a_: .0165 * k * (.84 if t == 1 else 1), angle=20)
+            hgt = (.205 - .016 * abs(i - 6) + .016 * (i % 2)) * k
+            pr = loft([q0 + np.array(U) * y for y in (0, hgt * .97, hgt)], X, Z, None, M=6, grow=0, mat="iron", radius=lambda t, a_: .0190 * k * (.84 if t == 1 else 1), angle=20)
             pr.F.append([12 + j for j in range(6)]); pr.UV.append([(0, 0)] * 6)
             if pr.face_normals()[-1][1] < 0:
                 pr.F[-1] = pr.F[-1][::-1]
@@ -282,11 +283,11 @@ def bell_helm(m, tall=1.0, nose=True, crown=False, mat="bronze"):
 
 def big_belt(m, y, grow=.040):
     b, k = m.b, m.k
-    m.belt(y, grow, "leather_dark", h=.060)
-    z = b.bvh.ray_cast(Vector((0, y, 1)), Vector((0, 0, -1)), 2)[0][2] + grow + .012
+    H.ceinturon(m, y, "leather_dark", "brass", h=.088, grow=grow + .004, boss=.03)
+    z = b.bvh.ray_cast(Vector((0, y, 1)), Vector((0, 0, -1)), 2)[0][2] + grow * k + .010
     a = np.arange(6) * math.pi / 3
     hexa = lambda r, d, mat: (lambda q: (q.F.append([6 + j for j in range(6)]), q.UV.append([(0, 0)] * 6), q)[2])(loft([(0, y, z + d0) for d0 in (0, d)], X, U, None, M=6, grow=0, mat=mat, radius=lambda t, a_: r, angle=20))
-    for r, d, mat in ((.060, .012, "bronze"), (.040, .020, "brass"), (.024, .024, "iron")):
+    for r, d, mat in ((.078, .014, "bronze"), (.056, .024, "brass"), (.034, .030, "iron")):
         q = hexa(r * k, d, mat)
         if q.face_normals()[-1][2] < 0:
             q.F[-1] = q.F[-1][::-1]
@@ -295,7 +296,7 @@ def big_belt(m, y, grow=.040):
 
 def fighter(name, body, kind="marteau", helm=True, tails=2, woman_=False, seed=3):
     """Battant (marteau et pavois), tireur (arbalète) ou maîtresse de fonte (capitaine)."""
-    m = Nain(body); b, k = m.b, m.k
+    m = Nain(body, dict(hand=1.30, forearm=1.22, foot=1.26, shin=1.12, chest=1.06)); b, k = m.b, m.k
     waist = b.p("spine.001")[1] - .005
     captain = kind == "garde"
     face(m, beard=1.0 if woman_ else .15, brow=.2, lash="hair_nain", scalp=3)
@@ -327,13 +328,20 @@ def fighter(name, body, kind="marteau", helm=True, tails=2, woman_=False, seed=3
         beard(m, tails=tails, over_=.058 if kind != "tir" else .048, seed=seed)
     for s in "LR":
         if kind != "tir":
-            m.pauldron(s, 4 if captain else 3, "bronze", "brass", r=.112 if captain else .102, wide=1.15)
-            m.knee(s, "bronze", "brass")
+            # Épaule coulée comme une cloche, à deux lèvres, un écrou à six pans au sommet.
+            o, ax, R, P, W0 = H.epauliere(m, s, "bronze", "brass", R=.192 if captain else .172, tiers=2, rim=.0125, rivets=8, crest=False, guard=.100 if captain else .0, mat2="iron")
+            u = norm(np.cross(ax, Z)); v = np.cross(ax, u)
+            for r_, lo, hi, mat in ((.062, .70, .92, "iron"), (.036, .80, 1.06, "brass")):
+                q = loft([o + ax * R * t for t in (lo, hi)], u, v, None, M=6, grow=0, mat=mat, radius=lambda t, a_, r_=r_: r_ * k, angle=20); q.F.append([6 + j for j in range(6)]); q.UV.append([(0, 0)] * 6)
+                if q.face_normals()[-1] @ ax < 0:
+                    q.F[-1] = q.F[-1][::-1]
+                m.add(q, **W0)
         m.boots(s, "leather_dark", tall=.30)
     bracers(m, "bronze" if kind != "tir" else "leather_dark", "brass", .12, .92, .018)
     if kind != "tir":
         greaves(m, "bronze", "brass")
     else:
+        H.epauliere(m, "L", "leather", "brass", R=.160, tiers=2, rim=.0100, rivets=8, mat2="leather_dark")
         quiver(m, "leather_dark")
     if captain:
         cape(m)
@@ -410,16 +418,16 @@ def bell(at, R, H, mat="bronze", axis=(0, 0, 1), M_=18):
 def arms():
     """Marteau-battant, grand marteau, arbalète de bronze, pavois à six pans."""
     W = {}
-    shaft = lambda a, c, r=.015: loft([(0, y, 0) for y in np.linspace(a, c, 8)], X, Z, None, M=10, radius=lambda t, q: r, grow=0, mat="wood_dark")
+    shaft = lambda a, c, r=.0185: loft([(0, y, 0) for y in np.linspace(a, c, 8)], X, Z, None, M=10, radius=lambda t, q: r, grow=0, mat="wood_dark")
     def head(y, s):
         return [prism(-.075 * s, .050 * s, .052 * s, "iron", "z", (0, y, 0)), prism(-.090 * s, -.072 * s, .060 * s, "bronze", "z", (0, y, 0)), bell((0, y, .030 * s), .080 * s, .115 * s), ball((0, y, .135 * s), np.array([.036, .036, .030]) * s, "iron", 6, 10),
                 prism(y - .060 * s, y + .062 * s, .030 * s, "brass", at=(0, 0, 0)), blade([(y + .060 * s, -.016 * s, .016 * s), (y + .12 * s, -.011 * s, .011 * s), (y + .17 * s, -.001, .001)], .009 * s, "bronze")]
-    W["marteau_nain"] = [shaft(-.16, .60), grip(-.14, .10, .019), prism(-.19, -.15, .022, "bronze"), prism(.13, .15, .022, "brass")] + head(.58, 1.0)
-    W["grand_marteau"] = [shaft(-.34, .92, .017), grip(-.30, .12, .0205), prism(-.38, -.33, .026, "bronze"), prism(.15, .18, .026, "brass"), prism(.50, .53, .024, "brass")] + head(.92, 1.40)
+    W["marteau_nain"] = [shaft(-.16, .60), grip(-.14, .10, .0215), prism(-.20, -.15, .032, "bronze"), prism(.13, .16, .030, "brass")] + head(.57, 1.34)
+    W["grand_marteau"] = [shaft(-.34, .92, .021), grip(-.30, .12, .0205), prism(-.40, -.33, .036, "bronze"), prism(.15, .19, .034, "brass"), prism(.50, .54, .032, "brass")] + head(.92, 1.75)
     lath = [np.array([x, .36 - .13 * (abs(x) / .30) ** 1.6, .0]) for x in np.linspace(-.30, .30, 17)]
     limb = cord(lath, 1.0, "bronze", sides=8)
     for i in range(17):
-        limb.V[i * 8:i * 8 + 8] = lath[i] + (limb.V[i * 8:i * 8 + 8] - lath[i]) * np.array([1, 1, 1.5]) * (.017 - .009 * abs(i - 8) / 8)
+        limb.V[i * 8:i * 8 + 8] = lath[i] + (limb.V[i * 8:i * 8 + 8] - lath[i]) * np.array([1, 1, 1.5]) * (.023 - .011 * abs(i - 8) / 8)
     W["arbalete_naine"] = [box((0, .06, 0), (.058, .76, .060), "wood_dark", bevel=.25), box((0, -.28, -.035), (.050, .16, .10), "wood_dark", bevel=.3), limb, cord([lath[0], np.array([0, .10, .040]), lath[-1]], .0028, "bone"),
                            prism(.30, .42, .048, "bronze"), box((0, .10, .036), (.036, .04, .024), "brass"), box((0, .02, -.055), (.014, .16, .014), "iron"), box((0, -.17, 0), (.064, .03, .066), "bronze"), prism(-.012, .012, .050, "bronze", "z", (.046, .06, 0), squash=.3),
                            cord([np.array([-.035, .44, 0]), np.array([-.04, .51, 0]), np.array([0, .54, 0]), np.array([.04, .51, 0]), np.array([.035, .44, 0])], .006, "iron")]
@@ -446,11 +454,11 @@ def arms():
     plate = Part(np.array(edge[:-1] + [np.array([0, 0, zf(0, 0)])]), [[j, (j + 1) % 36, 36] for j in range(36)], [[(edge[j][0], edge[j][1]), (edge[(j + 1) % 36][0], edge[(j + 1) % 36][1]), (0, 0)] for j in range(36)], "cloth", angle=60)
     if plate.face_normals()[0][2] < 0:
         plate.F = [f[::-1] for f in plate.F]; plate.UV = [u[::-1] for u in plate.UV]
-    parts += [plate, cord(edge, .015, "iron", sides=8)]
+    parts += [plate, H.jonc(edge, .0230, "iron", 9, True)]
     for i, (x, y) in enumerate(sites):
         parts.append(cell(x, y, r * .90, "bronze" if i else "iron", .016 if i else .030, 1.10))
         if i:
-            parts.append(ball((x, y, zf(x, y) + .020), [.013] * 3, "brass", 4, 6))
+            parts.append(ball((x, y, zf(x, y) + .020), [.021] * 3, "brass", 5, 9))
     parts.append(bell((0, 0, zf(0, 0) + .075), .062, .060, "bronze", (0, 0, -1)))
     back = Part(plate.V - [0, 0, .012], [f[::-1] for f in plate.F], [u[::-1] for u in plate.UV], "wood_dark", angle=70)
     parts.append(back)
