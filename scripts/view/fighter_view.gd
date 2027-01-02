@@ -79,9 +79,7 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 			model = other
 	body = _scene("res://assets/characters/%s.glb" % model)
 	add_child(body)
-	var variant: int = 0
-	if f is Unit and f.group != "hero":
-		variant = (f.index * 7 + 3) % 4
+	var variant: int = look.get("variant", (f.index * 7 + 3) % 4 if f is Unit and f.group != "hero" else 0)
 	Mats.dress(body, tint, variant)
 	_blink_seed = fposmod((f.index if f is Unit else 0) * 0.37 + f.pos.x * 0.713 + f.pos.y * 0.291, 1.0)
 	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0]

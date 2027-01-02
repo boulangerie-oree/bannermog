@@ -7,6 +7,7 @@ const K: float = 0.1
 const EDGE: float = 46.0                ## terrain visible au-delà des bords
 const MAN: float = 1.65
 
+static var loadout: String = ""         ## arme et apparence du joueur, pour son pion
 var camera: Camera3D
 var campaign: Campaign
 var zoom: float = 46.0
@@ -490,7 +491,7 @@ func _pawn(army: String, mine: bool, boss: bool = false, strength: int = 12) -> 
 	var node := Node3D.new()
 	node.scale = Vector3.ONE * (MAN * (1.25 if boss else 1.0))
 	add_child(node)
-	var crowd := Battle.new([{"army": army, "count": 8}, {"army": army, "count": 2}], 5)
+	var crowd := Battle.new([{"army": army, "count": 8, "loadouts": [loadout] if mine else []}, {"army": army, "count": 2}], 5)
 	var folk: Array = []
 	var places: Array = [Vector2.ZERO, Vector2(-0.55, -0.75), Vector2(0.6, -0.9), Vector2(0.05, -1.65), Vector2(-1.1, -1.75), Vector2(1.15, -1.85), Vector2(-0.5, -2.6)]
 	var tint := Color("2c437c") if mine else crowd.teams[0].color

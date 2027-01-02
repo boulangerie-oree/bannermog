@@ -16,6 +16,10 @@ func _ready() -> void:
 
 func _run(a: PackedStringArray) -> void:
 	await get_tree().process_frame
+	if OS.has_environment("TETE"):
+		main.net.my_head = OS.get_environment("TETE")
+		if main.showcase != null:
+			main.showcase.dress(main.net.my_loadout())
 	if a[0] == "carte":
 		var c := Campaign.new("valbrume", 3)
 		c.travel(Vector2(600, 520))

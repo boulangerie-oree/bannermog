@@ -32,7 +32,7 @@ static func texture(name: String) -> Texture2D:
 ## Variantes d'un soldat à l'autre : teint, cheveux, drap délavé, métal plus ou moins terni.
 const SKINS: Array[Color] = [Color("c08a6b"), Color("b47a5c"), Color("d09c7e"), Color("8a5a40")]
 const ORC_SKINS: Array[Color] = [Color("6a6a4a"), Color("5a6044"), Color("756c4c"), Color("5c5c50")]
-const HAIRS: Array[Color] = [Color("3a2618"), Color("15100c"), Color("7a5a30"), Color("6a625a")]
+const HAIRS: Array[Color] = [Color("3a2618"), Color("15100c"), Color("9a7440"), Color("6a4a30")]
 const FADE: Array[float] = [0.0, 0.12, -0.14, -0.06]
 const WORN: Array[float] = [1.0, 1.25, 1.1, 1.45]
 

@@ -62,7 +62,7 @@ func start(c: Campaign, who: String) -> void:
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
-	var crowd := Battle.new([{"army": c.army, "count": 3, "ranged": 1}, {"army": "bandits", "count": 2}], 7)
+	var crowd := Battle.new([{"army": c.army, "count": 3, "ranged": 1, "loadouts": [host.net.my_loadout()]}, {"army": "bandits", "count": 2}], 7)
 	me = crowd.units[crowd.teams[0].heroes[0]]
 	me.pos = Vector2(0, -9)
 	me.yaw = 0.0
@@ -78,12 +78,12 @@ func start(c: Campaign, who: String) -> void:
 		_folk.append(u)
 		_folk_all.append(u)
 		if PEOPLE[i]["model"] != "":
-			_dress(u, PEOPLE[i]["model"])
+			_dress(u, PEOPLE[i]["model"], [1, 0, 3, 2][i])
 		_add_view(u, Color(PEOPLE[i]["tint"]))
 	for i in LIFE.size():
 		var spare := Battle.new([{"army": "bandits", "count": 2}, {"army": "bandits", "count": 2}], 11 + i)
 		var u: Unit = spare.units[0]
-		_dress(u, LIFE[i]["model"])
+		_dress(u, LIFE[i]["model"], [2, 0, 3, 1, 2, 0][i])
 		# Les enfants partent de l'autre bout du chemin.
 		u.pos = _route(i)[0 if i < 4 else 2]
 		if LIFE[i].has("still"):
@@ -102,9 +102,9 @@ func start(c: Campaign, who: String) -> void:
 
 
 ## Tenue de village à la place de l'équipement.
-func _dress(u: Unit, model: String) -> void:
+func _dress(u: Unit, model: String, variant: int) -> void:
 	u.stats = u.stats.duplicate()
-	u.stats["look"] = {"model": model, "weapon": "sword", "item": "epee", "shield": ""}
+	u.stats["look"] = {"model": model, "weapon": "sword", "item": "epee", "shield": "", "variant": variant}
 
 
 func _add_view(u: Unit, tint := Color("2c437c")) -> void:

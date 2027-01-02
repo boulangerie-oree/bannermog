@@ -40,7 +40,9 @@ var quality: Quality
 var showcase: Showcase
 var net: Net
 const WEAPONS: Array = [["longue", "Épée longue"], ["bouclier", "Épée et bouclier"], ["hache", "Hache lourde"]]
+const HEADS: Array = [["", "Heaume"], ["camail", "Camail"], ["nu", "Tête nue"], ["dame", "Chevaleresse"]]
 var _weapon_rows: Array[HBoxContainer] = []
+var _head_rows: Array[HBoxContainer] = []
 var campaign: Campaign          ## nul hors campagne
 var map_view: MapView
 var village: VillageVisit
@@ -203,6 +205,9 @@ func _campaign_tab() -> VBoxContainer:
 	fresh.add_theme_font_size_override("font_size", 24)
 	fresh.pressed.connect(func() -> void: open_campaign(Campaign.new(army, randi())))
 	box.add_child(fresh)
+	box.add_child(_label("Ton personnage", 18, Color.WHITE))
+	box.add_child(head_choice())
+	box.add_child(weapon_choice())
 	box.add_child(_label("Ton armée se choisit dans l'onglet Bataille.\nÀ plusieurs : héberge d'abord, puis reviens ici.", 15, Color("9fb4d8")))
 	return box
 
@@ -229,6 +234,7 @@ func _show_map() -> void:
 	Engine.time_scale = 1.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_decor("")
+	MapScene.loadout = net.my_loadout()
 	map_view = MapView.new()
 	map_view.campaign = campaign
 	map_view.me = net.names.get(multiplayer.get_unique_id(), net.my_name) if net.active else net.my_name
@@ -346,7 +352,7 @@ func _fight() -> void:
 	_update_party()
 	campaign.save()
 	var setups: Array = campaign.setups()
-	setups[0]["loadouts"] = [net.my_weapon]
+	setups[0]["loadouts"] = [net.my_loadout()]
 	var friends: int = net.guests().size() if net.hosting else 0
 	_close_map()
 	if friends > 0:
@@ -421,7 +427,7 @@ func _battle_tab() -> VBoxContainer:
 	box.add_child(_label("Adversaire", 18, Color.WHITE))
 	box.add_child(_choice([["bandits", "Bandits du Percepteur"], ["rival", "L'autre peuple de la Couronne"]], enemy, func(v: String) -> void: enemy = v))
 	box.add_child(_label("Champ de bataille", 18, Color.WHITE))
-	box.add_child(_choice([["", "Au hasard"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Assaut du fort"]], terrain, func(v: String) -> void: terrain = v))
+	box.add_child(_choice([["", "Au hasard"], ["champs", "Champs"], ["landes", "Landes"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Fort"]], terrain, func(v: String) -> void: terrain = v))
 	box.add_child(_label("Éclat de ton étendard", 18, Color.WHITE))
 	box.add_child(_choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v))
 	box.add_child(_label("Ton arme", 18, Color.WHITE))
@@ -442,15 +448,25 @@ func _battle_tab() -> VBoxContainer:
 	return box
 
 
-## Arme du joueur, la même rangée dans l'onglet Bataille et dans le salon.
+## Arme et apparence du joueur : la même rangée dans plusieurs onglets, toutes gardées d'accord entre elles.
 func weapon_choice() -> HBoxContainer:
-	var row: HBoxContainer = _choice(WEAPONS, net.my_weapon, func(v: String) -> void:
-		net.my_weapon = v
+	return _shared(WEAPONS, net.my_weapon, _weapon_rows, func(v: String) -> void: net.my_weapon = v)
+
+
+func head_choice() -> HBoxContainer:
+	return _shared(HEADS, net.my_head, _head_rows, func(v: String) -> void: net.my_head = v)
+
+
+func _shared(options: Array, current: String, rows: Array[HBoxContainer], store: Callable) -> HBoxContainer:
+	var row: HBoxContainer = _choice(options, current, func(v: String) -> void:
+		store.call(v)
 		_save_settings()
-		for other in _weapon_rows:
-			for i in WEAPONS.size():
-				(other.get_child(i) as Button).set_pressed_no_signal(WEAPONS[i][0] == v))
-	_weapon_rows.append(row)
+		if showcase != null:
+			showcase.dress(net.my_loadout())
+		for other in rows:
+			for i in options.size():
+				(other.get_child(i) as Button).set_pressed_no_signal(options[i][0] == v))
+	rows.append(row)
 	return row
 
 
@@ -481,7 +497,7 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 	var foe: String = enemy
 	if foe == "rival":
 		foe = "fer_serment" if army == "valbrume" else "valbrume"
-	var mine: Dictionary = {"army": army, "count": army_size, "boon": boon, "human": not demo, "loadouts": [net.my_weapon]}
+	var mine: Dictionary = {"army": army, "count": army_size, "boon": boon, "human": not demo, "loadouts": [net.my_loadout()]}
 	if army_color != "":
 		mine["color"] = army_color
 	var theirs: int = roundi(army_size * {"facile": 0.75, "normal": 1.0, "difficile": 1.3}[level])
@@ -547,6 +563,7 @@ func _decor(which: String) -> void:
 		showcase = Showcase.new()
 		world.add_child(showcase)
 		showcase.build()
+		showcase.dress(net.my_loadout())
 	if which == "duel" and arena == null:
 		arena = Arena.new()
 		world.add_child(arena)
@@ -615,6 +632,7 @@ func _load_settings() -> void:
 	_set_volume(config.get_value("jeu", "volume", 1.0))
 	net.my_name = Net.clean_name(str(config.get_value("jeu", "nom", "Joueur")))
 	net.my_weapon = str(config.get_value("jeu", "arme", "longue"))
+	net.my_head = str(config.get_value("jeu", "tete", ""))
 	net.my_color = str(config.get_value("jeu", "couleur_capitaine", ""))
 	_music_level = config.get_value("jeu", "musique", 0.6)
 	quality.choice = config.get_value("jeu", "qualite", -1)
@@ -627,6 +645,7 @@ func _save_settings() -> void:
 	config.set_value("jeu", "nom", net.my_name)
 	config.set_value("jeu", "couleur_capitaine", net.my_color)
 	config.set_value("jeu", "arme", net.my_weapon)
+	config.set_value("jeu", "tete", net.my_head)
 	config.set_value("jeu", "musique", _music_level)
 	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
 	config.set_value("jeu", "qualite", quality.choice)
@@ -644,6 +663,13 @@ func start_duel() -> void:
 	_duel_marks = Impacts.new()
 	world.add_child(_duel_marks)
 	duel = Duel.new(chosen, "orc" if chosen == "knight" else "knight", balance)
+	if net.my_head != "":
+		# Le joueur garde l'apparence choisie.
+		var mine: Fighter = duel.fighters[0]
+		mine.stats = mine.stats.duplicate()
+		var look: Dictionary = (FighterView.LOOKS[mine.id] as Dictionary).duplicate()
+		look["model"] = Battle.load_rules()["figures"].get(look["model"], {}).get(net.my_head, look["model"])
+		mine.stats["look"] = look
 	for f in duel.fighters:
 		var v := FighterView.new()
 		world.add_child(v)

@@ -16,6 +16,10 @@
     "bouclier": {"look": {"weapon": "sword", "item": "epee", "shield": "ecu"}, "shield": true, "damage": 0.88, "reach": 0.95},
     "hache": {"look": {"weapon": "axe", "item": "hache", "shield": ""}, "shield": false, "damage": 1.28, "windup": 1.18, "recovery": 1.15, "reach": 0.95}
   },
+  "figures": {
+    "chevalier": {"camail": "chevalier_camail", "nu": "chevalier_nu", "dame": "chevalier_dame"},
+    "centurion": {"camail": "centurion_nu", "nu": "centurion_nu", "dame": "centurion_nu"}
+  },
   "armies": {
     "valbrume": {"name": "Ost de Valbrume", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "color": "2c437c"},
     "fer_serment": {"name": "Cohorte de Fer-Serment", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "color": "8a2f26"},

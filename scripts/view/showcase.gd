@@ -41,6 +41,20 @@ func build() -> void:
 	add_child(fill)
 
 
+## Le capitaine prend l'arme et l'apparence choisies au menu.
+func dress(loadout: String) -> void:
+	var crowd := Battle.new([{"army": "valbrume", "count": 1, "loadouts": [loadout]}, {"army": "fer_serment", "count": 1}], 1)
+	var u: Unit = crowd.units[crowd.teams[0].heroes[0]]
+	u.pos = _views[0].fighter.pos
+	u.yaw = _views[0].fighter.yaw
+	_views[0].queue_free()
+	var v := FighterView.new()
+	add_child(v)
+	v.setup(u, Color("2c437c"), false)
+	v.at_ease = true
+	_views[0] = v
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return

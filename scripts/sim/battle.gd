@@ -78,8 +78,14 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	t.start_count = count + 1 + captains
 	var loadouts: Array = setup.get("loadouts", [])
 	for n in t.heroes.size():
-		if n < loadouts.size() and rules["loadouts"].has(loadouts[n]):
-			units[t.heroes[n]].equip(rules["loadouts"][loadouts[n]])
+		if n >= loadouts.size():
+			break
+		# « arme:tête » : l'arme change les chiffres, la tête seulement l'apparence.
+		var chosen: PackedStringArray = str(loadouts[n]).split(":")
+		if rules["loadouts"].has(chosen[0]):
+			units[t.heroes[n]].equip(rules["loadouts"][chosen[0]])
+		if chosen.size() > 1:
+			units[t.heroes[n]].disguise(rules["figures"], chosen[1])
 	# Ce qui a été gagné en campagne : fiches des joueurs, grades des soldats.
 	var sheets: Array = setup.get("heroes", [])
 	for n in mini(sheets.size(), t.heroes.size()):

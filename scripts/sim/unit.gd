@@ -79,8 +79,17 @@ func equip(loadout: Dictionary) -> void:
 	var look: Dictionary = (melee_stats["look"] as Dictionary).duplicate()
 	look.merge(loadout["look"], true)
 	# Les orcs portent leur grand pavois, pas l'écu de Valbrume.
-	if look["shield"] == "ecu" and look["model"] in ["centurion", "percepteur"]:
+	if look["shield"] == "ecu" and look["model"] in ["centurion", "centurion_nu", "percepteur"]:
 		look["shield"] = "pavois"
+	melee_stats["look"] = look
+	stats = melee_stats
+
+
+## Autre tête pour le même personnage (rien ne change au combat).
+func disguise(figures: Dictionary, head: String) -> void:
+	var look: Dictionary = (melee_stats["look"] as Dictionary).duplicate()
+	look["model"] = figures.get(look["model"], {}).get(head, look["model"])
+	melee_stats = melee_stats.duplicate()
 	melee_stats["look"] = look
 	stats = melee_stats
 

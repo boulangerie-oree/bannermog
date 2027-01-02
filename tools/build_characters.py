@@ -790,20 +790,41 @@ def greaves(m, mat, trim):
 
 # --- les personnages ---------------------------------------------------------
 
-def knight():
-    m = Maker("human"); b, k = m.b, m.k
+def circlet(m):
+    """Cercle de laiton posé sur le camail."""
+    c, rx, rz, top = head_axes(m)
+    y = c[1] + .070 * m.k
+    f = math.sqrt(max(.1, 1 - ((y - c[1] - .02 * m.k) / (top + .012 - c[1] - .02 * m.k)) ** 2.4))
+    ring = [(f * (rx + .024) * math.sin(a), y - .006 * math.cos(a), c[2] + .006 + f * (rz + .027) * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 41)]
+    for dy, r in ((0, .0062), (.011, .0045), (-.011, .0045)):
+        m.add(cord([(q[0], q[1] + dy, q[2]) for q in ring], r, "brass"), head=1)
+
+
+def knight(name="chevalier", body="human", head="heaume"):
+    """Chevalier. Tête : heaume, camail de mailles (visage découvert) ou nue, camail rabattu sur les épaules."""
+    m = Maker(body); b, k = m.b, m.k
     hauberk(m)
     waist = surcoat(m, second="cloth2", emblem="couronne")
     m.skirt(waist - .05, b.p("shin.L")[1] + .10, .014, "mail", depth=.008, flare=.07, folds=5)
     m.belt(waist - .012, .034)
-    coif(m, grow=.034)
-    great_helm(m)
+    if head == "heaume":
+        coif(m, grow=.034)
+        great_helm(m)
+    else:
+        face(m, beard=1.0 if body == "woman" else (.85 if head == "nu" else .5))
+        if head == "camail":
+            hood(m, "mail", point=False)
+            circlet(m)
+        else:
+            coif(m, "mail", low=-.085, grow=.022, high=-.045)
+            hair(m, "hair", low=-.075, bun=body == "woman")
     cape(m)
     hands(m, "leather_dark", .0035)
     greaves(m, "steel", "brass")
     bracers(m, "steel", "brass", .16, .80, .011)
     for s in "LR":
         m.pauldron(s); m.elbow(s); m.knee(s); m.boots(s, plates="steel")
+        m.add(m.sleeve(s, -.10, .40, .009, "mail", src=("upper_arm", "forearm", "hand"), n=8, soft=(2, 1)).solid(.003), W=m.arm[s])
         cuff = m.sleeve(s, .72, 1.06, lambda t, a: .010 + .026 * (1 - t) ** 1.5, "steel", src=("forearm", "hand"), M=22, soft=(2.5, 1.5), n=9)
         m.add(cuff.solid(.003), **{f"hand__{s}": 1})
         for q in cuff.edge_trim(.0038, "brass"):
@@ -817,7 +838,7 @@ def knight():
         m.add(m.legging(s, "thigh", "shin", .05, 1.1, .010, "mail", n=14, soft=(2, 1)), W=m.leg[s])
         cu = m.legging(s, "thigh", "shin", .62, .93, .015, "steel", n=7, arc=(-1.7, 1.7), M=21, soft=(2, 1.5))
         m.add(cu.solid(.003), **{f"thigh__{s}": 1})
-    m.write("chevalier")
+    m.write(name)
 
 
 def man_at_arms(name="homme_armes", hat=True, style=0):
@@ -1181,7 +1202,8 @@ def weapons():
         export_static(OUT + "../weapons/" + name + ".glb", parts)
 
 
-ALL = {"chevalier": knight, "homme_armes": man_at_arms, "arbaletrier": crossbowman, "centurion": lambda: orc("centurion", captain=True), "legionnaire": lambda: orc("legionnaire"),
+ALL = {"chevalier": knight, "chevalier_camail": lambda: knight("chevalier_camail", head="camail"), "chevalier_nu": lambda: knight("chevalier_nu", "human_b", "nu"), "chevalier_dame": lambda: knight("chevalier_dame", "woman", "nu"),
+       "centurion_nu": lambda: orc("centurion_nu", captain=True, bare=True), "homme_armes": man_at_arms, "arbaletrier": crossbowman, "centurion": lambda: orc("centurion", captain=True), "legionnaire": lambda: orc("legionnaire"),
        "lanceur": lambda: orc("lanceur", light=True), "percepteur": lambda: bandit("percepteur", captain=True), "brigand": lambda: bandit("brigand"),
        "braconnier": lambda: bandit("braconnier", archer=True), "armes": weapons,
        "marchande": lambda: woman("marchande"), "villageoise": lambda: woman("villageoise", scarf=None, apron_=None, shawl_=True), "ancienne": lambda: woman("ancienne", "woman_old", grey=True, scarf="cloth2", shawl_=True, apron_=None),

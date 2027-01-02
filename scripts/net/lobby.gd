@@ -9,6 +9,7 @@ var _code: LineEdit
 var _doors: VBoxContainer
 var _colors: HBoxContainer
 var _weapons: HBoxContainer
+var _heads: HBoxContainer
 var _room: VBoxContainer
 var _status: Label
 var _web: Label
@@ -40,6 +41,8 @@ func build(from: Node) -> void:
 	add_child(main._label("Ton arme (aussi en campagne)", 16, Color.WHITE))
 	_weapons = main.weapon_choice()
 	add_child(_weapons)
+	_heads = main.head_choice()
+	add_child(_heads)
 
 	_doors = VBoxContainer.new()
 	_doors.add_theme_constant_override("separation", 7)
@@ -108,9 +111,9 @@ func refresh() -> void:
 	_room.visible = net.active
 	_name.editable = not net.active
 	# La couleur part avec la demande d'entrée.
-	for b: Button in _colors.get_children() + _weapons.get_children():
+	for b: Button in _colors.get_children() + _weapons.get_children() + _heads.get_children():
 		# L'hôte peut encore changer d'arme ; un invité l'a envoyée en entrant.
-		b.disabled = net.active and not (net.hosting and b.get_parent() == _weapons)
+		b.disabled = net.active and not (net.hosting and b.get_parent() in [_weapons, _heads])
 	if not net.active:
 		return
 	_go.visible = net.hosting
