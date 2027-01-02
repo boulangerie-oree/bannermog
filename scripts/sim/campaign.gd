@@ -216,6 +216,24 @@ func seen(b: Dictionary) -> bool:
 
 
 ## Effectif d'une bande : elle grossit à chaque fois qu'elle se reforme.
+## Butin : une bande qui s'est reformée plus nombreuse a aussi pillé davantage.
+func loot_of(i: int) -> int:
+	return roundi(float(rules["bands"][i]["gold"]) * (1.0 + float(rules["loot_growth"]) * maxi(0, int(bands[i].get("more", 0)))))
+
+
+## La troupe vaut-elle la garde du Percepteur ? Un vétéran compte pour une fois et demie une recrue, un mur en vaut un peu aussi.
+func ready_for_fort() -> bool:
+	for b in bands:
+		if band_rules(b["id"]).get("boss", false):
+			var ours: float = 0.0
+			for kind: String in troops:
+				for tier in 3:
+					ours += int(troops[kind][tier]) * (1.0 + 0.25 * tier)
+			var theirs: float = band_size(b["id"]) * (1.0 + 0.25 * int(band_rules(b["id"]).get("tier", 0)))
+			return not b["beaten"] and ours >= theirs * 0.92 and morale >= 60.0
+	return false
+
+
 func band_size(i: int) -> int:
 	return int(rules["bands"][i]["count"]) + int(bands[i].get("more", 0))
 
@@ -722,13 +740,14 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1) -> void:
 	if victory:
 		bands[meet]["beaten"] = true
 		bands[meet]["back"] = day + float(rules["band_back_days"])
-		gold += int(r["gold"])
+		var loot: int = loot_of(meet)
+		gold += loot
 		food += band_size(meet) / 2 + int(r.get("food", 0))
 		morale = minf(100.0, morale + 10.0)
 		renown += band_size(meet)
 		prisoners += maxi(2, band_size(meet) / int(rules["prisoners"]["one_in"]))
 		won = r.get("boss", false)
-		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts dans vos rangs." % [r["name"], r["gold"], dead]
+		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts dans vos rangs." % [r["name"], loot, dead]
 	else:
 		# La bande aussi a souffert : la revanche est plus abordable.
 		var foes: int = band_size(meet)

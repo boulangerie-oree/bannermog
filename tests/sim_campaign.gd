@@ -86,7 +86,13 @@ func _march(c: Campaign) -> void:
 	for b in c.bands:
 		if not b["beaten"] and (best < 0 or c.band_size(b["id"]) < c.band_size(best)):
 			best = b["id"]
-	var need_men: bool = best < 0 or c.soldiers() < c.band_size(best) * 1.2
+	# Assez d'hommes pour le fort : il y va, comme un joueur, au lieu de courir après les bandes qui se reforment.
+	var bold: bool = c.ready_for_fort() or c.day > 45.0 and c.soldiers() > 42 and c.morale > 60.0
+	if bold:
+		for b in c.bands:
+			if not b["beaten"] and c.band_rules(b["id"]).get("boss", false):
+				best = b["id"]
+	var need_men: bool = not bold and best < 0 or not bold and c.soldiers() < c.band_size(best) * 1.2
 	var to: Vector2 = c.bands[best]["at"] if best >= 0 else c.pos
 	if (need_men and c.gold >= 40 and c.soldiers() < c.max_soldiers()) or c.food < 3.0 and c.gold >= 25:
 		var near: float = INF

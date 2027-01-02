@@ -37,7 +37,7 @@
 		{"village": "Clairval", "kind": "prisoners", "amount": 3, "text": "Livrez-nous trois prisonniers : il faut relever les murs.", "gold": 50, "renown": 6}
 	],
 	"prisoners": {"one_in": 5, "ransom": 8},
-	"wage_per_soldier": 0.6,
+	"wage_per_soldier": 0.6, "loot_growth": 0.09,
 	"max_soldiers": 90,
 	"recruit": {"melee": {"count": 5, "price": 40}, "ranged": {"count": 3, "price": 35}, "riders": {"count": 2, "price": 65}},
 	"encounter_days": [5, 9],

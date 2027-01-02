@@ -309,6 +309,8 @@ func _refresh() -> void:
 	var lines: PackedStringArray = [c.news]
 	if c.tilt < 0 and c.can_tilt():
 		lines.append("On a dressé la lice : trois joutes, 220 pièces à gagner.")
+	if c.meet < 0 and c.ready_for_fort():
+		lines.append("Ta troupe est assez forte pour attaquer le fort du Percepteur, au nord-est.")
 	if c.quest >= 0:
 		lines.append(c.quest_line())
 	_news.text = "\n".join(lines)
