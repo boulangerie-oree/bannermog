@@ -4,6 +4,7 @@ extends Node3D
 
 const CHUNK: float = 9.0
 const GRASS_FAR: float = 38.0
+const GRASS_NEAR: float = 13.0    ## jusque-là, brins fins ; au-delà, moins de brins et plus larges
 
 var grass_density: float = 1.0
 var _sails: Node3D
@@ -382,6 +383,7 @@ void fragment() {
 		// Tapis de feuilles mortes ; l'herbe ne tient que par plaques.
 		vec3 dead = mix(texture(litter_c, p / 2.0).rgb, texture(litter_c, p.yx / 3.7 + 0.21).rgb, 0.35) * (0.75 + 0.5 * mid);
 		col = mix(dead, col, max(smoothstep(0.56, 0.72, big * 0.5 + mid * 0.5), far * 0.72));
+		col = mix(col, col * vec3(0.72, 1.12, 0.62), smoothstep(0.50, 0.66, big * 0.5 + mid * 0.5) * (1.0 - far));    // mousse
 		dirt *= 0.8;
 	}
 	float worn = village ? 0.0 : textureLod(trample, p / 160.0 + 0.5, 0.0).g;
@@ -556,7 +558,10 @@ func level(x: float, z: float) -> float:
 
 ## Herbe en carrés : seuls ceux qui entourent la caméra sont dessinés.
 func _grass(rng: RandomNumberGenerator) -> void:
-	var near: ArrayMesh = Nature.tuft(rng, 16, 0.24)
+	var near: ArrayMesh = Nature.tuft(rng, 42, 0.26)
+	var mid_: ArrayMesh = Nature.tuft(rng, 14, 0.25, 1.9)
+	var woods: bool = place == "foret" and lay == null
+	var herb: ArrayMesh = Nature.herb(rng, 11 if woods else 7, 0.13 if woods else 0.02)
 	var span: int = ceili((_radius + 26.0) / CHUNK)
 	for cx in range(-span, span):
 		for cz in range(-span, span):
@@ -589,20 +594,41 @@ func _grass(rng: RandomNumberGenerator) -> void:
 					s *= 0.6
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, s, 1.0))
 				spots.append(Transform3D(basis, Vector3(x, height(x, z) - 0.01, z)))
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = near
-			mm.instance_count = spots.size()
-			for i in spots.size():
-				mm.set_instance_transform(i, spots[i])
-			var node := MultiMeshInstance3D.new()
-			node.multimesh = mm
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			node.add_to_group("grass")
-			node.visibility_range_end = GRASS_FAR
-			node.visibility_range_end_margin = 7.0
-			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			add_child(node)
+			_sow(near, spots, "grass_near", 0.0, GRASS_NEAR)
+			_sow(mid_, spots, "grass", GRASS_NEAR, GRASS_FAR)
+			# Entre les touffes : petites plantes à larges feuilles, plus serrées sous les arbres.
+			var low: Array[Transform3D] = []
+			for i in int(CHUNK * CHUNK * (5.0 if woods else 1.6) * grass_density):
+				var x: float = (cx + rng.randf()) * CHUNK
+				var z: float = (cz + rng.randf()) * CHUNK
+				var off: float = absf(x - path_x(z))
+				if place == "gue" and lay == null and shore(x, z) < 1.5 or _trodden(x, z) > 0.2 or lay != null or lists or off < 2.2 or Vector2(x, z).length() < _bare + 1.0:
+					continue
+				if _relief.get_noise_2d(x * 7.0 + 30.0, z * 7.0) < rng.randf_range(-0.1, 0.4):
+					continue
+				low.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.5)), Vector3(x, height(x, z) - 0.01, z)))
+			_sow(herb, low, "grass_near", 0.0, GRASS_NEAR + 4.0)
+
+
+func _sow(mesh: Mesh, spots: Array[Transform3D], group: String, from: float, to: float) -> void:
+	if spots.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = spots.size()
+	for i in spots.size():
+		mm.set_instance_transform(i, spots[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_to_group(group)
+	node.visibility_range_begin = from
+	node.visibility_range_begin_margin = 3.0 if from > 0.0 else 0.0
+	node.visibility_range_end = to
+	node.visibility_range_end_margin = 7.0 if group == "grass" else 3.0
+	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	add_child(node)
 
 
 ## Le pré n'est pas un gazon : plaques d'herbe haute et coins ras.
@@ -615,7 +641,7 @@ func _lush(x: float, z: float) -> float:
 
 ## Au-delà de l'herbe fine : touffes larges et clairsemées, pour que le pré ne s'arrête pas net.
 func _wide_grass(rng: RandomNumberGenerator) -> void:
-	var mesh: ArrayMesh = Nature.tuft(rng, 14, 0.75, 3.2)
+	var mesh: ArrayMesh = Nature.tuft(rng, 18, 0.75, 4.2)
 	var size: float = 20.0
 	var span: int = ceili((_radius + 60.0) / size)
 	for cx in range(-span, span):

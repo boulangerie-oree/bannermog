@@ -521,19 +521,49 @@ static func tuft(rng: RandomNumberGenerator, blades: int, spread: float, thick: 
 		var root := Vector3(cos(a), 0, sin(a)) * sqrt(rng.randf()) * spread
 		var face: float = rng.randf() * TAU
 		var side := Vector3(cos(face), 0, sin(face))
-		var lean: Vector3 = side.cross(Vector3.UP) * rng.randf_range(0.15, 0.6)
-		var h: float = rng.randf_range(0.5, 1.0)
-		var w: float = rng.randf_range(0.011, 0.020) * thick
+		# La touffe est ensuite écrasée en hauteur : pencher peu ici, c'est déjà retomber beaucoup dans le pré.
+		var lean: Vector3 = side.cross(Vector3.UP) * (rng.randf_range(0.03, 0.22) if rng.randf() < 0.8 else rng.randf_range(0.25, 0.5))
+		var h: float = rng.randf_range(0.35, 1.0)
+		var w: float = lerpf(0.0042, 0.0105, pow(rng.randf(), 1.6)) * thick
 		var dry: float = rng.randf()
 		var ids: Array[int] = []
 		for t: float in [0.0, 0.45, 0.8]:
 			var p: Vector3 = root + Vector3(0, h * t, 0) + lean * h * t * t
 			for s: float in [-1.0, 1.0]:
-				ids.append(b.vert(p + side * w * s * (1.0 - t * 0.55), (Vector3.UP * 1.4 + side * s * 0.35 + lean * 0.3).normalized(), Color(dry, t, 0), Vector2(0, t), t * t))
+				ids.append(b.vert(p + side * w * s * (1.0 - t * 0.55), (Vector3.UP * 1.4 + side * s * 0.35 + lean * 0.3).normalized(), Color(dry, t, 0), Vector2(s, t), t * t))
 		var tip: int = b.vert(root + Vector3(0, h * 0.97, 0) + lean * h, Vector3.UP, Color(dry, 1, 0), Vector2(0, 1), 1.0)
 		for q: int in [0, 2]:
 			b.idx.append_array(PackedInt32Array([ids[q], ids[q + 1], ids[q + 3], ids[q], ids[q + 3], ids[q + 2]]))
 		b.idx.append_array(PackedInt32Array([ids[4], ids[5], tip]))
+	var mesh := ArrayMesh.new()
+	b.commit(mesh, grass_material())
+	return mesh
+
+
+## Petite plante à larges feuilles, au ras du sol : rosette dans le pré, tige feuillue sous les arbres.
+static func herb(rng: RandomNumberGenerator, leaves_: int, tall: float) -> ArrayMesh:
+	var b := Builder.new()
+	for i in leaves_:
+		var a: float = i * 2.4 + rng.randf_range(-0.3, 0.3)
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-sin(a), 0, cos(a))
+		var k: float = float(i) / leaves_
+		var foot := Vector3(0, tall * (0.25 + 0.75 * k), 0) + out * 0.02
+		var long: float = rng.randf_range(0.075, 0.125) * (1.15 - 0.45 * k)
+		var up: float = lerpf(0.15, 0.75, k)
+		var tone: float = rng.randf() * 0.5
+		var spine: Array[int] = []
+		var rims: Array[int] = []
+		for t: float in [0.0, 0.35, 0.72, 1.0]:
+			var p: Vector3 = foot + out * long * t + Vector3(0, long * (up * t - 0.55 * t * t), 0)
+			var wide: float = long * 0.34 * [0.12, 0.95, 0.72, 0.0][spine.size()]
+			var shade_: float = 0.35 + 0.35 * k + 0.25 * t
+			spine.append(b.vert(p, (Vector3.UP + out * 0.2).normalized(), Color(tone, shade_, 0), Vector2(0, t), t * 0.3))
+			for s: float in [-1.0, 1.0]:
+				rims.append(b.vert(p + side * s * wide + Vector3(0, wide * 0.35, 0), (Vector3.UP - side * s * 0.45).normalized(), Color(tone, shade_, 0), Vector2(s, t), t * 0.3))
+		for q in 3:
+			b.quad(rims[q * 2], spine[q], spine[q + 1], rims[q * 2 + 2])
+			b.quad(spine[q], rims[q * 2 + 1], rims[q * 2 + 3], spine[q + 1])
 	var mesh := ArrayMesh.new()
 	b.commit(mesh, grass_material())
 	return mesh
@@ -628,11 +658,13 @@ void vertex() {
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * sway(w, 0.13 * UV2.x * (1.0 - flat_));
 }
 void fragment() {
-	ALBEDO = tone * mix(0.55, 1.0, high) * mix(vec3(1.0), vec3(0.66, 0.60, 0.56), wet);
+	// Pli au milieu du brin, pied jauni dans l'ombre de la touffe.
+	float fold = 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.35, abs(UV.x)));
+	ALBEDO = mix(tone * vec3(0.95, 0.80, 0.60), tone, smoothstep(0.0, 0.5, high)) * fold * mix(0.5, 1.12, high) * mix(vec3(1.0), vec3(0.66, 0.60, 0.56), wet);
 	ROUGHNESS = mix(0.75, 0.5, wet);
-	SPECULAR = 0.25;
+	SPECULAR = 0.14;
 	BACKLIGHT = tone * 0.7;
-	AO = mix(0.5, 1.0, high);
+	AO = mix(0.4, 1.0, high);
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = shader
