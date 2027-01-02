@@ -49,6 +49,11 @@ const HOURS: Dictionary = {
 		"from": Vector3(-0.40, 0.80, 0.30), "sky": "couvert", "azimuth": -2.95, "gain": Vector3(0.42, 0.45, 0.50), "clip": 1.4,
 		"color": Color("c9d4e2"), "energy": 0.75, "ambient": 1.45, "exposure": 0.95, "fog": Color("828c98"), "mist": 0.006, "haze": 0.5, "density": 0.010, "moon": false,
 	},
+	# L'heure de Mille-Veilles : le soleil est couché depuis toujours, la brume est violette.
+	"veille": {
+		"from": Vector3(0.46, 0.34, 0.62), "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(0.24, 0.20, 0.40), "clip": 0.9, "stars": 0.55,
+		"color": Color("a9a2ea"), "energy": 1.25, "ambient": 2.6, "exposure": 1.05, "fog": Color("3b3560"), "mist": 0.008, "inject": 0.10, "haze": 0.45, "density": 0.012, "scatter": 0.06, "moon": true, "glow": 1.0,
+	},
 	# Toujours en dernier : le tirage au sort d'un décor ne connaît que les quatre premières.
 	"nuit": {
 		"from": Vector3(0.36, 0.46, 0.80), "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(0.045, 0.062, 0.115), "clip": 0.10, "stars": 1.0,

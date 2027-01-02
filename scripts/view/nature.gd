@@ -83,7 +83,7 @@ static func model(name: String) -> Mesh:
 	var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	for i in mesh.get_surface_count():
 		var material: String = mesh.surface_get_material(i).resource_name
-		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else (skin(material) if material.begins_with("ecorce_") else molten() if material == "fonte" else stained() if material == "loge" else matter(material)))
+		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else (skin(material) if material.begins_with("ecorce_") else molten() if material == "fonte" else stained() if material == "loge" else wax() if material == "cire" else cold_flame() if material == "flamme" else cold_pane() if material == "vitre_froide" else matter(material)))
 	scene.free()
 	_models[name] = mesh
 	return mesh
@@ -108,6 +108,7 @@ const MATTERS: Dictionary = {
 	"basalte": ["granit", Color(0.33, 0.325, 0.35), 0.95, 1.5, 0.0],
 	"bronze": ["acier", Color(0.84, 0.50, 0.265), 1.0, 0.8, 0.85],
 	"vert_de_gris": ["torchis", Color(0.30, 0.58, 0.50), 0.8, 0.7, 0.25],
+	"bois_noir": ["ecorce", Color(0.62, 0.58, 0.66), 0.9, 1.5, 0.0],
 	"fer_noir": ["fer", Color(0.50, 0.48, 0.50), 0.85, 1.0, 0.8],
 }
 
@@ -285,6 +286,96 @@ static func matter(name: String) -> StandardMaterial3D:
 			m.backlight_enabled = true
 			m.backlight = Color(0.05, 0.05, 0.03)
 	_mats[key] = m
+	return m
+
+
+## Cire des morts-vivants : douce, un peu translucide ; UV.x dit combien la flamme l'éclaire par dedans.
+static func wax() -> ShaderMaterial:
+	if _mats.has("cire"):
+		return _mats["cire"]
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+varying vec3 at;
+varying float beat;
+float h(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 4375.5); }
+float noise(vec3 p) {
+	vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float s = dot(MODEL_MATRIX[3].xyz, vec3(1.7, 0.3, 2.3));
+	beat = 0.88 + 0.08 * sin(TIME * 5.3 + s) + 0.06 * sin(TIME * 11.7 + s * 2.1);
+}
+void fragment() {
+	float n = noise(at * vec3(2.1, 0.9, 2.1)) * 0.6 + noise(at * 7.0) * 0.25 + noise(at * 23.0) * 0.15;
+	vec3 c = COLOR.rgb * (0.58 + 0.42 * n);
+	ALBEDO = c;
+	ROUGHNESS = 0.36 + 0.22 * n;
+	SPECULAR = 0.42;
+	BACKLIGHT = c * vec3(0.26, 0.17, 0.10);
+	float g = clamp(UV.x, 0.0, 1.3) * beat;
+	EMISSION = c * (mix(vec3(0.30, 0.16, 0.50), vec3(0.62, 0.70, 1.25), g) * g * g * 1.15);
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	_mats["cire"] = m
+	return m
+
+
+## Carreaux de Mille-Veilles : verre fumé, une flamme froide qui tremble derrière.
+static func cold_pane() -> ShaderMaterial:
+	if _mats.has("vitre_froide"):
+		return _mats["vitre_froide"]
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+uniform float lit = 0.8;
+void fragment() {
+	// Losanges sertis de plomb.
+	vec2 u = vec2(UV.x * 1.5 + UV.y, UV.x * 1.5 - UV.y) * 2.6;
+	vec2 cell = fract(u) - 0.5;
+	float lead = smoothstep(0.50, 0.44, max(abs(cell.x), abs(cell.y)));
+	float tone = 0.72 + 0.45 * fract(sin(dot(floor(u), vec2(12.9, 78.2))) * 437.5);
+	float s = dot(MODEL_MATRIX[3].xyz, vec3(1.7, 0.3, 2.3));
+	float beat = 0.9 + 0.07 * sin(TIME * 4.7 + s) + 0.05 * sin(TIME * 10.9 + s * 2.0);
+	float g = pow(COLOR.r, 2.4) * beat * tone;
+	vec3 c = mix(vec3(0.05, 0.04, 0.20), vec3(0.34, 0.42, 1.1), g) + vec3(0.55, 0.55, 0.45) * pow(g, 4.0);
+	ALBEDO = vec3(0.02, 0.02, 0.035);
+	ROUGHNESS = 0.15;
+	EMISSION = c * lit * mix(0.06, 1.0, lead);
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	_mats["vitre_froide"] = m
+	return m
+
+
+## Flamme froide : une goutte qui ondule, blanche au cœur, bleue puis violette en haut. UV.y : hauteur dans la flamme.
+static func cold_flame() -> ShaderMaterial:
+	if _mats.has("flamme"):
+		return _mats["flamme"]
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode unshaded, cull_back, shadows_disabled, blend_add, depth_draw_never;
+void vertex() {
+	float s = dot(MODEL_MATRIX[3].xyz, vec3(1.7, 0.3, 2.3)) + dot(floor(VERTEX.xz * 1.5), vec2(2.1, 3.7)) * 0.0;
+	float q = UV.y * UV.y;
+	VERTEX.x += (sin(TIME * 4.1 + s - UV.y * 3.0) * 0.06 + sin(TIME * 9.3 + s) * 0.025) * q;
+	VERTEX.z += sin(TIME * 5.2 + s * 1.3 - UV.y * 2.6) * 0.05 * q;
+}
+void fragment() {
+	float f = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+	float y = UV.y;
+	float core = smoothstep(0.35, 1.0, f) * smoothstep(0.02, 0.22, y) * (1.0 - smoothstep(0.35, 0.95, y));
+	vec3 c = mix(vec3(0.10, 0.20, 1.0), vec3(0.50, 0.22, 1.0), smoothstep(0.25, 1.0, y));
+	c = mix(c * 1.25, vec3(1.9, 2.0, 2.5), core);
+	ALBEDO = c * (0.55 + 0.9 * f);
+	ALPHA = clamp(pow(f, 1.3) * smoothstep(0.0, 0.08, y) * (1.0 - 0.55 * y), 0.0, 1.0);
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	_mats["flamme"] = m
 	return m
 
 

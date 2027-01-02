@@ -129,9 +129,9 @@ uniform sampler2D grass_c : source_color, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D rock_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D blot : filter_linear_mipmap, repeat_enable;
-uniform vec4 roads[16];
+uniform vec4 roads[24];
 uniform int road_count;
-uniform vec3 places[12];   // z : 1 si des champs l'entourent
+uniform vec3 places[16];   // z : 1 si des champs l'entourent
 uniform int place_count;
 varying vec3 w;
 varying vec3 up;
@@ -206,14 +206,14 @@ void fragment() {
 	for r: Array in _roads:
 		lines.append(Vector4(r[0].x, r[0].y, r[1].x, r[1].y))
 	m.set_shader_parameter("road_count", lines.size())
-	while lines.size() < 16:
+	while lines.size() < 24:
 		lines.append(Vector4.ZERO)
 	m.set_shader_parameter("roads", lines)
 	var spots: Array[Vector3] = []
 	for i in _places.size():
 		spots.append(Vector3(_places[i].x, _places[i].y, 1.0 if _farmed(i) else 0.0))
 	m.set_shader_parameter("place_count", spots.size())
-	while spots.size() < 12:
+	while spots.size() < 16:
 		spots.append(Vector3.ZERO)
 	m.set_shader_parameter("places", spots)
 	var node := MeshInstance3D.new()
@@ -449,6 +449,35 @@ func _shells(at: Vector2) -> void:
 		_put("lampe_bocal_loin", at + Vector2(s * 1.5, 2.2), -s * 1.2, 0.55)
 
 
+## Mille-Veilles : la Mère-Veille et le long cierge, des maisons de cire autour de la vasque, des arbres morts pleins de bougies.
+func _vigil(at: Vector2) -> void:
+	_put("mere_veille_loin", at + Vector2(0.0, -3.5), 0.0, 0.34)
+	_put("tour_cierge_loin", at + Vector2(3.5, -1.9), 0.5, 0.36)
+	_built.append_array([at + Vector2(0.0, -3.5), at + Vector2(3.5, -1.9)])
+	var kinds: Array[String] = ["maison_cierge_loin", "maison_torse_loin", "maison_eteinte_loin", "maison_cierge_b_loin"]
+	for i in 4:
+		var a: float = [0.55, 2.3, 3.0, 3.75][i]
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.5
+		_built.append(spot)
+		_put(kinds[i], spot, atan2(at.x - spot.x, at.y - spot.y), 0.31)
+	_put("bassin_veille", at, 0.0, 0.5)
+	_put("porte_mains_loin", at + Vector2(0.0, 4.4), 0.0, 0.36)
+	for k in 8:
+		var a: float = k * 2.4 + 0.4
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * (6.0 + fmod(k * 1.7, 2.0))
+		if _road_gap(spot) > 1.0:
+			_built.append(spot)
+			_put("arbre_bougies_loin" if k % 3 != 2 else "tas_bougies_loin", spot, a, 0.42 if k % 3 != 2 else 0.6)
+	for s: float in [-1.0, 1.0]:
+		_put("lampe_veille_loin", at + Vector2(s * 1.5, 2.2), -s * 1.2, 0.55)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("8f8cff")
+	glow.light_energy = 2.2
+	glow.omni_range = 8.0
+	glow.position = Vector3(at.x, height(at.x, at.y) + 3.4, at.y - 0.6)
+	add_child(glow)
+
+
 var _built: Array[Vector2] = []    ## maisons et moulins : rien ne pousse dessous
 
 
@@ -468,6 +497,8 @@ func _settle(rng: RandomNumberGenerator) -> void:
 				_foundry(at)
 			elif p["folk"] == "gnome":
 				_shells(at)
+			elif p["folk"] == "mort":
+				_vigil(at)
 			else:
 				_camp(at)
 			continue

@@ -158,9 +158,10 @@
 		{"name": "Camp de la Trêve", "kind": "village", "folk": "orc", "at": [1060, 545]},
 		{"name": "Ramelune", "kind": "village", "folk": "elfe", "at": [900, 135]},
 		{"name": "Sonnebraise", "kind": "village", "folk": "nain", "at": [1130, 330]},
-		{"name": "Tournecoque", "kind": "village", "folk": "gnome", "at": [505, 790]}
+		{"name": "Tournecoque", "kind": "village", "folk": "gnome", "at": [505, 790]},
+		{"name": "Mille-Veilles", "kind": "village", "folk": "mort", "at": [345, 385]}
 	],
-	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 10], [10, 5], [5, 3], [0, 6], [6, 2], [7, 3], [2, 8], [8, 9], [9, 7]],
+	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 10], [10, 5], [5, 3], [0, 6], [6, 2], [7, 3], [2, 8], [8, 9], [9, 7], [11, 6], [11, 1]],
 	"free": {"line": "Tu crois avoir gagné ? La vallée paie depuis trente ans. Dans un mois, ils chercheront à qui payer.",
 		"next": "Le fort est à vous : la vallée y verse sa part chaque jour. Mais la Cohorte du Fer-Serment voudra le reprendre.",
 		"tribute": 30, "room": 15, "host_days": 9, "host_back": 16, "host_grows": 7, "host_max": 72, "pace": 0.13,
@@ -190,7 +191,14 @@
 		"elfe": {"side": "droite", "name": "Elfe", "home": "Ramelune", "army": "ramelune", "captain": "captain_elf", "say": "Départ : Ramelune, la clairière sous l'arbre-cœur.\nVifs, portée d'arc sans égale, montures à bois d'argent. Fragiles au corps à corps.", "patch": {"bands": {"0": {"name": "Saigneurs de sève", "at": [760, 105], "roam": 70}}, "quests": {"0": {"village": "Ramelune", "text": "Les Saigneurs de sève percent nos arbres d'argent pour remplir des fioles. Ils campent sur la route de Clairval. Fais-les taire, sans feu."}, "11": {"kind": "food", "amount": 20, "text": "Les escargots sont partis avec la réserve. Vingt parts de vivres, et on vous prête un moulinet. Un petit."}}}},
 		"nain": {"side": "droite", "name": "Nain", "home": "Sonnebraise", "army": "sonnebraise", "captain": "captain_dwarf", "say": "Départ : Sonnebraise, le bourg des fondeurs de cloches.\nLents, très durs à abattre, marteaux et poneys de mine.", "patch": {"bands": {"0": {"name": "Voleurs de bronze", "at": [1245, 405], "roam": 65}}, "quests": {"0": {"village": "Sonnebraise", "text": "Les Voleurs de bronze ont décroché trois clochettes dans la nuit. Trois. On les entend encore sonner, au sud-est. Va les rechercher."}, "11": {"kind": "food", "amount": 20, "text": "Les escargots sont partis avec la réserve. Vingt parts de vivres, et on vous prête un moulinet. Un petit."}}}},
 		"gnome": {"side": "droite", "name": "Gnome", "home": "Tournecoque", "army": "tournecoque", "captain": "captain_gnome", "say": "Départ : Tournecoque, les maisons-coquilles et leurs moulinets.\nPetits, rapides, arbalètes à ressort. Ils tombent vite si on les rattrape.", "patch": {"bands": {"0": {"at": [365, 705], "roam": 60}}}},
+		"mort": {"side": "gauche", "name": "Mort-vivant", "home": "Mille-Veilles", "army": "mille_veilles", "captain": "captain_mort", "say": "Départ : Mille-Veilles, la ville de cire.\nLents, ils encaissent sans broncher. Faux, arcs de côtes, chevaux de cire. Chacun dure autant que sa bougie.", "patch": {
+			"bands": {"0": {"name": "Moucheurs", "at": [250, 300], "roam": 55}, "1": {"at": [560, 335], "roam": 60}},
+			"quests": {
+				"0": {"village": "Mille-Veilles", "text": "Les Moucheurs nous suivent la nuit, avec leurs petits éteignoirs. Une pincée, et quelqu'un manque à table. Ils revendent la cire. Ils sont au nord-ouest."},
+				"2": {"village": "Mille-Veilles", "text": "Nous ne mangeons pas. Nos bougeons, si. Du suif, du miel, du lard, vingt parts : ils sont en pleine croissance."}
+			}
+		}},
 		"orc": {"side": "gauche", "name": "Orc", "home": "Camp de la Trêve", "army": "fer_serment", "captain": "captain_orc", "say": "Départ : le Camp de la Trêve, au bord de la rivière.\nLourds, grands boucliers, javelots. Les villages de la vallée vendent, mais n'engagent pas.", "patch": {"bands": {"0": {"name": "Chasseurs de crânes", "at": [1190, 615], "roam": 60}, "3": {"at": [750, 640], "roam": 110}}}}
 	},
-	"soon": {"gauche": ["Mort-vivant", "Homme-taureau", "Troll"]}
+	"soon": {"gauche": ["Homme-taureau", "Troll"]}
 }
