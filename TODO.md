@@ -52,10 +52,14 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.36 : badauds plus nombreux et plus vivants à la lice (chapeaux, fanions agités, enfants sur la clôture), dame ou seigneur en tribune
 - [x] v0.36 : la lance se brise sur un beau coup (éclats, bruit de bois), écuyer qui en tend une neuve au bout de la lice
 - [x] v0.36 : cheval acheté visible au village, attaché à l'entrée ; conséquence de sa mort au combat (boiterie, soins)
-- [ ] v0.37 : soldats de près : comparer un homme d'armes et un brigand à une image cible, reprendre les trois défauts les plus visibles
-- [ ] v0.37 : bataille au loin : lignes adverses trop régulières, leur donner un front vivant (écarts, regards, armes qui bougent)
-- [ ] v0.37 : joute : fanfare avant la charge, nom des jouteurs en bannière, salut du vainqueur devant la tribune
-- [ ] v0.37 : forme de cavalerie à l'aile visible au déploiement, chemin dégagé devant elle
+- [x] v0.37 : soldats de près : comparer un homme d'armes et un brigand à une image cible, reprendre les trois défauts les plus visibles
+- [x] v0.37 : bataille au loin : lignes adverses trop régulières, leur donner un front vivant (écarts, regards, armes qui bougent)
+- [x] v0.37 : joute : fanfare avant la charge, nom des jouteurs en bannière, salut du vainqueur devant la tribune
+- [x] v0.37 : forme de cavalerie à l'aile visible au déploiement, chemin dégagé devant elle
+- [ ] v0.38 : mêlée vue de près : poids des coups, appuis des pieds, réaction au choc ; reprendre les trois défauts les plus visibles
+- [ ] v0.38 : alléger la bataille (triangles et ombres) sans différence visible, pour tenir 60 images/s sur la RTX 2060
+- [ ] v0.38 : homme d'armes et brigand de près (visage, mains, tissu) face à une image cible
+- [ ] v0.38 : carte de campagne : figurines de la troupe et des bandes, fumées, circulation sur les routes
 - [x] v0.34 : difficulté de la campagne : automate 2 à 3 victoires sur 4 en 30 batailles (Patrouille et fort trop durs depuis les cavaliers)
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt

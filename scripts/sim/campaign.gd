@@ -572,8 +572,8 @@ func tilt_setups() -> Array:
 	theirs["vig"] = int(theirs["vig"]) + int(foe["vig"])
 	theirs["steed"] = {"coat": [1, 3, 2][tilt], "breed": {}}
 	var lists: Dictionary = {"place": "champs", "hour": site()["hour"] if site()["hour"] != "pluie" else "jour", "lists": true}
-	return [{"army": army, "count": 0, "human": true, "duel": true, "joust": true, "champion": turn, "site": lists, "heroes": party.map(func(p: String) -> Dictionary: return _sheet(p)), "title": "Joute %d sur %d : %s contre %s" % [tilt + 1, rules["tourney"]["foes"].size(), party[turn], foe["name"]]},
-		{"army": "valbrume", "count": 0, "color": foe["color"], "nerve": foe["nerve"], "heroes": [theirs], "loadouts": ["lance:" + foe["head"] if foe.has("head") else "lance"]}]
+	return [{"army": army, "count": 0, "human": true, "duel": true, "joust": true, "rider": party[turn], "champion": turn, "site": lists, "heroes": party.map(func(p: String) -> Dictionary: return _sheet(p)), "title": "Joute %d sur %d : %s contre %s" % [tilt + 1, rules["tourney"]["foes"].size(), party[turn], foe["name"]]},
+		{"army": "valbrume", "count": 0, "rider": foe["name"], "color": foe["color"], "nerve": foe["nerve"], "heroes": [theirs], "loadouts": ["lance:" + foe["head"] if foe.has("head") else "lance"]}]
 
 
 func settle_tilt(victory: bool) -> void:

@@ -2,7 +2,7 @@ class_name Lists
 extends Node3D
 ## La lice : barrière centrale, toiles, pavillons, étendards et badauds. Décor de la joute (Battle.joust).
 
-const SIDE: float = 8.6          ## distance de la clôture des badauds à la barrière
+const SIDE: float = Battle.FENCE          ## distance de la clôture des badauds à la barrière
 const FOLK: Array[String] = ["paysan", "villageoise", "vieux", "marchande", "voyageur", "garcon", "ancienne", "homme_armes", "fillette", "forgeron"]
 const CLOTHES: Array[String] = ["8a6a34", "6b7a4a", "5d5348", "7d3b26", "3f5260", "7a5a2c", "4c4a55", "2c437c", "7a4038", "5a4632"]
 

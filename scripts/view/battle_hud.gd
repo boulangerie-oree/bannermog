@@ -4,6 +4,7 @@ extends Hud
 
 var game: BattleGame
 var result: Dictionary = {}
+var card: Array = []              ## joute : [nom, couleur] du cavalier présenté
 var _feed: Array[Dictionary] = []
 
 const INK := Color("f0ead8")
@@ -41,6 +42,15 @@ func _draw() -> void:
 	var h: float = size.y
 	if not result.is_empty():
 		_result(w, h)
+		return
+	if b.calling():
+		if not card.is_empty():
+			# Son nom sous ses pieds, entre deux filets à ses couleurs.
+			var y0: float = h * 0.80
+			draw_rect(Rect2(w * 0.5 - 300, y0 - 46, 600, 70), Color(0.05, 0.05, 0.07, 0.55))
+			for dy: float in [-46.0, 21.0]:
+				draw_rect(Rect2(w * 0.5 - 300, y0 + dy, 600, 3), (card[1] as Color).lightened(0.25))
+			_text(Vector2(w * 0.5, y0), card[0], 38, UiStyle.PALE, 0.5, true)
 		return
 	if _hurt > 0.0:
 		UiStyle.wound(self, _hurt * 1.2)

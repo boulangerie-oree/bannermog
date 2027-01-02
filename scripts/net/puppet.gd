@@ -170,8 +170,8 @@ func _predict(cmd: Command, dt: float) -> void:
 		if d < room and d > 0.001:
 			me.pos += away / d * (room - d) * 0.35
 	me.pos = me.pos.limit_length(battle.rules["battle"]["radius"])
-	if battle.joust and absf(me.pos.y) < Battle.RAIL + 0.6 and absf(me.pos.x) < 0.8:
-		me.pos.x = 0.8 * signf(me.pos.x)
+	if battle.joust:
+		me.pos = Battle.lane(me.pos)
 	if battle.grove != null:
 		me.pos = battle.grove.detour(me)
 	if battle.fort != null:

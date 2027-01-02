@@ -24,3 +24,4 @@ Cinzel (Natanael Gama) pour les titres, EB Garamond (Octavio Pardo) pour le text
 ## Musique (CC0, OpenGameArt, miroir zuujis-cc0)
 - `assets/music/menu.ogg` : « Fantasy Orchestral Theme » (fiche `fantasy-orchestral-theme-emotional-piano-loop-joth-vs-extenz`)
 - `assets/music/battle.ogg` : « Raiders March » (fiche `raiders-march`)
+- `fanfare_1.ogg`, `triumph_1.ogg` : synthétisées par tools/make_fanfare.py, création du projet.

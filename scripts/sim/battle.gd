@@ -29,6 +29,7 @@ static func load_rules() -> Dictionary:
 ## `setups` : deux dictionnaires {army, count, boon?, color?, human?: bool, captains?: int, ranged?: int, loadouts?: Array, tiers?: Array, heroes?: Array, morale?: float}.
 var duel: bool = false          ## deux joueurs face à face, sans troupe ni étendard
 
+const FENCE: float = 8.6        ## clôture des badauds, de chaque côté
 const RAIL: float = 24.0        ## demi-longueur de la barrière de la lice
 const LANE: float = 1.15        ## chaque jouteur longe son côté de la barrière
 var nerve: float = 0.17         ## joute : hésitation de l'ordinateur, en secondes
@@ -238,8 +239,8 @@ func slot_of(u: Unit) -> Vector2:
 		spacing = 2.6
 		row = floori(float(u.slot) / columns)
 		in_row = mini(columns, int(t.counts["riders"]) - row * columns)
-		col = u.slot % columns - (in_row - 1) * 0.5 + 5.2
-		back = 0.5
+		col = u.slot % columns - (in_row - 1) * 0.5 + 4.9
+		back = -6.0    # un peu en avant : leur chef les voit
 	var spot: Vector2 = anchor + right * col * spacing - forward * (back + row * spacing * 1.15)
 	# Personne n'est au cordeau, et les bandes encore moins que les soldats.
 	var loose: float = (0.42 if t.army == "bandits" else 0.11) * (0.35 if t.formation == "wall" else 1.0)
@@ -424,6 +425,8 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 		elif (tick + u.index) % 3 == 0:
 			# Les soldats réfléchissent 20 fois par seconde, à tour de rôle.
 			u.cmd = u.brain.think(u, self, dt * 3.0)
+		if joust and u.index == teams[u.team].champion and (calling() or winner() == u.team):
+			u.cmd = (u.brain as SoldierAi).salute(u, self)
 		u.step(u.cmd, dt, balance)
 	_separate()
 	for u in units:
@@ -449,6 +452,21 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 		_step_revive(t, dt)
 	if tick % 6 == 0:
 		_auras(dt * 6.0)
+
+
+## Joute : on ne traverse ni la barrière, ni la clôture des badauds.
+static func lane(at: Vector2) -> Vector2:
+	var x: float = absf(at.x)
+	if absf(at.y) < RAIL + 0.6 and x < 0.8:
+		x = 0.8
+	elif absf(at.y) < 15.0 and x > FENCE - 1.2 and x < FENCE + 2.2:
+		x = FENCE - 1.2 if x < FENCE + 0.4 else FENCE + 2.2
+	return Vector2(x * (-1.0 if at.x < 0.0 else 1.0), at.y)
+
+
+## Joute : le héraut présente les cavaliers, personne ne bouge encore.
+func calling() -> bool:
+	return joust and time < float(balance["horse"]["joust_call"])
 
 
 ## -1 tant que la bataille continue, sinon l'équipe gagnante.
@@ -583,8 +601,7 @@ func _separate() -> void:
 	var radius: float = rules["battle"]["radius"]
 	if joust:
 		for u in units:
-			if absf(u.pos.y) < RAIL + 0.6 and absf(u.pos.x) < 0.8:
-				u.pos.x = 0.8 * (signf(u.pos.x) if u.pos.x != 0.0 else 1.0)
+			u.pos = lane(u.pos)
 	for u in units:
 		if u.present() and u.pos.length() > radius:
 			if u.routed:

@@ -238,6 +238,32 @@ func _lists(me: Unit, foe: Unit, battle: Battle) -> Command:
 	return cmd
 
 
+## Avant le signal il attend, la lance droite ; vainqueur, il vient s'arrêter devant la tribune.
+func salute(me: Unit, battle: Battle) -> Command:
+	var cmd := Command.new()
+	cmd.face = me.yaw
+	if battle.calling() or not me.mounted():
+		return cmd
+	var side: float = -1.0 if me.team == 0 else 1.0
+	var spot := Vector2((Battle.LANE + 0.5) * side, 0.0)
+	cmd.face = -PI / 2.0
+	if me.pos.distance_to(spot) > 3.0 or me.velocity.length() > 2.5:
+		var way: Vector2 = spot - me.pos
+		var ahead := Vector2(sin(me.course), cos(me.course))
+		if way.normalized().dot(ahead) < 0.6:
+			# Il retient son cheval, puis tourne au pas, du côté du pré.
+			if me.velocity.length() > 2.0:
+				return cmd
+			if way.normalized().dot(ahead) < -0.3:
+				way = Vector2(side, 0.0)
+			cmd.move = way.normalized() * 0.3
+			return cmd
+		cmd.move = way.normalized() * clampf(way.length() / 9.0, 0.3, 1.0)
+		if me.pos.distance_to(spot) <= 3.0:
+			cmd.move = Vector2.ZERO
+	return cmd
+
+
 func _choose(battle: Battle) -> void:
 	_aim = _dice.randf_range(-battle.nerve, battle.nerve)
 	_cover = _dice.randf() < 0.2

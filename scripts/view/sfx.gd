@@ -2,7 +2,7 @@ class_name Sfx
 extends Node
 ## Sons CC0 d'OpenGameArt (voir CREDITS.md). Chaque nom a plusieurs variantes `assets/sounds/<nom>_<n>.ogg`.
 
-const NAMES: Array[String] = ["clang", "parry", "shield", "wood", "thud", "whoosh", "step", "cry", "orc", "horn", "bow", "cheer", "birds", "hoof", "neigh"]
+const NAMES: Array[String] = ["clang", "parry", "shield", "wood", "thud", "whoosh", "step", "cry", "orc", "horn", "fanfare", "triumph", "bow", "cheer", "birds", "hoof", "neigh"]
 
 var _sounds: Dictionary = {}     ## nom -> variantes
 var _players: Array[AudioStreamPlayer] = []

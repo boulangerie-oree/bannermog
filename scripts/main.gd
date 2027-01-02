@@ -611,8 +611,10 @@ func start_friend_duel(seed_value: int = 0, joust: bool = false) -> void:
 ## Joute contre l'ordinateur : deux lances, deux chevaux, une barrière. La difficulté pèse sur sa lance.
 func start_joust(demo: bool = false, seed_value: int = 0) -> void:
 	var site: Dictionary = {"place": "champs", "hour": ["soir", "matin", "jour"].pick_random(), "lists": true}
-	var mine: Dictionary = {"army": "valbrume" if chosen == "knight" else "fer_serment", "count": 0, "human": not demo, "duel": true, "joust": true, "site": site, "color": "2c437c", "loadouts": [net.my_loadout()]}
-	_open_battle([mine, {"army": "valbrume", "count": 0, "color": "8a2f26", "nerve": {"facile": 0.3, "normal": 0.17, "difficile": 0.08}[level], "heroes": [{"vig": {"facile": -2, "normal": 0, "difficile": 2}[level]}]}], demo, seed_value)
+	var mine: Dictionary = {"army": "valbrume" if chosen == "knight" else "fer_serment", "count": 0, "human": not demo, "duel": true, "joust": true, "site": site, "color": "2c437c", "rider": net.my_name if net.my_name != "Joueur" else "Toi", "loadouts": [net.my_loadout()]}
+	# Les jouteurs du tournoi, du plus tendre au plus rude.
+	var foe: Dictionary = Campaign.new().rules["tourney"]["foes"][["facile", "normal", "difficile"].find(level)]
+	_open_battle([mine, {"army": "valbrume", "count": 0, "rider": foe["name"], "color": foe["color"], "loadouts": ["lance:" + foe["head"] if foe.has("head") else "lance"], "nerve": {"facile": 0.3, "normal": 0.17, "difficile": 0.08}[level], "heroes": [{"vig": {"facile": -2, "normal": 0, "difficile": 2}[level]}]}], demo, seed_value)
 
 
 func _open_battle_net(setups: Array, seed_value: int, mine: int, names: Dictionary) -> void:

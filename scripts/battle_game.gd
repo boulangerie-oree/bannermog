@@ -31,6 +31,9 @@ var field: Battlefield
 var _lists: Lists            ## décor de la joute, nul autrement
 var _step_timer: float = 0.0
 var _end_timer: float = 0.0
+var _riders: Array[String] = []  ## joute : le nom de chaque cavalier
+var _shot: int = -2              ## joute : plan de la présentation
+var _hailed: bool = false
 var _heard: int = 0
 
 
@@ -102,7 +105,10 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	if battle.joust:
 		host.player.cam_pitch = -0.10
 		host.player.cam_yaw = me.yaw
-	host.sfx.play("horn", 1.0, -4.0)
+		hud.message_time = 0.0
+		for t in battle.teams:
+			_riders.append(names.get(t.champion, setups[t.index].get("rider", "")))
+	host.sfx.play("fanfare" if battle.joust else "horn", 1.0, -3.0)
 	_move_camera(1.0)
 	if puppet != null:
 		net.say_loaded()
@@ -272,6 +278,8 @@ func _physics_process(delta: float) -> void:
 
 ## Commande du joueur de cet ordinateur (nulle : l'ordinateur joue à sa place).
 func _my_command(delta: float) -> Command:
+	if battle.joust and me.index == battle.teams[me.team].champion and (battle.calling() or ended and _winner == me.team):
+		return (me.brain as SoldierAi).salute(me, battle)
 	if demo:
 		return me.brain.think(me, battle, delta) if puppet != null else null
 	if away or ended:
@@ -310,7 +318,70 @@ var _after: float = 0.0     ## secondes depuis la fin
 
 
 ## Image de fin : la caméra passe devant les vainqueurs et tourne lentement autour de leur chef.
+## Présentation de la joute : l'adversaire, puis soi, de face ; et la vue repasse derrière le cavalier.
+func _present() -> bool:
+	if not battle.calling():
+		if _shot >= 0:
+			_shot = -1
+			hud.card = []
+			hud.say("Allez !", 1.4)
+			_lists.cheer(2.0)
+		return false
+	var call_: float = float(battle.balance["horse"]["joust_call"])
+	var half: float = (call_ - 0.9) * 0.5
+	var shot: int = mini(int(battle.time / half), 2)
+	if shot == 2:
+		if _shot != 2:
+			_shot = 2
+			hud.card = []
+			_lists.cheer(1.5)
+		return false
+	var mine: int = battle.units[battle.teams[1].champion].team if me.team == 0 else 0
+	var side: int = mine if shot == 0 else 1 - mine
+	var u: Unit = battle.units[battle.teams[side].champion]
+	var t: float = battle.time - half * shot
+	if _shot != shot:
+		_shot = shot
+		hud.card = [_riders[side], battle.teams[side].color]
+		_lists.cheer(1.2)
+	var ahead := Vector3(sin(u.yaw), 0, cos(u.yaw))
+	var right := Vector3(-ahead.z, 0, ahead.x)
+	var turn: float = 2.3 + t * (0.35 if shot == 0 else -0.35)
+	var base := Vector3(u.pos.x, 0, u.pos.y)
+	var camera: Camera3D = host.camera
+	camera.position = base + ahead * (3.9 - t * 0.2) + right * turn + Vector3(0, 1.5, 0)
+	camera.look_at(base + Vector3(0, 1.95, 0) + ahead * 0.3)
+	camera.fov = 56.0
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+	return true
+
+
+## La joute gagnée : le vainqueur au pas devant la tribune, vu de la lice.
+func _honour(delta: float) -> void:
+	_after += delta
+	var u: Unit = battle.units[battle.teams[_winner].champion]
+	var camera: Camera3D = host.camera
+	var wanted := Vector3(minf(u.pos.x + 5.0, Lists.SIDE - 0.7), 2.3, u.pos.y * 0.8 + 3.6 - minf(_after * 0.12, 1.4))
+	camera.position = camera.position.lerp(wanted, 1.0 - exp(-2.0 * delta))
+	var aim: Transform3D = camera.global_transform.looking_at(Vector3(u.pos.x - 0.8, 2.0, u.pos.y * 0.9))
+	camera.quaternion = camera.quaternion.slerp(aim.basis.get_rotation_quaternion(), 1.0 - exp(-4.0 * delta))
+	camera.fov = lerpf(camera.fov, 62.0, 1.0 - exp(-2.0 * delta))
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+	if absf(u.pos.y) < 3.5 and u.velocity.length() < 2.5:
+		var v: FighterView = _heroes[u.index]
+		v.cheer = 1.0
+		if not _hailed:
+			_hailed = true
+			_lists.cheer(8.0)
+			host.sfx.play("cheer", 1.0, -3.0)
+
+
 func _parade(delta: float) -> void:
+	if battle.joust:
+		_honour(delta)
+		return
 	_after += delta
 	var chief: Unit = me
 	if _winner != me.team or not me.alive():
@@ -348,7 +419,10 @@ func _finish(w: int) -> void:
 	_cheer(w, 60.0)
 	_slow = 1.2
 	var won: bool = w == me.team
-	host.sfx.play("horn", 1.1 if won else 0.7)
+	if battle.joust:
+		host.sfx.play("triumph", 1.0 if won else 0.84, -2.0)
+	else:
+		host.sfx.play("horn", 1.1 if won else 0.7)
 	if won:
 		host.sfx.play("cheer", 1.0, -2.0)
 	var lost: int = 0
@@ -635,6 +709,8 @@ var _high: float = 0.0       ## 1 : vue de cavalier
 
 func _move_camera(delta: float) -> void:
 	var player: PlayerInput = host.player
+	if battle.joust and not ended and _present():
+		return
 	if ended and _slow <= 0.0:
 		_parade(delta)
 		return
