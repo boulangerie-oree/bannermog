@@ -5,11 +5,11 @@ extends Node3D
 
 const K: float = 0.1
 const EDGE: float = 46.0                ## terrain visible au-delà des bords
-const MAN: float = 1.25
+const MAN: float = 1.65
 
 var camera: Camera3D
 var campaign: Campaign
-var zoom: float = 62.0
+var zoom: float = 46.0
 var pan := Vector2.ZERO                 ## décalage de la caméra choisi à la souris
 var _w: float
 var _h: float
@@ -39,6 +39,7 @@ func build(c: Campaign) -> void:
 	_water()
 	_forest(rng)
 	_settle(rng)
+	_countryside(rng)
 	_clouds()
 	_birds(rng)
 	camera = Camera3D.new()
@@ -73,12 +74,18 @@ func height(x: float, z: float) -> float:
 	return lerpf(-0.9, h, smoothstep(0.7, 4.2, bank))
 
 
+## Ce qui fait onduler les parcelles : le même calcul pour le dessin du sol et pour les haies.
+func _warp(p: Vector2) -> float:
+	return _noise.get_noise_2d(p.x * 2.6 + 90.0, p.y * 2.6) * 0.30
+
+
 func _terrain() -> void:
 	var step: float = 1.0
 	var nx: int = int((_w + EDGE * 2.0) / step) + 1
 	var nz: int = int((_h + EDGE * 2.0) / step) + 1
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
 	var idx := PackedInt32Array()
 	var tall := PackedFloat32Array()
 	for iz in nz:
@@ -88,6 +95,7 @@ func _terrain() -> void:
 		for ix in nx:
 			var q: int = iz * nx + ix
 			v.append(Vector3(ix * step - EDGE, tall[q], iz * step - EDGE))
+			uv.append(Vector2(_warp(Vector2(v[q].x, v[q].z)), 0.0))
 			var l: float = tall[q - 1] if ix > 0 else tall[q]
 			var r: float = tall[q + 1] if ix < nx - 1 else tall[q]
 			var u: float = tall[q - nx] if iz > 0 else tall[q]
@@ -99,6 +107,7 @@ func _terrain() -> void:
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = v
 	out[Mesh.ARRAY_NORMAL] = n
+	out[Mesh.ARRAY_TEX_UV] = uv
 	out[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
@@ -121,14 +130,17 @@ void fragment() {
 	float big = texture(blot, p * 0.009).r;
 	float mid = texture(blot, p * 0.045).r;
 	float small = texture(blot, p * 0.31).r;
-	float grain = dot(texture(grass_c, p / 3.1).rgb, vec3(0.33));
+	float close = smoothstep(75.0, 30.0, length(VERTEX));
+	float grain = mix(dot(texture(grass_c, p / 3.1).rgb, vec3(0.33)), dot(texture(grass_c, p.yx / 1.3).rgb, vec3(0.33)), 0.5 * close);
 	vec3 col = mix(vec3(0.070, 0.098, 0.028), vec3(0.165, 0.155, 0.055), smoothstep(0.35, 0.7, big * 0.5 + mid * 0.5));
-	col *= 0.55 + 1.5 * grain + 0.35 * (small - 0.5);
+	// Landes rousses et prés plus gras, par grandes taches.
+	col = mix(col, vec3(0.150, 0.095, 0.070), smoothstep(0.56, 0.70, texture(blot, p * 0.021 + 0.3).r) * 0.55);
+	col *= 0.50 + 1.7 * grain + 0.35 * (small - 0.5);
 	// Champs en lanières autour des villages.
 	float near = 1e3;
 	for (int i = 0; i < place_count; i++) near = min(near, distance(p, places[i]));
-	float farm = smoothstep(12.5, 10.5, near + (mid - 0.5) * 8.0);
-	vec2 cell = vec2(p.x * 0.80 + p.y * 0.60, p.y * 0.80 - p.x * 0.60) / vec2(3.6, 2.1) + (mid - 0.5) * 0.25;
+	float farm = smoothstep(12.5, 10.5, near + UV.x * 22.0);
+	vec2 cell = vec2(p.x * 0.80 + p.y * 0.60, p.y * 0.80 - p.x * 0.60) / vec2(3.6, 2.1) + UV.x;
 	float id = fract(sin(dot(floor(cell), vec2(127.1, 311.7))) * 43758.5);
 	float rows = 0.5 + 0.5 * sin(cell.y * 6.2832 * 7.0);
 	vec2 rim = abs(fract(cell) - 0.5);
@@ -190,6 +202,7 @@ void fragment() {
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.material_override = m
+	node.layers = 3
 	add_child(node)
 
 
@@ -342,6 +355,49 @@ func _settle(rng: RandomNumberGenerator) -> void:
 			was = now
 
 
+## Ce qui peuple les champs et les landes : haies, meules, moutons, rochers.
+func _countryside(rng: RandomNumberGenerator) -> void:
+	var sets: Dictionary = {"buisson_a": [], "buisson_b": [], "foin": [], "mouton": [], "rocher": [], "bloc": []}
+	var add: Callable = func(kind: String, p: Vector2, size: float) -> void:
+		sets[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, height(p.x, p.y) - 0.02, p.y)))
+	for i in campaign.rules["places"].size():
+		if campaign.rules["places"][i]["kind"] == "fort":
+			continue
+		for k in 5200:
+			var p: Vector2 = _places[i] + Vector2.from_angle(rng.randf() * TAU) * 13.0 * sqrt(rng.randf())
+			var near: float = p.distance_to(_places[i])
+			if near < 5.6 or near + _warp(p) * 22.0 > 11.0 or _road_gap(p) < 0.75 or absf(p.y - river(p.x)) < 3.7:
+				continue
+			var cell: Vector2 = Vector2(p.x * 0.80 + p.y * 0.60, p.y * 0.80 - p.x * 0.60) / Vector2(3.6, 2.1) + Vector2.ONE * _warp(p)
+			var rim: Vector2 = (cell - cell.floor() - Vector2(0.5, 0.5)).abs()
+			if rim.x > 0.478 or rim.y > 0.463:
+				add.call("buisson_a" if k % 2 == 0 else "buisson_b", p, rng.randf_range(0.11, 0.20))
+			elif k % 130 == 0:
+				add.call("foin", p, rng.randf_range(0.17, 0.24))
+	for k in 46:
+		# Troupeaux dispersés dans les prés ouverts.
+		var at := Vector2(rng.randf_range(4.0, _w - 4.0), rng.randf_range(4.0, _h - 4.0))
+		var rocky: bool = k % 2 == 0
+		for j in rng.randi_range(5, 11):
+			var p: Vector2 = at + Vector2(rng.randfn(), rng.randfn()) * (1.5 if rocky else 1.1)
+			if absf(p.y - river(p.x)) < 4.0 or _road_gap(p) < 1.0 or Campaign.woods(p / K) > 0.05 or _places.any(func(v: Vector2) -> bool: return v.distance_to(p) < 11.5) or height(p.x, p.y) > 12.0:
+				continue
+			if rocky:
+				add.call("bloc" if j == 0 else "rocher", p, rng.randf_range(0.20, 0.55))
+			else:
+				add.call("mouton", p, rng.randf_range(0.30, 0.36))
+	for kind: String in sets:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = Nature.model(kind)
+		mm.instance_count = sets[kind].size()
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, sets[kind][i])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		add_child(node)
+
+
 ## Ombres de nuages : un voile sur toute l'image, qui retrouve le point du sol par la profondeur et l'assombrit.
 func _clouds() -> void:
 	var shader := Shader.new()
@@ -429,16 +485,16 @@ void fragment() { ALBEDO = vec3(0.035, 0.035, 0.04); ROUGHNESS = 0.9; }"""
 		add_child(node)
 
 
-## Un pion : un chef en armes, sa bannière au dos, deux hommes derrière lui.
-func _pawn(army: String, mine: bool, boss: bool = false) -> Node3D:
+## Un pion : un chef en armes, sa bannière au dos, et d'autant plus d'hommes derrière lui que la troupe est grosse.
+func _pawn(army: String, mine: bool, boss: bool = false, strength: int = 12) -> Node3D:
 	var node := Node3D.new()
 	node.scale = Vector3.ONE * (MAN * (1.25 if boss else 1.0))
 	add_child(node)
-	var crowd := Battle.new([{"army": army, "count": 2}, {"army": army, "count": 2}], 5)
+	var crowd := Battle.new([{"army": army, "count": 8}, {"army": army, "count": 2}], 5)
 	var folk: Array = []
-	var places: Array = [Vector2.ZERO, Vector2(-0.55, -0.75), Vector2(0.6, -0.9)]
+	var places: Array = [Vector2.ZERO, Vector2(-0.55, -0.75), Vector2(0.6, -0.9), Vector2(0.05, -1.65), Vector2(-1.1, -1.75), Vector2(1.15, -1.85), Vector2(-0.5, -2.6)]
 	var tint := Color("2c437c") if mine else crowd.teams[0].color
-	for i in mini(3, crowd.units.size()):
+	for i in mini(rank(strength), crowd.units.size()):
 		var u: Unit = crowd.units[i]
 		var v := FighterView.new()
 		node.add_child(v)
@@ -452,9 +508,33 @@ func _pawn(army: String, mine: bool, boss: bool = false) -> Node3D:
 	var flag := BannerView.cloth(tint, BannerView.EMBLEM.get(army, "piece"), Vector2(0.85, 1.25))
 	flag.position = Vector3(-0.3, 2.85, -0.22)
 	node.add_child(flag)
+	if mine:
+		# Anneau d'or au sol : on retrouve sa troupe d'un coup d'œil.
+		var ring := Decal.new()
+		ring.texture_albedo = _halo()
+		ring.size = Vector3(3.6, 3.0, 3.6)
+		ring.position = Vector3(0, 0, -0.6)
+		ring.cull_mask = 2
+		node.add_child(ring)
 	node.set_meta("folk", folk)
+	node.set_meta("rank", rank(strength))
 	node.set_meta("last", Vector2.INF)
 	return node
+
+
+static func rank(strength: int) -> int:
+	return clampi(2 + strength / 8, 2, 7)
+
+
+static func _halo() -> ImageTexture:
+	var img := Image.create(256, 256, true, Image.FORMAT_RGBA8)
+	for y in 256:
+		for x in 256:
+			var d: float = Vector2(x - 127.5, y - 127.5).length() / 127.5
+			var line: float = smoothstep(0.05, 0.02, absf(d - 0.88)) + 0.5 * smoothstep(0.03, 0.01, absf(d - 0.76))
+			img.set_pixel(x, y, Color(0.95, 0.74, 0.34, clampf(line, 0.0, 1.0) * 0.85 + 0.10 * smoothstep(0.9, 0.5, d)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 func _march(node: Node3D, at: Vector2, delta: float) -> void:
@@ -477,12 +557,18 @@ func _march(node: Node3D, at: Vector2, delta: float) -> void:
 
 
 func update_scene(delta: float) -> void:
+	var size: int = campaign.soldiers() + campaign.party.size()
+	if _troop.get_meta("rank") != rank(size):
+		var turn: float = _troop.rotation.y
+		_troop.queue_free()
+		_troop = _pawn(campaign.army, true, false, size)
+		_troop.rotation.y = turn
 	_march(_troop, campaign.pos, delta)
 	for b in campaign.bands:
 		var id: int = b["id"]
 		if not _bands.has(id):
 			var r: Dictionary = campaign.band_rules(id)
-			_bands[id] = _pawn(r["army"], false, r.get("boss", false))
+			_bands[id] = _pawn(r["army"], false, r.get("boss", false), campaign.band_size(id) + 1)
 		var node: Node3D = _bands[id]
 		node.visible = not b["beaten"] and campaign.seen(b)
 		if node.visible:
