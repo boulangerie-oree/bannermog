@@ -152,7 +152,7 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 - [x] v0.47 : défendre le fort contre la Cohorte : bataille depuis les remparts, porte à tenir
 - [x] v0.47 : villages de nuit (fenêtres éclairées, lanternes, guet)
 - [x] v0.47 : le joueur reconnaît ses compagnons en bataille (nom au-dessus, réplique, relève d'un ami)
-- [ ] v0.48 : troisième acte pour les compagnons et rencontres de nuit sur la route
+- [x] v0.48 : troisième acte pour les compagnons et rencontres de nuit sur la route
 - [x] v0.47 : budget d'image : triangles et appels de dessin par scène, niveaux de détail des personnages lointains
 - [ ] v0.48 : champ de bataille contre image cible : lisières, ciel, lumière du soir, poussière
 - [ ] v0.48 : au fort tenu, se promener dans la cour au lieu du camp de tentes

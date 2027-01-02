@@ -42,6 +42,7 @@ var tilt: int = -1                  ## tournoi en cours : joute à venir (0 à 2
 var tilted: String = ""             ## dernier tournoi couru : on ne s'inscrit qu'une fois
 var won: bool = false              ## le fort vient de tomber : la scène de victoire attend le jugement
 var freed: bool = false            ## la vallée est libre, la campagne continue
+var dues: int = 0                  ## versé chaque jour par un compagnon installé
 var verdict: int = -1              ## sort du Percepteur (rules["free"]["verdicts"])
 const WALLS: float = 50.0          ## à cette distance du fort, la troupe est dans ses murs
 var lost_fort: bool = false        ## la Cohorte l'a repris : plus de part de la vallée
@@ -160,7 +161,8 @@ func step(dt: float) -> void:
 
 
 	_welcome()
-	if day >= next_met and quiet():
+	# La nuit rapproche les gens : on se croise plus vite autour d'une lanterne.
+	if day >= next_met - (2.0 if dark() else 0.0) and quiet():
 		_cross()
 
 
@@ -365,10 +367,10 @@ func quiet() -> bool:
 func _cross() -> void:
 	met = _due()
 	if met < 0:
-		var open: Array = range(rules["encounters"].size()).filter(func(i: int) -> bool: return i not in last_met and not rules["encounters"][i].has("join") and not rules["encounters"][i].has("bond"))
+		var open: Array = range(rules["encounters"].size()).filter(func(i: int) -> bool: return i not in last_met and not rules["encounters"][i].has("join") and not rules["encounters"][i].has("bond") and rules["encounters"][i].get("night", false) == dark())
 		met = open[rng.randi() % open.size()]
 	last_met.append(met)
-	if last_met.size() > 3:
+	if last_met.size() > 4:
 		last_met.pop_front()
 	reply = ""
 	goal = pos
@@ -379,7 +381,13 @@ func _cross() -> void:
 func _due() -> int:
 	for i in rules["encounters"].size():
 		var id: String = rules["encounters"][i].get("bond", "")
-		if id != "" and fit(id) and not company[id].get("told", false) and day >= float(company[id]["since"]) + float(rules["bond_days"]):
+		if id == "" or not fit(id):
+			continue
+		if int(rules["encounters"][i].get("act", 1)) == 2:
+			# Le dernier acte attend que la vallée soit libre.
+			if freed and verdict >= 0 and company[id].get("told", false) and not company[id].get("settled", false) and day >= float(company[id].get("told_at", 0.0)) + float(rules["bond_days"]) * 0.6:
+				return i
+		elif not company[id].get("told", false) and day >= float(company[id]["since"]) + float(rules["bond_days"]):
 			return i
 	return -1
 
@@ -405,12 +413,17 @@ func hear() -> void:
 
 ## Le compagnon est là, et debout.
 func fit(id: String) -> bool:
-	return company.has(id) and day >= float(company[id].get("hurt", 0.0))
+	return company.has(id) and not company[id].get("gone", false) and day >= float(company[id].get("hurt", 0.0))
 
 
 ## Ce qu'apporte un compagnon valide : la valeur de sa règle, plus forte une fois le lien noué.
 func aid(id: String, key: String, without: float) -> float:
-	return float(rules["companions"][id][key][1 if company[id].get("bond", false) else 0]) if fit(id) else without
+	return float(rules["companions"][id][key][bond(id)]) if fit(id) else without
+
+
+## Force du lien : 0 au début, 1 une fois son affaire réglée, 2 quand il a choisi de rester.
+func bond(id: String) -> int:
+	return 2 if company[id].get("vow", false) else 1 if company[id].get("bond", false) else 0
 
 
 ## A-t-on de quoi choisir cela ?
@@ -418,7 +431,7 @@ func can_choose(k: int) -> bool:
 	if met < 0 or reply != "" or k < 0 or k >= rules["encounters"][met]["choices"].size():
 		return false
 	var o: Dictionary = rules["encounters"][met]["choices"][k]
-	var room: int = int(o.get("melee", 0)) + int(o.get("veteran", 0))
+	var room: int = int(o.get("melee", 0)) + int(o.get("veteran", 0)) + int(o.get("orc", 0))
 	return gold + int(o.get("gold", 0)) >= 0 and food + float(o.get("food", 0)) >= 0.0 and soldiers() >= int(o.get("men", 0)) and (room == 0 or soldiers() + room <= max_soldiers())
 
 
@@ -441,13 +454,23 @@ func choose(k: int) -> void:
 	prisoners += int(o.get("prisoners", 0))
 	troops["melee"][0] += int(o.get("melee", 0))
 	troops["melee"][1] += int(o.get("veteran", 0))
+	troops["melee"][0] += int(o.get("orc", 0))
+	orcs += int(o.get("orc", 0))
+	dues += int(o.get("dues", 0))
+	for village: String in o.get("esteem", {}):
+		_esteem(village, int(o["esteem"][village]))
 	troop_xp["melee"] += int(o.get("drill", 0))
 	fight = int(o.get("fight", -1))
 	if o.has("recruit"):
 		company[o["recruit"]] = {"since": day, "bond": false, "hurt": 0.0}
 	var tied: String = rules["encounters"][met].get("bond", "")
-	if company.has(tied):
+	if company.has(tied) and int(rules["encounters"][met].get("act", 1)) == 2:
+		company[tied]["settled"] = true
+		company[tied]["vow"] = o.has("vow")
+		company[tied]["gone"] = o.has("settle")
+	elif company.has(tied):
 		company[tied]["told"] = true
+		company[tied]["told_at"] = day
 		company[tied]["bond"] = o.has("bonded")
 	reply = o["said"]
 	news = "%s : « %s »" % [rules["encounters"][met]["who"], reply]
@@ -524,7 +547,7 @@ func _come_back(b: Dictionary, r: Dictionary) -> void:
 func _pay() -> void:
 	var due: int = ceili((soldiers() + hurt.size()) * float(rules["wage_per_soldier"]))
 	var missing: String = ""
-	gold += tribute()
+	gold += tribute() + dues
 	food += aid("anselme", "hunt", 0.0)
 	if gold >= due:
 		gold -= due
@@ -1160,6 +1183,11 @@ func light_hour() -> float:
 	return fposmod(day / 6.0 + 0.3, 1.0)
 
 
+## Nuit noire : d'autres gens sur la route.
+func dark() -> bool:
+	return light_hour() >= 0.84 and light_hour() < 0.985
+
+
 ## Tracé de la rivière sur la carte.
 static func river(x: float) -> float:
 	return 420.0 + sin(x * 0.006) * 130.0 + sin(x * 0.017) * 30.0
@@ -1263,7 +1291,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "company": company, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "company": company, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted, "dues": dues}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1298,6 +1326,7 @@ func from_dict(d: Dictionary) -> void:
 	fight = d.get("fight", -1)
 	orcs = int(d.get("orcs", 0))
 	next_met = d.get("next_met", day + 3.0)
+	dues = int(d.get("dues", 0))
 	last_met = d.get("last_met", []).duplicate()
 	won = d["won"]
 	freed = d.get("freed", won)

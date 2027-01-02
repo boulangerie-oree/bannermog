@@ -57,6 +57,8 @@ func _sensible(c: Campaign) -> int:
 		var score: float = o.get("gold", 0) + o.get("food", 0) * food_worth + o.get("morale", 0) * 1.5 + o.get("renown", 0) * 3.0 - o.get("days", 0.0) * 20.0 + o.get("melee", 0) * 9.0 + o.get("veteran", 0) * 18.0 + o.get("prisoners", 0) * 6.0 + o.get("drill", 0) * 0.5
 		if o.has("recruit"):
 			score += 300.0
+		if o.has("vow"):
+			score += 60.0
 		if o.has("bonded"):
 			score += 60.0
 		if o.has("fight"):

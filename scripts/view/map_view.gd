@@ -378,7 +378,10 @@ func _refresh() -> void:
 	var mates: PackedStringArray = []
 	for id: String in c.company:
 		var m: Dictionary = c.rules["companions"][id]
-		mates.append("%s, %s : %s." % [m["name"], m["trade"], m["bonus"][1 if c.company[id].get("bond", false) else 0] if c.fit(id) else "au chariot, blessure"])
+		if c.company[id].get("gone", false):
+			mates.append("%s %s." % [m["name"], m["home"]])
+			continue
+		mates.append("%s, %s : %s." % [m["name"], m["trade"], m["bonus"][c.bond(id)] if c.fit(id) else "au chariot, blessure"])
 	_mates.text = "\n".join(mates)
 	_mates.visible = not mates.is_empty()
 	_captives.text = "   ·   ".join(carts)

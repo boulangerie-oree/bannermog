@@ -35,6 +35,7 @@ const THINGS: Array[Array] = [
 ]
 const STAFF: Array[int] = [2, 10, 11]        ## rencontres où la première personne s'appuie sur un bâton
 var _staff: Node3D
+var _glows: Array[OmniLight3D] = []
 var _horses: Array[HorseView] = []
 
 
@@ -45,7 +46,7 @@ func start(c: Campaign) -> void:
 	# Le lieu et l'heure viennent de la carte.
 	var place: String = "foret" if Campaign.woods(c.pos) > 0.05 else ("landes" if c.pos.y < 420.0 else "champs")
 	var hour: float = c.light_hour()
-	var site: Dictionary = {"place": place, "hour": "soir" if hour > 0.72 or hour < 0.05 else ("matin" if hour < 0.25 else "jour")}
+	var site: Dictionary = {"place": place, "hour": "nuit" if c.dark() or rule.get("night", false) else "soir" if hour > 0.72 or hour < 0.05 else ("matin" if hour < 0.25 else "jour")}
 	var grove := Grove.new(seed_value, 60.0, place)
 	# Personne dans un tronc : la scène se pose dans la première clairière.
 	var at := Vector2.ZERO
@@ -74,7 +75,7 @@ func start(c: Campaign) -> void:
 		v.rest((rule["cast"][i] as String).begins_with("brigand") or (rule["cast"][i] as String).begins_with("homme_armes"))
 		v.update_view(0.0)
 		_views.append(v)
-	for t: Array in THINGS[c.met] if c.met < THINGS.size() else []:
+	for t: Array in rule.get("with", THINGS[c.met] if c.met < THINGS.size() else []):
 		var spot: Vector2 = at + Vector2(t[1], t[2])
 		if t[0] == "cheval":
 			var h := HorseView.new()
@@ -89,13 +90,37 @@ func start(c: Campaign) -> void:
 		var thing: MeshInstance3D = _thing(t[0])
 		thing.position = Vector3(spot.x, field.height(spot.x, spot.y), spot.y)
 		thing.rotation.y = t[3]
+		if t[0] == "lanterne":
+			var glow := OmniLight3D.new()
+			glow.light_color = Color("ffa858")
+			glow.light_energy = 2.2
+			glow.omni_range = 7.0
+			glow.position.y = 0.35
+			thing.add_child(glow)
+			_glows.append(glow)
 		if (t[0] as String).begins_with("panier"):
 			thing.scale = Vector3.ONE * 0.72
-	if c.met in STAFF:
+	if c.met in STAFF or rule.get("staff", false):
 		_staff = _thing("baton")
+	# De nuit, chacun a sa lumière : une lanterne au pied, à défaut de celles de la scène.
+	if site["hour"] == "nuit" and _glows.is_empty() and not rule.get("with", []).any(func(t: Array) -> bool: return t[0] == "brasero"):
+		var lamp: MeshInstance3D = _thing("lanterne")
+		lamp.position = Vector3(at.x - 0.7, field.height(at.x - 0.7, at.y - 0.2), at.y - 0.2)
+		var glow := OmniLight3D.new()
+		glow.light_color = Color("ffa858")
+		glow.light_energy = 2.2
+		glow.omni_range = 7.0
+		glow.position.y = 0.35
+		lamp.add_child(glow)
+		_glows.append(glow)
 	var fill := OmniLight3D.new()
 	fill.light_color = Color("ffe0c0")
 	fill.light_energy = 1.1
+	if site["hour"] == "nuit":
+		# Le flambeau de celui qui parle pour nous, juste derrière l'épaule.
+		fill.light_color = Color("ffab66")
+		fill.light_energy = 2.4
+		fill.omni_range = 7.0
 	fill.omni_range = 5.0
 	fill.light_specular = 0.3
 	fill.position = Vector3(at.x + 0.6, 2.3, at.y - 2.6)
@@ -150,9 +175,9 @@ func _build_ui(rule: Dictionary) -> void:
 		var b := _button(parts[0])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if parts.size() > 1:
-			b.text += "\n "
 			var tail := _text(16, Color("ffd98a"))
 			tail.text = _effects(rule["choices"][i], parts[1])
+			b.text += "\n "
 			tail.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 			tail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			tail.offset_left = 14
@@ -230,6 +255,8 @@ func _process(delta: float) -> void:
 		v.update_view(delta)
 	for h in _horses:
 		h.pose(delta)
+	for i in _glows.size():
+		_glows[i].light_energy = 2.2 + sin(_t * 7.0 + i * 2.1) * 0.12 + sin(_t * 17.0 + i) * 0.10
 	if _staff != null:
 		# Planté au sol, tenu dans la main gauche.
 		var hand: Vector3 = _views[0].hand_at("L")

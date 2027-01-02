@@ -52,7 +52,7 @@ const HOURS: Dictionary = {
 	# Toujours en dernier : le tirage au sort d'un décor ne connaît que les quatre premières.
 	"nuit": {
 		"from": Vector3(0.36, 0.46, 0.80), "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(0.045, 0.062, 0.115), "clip": 0.10, "stars": 1.0,
-		"color": Color("93b0e6"), "energy": 1.15, "ambient": 5.5, "exposure": 1.15, "fog": Color("141c2e"), "mist": 0.004, "haze": 0.2, "density": 0.006, "scatter": 0.05, "moon": true, "glow": 1.0,
+		"color": Color("93b0e6"), "energy": 1.15, "ambient": 5.5, "exposure": 1.15, "fog": Color("141c2e"), "mist": 0.003, "inject": 0.06, "haze": 0.2, "density": 0.011, "scatter": 0.05, "moon": true, "glow": 1.0,
 	},
 }
 const STORM: Dictionary = {
@@ -126,14 +126,14 @@ void sky() {
 	env.fog_aerial_perspective = mood.get("haze", 0.0)
 	if mood["mist"] > 0.0:
 		# Brume basse, traversée par les rayons ; reflets des flaques (coupés en qualité moindre : quality.gd).
-		env.fog_aerial_perspective = 0.35
+		env.fog_aerial_perspective = 0.35 if mood.get("stars", 0.0) == 0.0 else 0.0
 		env.fog_sky_affect = 0.0
 		env.volumetric_fog_enabled = true
 		env.volumetric_fog_density = mood["mist"]
 		env.volumetric_fog_albedo = Color(1.0, 0.93, 0.84)
 		env.volumetric_fog_anisotropy = 0.55
 		env.volumetric_fog_length = 90.0
-		env.volumetric_fog_ambient_inject = 0.35
+		env.volumetric_fog_ambient_inject = mood.get("inject", 0.35)
 		env.volumetric_fog_sky_affect = 0.0
 		env.ssr_enabled = true
 		env.ssr_max_steps = 48

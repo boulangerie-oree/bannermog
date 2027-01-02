@@ -284,6 +284,28 @@ func _rules() -> void:
 	kc.choose(-1)
 	kc.from_dict(kc.to_dict())
 	check(kc.company["brune"]["bond"] and kc._due() < 0 and kc.aid("brune", "drill", 1.0) == 1.5, "le lien est noué, et gardé")
+	# Dernier acte : seulement une fois la vallée libre, puis il reste ou il s'installe.
+	kc.day += 30.0
+	check(kc._due() < 0, "le dernier acte attend la prise du fort")
+	kc.freed = true
+	kc.verdict = 0
+	for stays in [true, false]:
+		var end := Campaign.new("valbrume", 9)
+		end.from_dict(kc.to_dict())
+		end.met = end._due()
+		check(end.met >= 0 and end.rules["encounters"][end.met]["act"] == 2, "dernier acte de Brune")
+		end.choose(0 if stays else 1)
+		end.choose(-1)
+		end.from_dict(end.to_dict())
+		check(end._due() < 0 and end.fit("brune") == stays and end.aid("brune", "drill", 1.0) == (1.8 if stays else 1.0), "elle reste ou s'installe (%s)" % stays)
+		check(end.waiting() != "brune" and (stays or int(end.standing.get("Pont-aux-Saules", 0)) > 0), "son village s'en souvient")
+	var dusk := Campaign.new("valbrume", 4)
+	dusk.pos = Vector2(820, 560)
+	for night in [true, false]:
+		dusk.day = 3.6 if night else 1.0
+		for turn_ in 12:
+			dusk._cross()
+			check(dusk.dark() == night and dusk.rules["encounters"][dusk.met].get("night", false) == night, "rencontre de %s" % ("nuit" if night else "jour"))
 	# Une nuit au camp : la bande voisine attaque, avec ou sans sentinelles.
 	var kn := Campaign.new("valbrume", 3)
 	kn.pos = Vector2(430, 560)
