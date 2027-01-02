@@ -118,7 +118,7 @@ func _courtyard() -> void:
 		Battlefield.taken = false
 		Battlefield.keeper = [])
 	ground = Battlefield.new()
-	Battlefield.keeper = [Color("2c437c"), "couronne"]
+	Battlefield.keeper = [Color("2450a2"), "couronne"]
 	add_child(ground)
 	ground.build(60.0, {"place": "fort", "hour": plan["hour"]})
 	for b: Array in plan["masonry"]:
@@ -149,7 +149,7 @@ var groom := Vector2.INF         ## place du palefrenier, à la tête du cheval
 
 
 ## Le cheval du joueur l'attend à l'entrée, sellé.
-func tether(coat: int, tint := Color("2c437c")) -> void:
+func tether(coat: int, tint := Color("2450a2")) -> void:
 	for at: Vector2 in [Vector2(2.4, -7.2), Vector2(-2.4, -7.2), Vector2(2.6, -9.4), Vector2(-2.6, -9.4), Vector2(3.4, -5.8)]:
 		var yaw: float = -0.5 * signf(at.x)
 		at += heart
@@ -214,7 +214,7 @@ func _stable(rng: RandomNumberGenerator) -> void:
 				continue
 			var h := HorseView.new()
 			add_child(h)
-			h.setup(Color("2c437c"), HorseView.STAG if k == 1 and plan.get("folk", "") == "elfe" else HorseView.PONY if k == 1 and plan.get("folk", "") == "nain" else HorseView.RAM if k == 1 and plan.get("folk", "") == "gnome" else HorseView.BONES if k == 1 and plan.get("folk", "") == "mort" else HorseView.HORNED if k == 1 and plan.get("folk", "") == "taureau" else rng.randi() % 5, k == 0, rng.randf())
+			h.setup(Color("2450a2"), HorseView.STAG if k == 1 and plan.get("folk", "") == "elfe" else HorseView.PONY if k == 1 and plan.get("folk", "") == "nain" else HorseView.RAM if k == 1 and plan.get("folk", "") == "gnome" else HorseView.BONES if k == 1 and plan.get("folk", "") == "mort" else HorseView.HORNED if k == 1 and plan.get("folk", "") == "taureau" else rng.randi() % 5, k == 0, rng.randf())
 			h.graze = float(k)
 			if k == 0:
 				for_sale = h

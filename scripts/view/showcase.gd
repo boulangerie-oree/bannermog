@@ -42,11 +42,11 @@ func build(at: String = "Orée") -> void:
 		u.yaw = c[2]
 		var v := FighterView.new()
 		add_child(v)
-		v.setup(u, Color("2c437c"), false)
+		v.setup(u, Color("2450a2"), false)
 		v.at_ease = true
 		v.position.y = _ground.level(u.pos.x, u.pos.y)
 		_views.append(v)
-	_banner = BannerView.cloth(Color("2c437c"), "couronne", Vector2(1.0, 1.9))
+	_banner = BannerView.cloth(Color("2450a2"), "couronne", Vector2(1.0, 1.9))
 	_hang()
 	MeshKit.cyl(self, 0.025, 0.035, 3.6, Nature.photo("bois", 0.8, Color(0.5, 0.38, 0.28)), Vector3(-1.5, 1.75, -6.36), Vector3.ZERO, 10)
 	MeshKit.cyl(self, 0.02, 0.02, 1.15, Mats.get_mat("brass"), Vector3(-1.5, 3.36, -6.5), Vector3(0, 0, PI / 2.0), 10)

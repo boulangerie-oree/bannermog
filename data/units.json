@@ -52,11 +52,11 @@
     "centurion": {"camail": "centurion_nu", "nu": "centurion_nu", "dame": "centurion_nu"}
   },
   "camps": {
-    "droite": {"name": "Droite", "color": "2c437c", "peoples": ["humains", "elfes", "nains", "gnomes"]},
+    "droite": {"name": "Droite", "color": "2450a2", "peoples": ["humains", "elfes", "nains", "gnomes"]},
     "gauche": {"name": "Gauche", "color": "8a2f26", "peoples": ["orcs", "morts-vivants", "hommes-taureaux", "trolls"]}
   },
   "armies": {
-    "valbrume": {"name": "Ost de Valbrume", "camp": "droite", "pitch": "Valbrume, épées et arbalètes", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "riders": "horseman", "color": "2c437c"},
+    "valbrume": {"name": "Ost de Valbrume", "camp": "droite", "pitch": "Valbrume, épées et arbalètes", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "riders": "horseman", "color": "2450a2"},
     "ramelune": {"name": "Veille de Ramelune", "camp": "droite", "pitch": "elfes de Ramelune, vifs, longs arcs", "captain": "captain_elf", "melee": "elf_blade", "ranged": "elf_archer", "riders": "elf_rider", "color": "2a5f78"},
     "mille_veilles": {"name": "Veillée de Mille-Veilles", "camp": "gauche", "pitch": "morts-vivants de Mille-Veilles, lents, tenaces", "captain": "captain_mort", "melee": "mort_watcher", "ranged": "mort_archer", "riders": "mort_rider", "color": "5a2440"},
     "hautes_jarres": {"name": "Fournée de Hautes-Jarres", "camp": "gauche", "pitch": "hommes-taureaux de Hautes-Jarres, puissants, peu nombreux", "captain": "captain_taureau", "melee": "taureau_maillet", "ranged": "taureau_archer", "riders": "taureau_rider", "color": "a8642a"},

@@ -19,7 +19,7 @@ func _shoot(a: PackedStringArray) -> void:
 		u.velocity = u.forward() * c[3]
 		var v := FighterView.new()
 		scene.add_child(v)
-		v.setup(u, Color("2c437c"), false)
+		v.setup(u, Color("2450a2"), false)
 		v.rest(true)
 		views.append(v)
 	var cam := Camera3D.new()

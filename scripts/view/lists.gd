@@ -4,7 +4,7 @@ extends Node3D
 
 const SIDE: float = Battle.FENCE          ## distance de la clôture des badauds à la barrière
 const FOLK: Array[String] = ["paysan", "villageoise", "vieux", "marchande", "voyageur", "garcon", "ancienne", "homme_armes", "fillette", "forgeron"]
-const CLOTHES: Array[String] = ["8a6a34", "6b7a4a", "5d5348", "7d3b26", "3f5260", "7a5a2c", "4c4a55", "2c437c", "7a4038", "5a4632"]
+const CLOTHES: Array[String] = ["8a6a34", "6b7a4a", "5d5348", "7d3b26", "3f5260", "7a5a2c", "4c4a55", "2450a2", "7a4038", "5a4632"]
 
 var _murmur: Array[AudioStreamPlayer3D] = []
 var _field: Battlefield
@@ -166,7 +166,7 @@ func _stand(tints: Array[Color]) -> void:
 		MeshKit.box(root, Vector3(0.03, 0.34 + 0.05 * (i % 2), 6.2 / n + 0.004), _linen(c), Vector3(1.40, 3.30, z))
 		MeshKit.box(root, Vector3(0.03, 0.86, 6.0 / n + 0.004), _linen(Color("b98a2e") if i % 2 == 0 else tints[0]), Vector3(1.22, 1.50, z * 0.968))
 	for i in 3:
-		var v: FighterView = _person(["marchande", "percepteur", "villageoise"][i], ["6a3a78", "2c437c", "8a2f26"][i], Vector2(root.position.x + 0.55, (i - 1) * 1.5), 1.0, 300 + i)
+		var v: FighterView = _person(["marchande", "percepteur", "villageoise"][i], ["6a3a78", "2450a2", "8a2f26"][i], Vector2(root.position.x + 0.55, (i - 1) * 1.5), 1.0, 300 + i)
 		v.position.y = root.position.y + 1.04
 		_high.append(v)
 

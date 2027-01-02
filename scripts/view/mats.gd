@@ -191,6 +191,12 @@ static func _plain(name: String, v: int) -> Material:
 				m.emission_enabled = true
 				m.emission = Color(0.05, 0.45, 0.62)
 				m.emission_energy_multiplier = 0.55
+		"email_bleu":
+			m.albedo_color = Color(0.02, 0.10, 0.42)
+			m.roughness = 0.12
+			m.emission_enabled = true
+			m.emission = Color(0.02, 0.10, 0.45)
+			m.emission_energy_multiplier = 0.35
 		"ongle":
 			m.albedo_color = Color("3a3a42")
 			m.roughness = 0.4

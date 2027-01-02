@@ -9,7 +9,7 @@ const LIMIT: float = 17.0
 const TALK: float = 2.4
 ## Qui, ce qu'il dit, ce qu'on peut faire avec lui.
 const PEOPLE: Array = [
-	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
+	{"name": "Le recruteur", "model": "", "tint": "2450a2", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
 	{"name": "La marchande", "model": "marchande", "tint": "7d3b26", "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
 	{"name": "L'ancienne", "model": "ancienne", "tint": "4c4a55", "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
 	{"name": "Le forgeron", "model": "forgeron", "tint": "5a4632", "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
@@ -129,17 +129,17 @@ const DWARF_LIFE: Array = [
 ]
 ## Au campement de la troupe.
 const TROOP: Array = [
-	{"name": "Le doyen de la troupe", "mate": "brune", "model": "", "tint": "2c437c", "home": "Les gardes sont montées au rempart, la porte est barrée. Ceux qui ont tenu ce mur méritent mieux que des hardes de recrue.", "line": "Les tentes sont droites, les gardes sont prises. Ceux qui ont assez vu le feu méritent mieux que des hardes de recrue.", "ids": ["up_melee", "up_ranged", "up_riders"]},
+	{"name": "Le doyen de la troupe", "mate": "brune", "model": "", "tint": "2450a2", "home": "Les gardes sont montées au rempart, la porte est barrée. Ceux qui ont tenu ce mur méritent mieux que des hardes de recrue.", "line": "Les tentes sont droites, les gardes sont prises. Ceux qui ont assez vu le feu méritent mieux que des hardes de recrue.", "ids": ["up_melee", "up_ranged", "up_riders"]},
 	{"name": "L'infirmière", "mate": "odile", "model": "marchande", "tint": "5a5f4a", "line": "Je recouds ce que les haches défont. Donnez-moi du linge propre et de quoi payer les herbes.", "ids": ["tend"]},
 	{"name": "Le cuistot", "model": "vieux", "work": "mains", "tint": "7a4a2c", "line": "Un homme qui a le ventre plein oublie la moitié de ses raisons de partir.", "ids": ["feast"]},
 	{"name": "Le maître d'armes", "model": "forgeron", "tint": "4a4238", "line": "Une lame ébréchée, c'est un coup de plus à donner. Et le coup de plus, c'est toujours l'autre qui le place.", "ids": ["hone"]},
 	{"name": "Le palefrenier", "model": "voyageur", "tint": "6a4a2c", "line": "Ils ont marché dur. Laissez-les souffler une nuit, ils vous le rendront.", "ids": ["care"]},
 ]
 const TROOP_LIFE: Array = [
-	{"model": "arbaletrier", "tint": "2c437c", "still": true},
-	{"model": "homme_armes", "tint": "2c437c"},
+	{"model": "arbaletrier", "tint": "2450a2", "still": true},
+	{"model": "homme_armes", "tint": "2450a2"},
 	{"model": "paysan", "tint": "3d4f78", "still": true},
-	{"model": "arbaletrier", "tint": "2c437c"},
+	{"model": "arbaletrier", "tint": "2450a2"},
 ]
 ## Ce que lancent les passants quand on les croise, selon l'estime du village (0 à 3). Les enfants ont les leurs.
 const HAILS: Array = [
@@ -298,7 +298,7 @@ func start(c: Campaign, who: String) -> void:
 		life = TROOP_LIFE.duplicate(true)
 		for p: Dictionary in people + life:
 			p["model"] = double(p["model"], c.origin)
-			if p["tint"] == "2c437c":
+			if p["tint"] == "2450a2":
 				p["tint"] = Battle.load_rules()["armies"][c.colours()]["color"]
 	var folk: String = scene.plan.get("folk", "humain")
 	_camp = folk == "troupe"
@@ -385,7 +385,7 @@ func _dress(u: Unit, model: String, variant: int) -> void:
 	u.stats["look"] = {"model": model, "weapon": "sword", "item": "epee", "shield": "", "variant": variant}
 
 
-func _add_view(u: Unit, tint := Color("2c437c")) -> void:
+func _add_view(u: Unit, tint := Color("2450a2")) -> void:
 	u.velocity = Vector2.ZERO
 	var v := FighterView.new()
 	add_child(v)

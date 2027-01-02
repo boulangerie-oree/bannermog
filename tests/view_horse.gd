@@ -50,8 +50,8 @@ func _shoot(a: PackedStringArray) -> void:
 			u.velocity = Vector2(sin(u.yaw), cos(u.yaw)) * p[0]
 			var v := FighterView.new()
 			world.add_child(v)
-			v.setup(u, Color("2c437c"), false)
-			v.ride(int(p[2]), Color("2c437c"))
+			v.setup(u, Color("2450a2"), false)
+			v.ride(int(p[2]), Color("2450a2"))
 			if OS.get_environment("CAVALIER") == "rest":
 				v.rest(true)
 			if OS.get_environment("CAVALIER") == "coup":
@@ -66,7 +66,7 @@ func _shoot(a: PackedStringArray) -> void:
 			continue
 		var h := HorseView.new()
 		world.add_child(h)
-		h.setup(Color("2c437c"), int(p[2]), a.size() < 3, i * 0.3)
+		h.setup(Color("2450a2"), int(p[2]), a.size() < 3, i * 0.3)
 		h.position = Vector3((i % 2 - 0.5) * 2.7 if list.size() > 1 else 0.0, 0, -2.6 * (i / 2))
 		h.rotation.y = deg_to_rad(p[3])
 		h.speed = p[0]

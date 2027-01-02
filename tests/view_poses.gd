@@ -37,7 +37,7 @@ func _shoot(a: PackedStringArray) -> void:
 			u.use_ranged(true)
 		var v := FighterView.new()
 		world.add_child(v)
-		v.setup(u, Color("2c437c") if a[0] in ["captain_valbrume", "man_at_arms", "crossbowman"] else Color("8a2f26"))
+		v.setup(u, Color("2450a2") if a[0] in ["captain_valbrume", "man_at_arms", "crossbowman"] else Color("8a2f26"))
 		if p[0] == S.IDLE:
 			u.velocity = u.forward() * p[2]
 		u.dir = maxi(0, p[1])

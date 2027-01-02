@@ -74,7 +74,7 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	var look: Dictionary = f.stats.get("look", LOOKS.get(f.id, LOOKS["knight"]))
 	_weapon_kind = look["weapon"]
 	if tint.a == 0.0:
-		tint = Color("8a2f26") if f.id == "orc" else Color("2c437c")
+		tint = Color("8a2f26") if f.id == "orc" else Color("2450a2")
 	var model: String = look["model"]
 	# Jusqu'à cinq modèles par troupe : casques, coiffes et visages.
 	if f is Unit and f.group != "hero":

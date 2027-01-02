@@ -71,7 +71,7 @@ func start(c: Campaign) -> void:
 		u.velocity = Vector2.ZERO
 		var v := FighterView.new()
 		add_child(v)
-		v.setup(u, Color("2c437c") if (rule["cast"][i] as String).begins_with("homme_armes") or rule["cast"][i] == "sergente" or i == 0 and rule.has("bond") else Color(TINTS[i]), false)
+		v.setup(u, Color("2450a2") if (rule["cast"][i] as String).begins_with("homme_armes") or rule["cast"][i] == "sergente" or i == 0 and rule.has("bond") else Color(TINTS[i]), false)
 		v.rest((rule["cast"][i] as String).begins_with("brigand") or (rule["cast"][i] as String).begins_with("homme_armes"))
 		v.update_view(0.0)
 		_views.append(v)
@@ -81,7 +81,7 @@ func start(c: Campaign) -> void:
 			var h := HorseView.new()
 			add_child(h)
 			# Le maquignon mène des bêtes sans selle.
-			h.setup(Color("2c437c"), (c.met + _horses.size() * 2) % 5, c.met != 10, 0.4 + _horses.size() * 0.3)
+			h.setup(Color("2450a2"), (c.met + _horses.size() * 2) % 5, c.met != 10, 0.4 + _horses.size() * 0.3)
 			h.graze = float(_horses.size())
 			_horses.append(h)
 			h.position = Vector3(spot.x, field.height(spot.x, spot.y), spot.y)

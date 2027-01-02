@@ -181,7 +181,7 @@ func _camp() -> void:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_glow(Vector3(t["at"].x, 1.5, t["at"].y), 5.5, 17.0, true)
 	for x: float in [-3.4, 3.6]:
-		var flag: MeshInstance3D = BannerView.cloth(Color("2c437c"), "couronne", Vector2(1.0, 1.9))
+		var flag: MeshInstance3D = BannerView.cloth(Color("2450a2"), "couronne", Vector2(1.0, 1.9))
 		flag.position = Vector3(x, 3.3, -39.4)
 		add_child(flag)
 		MeshKit.cyl(self, 0.03, 0.04, 3.7, Nature.photo("bois", 0.8, Color(0.5, 0.38, 0.28)), Vector3(x, 1.8, -39.5), Vector3.ZERO, 8)
@@ -906,7 +906,7 @@ func _fort() -> void:
 		add_child(fire)
 	# Étendards du Percepteur sur le donjon, au-dessus de sa porte et au revers du châtelet.
 	for p: Array in [[-11.9, 18.15, 9.4, PI], [-6.1, 18.15, 9.4, PI], [0.0, 2.75, 10.2, 0.0]]:
-		var flag: MeshInstance3D = BannerView.cloth(Color("2c437c") if taken else colours[0], "couronne" if taken else colours[1], Vector2(1.7, 4.4))
+		var flag: MeshInstance3D = BannerView.cloth(Color("2450a2") if taken else colours[0], "couronne" if taken else colours[1], Vector2(1.7, 4.4))
 		flag.position = Vector3(FORT.x + p[0], p[2], FORT.y + p[1])
 		flag.rotation.y = p[3]
 		add_child(flag)

@@ -2,6 +2,7 @@
 import sys
 from charkit import *
 from scipy.ndimage import gaussian_filter
+import heroique as H
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "characters", "")
 M = "macrodetails/"
@@ -71,12 +72,14 @@ BODIES |= {
 
 
 class Maker:
-    def __init__(self, kind):
+    def __init__(self, kind, hero=None):
         height, targets = BODIES[kind]
         targets = {k: v for k, v in targets.items() if os.path.exists(MH + "targets/" + k + ".target")}
         self.kind, self.b = kind.split("_")[0] if kind.startswith(("human", "orc")) else kind, Body(rig, targets, height)
         self.k = height / 1.8
         b = self.b
+        if hero is not None:      # style héroïque : extrémités plus fortes (tools/heroique.py)
+            H.enfler(b, **hero)
         self.torso = b.region(lambda n: n.startswith(("hips", "spine", "neck", "shoulder")))
         self.trunk = b.region(lambda n: n.startswith(("hips", "spine", "thigh")))
         self.leg = {s: b.region(lambda n, s=s: n in (f"thigh.{s}", f"shin.{s}", f"foot.{s}", f"toe.{s}")) for s in "LR"}
@@ -883,46 +886,56 @@ def circlet(m):
         m.add(cord([(q[0], q[1] + dy, q[2]) for q in ring], r, "brass"), head=1)
 
 
+def helm_crown(m, trim="brass"):
+    """La couronne fendue de Valbrume, posée sur le heaume : hautes pointes, une brèche à droite du front, et un panache."""
+    b, k = m.b, m.k; hd = b.V[[i for i, d in enumerate(b.dom) if d == "DEF-head" and i < 13380]]; top, zc = hd[:, 1].max(), (hd[:, 2].min() + hd[:, 2].max()) / 2 - .008
+    y0 = top - .058 * k; rx, rz = .112 * k, .136 * k; at = lambda a, y, g=0.0: np.array([(rx + g) * math.sin(a), y, zc + (rz + g) * math.cos(a)]); n = 9; gap = .20
+    A = np.linspace(gap, 2 * math.pi - .10, 109); tip = lambda a: abs(((a - gap) / (2 * math.pi - .10 - gap) * n) % 1 - .5) * 2
+    G = np.array([[at(a, y0 + (.030 + .066 * tip(a) ** 1.3 * (1.25 if math.cos(a) > .2 else 1)) * k * t, (.004 + .018 * t ** 1.5) * k) for a in A] for t in np.linspace(0, 1, 6)])
+    m.add(H.coque(G, trim, .0055, out=(0, y0, zc)), head=1)
+    for dy, r in ((.000, .0072), (.022, .0042)):
+        m.add(H.jonc([at(a, y0 + dy * k, .005 * k) for a in A], r * k, trim), head=1)
+    for i in range(n + 1):
+        a = gap + (2 * math.pi - .10 - gap) * i / n; q = at(a, y0 + (.030 + .066 * (1.25 if math.cos(a) > .2 else 1) + .006) * k, .024 * k); m.add(ball(q, [.0105 * k] * 3, trim, 6, 9), head=1)
+        if i < n:
+            a += math.pi / n; m.add(ball(at(a, y0 + .012 * k, .010 * k), np.array([.0095, .0095, .0095]) * k, "email_bleu", 6, 9), head=1)
+
+
 def knight(name="chevalier", body="human", head="heaume"):
-    """Chevalier. Tête : heaume, camail de mailles (visage découvert) ou nue, camail rabattu sur les épaules."""
-    m = Maker(body); b, k = m.b, m.k
+    """Chevalier, style héroïque. Tête : heaume couronné, camail de mailles (visage découvert) ou nue, camail rabattu sur les épaules."""
+    lady = body == "woman"; m = Maker(body, hero=dict(hand=1.16, forearm=1.10, foot=1.12, shin=1.06, chest=1.03) if lady else {}); b, k = m.b, m.k
     hauberk(m)
     waist = surcoat(m, second="cloth2", emblem=None if name == "chevalier" else "couronne")      # le chevalier ciselé porte la sienne brodée
     m.skirt(waist - .05, b.p("shin.L")[1] + .10, .014, "mail", depth=.008, flare=.07, folds=5)
-    m.belt(waist - .012, .034)
+    H.ceinturon(m, waist - .004, "leather_dark", boss=.056 if lady else .066, h=.070 if lady else .085)
     if head == "heaume":
         coif(m, grow=.034, high=-.020)
-        great_helm(m)
+        great_helm(m); helm_crown(m)
     else:
-        face(m, beard=1.0 if body == "woman" else (.85 if head == "nu" else .5))
+        face(m, beard=1.0 if lady else (.85 if head == "nu" else .5))
         if head == "camail":
             hood(m, "mail", point=False)
             circlet(m)
         else:
             coif(m, "mail", low=-.085, grow=.022, high=-.045)
             hair(m, "hair", low=-.075)
-            if body == "woman":
+            if lady:
                 tresses(m, braid=False)
     cape(m)
     hands(m, "leather_dark", .0035)
-    greaves(m, "steel", "brass")
-    bracers(m, "steel", "brass", .16, .80, .011)
     for s in "LR":
-        m.pauldron(s); m.elbow(s); m.knee(s); m.boots(s, plates="steel")
+        H.epauliere(m, s, R=.150 if lady else .186, guard=.0 if lady else .140 if s == "L" else .105, tiers=2); m.elbow(s); m.boots(s, plates="steel")
+        H.canon(m, s, "steel", "brass", "arm", .22, .84, .016, .040); H.canon(m, s, "steel", "brass", "leg", .14, .90, .020, .040); H.genouillere(m, s, r=.88 if lady else 1.0)
         m.add(m.sleeve(s, -.10, .40, .009, "mail", src=("upper_arm", "forearm", "hand"), n=8, soft=(2, 1)).solid(.003), W=m.arm[s])
-        cuff = m.sleeve(s, .72, 1.06, lambda t, a: .010 + .026 * (1 - t) ** 1.5, "steel", src=("forearm", "hand"), M=22, soft=(2.5, 1.5), n=9)
-        m.add(cuff.solid(.003), **{f"hand__{s}": 1})
-        for q in cuff.edge_trim(.0038, "brass"):
-            m.add(q, **{f"hand__{s}": 1})
         h, f = b.p(f"hand.{s}"), b.p(f"f_middle.01.{s}")
         for i in range(3):
-            c = h + (f - h) * (.38 + .27 * i)
-            lam = loft([c + (f - h) * d for d in (-.17, 0, .17)], U, Z, None, M=9, arc=(-.85, .85), radius=lambda t, a: .037 * k - .003 * t, grow=0, mat="steel")
-            lam.V[:, 1] -= .015 * k
-            m.add(lam.solid(.0025), **{f"hand__{s}": 1})
+            c = h + (f - h) * (.30 + .30 * i)
+            lam = loft([c + (f - h) * d for d in (-.19, 0, .19)], U, Z, None, M=11, arc=(-.95, .95), radius=lambda t, a: .046 * k - .003 * t, grow=0, mat="steel")
+            lam.V[:, 1] -= .016 * k
+            m.add(lam.solid(.0035), **{f"hand__{s}": 1}); m.add(H.jonc(lam.V[-11:], .0034 * k, "brass", 6), **{f"hand__{s}": 1})
         m.add(m.legging(s, "thigh", "shin", .05, 1.1, .010, "mail", n=14, soft=(2, 1)), W=m.leg[s])
-        cu = m.legging(s, "thigh", "shin", .62, .93, .015, "steel", n=7, arc=(-1.7, 1.7), M=21, soft=(2, 1.5))
-        m.add(cu.solid(.003), **{f"thigh__{s}": 1})
+        cu = m.legging(s, "thigh", "shin", .55, .93, .020, "steel", n=7, arc=(-1.7, 1.7), M=21, soft=(2, 1.5)); line = cu.V[:21].copy()
+        m.add(cu.solid(.004), **{f"thigh__{s}": 1}); m.add(H.jonc(line, .0070 * k, "brass"), **{f"thigh__{s}": 1})
     m.write(name, fine="chevalier" if name == "chevalier" else None)
 
 
