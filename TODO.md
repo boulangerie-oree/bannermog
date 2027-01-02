@@ -31,6 +31,10 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] Fort : lierre, herbes et paille au pied des remparts ; corps et débris après l'assaut
 - [x] Sang et entailles sur les armures au fil du combat, boue sur les jambes au gué et sous la pluie
 - [ ] Moutons et herbe de Haute-Borne trop clairs ; coiffures des enfants à varier
+- [ ] Menu : décor et lumière au niveau des nouvelles scènes, une capture par onglet
+- [ ] Rencontres sur la route (marchand, déserteurs, pèlerins) : petite scène à pied avec le nouveau panneau de conversation
+- [ ] Choisir son personnage (visage, cheveux, teinte du tabard), seul et à plusieurs
+- [ ] Ombres des combattants lointains allégées (4,2 M de triangles sur 7,6 M)
 - [x] Villageois qui tournent la tête vers le joueur, gestes pendant la conversation
 - [x] Écran de fin de bataille : scène avec la troupe victorieuse plutôt qu'un texte
 - [ ] Mesure : triangles et appels de dessin par scène (environ 5,5 M et 2200 en bataille), baisse si Paul est sous 60 images/s (F3)
