@@ -1,4 +1,4 @@
-BANNERMOG v0.51
+BANNERMOG v0.51.1
 
 Lancer BannerMog.exe (Windows peut afficher « PC protégé » : Informations complémentaires, puis Exécuter quand même).
 

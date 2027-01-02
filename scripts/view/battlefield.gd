@@ -579,6 +579,8 @@ void fragment() {
 func mud_at(x: float, z: float) -> float:
 	if _sol == null:
 		_sol = lay.get_image()
+		if _sol.is_compressed():
+			_sol.decompress()    # import oublié en mode compressé : moins fin, mais juste
 	if maxf(absf(x), absf(z)) > 23.5:
 		return 0.0
 	return _sol.get_pixel(int((x * lay_mirror / LAY + 0.5) * _sol.get_width()), int((z / LAY + 0.5) * _sol.get_height())).a
@@ -590,6 +592,8 @@ func level(x: float, z: float) -> float:
 		return 0.0
 	if _sol == null:
 		_sol = lay.get_image()
+		if _sol.is_compressed():
+			_sol.decompress()    # import oublié en mode compressé : moins fin, mais juste
 	if _low == null:
 		_low = _sol.duplicate()
 		_low.clear_mipmaps()

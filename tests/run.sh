@@ -16,4 +16,4 @@ printf '%s\n' \
 	"bat-regles test_battle regles" "bat-vb test_battle stats valbrume bandits" \
 	"villages test_villages -" "bat-vf test_battle stats valbrume fer_serment" "bat-fb test_battle stats fer_serment bandits" |
 	xargs -P 4 -I{} bash -c 'one {}' | sort
-grep -hE "ECHEC |SCRIPT ERROR|Parse Error|victoires|durée moyenne" "$L"/*.log
+grep -hE "ECHEC |SCRIPT ERROR|Parse Error|get_pixel|victoires|durée moyenne" "$L"/*.log
