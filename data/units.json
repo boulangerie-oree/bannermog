@@ -12,6 +12,10 @@
     "elf_archer": {"name": "Archer de Ramelune", "base": "knight", "group": "ranged", "ai": "recrue", "health": 42, "stamina": 80, "damage": 10, "armor": 0.05, "reach": 2.0, "walk_speed": 3.2, "sprint_speed": 5.0, "shield": false, "ranged": {"damage": 20, "range": 48, "speed": 42, "spread": 0.020, "windup": 0.9, "release": 0.16, "recovery": 2.1}, "look": {"model": "elfe_archer", "weapon": "bow", "item": "arc_elfe", "shield": ""}},
     "elf_rider": {"name": "Cavalier aux bois d'argent", "base": "knight", "group": "riders", "ai": "soldat", "health": 58, "stamina": 90, "damage": 13, "armor": 0.13, "reach": 2.75, "walk_speed": 3.2, "sprint_speed": 5.0, "shield": true, "look": {"model": "elfe_lame", "weapon": "lance", "item": "lance", "shield": "ecu_feuille"}},
 
+    "captain_mort": {"name": "Grande Veilleuse", "base": "orc", "group": "hero", "ai": "normal", "look": {"model": "mort_garde", "weapon": "axe", "item": "faux_mort", "shield": ""}},
+    "mort_watcher": {"name": "Veilleur de Mille-Veilles", "base": "orc", "group": "melee", "ai": "soldat", "health": 74, "stamina": 120, "damage": 15, "armor": 0.16, "reach": 2.05, "walk_speed": 2.6, "sprint_speed": 3.9, "shield": true, "look": {"model": "mort_veilleur", "weapon": "sword", "item": "eteignoir", "shield": "couvercle"}},
+    "mort_archer": {"name": "Archer aux côtes", "base": "orc", "group": "ranged", "ai": "recrue", "health": 52, "stamina": 90, "damage": 10, "armor": 0.06, "reach": 2.0, "walk_speed": 2.8, "sprint_speed": 4.2, "shield": false, "ranged": {"damage": 22, "range": 45, "speed": 40, "spread": 0.024, "windup": 0.9, "release": 0.16, "recovery": 2.2}, "look": {"model": "mort_archer", "weapon": "bow", "item": "arc_cotes", "shield": ""}},
+    "mort_rider": {"name": "Cavalier de cire", "base": "orc", "group": "riders", "ai": "soldat", "health": 70, "stamina": 100, "damage": 13, "armor": 0.16, "reach": 2.75, "walk_speed": 2.6, "sprint_speed": 3.9, "shield": true, "look": {"model": "mort_veilleur", "weapon": "lance", "item": "lance_cierge", "shield": "couvercle"}},
     "captain_gnome": {"name": "Grande Moulinière", "base": "knight", "group": "hero", "ai": "normal", "look": {"model": "gnome_garde", "weapon": "axe", "item": "perche_moulinet", "shield": ""}},
     "gnome_hook": {"name": "Crocheteur de Tournecoque", "base": "knight", "group": "melee", "ai": "soldat", "health": 66, "stamina": 110, "damage": 15, "armor": 0.15, "reach": 2.0, "walk_speed": 3.3, "sprint_speed": 5.1, "shield": true, "look": {"model": "gnome_crochet", "weapon": "sword", "item": "crochet_gnome", "shield": "rondache_gnome"}},
     "gnome_crossbow": {"name": "Tireur à ressort", "base": "knight", "group": "ranged", "ai": "recrue", "health": 44, "stamina": 85, "damage": 9, "armor": 0.04, "reach": 1.9, "walk_speed": 3.3, "sprint_speed": 5.1, "shield": false, "ranged": {"damage": 18, "range": 44, "speed": 44, "spread": 0.024, "windup": 0.7, "release": 0.14, "recovery": 1.4}, "look": {"model": "gnome_tireur", "weapon": "crossbow", "item": "arbalete_gnome", "shield": ""}},
@@ -37,6 +41,7 @@
   "figures": {
     "chevalier": {"camail": "chevalier_camail", "nu": "chevalier_nu", "dame": "chevalier_dame"},
     "elfe_garde": {"camail": "elfe_garde_nu", "nu": "elfe_garde_nu", "dame": "elfe_garde_nu"},
+    "mort_garde": {"camail": "mort_garde_nu", "nu": "mort_garde_nu", "dame": "mort_garde_nu"},
     "gnome_garde": {"camail": "gnome_garde_nu", "nu": "gnome_garde_nu", "dame": "gnome_garde_nu"},
     "nain_garde": {"camail": "nain_garde_nu", "nu": "nain_garde_nu", "dame": "nain_garde_nu"},
     "centurion": {"camail": "centurion_nu", "nu": "centurion_nu", "dame": "centurion_nu"}
@@ -48,6 +53,7 @@
   "armies": {
     "valbrume": {"name": "Ost de Valbrume", "camp": "droite", "pitch": "Valbrume, épées et arbalètes", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "riders": "horseman", "color": "2c437c"},
     "ramelune": {"name": "Veille de Ramelune", "camp": "droite", "pitch": "elfes de Ramelune, vifs, longs arcs", "captain": "captain_elf", "melee": "elf_blade", "ranged": "elf_archer", "riders": "elf_rider", "color": "2a5f78"},
+    "mille_veilles": {"name": "Veillée de Mille-Veilles", "camp": "gauche", "pitch": "morts-vivants de Mille-Veilles, lents, tenaces", "captain": "captain_mort", "melee": "mort_watcher", "ranged": "mort_archer", "riders": "mort_rider", "color": "5a2440"},
     "tournecoque": {"name": "Ronde de Tournecoque", "camp": "droite", "pitch": "gnomes de Tournecoque, vifs, tir rapide", "captain": "captain_gnome", "melee": "gnome_hook", "ranged": "gnome_crossbow", "riders": "gnome_rider", "color": "6a4488"},
     "sonnebraise": {"name": "Carillon de Sonnebraise", "camp": "droite", "pitch": "nains de Sonnebraise, lents, très solides", "captain": "captain_dwarf", "melee": "dwarf_hammer", "ranged": "dwarf_crossbow", "riders": "dwarf_rider", "color": "8a5a1e"},
     "fer_serment": {"name": "Cohorte de Fer-Serment", "camp": "gauche", "pitch": "orcs du Fer-Serment, lourds, javelots", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "riders": "orc_rider", "color": "8a2f26"},

@@ -82,7 +82,7 @@ func _line_up() -> void:
 			_first = v
 	for i in FOLK.size():
 		var f: Array = FOLK[i]
-		var v: FighterView = _extra(VillageVisit.double(f[0], "orc") if campaign.is_left() else f[0], "epee", Vector2(f[1] - 1.5, f[2]), PI + f[3], Color(Roadside.TINTS[i % 3]), i)
+		var v: FighterView = _extra(VillageVisit.double(f[0], campaign.origin) if campaign.is_left() else f[0], "epee", Vector2(f[1] - 1.5, f[2]), PI + f[3], Color(Roadside.TINTS[i % 3]), i)
 		v.rest()
 		if i == 0:
 			_elder = v

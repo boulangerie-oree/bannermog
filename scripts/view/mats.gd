@@ -29,6 +29,9 @@ const TABLE: Dictionary = {
 	"leaf": ["cuir", 0.5, Color(0.34, 0.43, 0.25), 0.0, 1.2, 0.8],
 	"wood_pale": ["bois", 0.5, Color(1.25, 1.2, 1.1), 0.0, 0.9, 0.6],
 	"bronze": ["acier", 0.5, Color(0.80, 0.49, 0.27), 1.0, 1.0, 0.45],
+	# Morts-vivants : peau de cire, vieux linceul.
+	"wax_skin": ["peau", 0.30, Color("a3947a"), 0.0, 0.8, 0.45],
+	"shroud": ["lin", 0.20, Color(0.86, 0.80, 0.68), 0.0, 1.0, 1.0],
 	"padding": ["lin", 0.20, Color(0.58, 0.54, 0.46), 0.0, 1.0, 1.0],
 }
 
@@ -107,6 +110,18 @@ static func _plain(name: String, v: int) -> Material:
 		m.metallic = 0.1
 		return m
 	match name:
+		"cire":
+			return Nature.wax(Color(0.66, 0.545, 0.37))
+		"cire_rouge":
+			return Nature.wax(Color(0.30, 0.022, 0.025))
+		"flamme":
+			return Nature.cold_flame()
+		"cold":
+			# Le regard des morts-vivants.
+			m.albedo_color = Color(0.2, 0.25, 0.8)
+			m.emission_enabled = true
+			m.emission = Color(0.50, 0.58, 1.0)
+			m.emission_energy_multiplier = 3.0
 		"dark":
 			m.albedo_color = Color("0a0a0c")
 			m.roughness = 1.0
@@ -300,7 +315,7 @@ void fragment() {
 
 static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
 	var t: Array = TABLE[name]
-	var cloth: bool = name.begins_with("cloth") or name in ["linen", "padding", "embroidery"]
+	var cloth: bool = name.begins_with("cloth") or name in ["linen", "padding", "embroidery", "shroud"]
 	var kind: int = 1 if cloth else (2 if name.begins_with("leather") or name.begins_with("wood") or name == "leaf" else (3 if name.ends_with("skin") else 0))
 	if not _worn_shader.has(kind):
 		var shader := Shader.new()
@@ -310,7 +325,7 @@ static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
 	m.shader = _worn_shader[kind]
 	var color: Color = t[2]
 	var photo: String = t[0]
-	if name == "embroidery" or name in ["linen", "padding", "leaf", "leather_leaf"]:
+	if name == "embroidery" or name in ["linen", "padding", "shroud", "leaf", "leather_leaf"]:
 		photo = "drap"
 	if name.begins_with("cloth"):
 		# Le lin photographié est bleu : on garde sa trame et on applique la couleur de l'armée.
