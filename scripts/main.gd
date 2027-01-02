@@ -607,7 +607,7 @@ func start_friend_duel(seed_value: int = 0, joust: bool = false) -> void:
 	if joust:
 		mine["joust"] = true
 		mine["site"] = {"place": "champs", "hour": ["soir", "matin", "jour"].pick_random(), "lists": true}
-	net.launch([mine, {"army": army, "count": 0, "human": true, "color": "8a2f26"}], seed_value if seed_value != 0 else randi())
+	net.launch([mine, {"army": army, "count": 0, "human": true, "color": "9c2a1e"}], seed_value if seed_value != 0 else randi())
 
 
 ## Joute contre l'ordinateur : deux lances, deux chevaux, une barrière. La difficulté pèse sur sa lance.

@@ -10,7 +10,7 @@
 		"every": 9, "odds": 3,
 		"foes": [
 			{"name": "Perrin, écuyer d'Orée", "color": "4f7a3a", "nerve": 0.30, "vig": -1, "gold": 30, "renown": 2},
-			{"name": "Sire Aubin des Saules", "color": "8a2f26", "nerve": 0.18, "vig": 0, "gold": 60, "renown": 4},
+			{"name": "Sire Aubin des Saules", "color": "9c2a1e", "nerve": 0.18, "vig": 0, "gold": 60, "renown": 4},
 			{"name": "Dame Ysoline de Haute-Borne", "color": "6a3a78", "nerve": 0.08, "vig": 1, "gold": 130, "renown": 9, "head": "dame"}
 		]
 	},

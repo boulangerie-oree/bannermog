@@ -8,6 +8,7 @@ static var _cache: Dictionary = {}
 const TABLE: Dictionary = {
 	"steel": ["acier", 0.5, Color(0.80, 0.82, 0.85), 1.0, 1.25, 0.5],
 	"iron": ["fer", 0.5, Color(1.25, 1.2, 1.2), 0.9, 1.1, 0.8],
+	"cuivre": ["laiton", 0.3, Color(0.66, 0.42, 0.31), 1.0, 1.1, 0.5],
 	"brass": ["laiton", 0.3, Color(0.72, 0.62, 0.48), 1.0, 1.1, 0.5],
 	"mail": ["mailles", 0.118, Color(0.8, 0.82, 0.86), 0.8, 1.0, 1.0],
 	"leather": ["cuir", 0.35, Color(0.50, 0.38, 0.30), 0.0, 1.5, 1.0],
@@ -50,7 +51,7 @@ static func texture(name: String) -> Texture2D:
 
 ## Variantes d'un soldat à l'autre : teint, cheveux, drap délavé, métal plus ou moins terni.
 const SKINS: Array[Color] = [Color("c2947d"), Color("bb8d77"), Color("cfa58e"), Color("936d57")]
-const ORC_SKINS: Array[Color] = [Color("6a6a4a"), Color("5a6044"), Color("756c4c"), Color("5c5c50")]
+const ORC_SKINS: Array[Color] = [Color("5f6c3e"), Color("4f6340"), Color("6f7040"), Color("4b5f48")]
 const HAIRS: Array[Color] = [Color("3a2618"), Color("15100c"), Color("9a7440"), Color("6a4a30")]
 ## Elfes : argent, blond de lune, cuivre, nuit.
 const ELF_HAIRS: Array[Color] = [Color("cfc9b8"), Color("c2a66a"), Color("8a4a26"), Color("2a2630")]

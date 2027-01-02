@@ -53,7 +53,7 @@
   },
   "camps": {
     "droite": {"name": "Droite", "color": "2450a2", "peoples": ["humains", "elfes", "nains", "gnomes"]},
-    "gauche": {"name": "Gauche", "color": "8a2f26", "peoples": ["orcs", "morts-vivants", "hommes-taureaux", "trolls"]}
+    "gauche": {"name": "Gauche", "color": "9c2a1e", "peoples": ["orcs", "morts-vivants", "hommes-taureaux", "trolls"]}
   },
   "armies": {
     "valbrume": {"name": "Ost de Valbrume", "camp": "droite", "pitch": "Valbrume, épées et arbalètes", "captain": "captain_valbrume", "melee": "man_at_arms", "ranged": "crossbowman", "riders": "horseman", "color": "2450a2"},
@@ -62,7 +62,7 @@
     "hautes_jarres": {"name": "Fournée de Hautes-Jarres", "camp": "gauche", "pitch": "hommes-taureaux de Hautes-Jarres, puissants, peu nombreux", "captain": "captain_taureau", "melee": "taureau_maillet", "ranged": "taureau_archer", "riders": "taureau_rider", "color": "a8642a"},
     "tournecoque": {"name": "Ronde de Tournecoque", "camp": "droite", "pitch": "gnomes de Tournecoque, vifs, tir rapide", "captain": "captain_gnome", "melee": "gnome_hook", "ranged": "gnome_crossbow", "riders": "gnome_rider", "color": "6a4488"},
     "sonnebraise": {"name": "Carillon de Sonnebraise", "camp": "droite", "pitch": "nains de Sonnebraise, lents, très solides", "captain": "captain_dwarf", "melee": "dwarf_hammer", "ranged": "dwarf_crossbow", "riders": "dwarf_rider", "color": "8a5a1e"},
-    "fer_serment": {"name": "Cohorte de Fer-Serment", "camp": "gauche", "pitch": "orcs du Fer-Serment, lourds, javelots", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "riders": "orc_rider", "color": "8a2f26"},
+    "fer_serment": {"name": "Cohorte de Fer-Serment", "camp": "gauche", "pitch": "orcs du Fer-Serment, lourds, javelots", "captain": "captain_orc", "melee": "legionary", "ranged": "javelineer", "riders": "orc_rider", "color": "9c2a1e"},
     "bandits": {"name": "Bande du Percepteur", "captain": "captain_bandit", "melee": "brigand", "ranged": "poacher", "riders": "bandit_rider", "color": "5f5a3c"}
   },
   "ai": {

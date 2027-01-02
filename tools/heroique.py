@@ -114,3 +114,11 @@ def ceinturon(m, y, mat="leather", trim="brass", h=.085, grow=.036, boss=.066, d
     c = G[2][0] + np.array([0, 0, .006]); R = boss * k; P = dome(c, Z, U, R, [(0, 1.0), (.16, .98), (.28, .84), (.30, .70), (.22, .62)], m_=33); m.add(coque(P, trim, 0, out=c - Z * .1), **W)
     Q = dome(c, Z, U, R, [(.20, .66), (.30, .52), (.38, .30), (.40, .02)], m_=25); m.add(coque(Q, device or "steel", 0, out=c - Z * .1), **W)
     return G
+
+
+def pique(m, o, d, L, r, W, mat="tusk", bend=(0, 0, 0), base="iron", n=9):
+    """Croc ou pointe d'os courbe, plantée dans une virole."""
+    d = norm(np.array(d, float)); bend = np.array(bend, float); T = np.linspace(0, 1, n); P = [np.array(o) + d * L * t + bend * L * t * t for t in T]
+    m.add(jonc(P, [r * (1 - t ** 1.6) + .0012 for t in T], mat, 10), **W)
+    if base:
+        u = norm(np.cross(d, [.2, .3, .9])); w = np.cross(d, u); m.add(jonc([np.array(o) + d * r * .35 + r * 1.04 * (u * math.cos(a) + w * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 17)], r * .30, base, 7, True), **W)
