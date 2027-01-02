@@ -25,7 +25,7 @@
     "recrue": {"reaction": 0.50, "block_chance": 0.35, "right_dir": 0.60, "attack_every": 2.6, "feint_chance": 0.0, "parry_chance": 0.0, "dodge_chance": 0.03},
     "soldat": {"reaction": 0.40, "block_chance": 0.52, "right_dir": 0.68, "attack_every": 2.5, "feint_chance": 0.03, "parry_chance": 0.03, "dodge_chance": 0.02}
   },
-  "fort": {"at": [4.9, 14.0], "gate": 1700, "cover": 0.36, "ram": {"start": -32.0, "push": 0.55, "period": 2.4, "damage": 190}},
+  "fort": {"at": [4.9, 14.0], "gate": 1700, "cover": 0.45, "ram": {"start": -32.0, "push": 0.22, "period": 2.4, "damage": 150}},
   "battle": {
     "radius": 62, "start_distance": 27, "revive": {"range": 2.0, "time": 3.0, "health": 0.4}, "ranged_share": 0.35,
     "max_attackers_on_hero": 2, "cleave": 0.55, "shield_arrow_chance": 0.40, "wall_arrow_chance": 0.85, "wall_armor": 0.10

@@ -149,6 +149,12 @@ func bar(slot: int) -> Vector2:
 	return at + Vector2(-0.34 if slot % 2 == 0 else 0.34, ram - 1.9 + (slot / 2) * 1.15)
 
 
+## Sous le toit du bélier.
+func under(p: Vector2) -> bool:
+	var l: Vector2 = p - at - Vector2(0.0, ram)
+	return shut() and absf(l.x) < 0.62 and l.y > -2.6 and l.y < 0.2
+
+
 ## Le bélier se contourne par les côtés ; ceux qui le poussent sont dessous.
 func skirt(p: Vector2) -> Vector2:
 	var l: Vector2 = p - at - Vector2(0.0, ram)

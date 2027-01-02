@@ -746,8 +746,10 @@ def belier(m):
         m.beam(V3(s * W, 1.93, -L / 2), V3(s * W, 1.93, L / 2), .13, tone=.42)
         m.beam(V3(s * W, .7, -2.3), V3(s * W, 1.8, -.8), .09, tone=.45)
         m.beam(V3(s * W, .7, 2.3), V3(s * W, 1.8, .8), .09, tone=.45)
-        # Barres de poussée.
-        m.beam(V3(s * .62, 1.05, -2.45), V3(s * .1, 1.05, -2.45), .08, tone=.6)
+        # Barres de poussée, une par homme, et le montant qui porte leur bout.
+        for z in (-1.38, -.23):
+            m.beam(V3(s * .64, 1.06, z), V3(s * .25, 1.06, z), .065, tone=.62)
+            m.beam(V3(s * W, .6, z), V3(s * W, 1.9, z), .09, tone=.45)
     for z in (-2.3, 0, 2.3):
         m.beam(V3(-W - .1, .50, z), V3(W + .1, .50, z), .14, tone=.42)
     for z in (-1.5, 1.5):

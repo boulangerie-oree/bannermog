@@ -93,8 +93,11 @@ func _push(me: Unit, fort: Fort) -> Command:
 	var bar: Vector2 = fort.bar(me.haul)
 	var l: Vector2 = me.pos - fort.at
 	var goal: Vector2 = bar
-	if absf(l.x) > 0.6 and l.y > fort.ram - 2.9:
-		goal = fort.at + Vector2(signf(l.x) * 1.3, fort.ram - 3.6) if l.y > fort.ram - 3.2 else fort.at + Vector2(0.0, fort.ram - 3.4)
+	var aside: float = absf(l.x - (bar.x - fort.at.x))
+	if absf(l.x) > 0.62 and l.y > fort.ram - 2.75:
+		goal = fort.at + Vector2(signf(l.x) * 1.3, fort.ram - 3.6)        # sur le côté : on recule d'abord
+	elif l.y < fort.ram - 2.6 and aside > 0.2:
+		goal = Vector2(bar.x, fort.at.y + fort.ram - 3.2)                 # derrière : on se met en face de sa barre
 	var way: Vector2 = goal - me.pos
 	var cmd := Command.new()
 	cmd.move = way / maxf(way.length(), 0.7)

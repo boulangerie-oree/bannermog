@@ -40,6 +40,6 @@
 		{"name": "Coupe-jarrets", "army": "bandits", "at": [430, 340], "count": 22, "gold": 90, "roam": 100},
 		{"name": "Écorcheurs", "army": "bandits", "at": [900, 330], "count": 34, "gold": 140, "roam": 110, "tier": 1},
 		{"name": "Patrouille du Fer-Serment", "army": "fer_serment", "at": [1000, 680], "count": 44, "gold": 220, "roam": 170, "tier": 1},
-		{"name": "Garde du Percepteur", "army": "bandits", "at": [1390, 190], "count": 54, "gold": 500, "roam": 0, "boss": true, "tier": 2}
+		{"name": "Garde du Percepteur", "army": "bandits", "at": [1390, 190], "count": 58, "gold": 500, "roam": 0, "boss": true, "tier": 2}
 	]
 }

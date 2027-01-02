@@ -504,10 +504,16 @@ func _separate() -> void:
 					var room: float = 1.35
 					if a.team == b.team:
 						room = 0.85 if teams[a.team].formation == "wall" else 1.15
+						if a.haul >= 0 and b.haul >= 0:
+							room = 0.6      # épaule contre épaule sous le toit du bélier
 					if d < room:
 						var push: Vector2 = (delta / d if d > 0.001 else Vector2.RIGHT) * (room - d) * 0.35
-						a.pos -= push
-						b.pos += push
+						# Ceux qui poussent le bélier ne cèdent pas la place aux leurs.
+						var firm: bool = a.team == b.team and (a.haul >= 0) != (b.haul >= 0)
+						if not firm or a.haul < 0:
+							a.pos -= push
+						if not firm or b.haul < 0:
+							b.pos += push
 	var radius: float = rules["battle"]["radius"]
 	for u in units:
 		if u.present() and u.pos.length() > radius:
@@ -583,6 +589,15 @@ func _man_ram() -> void:
 				best = u
 		if best != null:
 			best.haul = slot
+	# Le premier arrivé prend la barre de devant : personne ne double sous le toit.
+	var crew: Dictionary = {}
+	for u in units:
+		if u.haul >= 0:
+			crew[u.haul] = u
+	for side in 2:
+		if crew.has(side) and crew.has(side + 2) and crew[side].pos.y > crew[side + 2].pos.y + 0.1:
+			crew[side].haul = side + 2
+			crew[side + 2].haul = side
 
 
 ## Un coup donné dans la porte, faute d'ennemi à portée.

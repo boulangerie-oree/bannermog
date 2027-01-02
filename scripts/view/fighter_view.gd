@@ -38,6 +38,7 @@ var _flash: float = 0.0
 var _t: float = 0.0
 var at_ease: bool = false      ## hors combat
 var _dead: bool = false
+var _free: bool = false        ## mains libres pour pousser le bélier : lame au côté, écu dans le dos
 var _weapon_in_hand := Transform3D.IDENTITY
 var _shield_in_hand := Transform3D.IDENTITY
 var _trail_mesh := ImmediateMesh.new()
@@ -426,6 +427,13 @@ func update_view(dt: float) -> void:
 		lean = Vector3(-0.12, 0.0, 0)
 		sharp = 10.0
 	cheer = maxf(0.0, cheer - dt)
+	_free = f is Unit and f.state == Fighter.State.IDLE and not f.routed and f.team == 0 and f.group == "melee" and Battlefield.walls != null and Battlefield.walls.under(f.pos)
+	if _free:
+		# Arc-bouté sur la barre, épaules en avant ; le tronc qui part l'entraîne.
+		var heave: float = Battlefield.walls.swing
+		grip = Vector3(-0.15, 1.07, 0.50 + 0.10 * heave)
+		lean = Vector3(0.42 + 0.14 * heave + 0.05 * sin(_t * 3.4), 0.0, 0.0)
+		sharp = 9.0
 	# Un coup reçu secoue le buste.
 	_jolt = maxf(0.0, _jolt - dt * 5.0)
 	lean.x -= 0.28 * _jolt
@@ -538,6 +546,17 @@ func _pose() -> void:
 	var left_handed: bool = _weapon_kind == "bow"
 	var main_side: String = "L" if left_handed else "R"
 	var off_side: String = "R" if left_handed else "L"
+	if _free:
+		for s_: float in [-1.0, 1.0]:
+			_arm("R" if s_ < 0.0 else "L", chest, turn, Vector3(-_grip.x * s_, _grip.y, _grip.z) * _k, Vector3(-s_, 0.0, 0.0), Vector3(0, 0.75, 0.65))
+		var hilt: Vector3 = Vector3(0.1, -0.8, -0.6).normalized()
+		var flank: Vector3 = hilt.cross(Vector3.BACK).normalized()
+		weapon.position = at * Vector3.ZERO + Vector3(0.21, 0.06, 0.02) * _k
+		weapon.basis = Basis(flank, hilt, flank.cross(hilt))
+		if shield != null:
+			shield.basis = turn * Basis(Vector3.UP, PI)
+			shield.position = chest.origin + turn * Vector3(0.0, 0.02, -0.24) * _k
+		return
 	var held: Vector3 = _arm(main_side, chest, turn, _grip * _k, up)
 	weapon.position = held
 	var side: Vector3 = up.cross(Vector3.BACK if absf(up.z) < 0.95 else Vector3.UP).normalized()
