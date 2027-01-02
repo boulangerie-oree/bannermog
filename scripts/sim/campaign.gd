@@ -37,7 +37,10 @@ var last_met: Array = []            ## dernières rencontres : on ne recroise pa
 var news: String = ""
 var tilt: int = -1                  ## tournoi en cours : joute à venir (0 à 2), -1 sinon
 var tilted: String = ""             ## dernier tournoi couru : on ne s'inscrit qu'une fois
-var won: bool = false
+var won: bool = false              ## le fort vient de tomber : la scène de victoire attend le jugement
+var freed: bool = false            ## la vallée est libre, la campagne continue
+var verdict: int = -1              ## sort du Percepteur (rules["free"]["verdicts"])
+var lost_fort: bool = false        ## la Cohorte l'a repris : plus de part de la vallée
 var heroes: Dictionary = {}         ## nom du joueur -> fiche du personnage
 var party: Array = ["Joueur"]       ## joueurs présents, dans l'ordre des capitaines
 var rng := RandomNumberGenerator.new()
@@ -58,7 +61,7 @@ func _init(army_id: String = "valbrume", seed_value: int = 1) -> void:
 	food = s["food"]
 	for i in rules["bands"].size():
 		var at: Vector2 = _point(rules["bands"][i]["at"])
-		bands.append({"id": i, "at": at, "to": at, "beaten": rules["bands"][i].get("road", false), "back": 0.0, "more": 0})
+		bands.append({"id": i, "at": at, "to": at, "beaten": rules["bands"][i].get("road", false) or rules["bands"][i].get("late", false), "back": 0.0, "more": 0})
 	news = "Le Percepteur rançonne la vallée. Rassemble des hommes, puis prends son fort."
 
 
@@ -80,6 +83,8 @@ func max_soldiers() -> int:
 	var total: int = int(rules["base_soldiers"]) + renown / int(rules["renown_per_place"])
 	for player: String in party:
 		total += int(hero(player)["cmd"]) * int(rules["per_command"])
+	if holds_fort():
+		total += int(rules["free"]["room"])
 	return mini(total, int(rules["max_soldiers"]))
 
 
@@ -140,6 +145,8 @@ func step(dt: float) -> void:
 			elif b["at"].distance_to(b["to"]) < 2.0:
 				b["to"] = home + Vector2.from_angle(rng.randf() * TAU) * roam * sqrt(rng.randf())
 			b["at"] = (b["at"] as Vector2).move_toward(b["to"], float(rules["speed"]) * 0.6 * dt)
+		if r.get("late", false):
+			_besiege(b, dt)
 		if b["id"] != away_from and (b["at"] as Vector2).distance_to(pos) < 30.0:
 			meet = b["id"]
 			goal = pos
@@ -150,6 +157,64 @@ func step(dt: float) -> void:
 	_welcome()
 	if day >= next_met and quiet():
 		_cross()
+
+
+## Le fort change de nom avec ses maîtres.
+func name_of(p: Dictionary) -> String:
+	return "Fort de la Couronne" if p["kind"] == "fort" and holds_fort() else str(p["name"])
+
+
+func holds_fort() -> bool:
+	return freed and not lost_fort
+
+
+func fort_at() -> Vector2:
+	for p: Dictionary in rules["places"]:
+		if p["kind"] == "fort":
+			return _point(p["at"])
+	return Vector2.ZERO
+
+
+## Part de la vallée versée chaque jour à ceux qui tiennent le fort.
+func tribute() -> int:
+	if not holds_fort():
+		return 0
+	return int(rules["free"]["tribute"]) + (int(rules["free"]["verdicts"][verdict].get("tribute", 0)) if verdict >= 0 else 0)
+
+
+## La Cohorte marche droit sur le fort, sans se soucier du reste.
+func _besiege(b: Dictionary, dt: float) -> void:
+	var fort: Vector2 = fort_at() + Vector2(0, 40)
+	b["to"] = fort
+	b["at"] = (b["at"] as Vector2).move_toward(fort, float(rules["speed"]) * float(rules["free"]["pace"]) * dt)
+	if freed and not lost_fort and (b["at"] as Vector2).distance_to(fort) < 2.0:
+		lost_fort = true
+		news = "%s a repris le fort. La vallée ne vous verse plus rien tant qu'elle s'y tient." % band_rules(b["id"])["name"]
+
+
+## Le sort du Percepteur, choisi une seule fois.
+func judge(k: int) -> void:
+	if not won or verdict >= 0 or k < 0 or k >= rules["free"]["verdicts"].size():
+		return
+	verdict = k
+	var v: Dictionary = rules["free"]["verdicts"][k]
+	gold += int(v.get("gold", 0))
+	renown += int(v.get("renown", 0))
+	for p: Dictionary in rules["places"]:
+		if p["kind"] == "village":
+			_esteem(p["name"], int(v.get("standing", 0)))
+
+
+## La scène est finie : la route reprend, et la Cohorte se met en marche dans quelques jours.
+func onward() -> void:
+	if not won or verdict < 0:
+		return
+	won = false
+	goal = pos
+	for b in bands:
+		if band_rules(b["id"]).get("late", false):
+			b["back"] = day + float(rules["free"]["host_days"])
+	news = "Le fort est à vous : %d pièces par jour, et de la place pour %d hommes de plus." % [tribute(), int(rules["free"]["room"])]
 
 
 ## Peut-on monter les tentes ici ? Pas au village, ni sous le nez d'une bande.
@@ -325,7 +390,7 @@ func band_size(i: int) -> int:
 ## Une bande vaincue se reforme loin de la troupe, sauf la garde du fort
 ## et celle qu'une quête en cours demande de vaincre.
 func _come_back(b: Dictionary, r: Dictionary) -> void:
-	if r.get("boss", false) or r.get("road", false) or day < float(b.get("back", 0.0)) or pos.distance_to(_point(r["at"])) < 220.0:
+	if r.get("boss", false) or r.get("road", false) or (r.get("late", false) and not freed) or day < float(b.get("back", 0.0)) or pos.distance_to(_point(r["at"])) < 220.0:
 		return
 	if quest >= 0 and rules["quests"][quest]["kind"] == "band" and int(rules["quests"][quest]["target"]) == b["id"]:
 		return
@@ -334,6 +399,11 @@ func _come_back(b: Dictionary, r: Dictionary) -> void:
 	b["at"] = _point(r["at"])
 	b["to"] = b["at"]
 	var c: Dictionary = chief_of(b["id"])
+	if r.get("late", false):
+		b["more"] = mini(int(rules["free"]["host_max"]) - int(r["count"]), int(b.get("raids", 0)) * int(rules["free"]["host_grows"]))
+		b["raids"] = int(b.get("raids", 0)) + 1
+		news = "%s est entrée dans la vallée : %d hommes marchent sur votre fort." % [r["name"], band_size(b["id"]) + 1]
+		return
 	news = "%s : on les signale de nouveau%s." % [r["name"], ", menés par %s" % c["name"] if not c.is_empty() else ", sous un chef sans nom"]
 
 
@@ -341,6 +411,7 @@ func _come_back(b: Dictionary, r: Dictionary) -> void:
 func _pay() -> void:
 	var due: int = ceili((soldiers() + hurt.size()) * float(rules["wage_per_soldier"]))
 	var missing: String = ""
+	gold += tribute()
 	if gold >= due:
 		gold -= due
 	else:
@@ -788,6 +859,12 @@ func setups() -> Array:
 	var foe: String = r["army"]
 	if foe == army:
 		foe = "bandits"
+	return [muster().merged({"site": site()}),
+		{"army": foe, "count": band_size(meet), "riders": mini(int(r.get("riders", 0)), band_size(meet) / 6), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0))), "band": r["name"]}.merged(_chief_setup(meet))]
+
+
+## Notre côté de la bataille.
+func muster() -> Dictionary:
 	# Les grades, dans l'ordre où la bataille déploie : tireurs puis mêlée.
 	var tiers: Array = []
 	for kind: String in ["ranged", "melee", "riders"]:
@@ -795,8 +872,7 @@ func setups() -> Array:
 			for i in int(troops[kind][tier]):
 				tiers.append(tier)
 	var sheets: Array = party.map(func(player: String) -> Dictionary: return _sheet(player))
-	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "allies": mini(orcs, count_of("melee")), "edge": float(rules["camp"]["hone"]["damage"]) if honed else 1.0, "heroes": sheets, "morale": (morale - 60.0) * 0.4, "site": site()},
-		{"army": foe, "count": band_size(meet), "riders": mini(int(r.get("riders", 0)), band_size(meet) / 6), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0))), "band": r["name"]}.merged(_chief_setup(meet))]
+	return {"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "allies": mini(orcs, count_of("melee")), "edge": float(rules["camp"]["hone"]["damage"]) if honed else 1.0, "heroes": sheets, "morale": (morale - 60.0) * 0.4}
 
 
 ## Le chef d'une bande, s'il est encore libre : vide sinon (un lieutenant sans nom la mène).
@@ -881,7 +957,7 @@ func _chief_fate(victory: bool, down: bool) -> String:
 ## Défier le chef : les personnages des joueurs contre lui et autant de ses lieutenants, sans la troupe.
 func can_challenge() -> bool:
 	var r: Dictionary = band_rules(meet) if meet >= 0 else {}
-	return meet >= 0 and not r.get("boss", false) and not r.get("road", false) and not chief_of(meet).is_empty()
+	return meet >= 0 and not r.get("boss", false) and not r.get("road", false) and not r.get("late", false) and not chief_of(meet).is_empty()
 
 
 func challenge_setups() -> Array:
@@ -1025,6 +1101,11 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 		_word_spreads(int(rules["standing"]["win"]))
 		prisoners += maxi(2, band_size(meet) / int(rules["prisoners"]["one_in"]))
 		won = r.get("boss", false)
+		freed = freed or won
+		if r.get("late", false):
+			bands[meet]["back"] = day + float(rules["free"]["host_back"])
+			fate += " Votre bannière flotte de nouveau sur le fort." if lost_fort else " Le fort reste à vous."
+			lost_fort = false
 		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts et %d blessés dans vos rangs." % [r["name"], loot, dead, hurt.size()] + fate
 	else:
 		# La bande aussi a souffert : la revanche est plus abordable.
@@ -1054,7 +1135,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "spoils": spoils, "tended": tended, "feasted": feasted}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "spoils": spoils, "tended": tended, "feasted": feasted}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1091,6 +1172,9 @@ func from_dict(d: Dictionary) -> void:
 	next_met = d.get("next_met", day + 3.0)
 	last_met = d.get("last_met", []).duplicate()
 	won = d["won"]
+	freed = d.get("freed", won)
+	verdict = d.get("verdict", -1)
+	lost_fort = d.get("lost_fort", false)
 	heroes = d["heroes"].duplicate(true)
 	party = d["party"]
 	standing = d.get("standing", {}).duplicate()

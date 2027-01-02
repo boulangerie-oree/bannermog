@@ -306,7 +306,7 @@ func _refresh() -> void:
 
 	var here: Dictionary = c.place_here()
 	var village: bool = c.meet < 0 and here.get("kind", "") == "village"
-	_where.text = "Ennemi en vue" if c.meet >= 0 else str(here.get("name", "En chemin" if c.moving() else "Campement" if c.camping else "Halte"))
+	_where.text = "Ennemi en vue" if c.meet >= 0 else c.name_of(here) if not here.is_empty() else "En chemin" if c.moving() else "Campement" if c.camping else "Halte"
 	var lines: PackedStringArray = [c.news]
 	if c.meet >= 0 and c.greeting(c.meet) != "":
 		var who: String = c.chief_of(c.meet)["name"]
@@ -317,6 +317,10 @@ func _refresh() -> void:
 		lines.append("On a dressé la lice : trois joutes, 220 pièces à gagner.")
 	if c.meet < 0 and c.ready_for_fort():
 		lines.append("Ta troupe est assez forte pour attaquer le fort du Percepteur, au nord-est.")
+	if c.holds_fort() and not c.news.begins_with("Le fort est à vous") and (here.get("kind", "") == "fort" or c.meet < 0 and not village and not c.moving()):
+		lines.append("Le fort est à vous : la vallée verse %d pièces par jour." % c.tribute())
+	elif c.lost_fort:
+		lines.append("La Cohorte du Fer-Serment tient votre fort, au nord-est : reprenez-le.")
 	if c.quest >= 0:
 		lines.append(c.quest_line())
 	_news.text = "\n".join(lines)
@@ -442,7 +446,7 @@ func _draw() -> void:
 		var fort: bool = p["kind"] == "fort"
 		if p["name"] == c.place_here().get("name", ""):
 			continue    # son nom est déjà en titre, en bas
-		_label(scene.spot(Vector2(p["at"][0], p["at"][1]), 6.4 if fort else 4.0), p["name"], 20 if fort else 19, UiStyle.PALE, true)
+		_label(scene.spot(Vector2(p["at"][0], p["at"][1]), 6.4 if fort else 4.0), c.name_of(p), 20 if fort else 19, UiStyle.PALE, true)
 		if p["kind"] == "village" and not p.has("folk") and c.feast(p["name"]) != "" and c.feast(p["name"]) != c.tilted:
 			_label(scene.spot(Vector2(p["at"][0], p["at"][1]), 4.0) + Vector2(0, 20), "jour de tournoi", 16, Color("ffd98a"))
 	for b in c.bands:

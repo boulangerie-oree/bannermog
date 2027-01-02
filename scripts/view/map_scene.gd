@@ -383,6 +383,7 @@ func _settle(rng: RandomNumberGenerator) -> void:
 		i += 1
 		if p["kind"] == "fort":
 			_put("fort", at + Vector2(0, -1.5), 0.25, 0.25)
+			_keep = at + Vector2(1.7, 3.3)
 			continue
 		if p.has("folk"):
 			_camp(at)
@@ -805,6 +806,7 @@ func update_scene(delta: float) -> void:
 		_troop.rotation.y = turn
 	_march(_troop, campaign.pos, delta)
 	_pitch()
+	_hoist()
 	_clear_view(campaign.pos * K, delta)
 	for b in campaign.bands:
 		var id: int = b["id"]
@@ -822,6 +824,29 @@ func update_scene(delta: float) -> void:
 			_march(node, b["at"] + (Vector2(0, 48) if campaign.band_rules(id).get("boss", false) else Vector2.ZERO), delta)
 	_light()
 	follow(1.0 - exp(-4.0 * delta))
+
+
+var _keep := Vector2.ZERO
+var _owner: String = ""
+var _colours: Node3D
+
+
+## À qui est le fort : sa bannière flotte devant la porte.
+func _hoist() -> void:
+	var owner_: String = "vorgh" if campaign.lost_fort else "nous" if campaign.freed else "mordrac"
+	if owner_ == _owner:
+		return
+	_owner = owner_
+	if _colours != null:
+		_colours.queue_free()
+	_colours = Node3D.new()
+	_colours.position = Vector3(_keep.x, height(_keep.x, _keep.y), _keep.y)
+	add_child(_colours)
+	var look: Array = {"nous": [Color("2c437c"), "couronne"], "vorgh": [Color("5a1f1c"), "anneau"], "mordrac": [Color("5f5a3c"), "piece"]}[owner_]
+	var flag: MeshInstance3D = BannerView.cloth(look[0], look[1], Vector2(1.0, 1.7))
+	flag.position = Vector3(0, 2.9, 0.06)
+	_colours.add_child(flag)
+	MeshKit.cyl(_colours, 0.035, 0.05, 4.0, Nature.photo("bois", 0.8, Color(0.5, 0.38, 0.28)), Vector3(0, 2.0, 0), Vector3.ZERO, 8)
 
 
 func follow(k: float) -> void:

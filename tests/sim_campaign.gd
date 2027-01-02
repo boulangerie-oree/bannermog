@@ -12,7 +12,15 @@ func _init() -> void:
 	var battles: int = 0
 	var lost: int = 0
 	var turns: int = 0
-	while not c.won and battles < 30 and c.day < 200.0 and turns < 400:
+	# SUITE=1 : on joue aussi l'après, jusqu'à deux assauts de la Cohorte.
+	var after: bool = OS.has_environment("SUITE")
+	var freed_on: int = -1
+	while (not c.freed or after and c.bands[-1].get("raids", 0) < 3) and battles < (60 if after else 30) and c.day < 200.0 and turns < 600:
+		if c.won:
+			freed_on = int(c.day)
+			c.judge(seed_value % 3)
+			c.onward()
+			print("  la vallée est libre : ", c.news)
 		turns += 1
 		if turns == 400:
 			print("  ! l'automate tourne en rond : jour %d pos %s but %s, troupe %d/%d, or %d, vivres %d, bandes %s" % [int(c.day), c.pos, c.goal, c.soldiers(), c.max_soldiers(), c.gold, int(c.food), c.bands.map(func(b: Dictionary) -> String: return "x" if b["beaten"] else str(c.band_size(b["id"])))])
@@ -31,7 +39,7 @@ func _init() -> void:
 			if not out[0]:
 				lost += 1
 			print("j%3d %-26s %2d contre %2d -> %s, reste %2d, or %d, vivres %d, moral %d (%.0f s)" % [int(c.day), r["name"], before, size + 1, "victoire" if out[0] else "DEFAITE", c.soldiers(), c.gold, int(c.food), int(c.morale), out[1]])
-	print("FIN graine %d : %s en %d jours, %d batailles dont %d perdues, troupe %d, or %d, niveau %d" % [seed_value, "GAGNEE" if c.won else "pas finie", int(c.day), battles, lost, c.soldiers(), c.gold, c.level_of("Joueur")])
+	print("FIN graine %d : %s en %d jours, %d batailles dont %d perdues, troupe %d, or %d, niveau %d" % [seed_value, "GAGNEE" if c.freed else "pas finie", int(c.day), battles, lost, c.soldiers(), c.gold, c.level_of("Joueur")])
 	quit()
 
 
@@ -92,6 +100,12 @@ func _march(c: Campaign) -> void:
 		for b in c.bands:
 			if not b["beaten"] and c.band_rules(b["id"]).get("boss", false):
 				best = b["id"]
+	if c.freed:
+		# Tenir le fort : on attend la Cohorte troupe pleine, puis on va à elle.
+		var late: Dictionary = c.bands[-1]
+		if not late["beaten"]:
+			best = late["id"]
+			bold = c.soldiers() >= c.max_soldiers() * 0.85
 	var need_men: bool = not bold and best < 0 or not bold and c.soldiers() < c.band_size(best) * 1.2
 	var to: Vector2 = c.bands[best]["at"] if best >= 0 else c.pos
 	if (need_men and c.gold >= 40 and c.soldiers() < c.max_soldiers()) or c.food < 3.0 and c.gold >= 25:
@@ -105,6 +119,8 @@ func _march(c: Campaign) -> void:
 			_shop(c)
 			if best >= 0:
 				to = c.bands[best]["at"]
+	if best < 0 and c.freed and to == c.pos:
+		to = Vector2(1250, 700) if c.pos.distance_to(Vector2(1250, 700)) > 60.0 else Vector2(1060, 540)
 	c.travel(to)
 	for i in 120:
 		c.step(1.0 / 10.0 / 2.0)

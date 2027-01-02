@@ -61,6 +61,11 @@ func _go() -> void:
 		main.end_campaign_battle()
 		await wait(1.5)
 		check(main.map_view != null and main.campaign.tilt == 2 and main.campaign.hero("ami")["xp"] >= 7, "tournoi : joute gagnée, la suivante attend")
+		# Le fort est tombé : l'ami juge le Percepteur et fait repartir la troupe.
+		main.campaign.won = true
+		main.campaign.freed = true
+		await wait(4.0)
+		check(not main.campaign.won and main.campaign.verdict == 1 and main.triumph == null and main.map_view.visible, "l'ami a jugé le Percepteur, la route reprend")
 		net.close_map()
 		main.show_menu()
 		await wait(1.5)
@@ -109,7 +114,15 @@ func _go() -> void:
 			if main.battle_game == null and main.map_view != null:
 				break
 			await wait(0.1)
-		for i in 50:
+		for i in 60:
+			if main.triumph != null:
+				break
+			await wait(0.1)
+		check(main.triumph != null and not main.map_view.visible, "scène de victoire reçue")
+		main._steer("judge", 1)
+		await wait(0.5)
+		main._steer("onward")
+		for i in 70:
 			if main.map_view == null:
 				break
 			await wait(0.1)

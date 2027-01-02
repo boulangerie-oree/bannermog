@@ -186,6 +186,36 @@ func _rules() -> void:
 	k4.meet = 4
 	check(not k4.can_challenge(), "le Percepteur ne se bat pas en duel")
 	k4.meet = -1
+	# Le fort tombe : jugement, suite libre, puis la Cohorte vient le reprendre.
+	var kf := Campaign.new("valbrume", 3)
+	check(kf.bands[-1]["beaten"] and kf.tribute() == 0, "la Cohorte n'est pas là au départ")
+	kf.meet = 4
+	kf.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0]}, 0, true)
+	kf.onward()
+	check(kf.won and kf.freed, "pas de suite sans jugement")
+	kf.judge(1)
+	kf.judge(2)
+	kf.from_dict(kf.to_dict())
+	kf.onward()
+	check(not kf.won and kf.verdict == 1 and kf.tribute() == 45, "la suite commence, avec la part de la vallée")
+	kf.pos = Vector2(210, 690)
+	kf.goal = kf.pos
+	kf.day += 20.0
+	for i in 4000:
+		kf.goal = kf.pos + Vector2(0, 30 if i % 2 == 0 else -30)
+		kf.food = 90.0
+		kf.gold = 900
+		kf.meet = -1
+		kf.met = -1
+		kf.step(0.05)
+		kf.pos = Vector2(210, 690)
+		if kf.lost_fort:
+			break
+	check(kf.lost_fort and kf.tribute() == 0, "sans personne pour le défendre, le fort est repris")
+	kf.meet = kf.bands.size() - 1
+	check(Battle.new(kf.setups(), 2).units.size() > 60 and not kf.can_challenge(), "la Cohorte se bat en rase campagne")
+	kf.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0]}, 0, true)
+	check(kf.holds_fort() and not kf.won and kf.bands[-1]["beaten"], "le fort est de nouveau à nous")
 	# Des orcs dans la troupe : ils se battent avec leur pavois et se comptent à part.
 	var k5 := Campaign.new("valbrume", 3)
 	k5.gold = 500

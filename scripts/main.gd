@@ -49,6 +49,7 @@ var campaign: Campaign          ## nul hors campagne
 var map_view: MapView
 var village: VillageVisit
 var roadside: Roadside
+var triumph: Triumph
 var _map_wait: float = 0.0
 var net_demo: bool = false      ## tests : l'ordinateur joue à la place des joueurs
 var _duel_marks: Impacts
@@ -292,7 +293,23 @@ func _open_roadside() -> void:
 	quality.refresh()
 
 
+## Le fort est tombé : la cour, le jugement du Percepteur, puis la route reprend.
+func _open_triumph() -> void:
+	_end_visit()
+	map_view.visible = false
+	triumph = Triumph.new()
+	triumph.host = self
+	world.add_child(triumph)
+	triumph.start(campaign)
+	quality.refresh()
+
+
 func _end_visit() -> void:
+	if triumph != null:
+		world.remove_child(triumph)
+		triumph.queue_free()
+		triumph = null
+		sfx.weather("jour")
 	if roadside != null:
 		world.remove_child(roadside)
 		roadside.queue_free()
@@ -373,6 +390,12 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 			campaign.save()
 		"choose":
 			campaign.choose(a)
+			campaign.save()
+		"judge":
+			campaign.judge(a)
+			campaign.save()
+		"onward":
+			campaign.onward()
 			campaign.save()
 		"flee":
 			campaign.flee()
@@ -508,6 +531,12 @@ func _process_map(delta: float) -> void:
 	if campaign != null and map_view != null and battle_game == null and (campaign.met >= 0) != (roadside != null):
 		if campaign.met >= 0:
 			_open_roadside()
+		else:
+			_end_visit()
+			map_view.visible = true
+	if campaign != null and map_view != null and battle_game == null and campaign.won != (triumph != null):
+		if campaign.won:
+			_open_triumph()
 		else:
 			_end_visit()
 			map_view.visible = true

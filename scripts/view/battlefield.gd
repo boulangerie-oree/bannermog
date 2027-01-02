@@ -26,6 +26,7 @@ var lists: bool = false        ## joute : pré dégagé, deux couloirs battus le
 const PLACES: Array[String] = ["champs", "foret", "landes", "gue"]
 const SHORE := 7.0             ## demi-largeur de la rivière au gué
 static var walls: Fort = null  ## le fort en cours d'assaut : hauteur des remparts
+static var taken: bool = false  ## le fort est à nous : nos couleurs sur le donjon
 static var woods: Grove = null  ## la futaie de la bataille en cours
 static var ford: bool = false  ## le combat en cours se livre dans l'eau
 
@@ -731,7 +732,7 @@ func _fort() -> void:
 		add_child(fire)
 	# Étendards du Percepteur sur le donjon, au-dessus de sa porte et au revers du châtelet.
 	for p: Array in [[-11.9, 18.15, 9.4, PI], [-6.1, 18.15, 9.4, PI], [0.0, 2.75, 10.2, 0.0]]:
-		var flag: MeshInstance3D = BannerView.cloth(Color("5f5a3c"), "piece", Vector2(1.7, 4.4))
+		var flag: MeshInstance3D = BannerView.cloth(Color("2c437c") if taken else Color("5f5a3c"), "couronne" if taken else "piece", Vector2(1.7, 4.4))
 		flag.position = Vector3(FORT.x + p[0], p[2], FORT.y + p[1])
 		flag.rotation.y = p[3]
 		add_child(flag)

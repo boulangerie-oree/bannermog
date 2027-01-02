@@ -40,6 +40,12 @@ func _run(a: PackedStringArray) -> void:
 			c.hero(main.net.my_name)["xp"] = 25
 		if OS.get_environment("HEURE") != "":
 			c.day = 6.0 * (float(OS.get_environment("HEURE")) + 0.7)
+		if OS.has_environment("LIBRE"):
+			c.won = true
+			c.freed = true
+			c.bands[4]["beaten"] = true
+			c.judge(1)
+			c.onward()
 		if OS.has_environment("CAMP"):
 			c.camping = true
 		main.open_campaign(c)
@@ -65,6 +71,22 @@ func _run(a: PackedStringArray) -> void:
 		c.pos = Vector2(float(OS.get_environment("X")) if OS.has_environment("X") else 820.0, 300 + 90 * int(a[1]))
 		c.goal = c.pos
 		c.met = int(a[1])
+		main.open_campaign(c)
+		for i in int(float(a[2]) * 60.0) + 2:
+			await get_tree().process_frame
+		await _save(a[3])
+		return
+	if a[0] == "triomphe":
+		# La cour du fort après la victoire : triomphe,<jugement ou -1>,<secondes>,<sortie.png>.
+		var c := Campaign.new("valbrume", 3)
+		c.troops = {"melee": [6, 9, 5], "ranged": [5, 4, 3], "riders": [0, 2, 0]}
+		c.day = 41.0
+		c.renown = 212
+		c.pos = Vector2(1390, 230)
+		c.goal = c.pos
+		c.won = true
+		c.freed = true
+		c.judge(int(a[1]))
 		main.open_campaign(c)
 		for i in int(float(a[2]) * 60.0) + 2:
 			await get_tree().process_frame
