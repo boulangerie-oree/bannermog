@@ -10,10 +10,11 @@ const VILLAGES: Dictionary = {
 	"Haute-Borne": {"plan": "hauts", "mirror": 1.0, "hour": "pluie", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10},
 	"Les Granges": {"plan": "gue", "mirror": -1.0, "hour": "or", "swap": {"maison_b": "grange", "maison_d": "maison_a"}, "trees_of": ["chene_a"], "heath": 0.12},
 	"Saint-Aubin": {"plan": "hauts", "mirror": -1.0, "hour": "soir", "swap": {"maison_b": "maison_a"}, "trees_of": ["sapin_b", "chene_b"], "heath": 0.05},
+	"Camp des Parjures": {"plan": "camp", "mirror": 1.0, "hour": "soir", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10, "folk": "orc"},
 }
 ## Demi-largeur et demi-profondeur des bâtiments.
 const HALF: Dictionary = {
-	"maison_a": Vector2(4.7, 3.3), "maison_b": Vector2(6.4, 2.8), "maison_c": Vector2(3.0, 2.7), "maison_d": Vector2(3.8, 3.3), "maison_e": Vector2(4.4, 3.6), "grange": Vector2(5.2, 3.5),
+	"maison_a": Vector2(4.7, 3.3), "maison_b": Vector2(6.4, 2.8), "maison_c": Vector2(3.0, 2.7), "maison_d": Vector2(3.8, 3.3), "maison_e": Vector2(4.4, 3.6), "grange": Vector2(5.2, 3.5), "hutte": Vector2(2.35, 2.35), "longue": Vector2(4.9, 2.9),
 }
 ## "people" suit l'ordre de VillageVisit.PEOPLE : recruteur, marchande, ancienne, forgeron. "life" suit VillageVisit.LIFE :
 ## la villageoise et le vieux ne bougent pas (place, puis ce qu'ils regardent), le paysan et le voyageur se promènent.
@@ -57,6 +58,35 @@ const PLANS: Dictionary = {
 		],
 		"hens": [Vector2(3.4, -5.6), Vector2(-7.0, 7.6)],
 		"sheep": [],
+	},
+	## Campement orc : un portail, une palissade en rond, des huttes autour du grand feu, la longue hutte au fond.
+	"camp": {
+		"houses": [
+			["longue", Vector2(.6, 15.6), 90.0], ["hutte", Vector2(8.0, 11.8), 228.0], ["hutte", Vector2(10.4, 5.4), 265.0], ["hutte", Vector2(-7.4, 12.4), 136.0], ["hutte", Vector2(-10.6, 7.2), 100.0],
+			["hutte", Vector2(-13.5, -10.5), 50.0], ["hutte", Vector2(14.2, -8.8), -50.0],
+		],
+		"forge": [Vector2(-8.3, 1.4), 105.0], "forge_model": "forge_orc",
+		"fires": [Vector2(0, 4.6)],
+		"props": [
+			["portail", Vector2(0, -5.3), 180.0, 0.0], ["foyer", Vector2(0, 4.6), 0.0, 1.45], ["totem", Vector2(3.7, -7.0), 190.0, 0.6], ["totem", Vector2(-3.7, -7.0), 170.0, 0.6], ["totem", Vector2(-3.7, 9.9), 165.0, 0.6],
+			["etal_peaux", Vector2(6.9, 1.1), -72.0, 1.3], ["sechoir", Vector2(5.0, 8.2), 215.0, 0.8], ["sechoir", Vector2(-6.2, 8.6), 130.0, 0.8], ["sechoir", Vector2(-7.4, -8.2), 150.0, 0.8],
+			["bois", Vector2(-4.1, 1.0), 40.0, 0.9], ["tonneau", Vector2(7.6, 8.5), 10.0, 0.45], ["tonneau_ouvert", Vector2(6.9, 8.9), 70.0, 0.45], ["caisse", Vector2(8.4, -1.3), 24.0, 0.4],
+			["sac", Vector2(7.7, -1.5), 20.0, 0.3], ["sac", Vector2(-8.4, 9.6), 80.0, 0.3], ["panier", Vector2(-2.9, 11.6), 0.0, 0.3], ["banc", Vector2(1.9, 6.4), 42.0, 0.6], ["banc", Vector2(-2.0, 6.2), -38.0, 0.6],
+			["cible", Vector2(5.0, -2.9), 200.0, 0.4], ["charrette_vide", Vector2(7.8, -10.4), 120.0, 1.1],
+		],
+		"walls": [
+			[Vector2(2.7, -5.3), Vector2(7.6, -4.3)], [Vector2(7.6, -4.3), Vector2(11.8, -.8)], [Vector2(11.8, -.8), Vector2(14.3, 4.4)], [Vector2(14.3, 4.4), Vector2(13.6, 10.4)], [Vector2(13.6, 10.4), Vector2(10.4, 15.8)], [Vector2(10.4, 15.8), Vector2(5.6, 20.6)],
+			[Vector2(5.6, 20.6), Vector2(-4.4, 20.6)], [Vector2(-4.4, 20.6), Vector2(-9.8, 16.4)], [Vector2(-9.8, 16.4), Vector2(-13.9, 11.2)], [Vector2(-13.9, 11.2), Vector2(-14.3, 4.6)], [Vector2(-14.3, 4.6), Vector2(-11.8, -1.2)], [Vector2(-11.8, -1.2), Vector2(-7.6, -4.3)], [Vector2(-7.6, -4.3), Vector2(-2.7, -5.3)],
+		],
+		"posts": [[Vector2(2.3, -5.3), 0.35], [Vector2(-2.3, -5.3), 0.35]],
+		"fences": [], "trees": [], "bushes": [],
+		"people": [Vector2(3.3, 7.6), Vector2(5.0, 1.9), Vector2(-2.9, 4.0), Vector2(-6.1, .9)],
+		"life": [
+			[Vector2(4.1, 9.3), Vector2(5.0, 8.2)], [Vector2(.9, -3.2), Vector2(3.1, 1.0), Vector2(3.3, 4.4), Vector2(3.1, 1.0)],
+			[Vector2(-3.5, 7.6), Vector2(0, 4.6)], [Vector2(-1.2, -2.6), Vector2(-2.4, 1.2), Vector2(-4.9, 4.6), Vector2(-4.9, 9.4)],
+		],
+		"hens": [Vector2(-4.2, -10.6)],
+		"sheep": [Vector2(5.6, -12.4)],
 	},
 	## Une rue, un ruisseau qu'on passe à gué, un vieux pont de pierre.
 	"gue": {

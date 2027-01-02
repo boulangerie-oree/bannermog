@@ -426,7 +426,7 @@ func _draw() -> void:
 		if p["name"] == c.place_here().get("name", ""):
 			continue    # son nom est déjà en titre, en bas
 		_label(scene.spot(Vector2(p["at"][0], p["at"][1]), 6.4 if fort else 4.0), p["name"], 20 if fort else 19, UiStyle.PALE, true)
-		if p["kind"] == "village" and c.feast(p["name"]) != "" and c.feast(p["name"]) != c.tilted:
+		if p["kind"] == "village" and not p.has("folk") and c.feast(p["name"]) != "" and c.feast(p["name"]) != c.tilted:
 			_label(scene.spot(Vector2(p["at"][0], p["at"][1]), 4.0) + Vector2(0, 20), "jour de tournoi", 16, Color("ffd98a"))
 	for b in c.bands:
 		if b["beaten"] or not c.seen(b):

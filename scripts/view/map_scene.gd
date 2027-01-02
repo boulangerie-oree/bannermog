@@ -83,6 +83,12 @@ func _warp(p: Vector2) -> float:
 	return _noise.get_noise_2d(p.x * 2.6 + 90.0, p.y * 2.6) * 0.30
 
 
+## Des champs autour des villages de la vallée, pas du fort ni du camp des orcs.
+func _farmed(i: int) -> bool:
+	var p: Dictionary = campaign.rules["places"][i]
+	return p["kind"] == "village" and not p.has("folk")
+
+
 func _terrain() -> void:
 	var step: float = 1.0
 	var nx: int = int((_w + EDGE * 2.0) / step) + 1
@@ -124,7 +130,7 @@ uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D blot : filter_linear_mipmap, repeat_enable;
 uniform vec4 roads[16];
 uniform int road_count;
-uniform vec2 places[12];
+uniform vec3 places[12];   // z : 1 si des champs l'entourent
 uniform int place_count;
 varying vec3 w;
 varying vec3 up;
@@ -141,9 +147,13 @@ void fragment() {
 	col = mix(col, vec3(0.150, 0.095, 0.070), smoothstep(0.56, 0.70, texture(blot, p * 0.021 + 0.3).r) * 0.55);
 	col *= 0.50 + 1.7 * grain + 0.35 * (small - 0.5);
 	// Champs en lanières autour des villages.
-	float near = 1e3;
-	for (int i = 0; i < place_count; i++) near = min(near, distance(p, places[i]));
-	float farm = smoothstep(12.5, 10.5, near + UV.x * 22.0);
+	float near = 1e3, tilled = 1e3;
+	for (int i = 0; i < place_count; i++) {
+		float d = distance(p, places[i].xy);
+		near = min(near, d);
+		if (places[i].z > 0.5) tilled = min(tilled, d);
+	}
+	float farm = smoothstep(12.5, 10.5, tilled + UV.x * 22.0);
 	vec2 cell = vec2(p.x * 0.80 + p.y * 0.60, p.y * 0.80 - p.x * 0.60) / vec2(3.6, 2.1) + UV.x;
 	float id = fract(dot(floor(cell), vec2(0.754878, 0.569840)) + 0.5);   // même calcul que _crops()
 	float rows = 0.5 + 0.5 * sin(cell.y * 6.2832 * 7.0);
@@ -198,10 +208,12 @@ void fragment() {
 	while lines.size() < 16:
 		lines.append(Vector4.ZERO)
 	m.set_shader_parameter("roads", lines)
-	var spots: Array[Vector2] = _places.duplicate()
+	var spots: Array[Vector3] = []
+	for i in _places.size():
+		spots.append(Vector3(_places[i].x, _places[i].y, 1.0 if _farmed(i) else 0.0))
 	m.set_shader_parameter("place_count", spots.size())
 	while spots.size() < 12:
-		spots.append(Vector2.ZERO)
+		spots.append(Vector3.ZERO)
 	m.set_shader_parameter("places", spots)
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
@@ -313,6 +325,23 @@ func _put(model: String, at: Vector2, turn: float, size: float) -> MeshInstance3
 	return node
 
 
+## Le camp des orcs : huttes en rond derrière leur palissade.
+func _camp(at: Vector2) -> void:
+	_put("longue", at + Vector2(-2.6, -2.2), 0.6, 0.27)
+	for k in 5:
+		var a: float = 0.1 + k * 0.95
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.1
+		_put("hutte", spot, atan2(at.x - spot.x, at.y - spot.y), 0.33)
+	_put("foyer", at, 0.0, 0.5)
+	Battlefield._smoke(self, Vector3(at.x, height(at.x, at.y) + 0.6, at.y), 0.3)
+	_put("totem", at + Vector2(1.5, 0.9), 0.4, 0.55)
+	_put("totem", at + Vector2(-1.6, 1.1), -0.3, 0.55)
+	for k in 22:
+		var a: float = PI * 0.5 + 0.30 + (TAU - 0.60) * k / 21.0
+		_put("palissade", at + Vector2(cos(a), sin(a)) * 5.2, PI * 0.5 - a, 0.56)
+	_put("portail", at + Vector2(0, 5.2), 0.0, 0.5)
+
+
 var _built: Array[Vector2] = []    ## maisons et moulins : rien ne pousse dessous
 
 
@@ -323,6 +352,9 @@ func _settle(rng: RandomNumberGenerator) -> void:
 		i += 1
 		if p["kind"] == "fort":
 			_put("fort", at + Vector2(0, -1.5), 0.25, 0.25)
+			continue
+		if p.has("folk"):
+			_camp(at)
 			continue
 		_put("puits", at, 0.3, 0.38)
 		var turn: float = rng.randf() * TAU
@@ -370,7 +402,7 @@ func _countryside(rng: RandomNumberGenerator) -> void:
 	var add: Callable = func(kind: String, p: Vector2, size: float) -> void:
 		sets[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, height(p.x, p.y) - 0.02, p.y)))
 	for i in campaign.rules["places"].size():
-		if campaign.rules["places"][i]["kind"] == "fort":
+		if not _farmed(i):
 			continue
 		for k in 5200:
 			var p: Vector2 = _places[i] + Vector2.from_angle(rng.randf() * TAU) * 13.0 * sqrt(rng.randf())
@@ -412,7 +444,7 @@ func _crops(rng: RandomNumberGenerator) -> void:
 	var wheat: Mesh = Nature.crop(rng, Color(0.20, 0.15, 0.05), Color(0.46, 0.335, 0.125), true)
 	var green: Mesh = Nature.crop(rng, Color(0.035, 0.065, 0.015), Color(0.13, 0.21, 0.05), false)
 	for i in _places.size():
-		if campaign.rules["places"][i]["kind"] == "fort":
+		if not _farmed(i):
 			continue
 		var at: Array = [[], []]
 		var c: Vector2 = _places[i]

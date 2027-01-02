@@ -30,6 +30,7 @@ Opus pour le nouveau rendu et le réseau ; Sonnet pour tout le reste.
 ## Personnages et décors
 - `tools/build_characters.py [nom…]` fabrique les personnages et les armes (`assets/characters`, `assets/weapons`). `tools/charkit.py` : squelette, corps, tissus, export.
   Il lui faut MakeHuman (`~/makehumancommunity/makehuman`) et la Universal Animation Library (`~/j-ponzo/gltf-universal-animation-library`), clonés depuis GitHub.
+- `tools/build_camp.py` : campement orc. `tools/make_emblems.py` : étendards des chefs de bande. Captures : `CHEF=0..6` (bataille contre cette bande), `LIEU=x,y` (carte), `TOUR=205` (modèles de face).
 - `tools/fetch_assets.py` : photos CC0 (miroir GitHub zuujis-cc0, les sites d'origine sont bloqués ici). `tools/make_textures.py` : mailles, peau, feuillages, emblèmes, lune.
 - `scripts/view/mats.gd` : matières par nom. `nature.gd` : arbres, herbe, roches. Après tout changement d'image ou de modèle : `godot --headless --import`.
 

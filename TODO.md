@@ -74,10 +74,16 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.42 : voix et cris de bataille synthétisés moins répétitifs ; bruit de foule à la joute
 - [x] v0.42 : tutoriel court au premier lancement (se battre, commander, étendard)
 - [x] v0.42 : village : animer les métiers (forgeron qui frappe, marchande qui range, puits)
-- [ ] v0.43 : capitaines ennemis nommés qui reviennent en campagne (rival récurrent, visage et bannière propres)
-- [ ] v0.43 : carte de campagne vue de près : comparer à une image cible, trois défauts
-- [ ] v0.43 : Fer-Serment : village orc propre (huttes, palissade, totems) au lieu du village humain
-- [ ] v0.43 : objets posés au village qui flottent de quelques centimètres (caisse près de la forge)
+- [x] v0.43 : capitaines ennemis nommés qui reviennent en campagne (rival récurrent, visage et bannière propres)
+- [x] v0.43 : carte de campagne vue de près : comparer à une image cible, trois défauts
+- [x] v0.43 : Fer-Serment : village orc propre (huttes, palissade, totems) au lieu du village humain
+- [x] v0.43 : objets posés au village qui flottent de quelques centimètres (caisse près de la forge)
+- [ ] v0.44 : flammes visibles dans les feux (foyer du camp, forge, braseros) : aujourd'hui braises et fumée seulement
+- [ ] v0.44 : orcs recrutables au Camp des Parjures (quelques porteurs de pavois dans la troupe), avec un effet sur la bataille
+- [ ] v0.44 : menu : scène qui change selon les visites (village, camp orc, champ de bataille)
+- [ ] v0.44 : chefs de bande : réplique quand ils tombent ou s'enfuient, duel proposé avant la bataille
+- [ ] v0.44 : carte : arbres qui cachent la troupe à rendre transparents, prés encore un peu lisses de près
+- [ ] v0.44 : le fort du Percepteur vu de la cour : trois défauts de beauté
 - [x] v0.34 : difficulté de la campagne : automate 2 à 3 victoires sur 4 en 30 batailles (Patrouille et fort trop durs depuis les cavaliers)
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt

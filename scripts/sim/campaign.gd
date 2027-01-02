@@ -558,7 +558,7 @@ func buy_horse(player: String, i: int) -> void:
 
 ## Nom du tournoi qui se tient ici en ce moment, vide sinon. Chaque village tire au sort ses fêtes.
 func tourney_here() -> String:
-	return feast(place_here()["name"]) if _at_village() else ""
+	return feast(place_here()["name"]) if _at_village() and not place_here().has("folk") else ""
 
 
 func feast(village: String) -> String:

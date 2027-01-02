@@ -43,7 +43,7 @@ static func make(model: String, at: Vector2, seed_value: int, in_scene: VillageS
 			leg.position = Vector3(-0.07 if i % 2 == 0 else 0.07, 0.37, 0.14 if i < 2 else -0.27)
 			c._body.add_child(leg)
 			c._legs.append(leg)
-	c.position = Vector3(at.x, 0, at.y)
+	c.position = Vector3(at.x, in_scene.ground.level(at.x, at.y), at.y)
 	c.rotation.y = c._rng.randf() * TAU
 	c.scale = Vector3.ONE * c._rng.randf_range(0.9, 1.1)
 	return c
@@ -87,7 +87,7 @@ func _process(delta: float) -> void:
 	var next: Vector2 = scene.slide(at + step, 0.12 if hen else 0.45)
 	if next.distance_to(at) < step.length() * 0.4:
 		_goal = at
-	position = Vector3(next.x, 0, next.y)
+	position = Vector3(next.x, scene.ground.level(next.x, next.y), next.y)
 	rotation.y = lerp_angle(rotation.y, atan2(way.x, way.y), minf(1.0, 7.0 * delta))
 	var pace: float = _t * speed * (26.0 if hen else 11.0)
 	_body.rotation = Vector3(sin(pace) * (0.10 if hen else 0.02), 0, sin(pace * 0.5) * (0.07 if hen else 0.025))
@@ -109,7 +109,7 @@ func _follow(at: Vector2, delta: float) -> void:
 		var next: Vector2 = scene.slide(at + step, 0.35)
 		if next.distance_to(at) < step.length() * 0.3:
 			_goal = at
-		position = Vector3(next.x, 0, next.y)
+		position = Vector3(next.x, scene.ground.level(next.x, next.y), next.y)
 		rotation.y = lerp_angle(rotation.y, atan2(way.x, way.y), minf(1.0, 8.0 * delta))
 	else:
 		_wait -= delta

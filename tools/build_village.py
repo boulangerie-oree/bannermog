@@ -448,21 +448,22 @@ def charrette(m, load=True):
                     sac(m, .21)
 
 
-def forge(m):
+def forge(m, shelter=True):
     """Appentis ouvert : poteaux, bardeaux moussus, foyer de pierre, enclume, auge."""
     W, D = 3.8, 3.0
-    for sx in (-1, 1):
-        m.beam((sx * W / 2, -.1, D / 2), (sx * W / 2, 2.35, D / 2), .17, tone=.6)
-        m.beam((sx * W / 2, -.1, -D / 2), (sx * W / 2, 2.35, -D / 2), .17, tone=.6)
-        m.beam((sx * W / 2, 2.38, -D / 2 - .2), (sx * W / 2, 2.38, D / 2 + .2), .15, tone=.6)
-        for q in (-1, 1):
-            m.beam((sx * W / 2, 2.4, q * (D / 2 + .2)), (sx * W / 2, 3.55, 0), .13, tone=.58)
-        m.beam((sx * W / 2, 1.7, D / 2), (sx * (W / 2 - .6), 2.35, D / 2), .11, tone=.58, up=(0, 0, 1))
-    for z in (-D / 2, D / 2):
-        m.beam((-W / 2 - .3, 2.36, z), (W / 2 + .3, 2.36, z), .16, tone=.6)
-    m.beam((-W / 2 - .3, 3.56, 0), (W / 2 + .3, 3.56, 0), .14, tone=.6)
-    m.shingles(W + .7, 2.25, .66, 3.68, rows=9, tone=1.0, moss=.8)
-    m.planks((-W / 2, 0, -D / 2 - .05), (W, 0, 0), (0, 2.3, 0), 16, thick=.035, tone=.55)
+    if shelter:
+        for sx in (-1, 1):
+            m.beam((sx * W / 2, -.1, D / 2), (sx * W / 2, 2.35, D / 2), .17, tone=.6)
+            m.beam((sx * W / 2, -.1, -D / 2), (sx * W / 2, 2.35, -D / 2), .17, tone=.6)
+            m.beam((sx * W / 2, 2.38, -D / 2 - .2), (sx * W / 2, 2.38, D / 2 + .2), .15, tone=.6)
+            for q in (-1, 1):
+                m.beam((sx * W / 2, 2.4, q * (D / 2 + .2)), (sx * W / 2, 3.55, 0), .13, tone=.58)
+            m.beam((sx * W / 2, 1.7, D / 2), (sx * (W / 2 - .6), 2.35, D / 2), .11, tone=.58, up=(0, 0, 1))
+        for z in (-D / 2, D / 2):
+            m.beam((-W / 2 - .3, 2.36, z), (W / 2 + .3, 2.36, z), .16, tone=.6)
+        m.beam((-W / 2 - .3, 3.56, 0), (W / 2 + .3, 3.56, 0), .14, tone=.6)
+        m.shingles(W + .7, 2.25, .66, 3.68, rows=9, tone=1.0, moss=.8)
+        m.planks((-W / 2, 0, -D / 2 - .05), (W, 0, 0), (0, 2.3, 0), 16, thick=.035, tone=.55)
     # Foyer : massif de pierre, niche rougeoyante, hotte.
     for k in range(4):
         for i in range(5):
@@ -500,7 +501,7 @@ def forge(m):
         m.wall("eau", (-.19, .39, .48), (.38, 0, 0), (0, 0, -.96), bulge=0, frame=0, dirt=0)
     with m.at((-1.45, 0, -.75)):
         tonneau(m, .28, .7, True)
-    for i in range(4):
+    for i in range(4 if shelter else 0):
         m.log((-1.1 + i * .25, 1.9, -D / 2 + .02), (-1.12 + i * .25, 1.35, -D / 2 + .05), .012, "fer", .6, 5, bend=0)
 
 

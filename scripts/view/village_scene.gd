@@ -20,7 +20,7 @@ var beasts: Array[Critter] = []
 func build(rng: RandomNumberGenerator, village: String = "Orée", light: Dictionary = {}) -> void:
 	plan = VillagePlans.of(village)
 	ground = Battlefield.new()
-	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts"}[plan["plan"]])
+	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp"}[plan["plan"]])
 	ground.lay_mirror = plan["mirror"]
 	ground.hour = plan["hour"]
 	ground.heath = plan.get("heath", 0.0) * 5.0
@@ -56,11 +56,19 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 		if s[1] > 0.2:
 			blocks.append([s[0], float(s[1]) * 0.95])
 	# La forge : les murs arrêtent, l'avant reste ouvert.
-	_place("forge", plan["forge"][0], plan["forge"][1])
+	_place(plan.get("forge_model", "forge"), plan["forge"][0], plan["forge"][1])
 	blocks.append([plan["forge"][0], Vector2(2.0, 1.55), deg_to_rad(plan["forge"][1])])
 	if plan.has("bridge"):
 		_place("pont", plan["bridge"][0], plan["bridge"][1])
 		blocks.append([plan["bridge"][0], Vector2(7.0, 1.9), deg_to_rad(plan["bridge"][1])])
+	blocks.append_array(plan.get("posts", []))
+	for f: Array in plan.get("walls", []):
+		var run: Vector2 = f[1] - f[0]
+		var n: int = maxi(1, roundi(run.length() / 2.6))
+		for i in n:
+			# La lisse est à l'intérieur : côté du grand feu.
+			_place("palissade", f[0] + run * (i + 0.5) / n, rad_to_deg(-run.angle()) + 180.0).scale = Vector3(run.length() / n / 2.6, rng.randf_range(0.94, 1.06), 1.0)
+		blocks.append([(f[0] + f[1]) * 0.5, Vector2(run.length() * 0.5, 0.25), -run.angle()])
 	for f: Array in plan["fences"]:
 		var run: Vector2 = f[1] - f[0]
 		var n: int = maxi(1, roundi(run.length() / 2.6))
@@ -119,7 +127,7 @@ func tether(coat: int) -> void:
 		var h := HorseView.new()
 		add_child(h)
 		h.setup(Color("2c437c"), coat, true, 0.37)
-		h.position = Vector3(at.x, 0, at.y)
+		h.position = Vector3(at.x, ground.level(at.x, at.y), at.y)
 		h.rotation.y = yaw
 		_horses.append(h)
 		for step: float in [-0.7, 0.0, 0.7]:
@@ -175,7 +183,7 @@ func _stable(rng: RandomNumberGenerator) -> void:
 			h.graze = float(k)
 			if k == 0:
 				for_sale = h
-			h.position = Vector3(at.x, 0, at.y)
+			h.position = Vector3(at.x, ground.level(at.x, at.y), at.y)
 			h.rotation.y = yaw
 			_horses.append(h)
 			print_verbose("cheval en ", at)
@@ -204,10 +212,19 @@ func _beasts(rng: RandomNumberGenerator) -> void:
 func _place(model: String, at: Vector2, angle: float) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = Nature.model(model)
-	node.position = Vector3(at.x, 0.0, at.y)
+	# Posé au plus bas de son emprise : rien ne flotte au-dessus d'une ornière.
+	var half: Vector3 = node.mesh.get_aabb().size * 0.5
+	var low: float = ground.level(at.x, at.y)
+	for k in 8:
+		var p: Vector2 = at + Vector2(signf(cos(k * PI / 4.0 + 0.01)) * half.x, signf(sin(k * PI / 4.0 + 0.01)) * half.z).rotated(-deg_to_rad(angle)) * (0.85 if k % 2 == 0 else 0.45)
+		low = minf(low, ground.level(p.x, p.y))
+	node.position = Vector3(at.x, minf(low, 0.0) if model != "pont" else 0.0, at.y)
 	node.rotation.y = deg_to_rad(angle)
 	add_child(node)
 	return node
+
+
+var _bonfires: Array[OmniLight3D] = []
 
 
 ## Cheminées : place du conduit dans chaque modèle (tools/build_village.py).
@@ -219,6 +236,9 @@ func _smokes() -> void:
 
 
 func _lights() -> void:
+	for at: Vector2 in plan.get("fires", []):
+		_bonfires.append(_glow(Vector3(at.x, 1.1, at.y), Color("ff8a38"), 3.2, 11.0))
+		ground._smoke(self, Vector3(at.x, 1.5, at.y))
 	_fire = _glow(Vector3(plan["forge"][0].x, 1.25, plan["forge"][0].y) + Basis(Vector3.UP, deg_to_rad(plan["forge"][1])) * Vector3(0, 0, -.15), Color("ff9a48"), 1.5, 4.5)
 
 
@@ -258,6 +278,8 @@ func _process(delta: float) -> void:
 		_anvil.play()
 		_since = 0.0
 		_strike = 3.2 if randf() < 0.7 else randf_range(7.0, 14.0)
+	for b in _bonfires:
+		b.light_energy = 3.2 + sin(_t * 9.0) * 0.4 + sin(_t * 23.0 + 2.0) * 0.4
 	_fire.light_energy = 1.5 + sin(_t * 11.0) * 0.25 + sin(_t * 27.0 + 1.0) * 0.25
 
 
@@ -284,6 +306,8 @@ func smith_spot() -> Array:
 func listen() -> void:
 	var f: Vector2 = plan["forge"][0]
 	Sfx.spot(self, "fire", Vector3(f.x, 1.0, f.y), -8.0, 14.0, true)
+	for at: Vector2 in plan.get("fires", []):
+		Sfx.spot(self, "fire", Vector3(at.x, 0.6, at.y), -4.0, 16.0, true)
 	_anvil = Sfx.spot(self, "anvil", Vector3(f.x, 1.0, f.y), -7.0, 30.0, false)
 	if plan.has("bridge"):
 		for x: float in [-9.0, 0.0, 9.0]:

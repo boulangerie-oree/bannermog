@@ -25,8 +25,26 @@ const LIFE: Array = [
 	{"model": "garcon", "tint": "7a5a2c", "run": true},
 	{"model": "fillette", "tint": "7a4038", "run": true},
 ]
+## Au camp des orcs qui ont rompu leur serment.
+const ORCS: Array = [
+	{"name": "Dagra l'éclaireuse", "model": "orc_chasseur", "tint": "5b3a2a", "line": "Des gens de la vallée se cachent chez nous. Ils veulent leur revanche, et nous un hiver tranquille."},
+	{"name": "Oshka", "model": "orc_marchande", "tint": "6e3a2c", "line": "Viande fumée, sel, racines. Vos prisonniers, je les rends à leurs mères, contre pièces."},
+	{"name": "Le vieux Murgh", "model": "orc_chaman", "tint": "3d4a4c", "line": "L'anneau lie ceux qui frappent. Nous l'avons brisé. La Cohorte n'oublie pas, et nous non plus."},
+	{"name": "Brok le forgeron", "model": "orc_forgeron", "tint": "5a4632", "line": "L'acier des hommes plie. Le mien mord. Montre ce que tu portes."},
+	{"name": "Le dresseur", "model": "orc_chasseur", "tint": "4a4a30", "line": "Elle m'a porté deux jours sans boire. Parle-lui doucement."},
+]
+const ORC_LIFE: Array = [
+	{"model": "orc_marchande", "tint": "55603c", "still": true},
+	{"model": "orc_chasseur", "tint": "6a4a2c"},
+	{"model": "orc_chasseur", "tint": "4a3a34", "still": true},
+	{"model": "orc_marchande", "tint": "4e5a62"},
+	{"model": "orc_petit", "tint": "7a5a2c", "run": true},
+	{"model": "orc_petit", "tint": "5a4038", "run": true},
+]
 const STROLL: float = 1.05
 
+var people: Array = PEOPLE
+var life: Array = LIFE
 var host: Node                ## main.gd : caméra, clavier, ordres de campagne
 var scene: VillageScene
 var me: Unit
@@ -35,6 +53,7 @@ var player_name: String
 var _glow: OmniLight3D
 var talking: int = -1         ## personne à qui l'on parle, -1 sinon
 var _views: Array[FighterView] = []
+var _sole: Dictionary = {}    ## hauteur du sol sous chacun
 var _folk: Array[Unit] = []
 var _folk_all: Array[Unit] = []    ## avec les passants
 var _passers: Array[Dictionary] = []
@@ -64,6 +83,11 @@ func start(c: Campaign, who: String) -> void:
 	add_child(scene)
 	scene.build(rng, village)
 	scene.listen()
+	if scene.plan.get("folk", "") == "orc":
+		life = ORC_LIFE
+		people = []
+		for i in PEOPLE.size():
+			people.append((PEOPLE[i] as Dictionary).merged(ORCS[i], true))
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
@@ -76,7 +100,7 @@ func start(c: Campaign, who: String) -> void:
 	for u in crowd.units:
 		if u.group != "hero":
 			cast.append(u)
-	for i in PEOPLE.size():
+	for i in people.size():
 		var u: Unit
 		if i < 4:
 			u = cast[[1, 3, 0, 2][i] % cast.size()]
@@ -95,22 +119,22 @@ func start(c: Campaign, who: String) -> void:
 			u.yaw = atan2(_anvil.x - u.pos.x, _anvil.y - u.pos.y)
 		_folk.append(u)
 		_folk_all.append(u)
-		if PEOPLE[i]["model"] != "":
-			_dress(u, PEOPLE[i]["model"], [1, 0, 3, 2, 1][i])
-		_add_view(u, Color(PEOPLE[i]["tint"]))
+		if people[i]["model"] != "":
+			_dress(u, people[i]["model"], [1, 0, 3, 2, 1][i])
+		_add_view(u, Color(people[i]["tint"]))
 		_views[-1].work(["garde", "mains", "canne", "forge", ""][i])
-	for i in LIFE.size():
+	for i in life.size():
 		var spare := Battle.new([{"horses": false, "army": "bandits", "count": 2}, {"horses": false, "army": "bandits", "count": 2}], 11 + i)
 		var u: Unit = spare.units[0]
-		_dress(u, LIFE[i]["model"], [2, 0, 3, 1, 2, 0][i])
+		_dress(u, life[i]["model"], [2, 0, 3, 1, 2, 0][i])
 		# Les enfants partent de l'autre bout du chemin.
 		u.pos = _route(i)[0 if i < 4 else 2]
-		if LIFE[i].has("still"):
+		if life[i].has("still"):
 			var way: Vector2 = scene.plan["life"][i][1] - u.pos
 			u.yaw = atan2(way.x, way.y)
 		_passers.append({"unit": u, "next": 0 if i < 4 else 3, "wait": 1.5 * i if i < 4 else 0.45 * (i - 3)})
 		_folk_all.append(u)
-		_add_view(u, Color(LIFE[i]["tint"]))
+		_add_view(u, Color(life[i]["tint"]))
 		_views[-1].work(["panier", "", "mains", "", "", ""][i])
 	var own: Dictionary = c.steed_of(player_name)
 	if not own.is_empty():
@@ -233,13 +257,13 @@ func _refresh() -> void:
 	_title.text = "%s   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d" % [c.place_here().get("name", ""), c.gold, int(c.food), c.soldiers(), c.max_soldiers()]
 	var near: int = nearest()
 	_prompt.visible = talking < 0
-	_prompt.text = "E : parler à %s" % PEOPLE[near]["name"].to_lower() if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
+	_prompt.text = "E : parler à %s" % people[near]["name"].to_lower() if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
 	_panel.visible = talking >= 0
 	if talking < 0:
 		return
-	var said: String = PEOPLE[talking]["line"]
+	var said: String = people[talking]["line"]
 	var last: String = c.news
-	if "take_quest" in PEOPLE[talking]["ids"]:
+	if "take_quest" in people[talking]["ids"]:
 		var q: int = c.quest if c.quest >= 0 else c.quest_here()
 		if q >= 0 and c.rules["quests"][q]["village"] == c.place_here().get("name", ""):
 			said = c.rules["quests"][q]["text"]
@@ -249,13 +273,13 @@ func _refresh() -> void:
 			said = "Vous avez fait assez pour nous. Bonne route."
 		if c.quest >= 0:
 			last = c.quest_line()
-	if "horse0" in PEOPLE[talking]["ids"]:
+	if "horse0" in people[talking]["ids"]:
 		var own: Dictionary = c.steed_of(player_name)
 		last = ("Votre cheval : %s. Je le reprends à moitié prix." % c.steed_name(own)) if not own.is_empty() else "Vous montez un cheval de la troupe, sans qualité ni défaut."
-	_who.text = PEOPLE[talking]["name"]
+	_who.text = people[talking]["name"]
 	_line.text = "« %s »" % said
 	_state.text = last
-	var ids: Array = PEOPLE[talking]["ids"]
+	var ids: Array = people[talking]["ids"]
 	for id: String in _buttons:
 		var state: Array = offer(c, player_name, id)
 		var b: Button = _buttons[id]
@@ -381,6 +405,8 @@ func _process(delta: float) -> void:
 			v.gaze = turn if way.length() < 5.0 and absf(turn) < 1.9 else 0.0
 			v.chat = 1.0 if talking == i - 1 else 0.0
 		v.update_view(delta)
+		_sole[i] = lerpf(_sole.get(i, 0.0), scene.ground.level(v.fighter.pos.x, v.fighter.pos.y), 1.0 - exp(-10.0 * delta))
+		v.position.y = _sole[i]
 	_camera(delta)
 	_refresh()
 
@@ -396,9 +422,9 @@ func _stroll(delta: float) -> void:
 		var p: Dictionary = _passers[i]
 		var u: Unit = p["unit"]
 		var route: Array = _route(i)
-		var kid: bool = LIFE[i].has("run")
+		var kid: bool = life[i].has("run")
 		u.velocity = Vector2.ZERO
-		if LIFE[i].has("still") or me.pos.distance_to(u.pos) < 1.3:
+		if life[i].has("still") or me.pos.distance_to(u.pos) < 1.3:
 			continue
 		p["wait"] -= delta
 		if p["wait"] > 0.0:

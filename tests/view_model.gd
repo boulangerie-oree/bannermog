@@ -16,6 +16,7 @@ func _shoot(a: PackedStringArray) -> void:
 		var node := MeshInstance3D.new()
 		node.mesh = Nature.model(a[i])
 		node.position.x = (i - 4 - (a.size() - 5) * 0.5) * -gap
+		node.rotation.y = deg_to_rad(float(OS.get_environment("TOUR")))    # TOUR=180 : de face
 		scene.add_child(node)
 	var cam := Camera3D.new()
 	scene.add_child(cam)

@@ -53,6 +53,13 @@ BODIES |= {
     # Le jeune : visage rond, nez court, lèvres pleines.
     "human_d": _kin("human", .98, t={"head/head-age-decr": .3, "head/head-oval": .7, "nose/nose-hump-decr": .5, "nose/nose-point-up": .6, "nose/nose-scale-vert-decr": .4, "mouth/mouth-lowerlip-volume-incr": .5, "mouth/mouth-upperlip-volume-incr": .4,
                                 "cheek/lr-cheek-volume-incr": .5, "eyes/lr-eye-scale-incr": .2, "chin/chin-width-decr": .3, "chin/chin-prominent-incr": .2}),
+    "orc_f": _kin("orc", .90, t={"torso/torso-vshape-incr": .1, "torso/torso-scale-horiz-incr": .1, "neck/neck-scale-horiz-incr": .1, "neck/neck-scale-depth-incr": .1, "head/head-square": .2, "head/head-age-incr": .2,
+                                 "chin/chin-width-incr": .3, "chin/chin-prognathism-incr": .6, "chin/chin-bones-incr": .3, "chin/chin-height-incr": .1, "nose/nose-width1-incr": .3, "nose/nose-width3-incr": .5, "forehead/forehead-trans-forward": .2, "mouth/mouth-angles-down": .1,
+                                 M + "caucasian-male-young": 0, M + "african-male-young": 0, M + "universal-male-young-maxmuscle-averageweight": 0, M + "universal-male-young-maxmuscle-maxweight": 0,
+                                 M + "caucasian-female-young": .4, M + "african-female-young": .6, M + "universal-female-young-maxmuscle-averageweight": .8, M + "universal-female-young-averagemuscle-averageweight": .2}),
+    "orc_old": _kin("orc", .95, t={"head/head-age-incr": 1.0, "cheek/lr-cheek-inner-decr": .9, "eyes/lr-eye-bag-incr": .9, "nose/nose-hump-incr": .8}),
+    "orc_kid": _kin("orc", 1.22 / 1.93, t={M + "caucasian-male-young": 0, M + "african-male-young": 0, M + "universal-male-young-maxmuscle-averageweight": 0, M + "universal-male-young-maxmuscle-maxweight": 0,
+                                 M + "caucasian-male-child": .5, M + "african-male-child": .5, M + "universal-male-child-averagemuscle-averageweight": 1, "head/head-age-incr": 0, "neck/neck-scale-horiz-incr": .1, "neck/neck-scale-depth-incr": .1, "torso/torso-scale-horiz-incr": .1, "chin/chin-bones-incr": .2, "chin/chin-width-incr": .4}),
     "orc_b": _kin("orc", .99, t={"head/head-invertedtriangular": .5, "head/head-fat-incr": .6, "nose/nose-hump-incr": .9, "nose/nose-compression-compress": .3, "cheek/lr-cheek-bones-incr": 1, "eyes/lr-eye-bag-incr": 1, "mouth/mouth-scale-vert-incr": .6}),
 }
 
@@ -1335,6 +1342,59 @@ def woman(name, body="woman", mat="cloth", apron_="linen", scarf="linen", grey=F
     m.write(name)
 
 
+def clan(name, body="orc_b", kind="chasseur"):
+    """Gens du campement orc : peaux, fourrures et tabliers, sans armure."""
+    she = body.startswith("orc_f")
+    m = Maker(body); b, k = m.b, m.k
+    waist = b.p("spine.001")[1] - .01
+    grey = kind == "chaman"
+    lash = "hair_grey" if grey else "hair"
+    face(m, "orc_skin", beard=1.0, brow=.5, lash=lash, scalp=3 if she or kind == "petit" else 1)
+    if kind != "petit":
+        tusks(m)
+    bare = ("upper_arm", "forearm", "hand", "f_", "thumb", "shoulder", "shin", "thigh") + (("spine", "neck") if kind == "forgeron" else ())
+    m.flesh(lambda n: n.startswith(bare), "orc_skin")
+    top = None
+    if kind != "forgeron":
+        # Tunique de peau sans manches.
+        polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
+        sx = b.p("upper_arm.L")[0] - .05 * k
+        top = shell(b, polys, "cloth" if she or grey else "leather", .018, [((0, waist - .04, 0), (0, 1, 0)), ((sx, 0, 0), (-1, 0, 0)), ((-sx, 0, 0), (1, 0, 0)), ((0, b.p("neck")[1] - .04, 0), (0, -1, 0))], smooth=12)
+        m.add(top.solid(.005))
+        for q in top.edge_trim(.007, "leather_dark"):
+            m.add(q)
+    long = b.p("foot.L")[1] + .10 if grey or she else b.p("shin.L")[1] + .06
+    sk = m.skirt(waist, long, .022, "cloth" if she or grey else "leather", trim="leather_dark", flare=.08, folds=9, slits=not (she or grey))
+    if kind == "forgeron":
+        apron(m, None, sk, "leather_dark", .19 * k, b.p("neck")[1] - .16)
+    m.belt(waist - .004, .034, "leather_dark", h=.055 * k)
+    for s in "LR":
+        m.boots(s, "leather", tall=.6)
+    bracers(m, "leather_dark", "leather", .35, .88, .012)
+    c, rx, rz, top_ = head_axes(m)
+    if kind == "chasseur":
+        m.add(ball((0, top_ - .002, c[2] - .01), np.array([.016, .055, .115]) * k, "hair", n=8, m=12), head=1)
+        coif(m, "leather_dark", low=-.13, grow=.030, high=-.085); pelt(m, m.parts[-1], seed=7)
+    elif kind == "chaman":
+        hair(m, "hair_grey", low=-.12, grow=.012)
+        cape(m); coif(m, "leather_dark", low=-.15, grow=.034, high=-.085); pelt(m, m.parts[-1], seed=9)
+    elif kind == "forgeron":
+        m.add(cord([(0, c[1] + .045, c[2]) + 1.05 / math.sqrt((math.sin(a) / rx) ** 2 + (math.cos(a) / rz) ** 2) * np.array([math.sin(a), 0, math.cos(a)]) for a in np.linspace(0, 2 * math.pi, 41)], .011, "cloth"), head=1)
+    elif she:
+        hair(m, "hair", grow=.009); tresses(m, over=.050)
+    else:
+        hair(m, "hair", grow=.014)
+    if kind in ("chaman", "marchande"):
+        # Collier d'os.
+        y0 = b.p("neck")[1] - .02 * k
+        for a in np.linspace(-1.15, 1.15, 13):
+            y = y0 - (.10 + .075 * math.cos(a * 1.3)) * k
+            h = m.torso[0].ray_cast(Vector((.115 * k * math.sin(a), y, .7)), Vector((0, 0, -1)), 1.2)
+            if h[0] is not None:
+                m.add(ball(np.array(h[0]) + [0, 0, .050 if kind == "chaman" else .030], np.array((.009, .026, .009)) * k, "linen", n=6, m=8), spine__003=1)
+    m.write(name)
+
+
 # --- armes et boucliers ---------------------------------------------------------
 
 def blade(profile, thick, mat, n=2):
@@ -1523,6 +1583,8 @@ ALL = {"chevalier": knight, "chevalier_camail": lambda: knight("chevalier_camail
        "vieux": lambda: peasant("vieux", "man_old", grey=True, bald=True, beard=.8, hem=-.12), "voyageur": lambda: peasant("voyageur", hat="capuche", beard=.4),
        "garcon": lambda: peasant("garcon", "boy", beard=1.0, hem=-.04), "fillette": lambda: woman("fillette", "girl", apron_="linen", scarf=None, bun=False),
        "chef_pie": lambda: chief("chef_pie", "woman_b", "pie"), "chef_borgne": lambda: chief("chef_borgne", "human_b", "borgne"), "chef_ferrant": lambda: chief("chef_ferrant", "man_strong", "ferrant"),
+       "orc_forgeron": lambda: clan("orc_forgeron", "orc", "forgeron"), "orc_chaman": lambda: clan("orc_chaman", "orc_old", "chaman"), "orc_marchande": lambda: clan("orc_marchande", "orc_f", "marchande"),
+       "orc_chasseur": lambda: clan("orc_chasseur", "orc_b", "chasseur"), "orc_petit": lambda: clan("orc_petit", "orc_kid", "petit"),
        # Variantes tête différente : un soldat sur deux (voir FighterView.setup).
        "homme_armes_b": lambda: man_at_arms("homme_armes_b", hat=False), "arbaletrier_b": lambda: crossbowman("arbaletrier_b", hat=False),
        "legionnaire_b": lambda: orc("legionnaire_b", bare=True), "brigand_b": lambda: bandit("brigand_b", bare=True, style=1),

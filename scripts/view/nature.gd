@@ -100,6 +100,7 @@ const MATTERS: Dictionary = {
 	"dalles": ["dalles", Color(0.85, 0.83, 0.80), 1.0, 1.0, 0.0],
 	"fer": ["fer", Color(0.9, 0.88, 0.88), 1.0, 0.8, 0.85],
 	"toile": ["toile", Color(1.0, 1.0, 1.0), 1.0, 1.0, 0.0],
+	"cuir": ["cuir", Color(1.15, 1.05, 0.95), 1.0, 1.2, 0.0],
 }
 
 

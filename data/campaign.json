@@ -34,7 +34,8 @@
 		{"village": "Clairval", "kind": "band", "target": 2, "text": "Les Écorcheurs ont brûlé deux fermes. Faites-les payer.", "gold": 130, "renown": 12},
 		{"village": "Les Granges", "kind": "food", "amount": 30, "text": "Les récoltes ont pourri. Trente parts de vivres nous sauveraient.", "gold": 70, "renown": 10},
 		{"village": "Saint-Aubin", "kind": "prisoners", "amount": 5, "text": "La mine manque de bras. Amenez-nous cinq prisonniers.", "gold": 80, "renown": 10},
-		{"village": "Clairval", "kind": "prisoners", "amount": 3, "text": "Livrez-nous trois prisonniers : il faut relever les murs.", "gold": 50, "renown": 6}
+		{"village": "Clairval", "kind": "prisoners", "amount": 3, "text": "Livrez-nous trois prisonniers : il faut relever les murs.", "gold": 50, "renown": 6},
+		{"village": "Camp des Parjures", "kind": "band", "target": 3, "text": "Urgash nous cherche. S'il trouve ce feu, il n'y aura plus que des cendres. Arrêtez-le.", "gold": 140, "renown": 16}
 	],
 	"prisoners": {"one_in": 5, "ransom": 8},
 	"wage_per_soldier": 0.6, "loot_growth": 0.09,
@@ -109,9 +110,10 @@
 		{"name": "Haute-Borne", "kind": "village", "at": [1250, 730]},
 		{"name": "Fort du Percepteur", "kind": "fort", "at": [1390, 190]},
 		{"name": "Les Granges", "kind": "village", "at": [830, 810]},
-		{"name": "Saint-Aubin", "kind": "village", "at": [160, 220]}
+		{"name": "Saint-Aubin", "kind": "village", "at": [160, 220]},
+		{"name": "Camp des Parjures", "kind": "village", "folk": "orc", "at": [1060, 545]}
 	],
-	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 5], [5, 3], [0, 6], [6, 2]],
+	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 5], [5, 3], [0, 6], [6, 2], [7, 3]],
 	"band_back_days": 10,
 	"wounded": {"victory": 0.5, "defeat": 0.2},
 	"after_defeat": {"gold": 140, "morale": 45, "soldiers": 20, "food": 20},

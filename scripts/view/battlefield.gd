@@ -17,6 +17,7 @@ var _relief := FastNoiseLite.new()
 var lay_mirror: float = 1.0    ## -1 : village retourné, gauche pour droite
 var heath: float = 0.0         ## part de bruyère (0 à 1)
 var _sol: Image
+var _low: Image                ## le même, en petit : voir level()
 var place: String = "champs"   ## champs, foret ou landes
 var hour: String = "jour"      ## clé de Arena.HOURS
 var _wet: float = 0.0
@@ -471,6 +472,23 @@ func mud_at(x: float, z: float) -> float:
 	if maxf(absf(x), absf(z)) > 23.5:
 		return 0.0
 	return _sol.get_pixel(int((x * lay_mirror / LAY + 0.5) * _sol.get_width()), int((z / LAY + 0.5) * _sol.get_height())).a
+
+
+## Hauteur du sol dans le village, telle que le relief la dessine : ornières et flaques sont en creux.
+func level(x: float, z: float) -> float:
+	if lay == null or maxf(absf(x), absf(z)) > 21.0:
+		return 0.0
+	if _sol == null:
+		_sol = lay.get_image()
+	if _low == null:
+		_low = _sol.duplicate()
+		_low.clear_mipmaps()
+		_low.resize(224, 224, Image.INTERPOLATE_TRILINEAR)
+	var q := Vector2(x * lay_mirror / LAY + 0.5, z / LAY + 0.5) * 224.0 - Vector2(0.5, 0.5)
+	var c := Vector2i(q.floor())
+	var t: Vector2 = q - q.floor()
+	var high: float = lerpf(lerpf(_low.get_pixel(c.x, c.y).b, _low.get_pixel(c.x + 1, c.y).b, t.x), lerpf(_low.get_pixel(c.x, c.y + 1).b, _low.get_pixel(c.x + 1, c.y + 1).b, t.x), t.y)
+	return (maxf(high, 0.40) - 0.6) * 0.30 + 0.01
 
 
 ## Herbe en carrés : seuls ceux qui entourent la caméra sont dessinés.

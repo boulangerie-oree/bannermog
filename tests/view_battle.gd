@@ -22,7 +22,9 @@ func _run(a: PackedStringArray) -> void:
 			main.showcase.dress(main.net.my_loadout())
 	if a[0] == "carte":
 		var c := Campaign.new("valbrume", 3)
-		c.travel(Vector2(600, 520))
+		if OS.has_environment("LIEU"):    # LIEU=x,y : point de la carte
+			c.pos = Vector2(float(OS.get_environment("LIEU").split(",")[0]), float(OS.get_environment("LIEU").split(",")[1]))
+		c.travel(c.pos if OS.has_environment("LIEU") else Vector2(600, 520))
 		for i in int(float(a[2]) * 60.0):
 			c.step(1.0 / 60.0)
 		if int(a[1]) == 1:
