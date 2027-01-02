@@ -13,6 +13,7 @@ const ORC_KINDS: Dictionary = {"melee": "cogneurs", "ranged": "lanceurs", "rider
 ## Peuples alliés qui s'engagent chez eux : leur armée dans units.json, et comment on les nomme.
 const FOLKS: Dictionary = {
 	"elfe": {"army": "ramelune", "melee": "lames elfes", "ranged": "archers elfes", "riders": "cavaliers elfes", "one": "elfe", "many": "elfes", "join": "%d elfes de Ramelune prennent place à côté des vôtres."},
+	"mort": {"army": "mille_veilles", "melee": "veilleurs", "ranged": "archers de cire", "riders": "cavaliers de cire", "one": "mort-vivant", "many": "morts-vivants", "join": "%d morts de Mille-Veilles allument leur bougie et prennent le rang. Ils ne demandent pas quand on rentre."},
 	"nain": {"army": "sonnebraise", "melee": "battants nains", "ranged": "tireurs nains", "riders": "cavaliers nains", "one": "nain", "many": "nains", "join": "%d nains de Sonnebraise posent leur marteau près de votre feu."},
 	"gnome": {"army": "tournecoque", "melee": "crocheteurs gnomes", "ranged": "tireurs gnomes", "riders": "cavaliers gnomes", "one": "gnome", "many": "gnomes", "join": "%d gnomes de Tournecoque se glissent dans la troupe. Comptez vos cuillères."},
 }
@@ -137,7 +138,7 @@ func foreign() -> bool:
 
 ## Noms des groupes de la troupe.
 func kinds() -> Dictionary:
-	return ORC_KINDS if is_left() else KINDS
+	return rules.get("kinds", ORC_KINDS if is_left() else KINDS)
 
 
 ## Armée dont la troupe porte les couleurs et l'étendard.

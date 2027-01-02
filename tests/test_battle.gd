@@ -446,6 +446,19 @@ func _rules() -> void:
 	(old51["kin"] as Dictionary).erase("gnome")
 	anvil.from_dict(old51)
 	check(int(anvil.kin["gnome"]["ranged"]) == 0 and int(anvil.kin["nain"]["melee"]) == 5, "une partie de la v0.51 garde ses nains")
+	# À Mille-Veilles, des morts-vivants : pour la Gauche seulement ; une partie de la v0.53 s'ouvre encore.
+	k9.pos = Vector2(345, 385)
+	k9.meet = -1
+	check(k9.foreign() and not k9.can_recruit("melee"), "les morts ne s'engagent pas à Droite")
+	var vigil := Campaign.new("fer_serment", 4, "orc")
+	vigil.pos = Vector2(345, 385)
+	vigil.gold = 500
+	vigil.recruit("melee")
+	check(vigil.folk_here() == "mort" and vigil.kin["mort"]["melee"] == 6 and vigil.recruits("ranged") == "archers de cire", "six veilleurs à côté des orcs")
+	var old53: Dictionary = vigil.to_dict().duplicate(true)
+	(old53["kin"] as Dictionary).erase("mort")
+	vigil.from_dict(old53)
+	check(int(vigil.kin["mort"]["melee"]) == 0, "une partie de la v0.53 s'ouvre sans morts-vivants")
 	_origins()
 	check(VillageVisit.toward("Le forgeron") == "au forgeron" and VillageVisit.toward("La marchande") == "à la marchande" and VillageVisit.toward("Oshka") == "à Oshka", "à qui l'on parle")
 	# L'estime d'un village fait baisser ses prix et finit par un cadeau.

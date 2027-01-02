@@ -60,6 +60,15 @@
 - Toute nouvelle image `village_sol_*` doit être importée sans compression (compress/mode=0), sinon l'herbe et les ornières disparaissent ; `tests/run.sh` l'attrape.
 - Fusion sur main : Paul a accepté le 2027-01-02 que Claude valide lui-même chaque version livrée.
 
+## v0.54
+- Identifiant du peuple : `mort` (armée `mille_veilles`, modèles `mort_*`, bâtiments `*_veille`, `tools/build_veilles.py` et `tools/build_undead_folk.py`).
+- Matière « cire » (`Nature.wax`) : uv.x porte la part de lumière de la flamme ; « flamme » (`Nature.cold_flame`) : uv.x la taille, uv.y la hauteur. Les personnages utilisent les mêmes, teintées, sans grain (il flotterait avec la peau).
+- Heure « veille » dans `Arena.HOURS`, placée avant « nuit » : le tirage au sort des batailles ne prend que les quatre premières.
+- Une race de la Gauche peut remplacer par son `patch` (campaign.json) tout ce que dit gauche.json : noms des grades, `kinds`, quêtes, accueil du Percepteur.
+- Carte : jusqu'à 16 lieux et 24 chemins dans le shader du terrain.
+- Les jupes longues (`tatter`) suivent le tibia sous le genou, sinon elles filent devant le cheval.
+- Équilibre sur 20 batailles : humains 15, elfes 12, gnomes 9, nains 7.
+
 ## v0.53
 - La race de celui qui fonde la troupe (`Campaign.origin`) fixe le camp, la ville, l'étendard et le voisinage ; celle de chaque joueur (`hero(...)["folk"]`, `enroll`) ne change plus ensuite.
 - Règles de la Gauche : data/gauche.json, fusionné sur campaign.json (`Campaign._patch` ; une clé chiffrée vise un élément d'une liste). Voisinage de chaque départ : « patch » dans « folks » de campaign.json.

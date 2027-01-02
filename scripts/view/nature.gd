@@ -290,11 +290,15 @@ static func matter(name: String) -> StandardMaterial3D:
 
 
 ## Cire des morts-vivants : douce, un peu translucide ; UV.x dit combien la flamme l'éclaire par dedans.
-static func wax() -> ShaderMaterial:
-	if _mats.has("cire"):
-		return _mats["cire"]
+## `tint` : celle des personnages, dont les sommets ne portent que l'ombre ; leur grain ne flotte pas.
+static func wax(tint: Color = Color.WHITE) -> ShaderMaterial:
+	var key: String = "cire" if tint == Color.WHITE else "cire" + tint.to_html()
+	if _mats.has(key):
+		return _mats[key]
 	var shader := Shader.new()
 	shader.code = """shader_type spatial;
+uniform vec3 tint = vec3(1.0);
+uniform float grain = 1.0;
 varying vec3 at;
 varying float beat;
 float h(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 4375.5); }
@@ -309,8 +313,8 @@ void vertex() {
 	beat = 0.88 + 0.08 * sin(TIME * 5.3 + s) + 0.06 * sin(TIME * 11.7 + s * 2.1);
 }
 void fragment() {
-	float n = noise(at * vec3(2.1, 0.9, 2.1)) * 0.6 + noise(at * 7.0) * 0.25 + noise(at * 23.0) * 0.15;
-	vec3 c = COLOR.rgb * (0.58 + 0.42 * n);
+	float n = grain < 0.5 ? 0.62 : noise(at * vec3(2.1, 0.9, 2.1)) * 0.6 + noise(at * 7.0) * 0.25 + noise(at * 23.0) * 0.15;
+	vec3 c = COLOR.rgb * tint * (0.58 + 0.42 * n);
 	ALBEDO = c;
 	ROUGHNESS = 0.36 + 0.22 * n;
 	SPECULAR = 0.42;
@@ -320,7 +324,10 @@ void fragment() {
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = shader
-	_mats["cire"] = m
+	if tint != Color.WHITE:
+		m.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+		m.set_shader_parameter("grain", 0.0)
+	_mats[key] = m
 	return m
 
 
@@ -351,7 +358,7 @@ void fragment() {
 	return m
 
 
-## Flamme froide : une goutte qui ondule, blanche au cœur, bleue puis violette en haut. UV.y : hauteur dans la flamme.
+## Flamme froide : une goutte qui ondule, blanche au cœur, bleue puis violette en haut. UV.y : hauteur dans la flamme ; UV.x : sa taille en mètres.
 static func cold_flame() -> ShaderMaterial:
 	if _mats.has("flamme"):
 		return _mats["flamme"]
@@ -360,7 +367,7 @@ static func cold_flame() -> ShaderMaterial:
 render_mode unshaded, cull_back, shadows_disabled, blend_add, depth_draw_never;
 void vertex() {
 	float s = dot(MODEL_MATRIX[3].xyz, vec3(1.7, 0.3, 2.3)) + dot(floor(VERTEX.xz * 1.5), vec2(2.1, 3.7)) * 0.0;
-	float q = UV.y * UV.y;
+	float q = UV.y * UV.y * min(UV.x, 2.5) * 2.0;
 	VERTEX.x += (sin(TIME * 4.1 + s - UV.y * 3.0) * 0.06 + sin(TIME * 9.3 + s) * 0.025) * q;
 	VERTEX.z += sin(TIME * 5.2 + s * 1.3 - UV.y * 2.6) * 0.05 * q;
 }

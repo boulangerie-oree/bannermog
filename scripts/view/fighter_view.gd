@@ -84,7 +84,7 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	add_child(body)
 	var variant: int = KNOWN[model] if KNOWN.has(model) else look.get("variant", (f.index * 7 + 3) % 4 if f is Unit and f.group != "hero" else 0)
 	_tint = tint
-	Mats.dress(body, tint, variant, model in SOFT or model.begins_with("elfe_") or model.begins_with("nain_") or model.begins_with("gnome_"))
+	Mats.dress(body, tint, variant, model in SOFT or model.begins_with("elfe_") or model.begins_with("nain_") or model.begins_with("gnome_") or model.begins_with("mort_"))
 	_blink_seed = fposmod((f.index if f is Unit else 0) * 0.37 + f.pos.x * 0.713 + f.pos.y * 0.291, 1.0)
 	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
@@ -473,6 +473,7 @@ func update_view(dt: float) -> void:
 	if _dead:
 		# Relevé par un ami : on quitte la pose de mort.
 		_dead = false
+		_snuff(false)
 		_player.speed_scale = 1.0
 		_clip = ""
 	_wade(f)
@@ -1155,6 +1156,28 @@ func _footing(f: Fighter, dt: float) -> void:
 		_leg(side, hips, thigh.origin, walk.origin.lerp(at, _plant), turned * Vector3(out * 0.25, 0.0, 1.0), turned)
 
 
+static var _out: StandardMaterial3D
+
+
+## Un mort-vivant qui tombe s'éteint : ses bougies et son regard, celles de ses armes aussi.
+func _snuff(out: bool) -> void:
+	if not (fighter.stats.get("look", {}) as Dictionary).get("model", "").begins_with("mort_"):
+		return
+	if _out == null:
+		_out = StandardMaterial3D.new()
+		_out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_out.albedo_color = Color(0, 0, 0, 0)
+	for node: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if node.mesh == null:
+			continue
+		for i in node.mesh.get_surface_count():
+			var was: Material = node.mesh.surface_get_material(i)
+			if was != null and was.resource_name == "flamme":
+				node.set_surface_override_material(i, _out if out else Mats.get_mat("flamme"))
+			elif was != null and was.resource_name == "cold":
+				node.set_surface_override_material(i, Mats.get_mat("dark" if out else "cold"))
+
+
 ## Mort : chute capturée, l'arme et le bouclier restent dans les mains.
 func _fall(dt: float) -> void:
 	if not _dead:
@@ -1171,6 +1194,7 @@ func _fall(dt: float) -> void:
 			_shield_in_hand = _hand("L").affine_inverse() * shield.transform
 		_trail.clear()
 		_trail_mesh.clear_surfaces()
+		_snuff(true)
 	_player.advance(dt)
 	body.position = body.position.lerp(Vector3.ZERO, 1.0 - exp(-7.0 * dt))
 	_legs_yaw = lerp_angle(_legs_yaw, 0.0, minf(1.0, dt * 4.0))

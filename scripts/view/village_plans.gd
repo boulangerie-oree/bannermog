@@ -221,7 +221,7 @@ const PLANS: Dictionary = {
 			["borne_veille", Vector2(-3.0, -11.6), 170.0, 0.6], ["borne_veille", Vector2(-4.5, 11.3), 200.0, 0.6], ["borne_veille", Vector2(4.4, 11.0), 165.0, 0.6], ["banc_veille", Vector2(-3.3, 9.7), 150.0, 0.7], ["banc_veille", Vector2(2.9, 9.4), 205.0, 0.7],
 			["cercueil", Vector2(9.1, -.9), -75.0, 0.8], ["cercueil", Vector2(-7.9, 6.9), 118.0, 0.8], ["cercueil", Vector2(7.6, 10.7), 210.0, 0.8],
 			["tas_bougies", Vector2(-6.1, -4.1), 30.0, 0.9], ["tas_bougies", Vector2(5.9, 16.2), 90.0, 0.9], ["tas_bougies", Vector2(-5.6, 17.4), 200.0, 0.9], ["tas_bougies", Vector2(4.9, -8.9), 0.0, 0.9],
-			["cible", Vector2(7.2, 14.9), 205.0, 0.4], ["cible", Vector2(6.0, 15.4), 192.0, 0.4], ["banniere", Vector2(5.3, 9.9), 205.0, 0.3],
+			["cible", Vector2(7.2, 14.9), 205.0, 0.4], ["cible", Vector2(6.0, 15.4), 192.0, 0.4], ["banniere_veille", Vector2(5.3, 9.9), 205.0, 0.3],
 			["tonneau", Vector2(6.3, 4.1), 0.0, 0.45], ["tonneau_ouvert", Vector2(-6.4, -1.1), 30.0, 0.45], ["sac", Vector2(-6.2, 3.9), 20.0, 0.3], ["caisse", Vector2(6.1, -.3), 24.0, 0.4],
 		],
 		"posts": [[Vector2(4.1, -5.6), 1.2], [Vector2(-4.1, -5.6), 1.2], [Vector2(5.6, -6.3), 0.7], [Vector2(-5.6, -6.3), 0.7]],

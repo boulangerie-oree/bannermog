@@ -25,7 +25,7 @@ def flamme(m, p, h=.5, w=None):
     r = w * np.sin(np.clip(Q, 0, 1) ** .62 * PI) ** .9 * (1 - .35 * Q) * 1.15
     P = polar(A, r, Q * h) + np.array(p, float)
     N = unit(polar(A, 1, (Q - .30) * .9))
-    m.grid("flamme", P, np.stack([A * 0 + .5, Q], 2), np.ones(P.shape), N=N)
+    m.grid("flamme", P, np.stack([A * 0 + h, Q], 2), np.ones(P.shape), N=N)
     if not LITE[0]:
         tube(m, [np.array(p) - V3(0, h * .10, 0), np.array(p) + V3(h * .02, h * .16, 0)], h * .022, "fer_noir", .4, sides=5)
 
@@ -506,6 +506,23 @@ def borne_veille(m):
         bougies(m, 4, .3, .4)
 
 
+def banniere_veille(m):
+    """Bannière : une pique de fer, un drap lie-de-vin déchiré, scellé de cire."""
+    tube(m, [(0, -.1, 0), (0, 3.3, 0), (0, 3.45, 0), (0, 3.75, 0)], [.035, .03, .06, .004], "fer_noir", .8, sides=7)
+    m.beam((-.62, 3.12, .05), (.62, 3.12, .05), .045, .045, "fer_noir", up=(0, 0, 1), tone=.8, segs=1, bend=0)
+    a, q = np.meshgrid(np.linspace(-1, 1, 29), np.linspace(0, 1, 15), indexing="ij")
+    L = 1.55 + .22 * np.abs(((a * 3.5) % 2) - 1) - .25 * np.abs(a)
+    P = np.stack([a * .55, 3.10 - L * q, .09 + .05 * np.sin(a * 7 + q * 3) * q], 2)
+    N = unit(np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1))); N = N * np.sign(N[..., 2:])
+    m.grid("toile", P, np.stack([a * .55, q * 1.5], 2), np.broadcast_to(np.array([.20, .035, .075]), P.shape) * (1 - .35 * q[..., None]), N=N)
+    sceau(m, (0, 2.35, .14), .24)
+    for s in (-1, 1):
+        with m.at((s * .58, 3.14, .05)):
+            c = Cierge(m, .06, .24, 5, .6); c.build(m, sides=14, rows=8); c.light(m, .24)
+    with m.at((0, -.02, 0)):
+        bougies(m, 4, .3, .4)
+
+
 def banc_veille(m):
     """Banc : un couvercle de cercueil sur deux cierges morts."""
     for s in (-1, 1):
@@ -557,7 +574,7 @@ def arbre_bougies(m):
 
 
 FAR = ["maison_cierge", "maison_cierge_b", "maison_torse", "maison_eteinte", "mere_veille", "tour_cierge", "porte_mains", "lampe_veille", "grille_veille", "borne_veille", "arbre_bougies", "tas_bougies"]
-NAMES = [maison_cierge, maison_cierge_b, maison_torse, maison_eteinte, mere_veille, tour_cierge, porte_mains, lampe_veille, grille_veille, etal_veille, bassin_veille, forge_veille, borne_veille, banc_veille, cercueil, tas_bougies, arbre_bougies]
+NAMES = [maison_cierge, maison_cierge_b, maison_torse, maison_eteinte, mere_veille, tour_cierge, porte_mains, lampe_veille, grille_veille, etal_veille, bassin_veille, forge_veille, borne_veille, banniere_veille, banc_veille, cercueil, tas_bougies, arbre_bougies]
 if __name__ == "__main__":
     for i, f in enumerate(NAMES):
         if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]:

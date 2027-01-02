@@ -213,7 +213,7 @@ func _stable(rng: RandomNumberGenerator) -> void:
 				continue
 			var h := HorseView.new()
 			add_child(h)
-			h.setup(Color("2c437c"), HorseView.STAG if k == 1 and plan.get("folk", "") == "elfe" else HorseView.PONY if k == 1 and plan.get("folk", "") == "nain" else HorseView.RAM if k == 1 and plan.get("folk", "") == "gnome" else rng.randi() % 5, k == 0, rng.randf())
+			h.setup(Color("2c437c"), HorseView.STAG if k == 1 and plan.get("folk", "") == "elfe" else HorseView.PONY if k == 1 and plan.get("folk", "") == "nain" else HorseView.RAM if k == 1 and plan.get("folk", "") == "gnome" else HorseView.WAX if k == 1 and plan.get("folk", "") == "mort" else rng.randi() % 5, k == 0, rng.randf())
 			h.graze = float(k)
 			if k == 0:
 				for_sale = h
@@ -349,7 +349,7 @@ func _lights() -> void:
 			_glow(Vector3(p[1].x, 0.0, p[1].y) + jar, Color("f4ec9c"), 2.0 if _dark else 0.9, 6.0)
 		if p[0] in COLD:
 			var c: Array = COLD[p[0]]
-			_glow(Vector3(p[1].x, 0.0, p[1].y) + Basis(Vector3.UP, deg_to_rad(p[2])) * (c[0] as Vector3), Color("8f8cff"), float(c[1]) * (1.6 if _dark else 1.0), c[2])
+			_glow(Vector3(p[1].x, 0.0, p[1].y) + Basis(Vector3.UP, deg_to_rad(p[2])) * (c[0] as Vector3), Color("a6a6ff"), float(c[1]) * (1.6 if _dark else 1.0), c[2])
 		if p[0] == "lampe_fleur":
 			var bell: Vector3 = Basis(Vector3.UP, deg_to_rad(p[2])) * Vector3(0, 2.0, 0.62)
 			_glow(Vector3(p[1].x, 0.0, p[1].y) + bell, Color("c4f0dc"), 1.9 if _dark else 1.1, 6.0)
@@ -364,7 +364,7 @@ func _lights() -> void:
 			var front: Vector3 = Basis(Vector3.UP, deg_to_rad(h[2])) * Vector3(0, 0, 1)
 			var base := Vector3(h[1].x, 0.0, h[1].y)
 			_glow(base + Vector3(0, 11.5, 0), Color("a9a4ff"), 7.0, 14.0)
-			_glow(base + front * 6.6 + Vector3(0, 2.6, 0), Color("7f84ff"), 3.4, 10.0)
+			_glow(base + front * 6.6 + Vector3(0, 2.6, 0), Color("9aa0ff"), 2.6, 10.0)
 			_glow(base + front * 7.4 + Vector3(0, 6.4, 0), Color("9a8cff"), 2.2, 9.0)
 		if h[0] in ["maison_cierge", "maison_cierge_b", "maison_torse", "tour_cierge"]:
 			_glow(Vector3(h[1].x, 0.0, h[1].y) + Vector3(0, {"maison_torse": 8.6, "tour_cierge": 14.0, "maison_cierge": 6.6}.get(h[0], 7.8), 0), Color("a19cff"), 3.0, 6.5)

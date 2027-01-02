@@ -172,6 +172,14 @@
 			"text": "Les Coupe-jarrets nous ont pris quatorze moulinets. Tu es gros, tu fais peur, tu es parfait. Ne casse rien en les rapportant.",
 			"gold": 80,
 			"renown": 9
+		},
+		{
+			"village": "Mille-Veilles",
+			"kind": "prisoners",
+			"amount": 5,
+			"text": "Nous ne voulons pas de mal à tes prisonniers. Cinq paires de bras chauds, pour tremper les mèches avant l'hiver. Après, ils rentrent chez eux. Vivants, même.",
+			"gold": 90,
+			"renown": 9
 		}
 	],
 	"companions": {
