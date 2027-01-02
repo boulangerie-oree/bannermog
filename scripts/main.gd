@@ -335,7 +335,7 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 	match kind:
 		"goto":
 			campaign.travel(Vector2(a, b))
-		"melee", "ranged", "riders":
+		"melee", "ranged", "riders", "orcs":
 			campaign.recruit(kind)
 			campaign.save()
 		"food":
@@ -379,6 +379,10 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 		"fight":
 			if campaign.meet >= 0:
 				_fight()
+		"challenge":
+			_update_party()
+			if campaign.can_challenge():
+				_fight(true)
 
 
 ## Une joute du tournoi : la lice pour décor, les amis devant la clôture.
@@ -398,10 +402,10 @@ func _tilt() -> void:
 		_open_battle(setups, net_demo, 0)
 
 
-func _fight() -> void:
+func _fight(challenge: bool = false) -> void:
 	_update_party()
 	campaign.save()
-	var setups: Array = campaign.setups()
+	var setups: Array = campaign.challenge_setups() if challenge else campaign.setups()
 	setups[0]["loadouts"] = [net.my_loadout()]
 	var friends: int = net.guests().size() if net.hosting else 0
 	_close_map()
@@ -434,10 +438,22 @@ func end_campaign_battle() -> void:
 		_close_battle()
 		_show_map()
 		return
-	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}
+	if b.duel:
+		campaign.settle_challenge(b.winner() == 0)
+		for who: String in campaign.party:
+			campaign.hero(who)["xp"] += 4 if b.winner() == 0 else 1
+		campaign.save()
+		if net.hosting:
+			net.back_to_lobby()
+		_close_battle()
+		_show_map()
+		return
+	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0], "orcs": 0}
 	for u in b.units:
 		if u.team == 0 and u.alive() and u.group != "hero":
 			left[u.group][u.tier] += 1
+			if u.id == "legionary":
+				left["orcs"] = int(left.get("orcs", 0)) + 1
 	var kills: Array = []
 	var skills: Array = []
 	for i in b.teams[0].heroes:

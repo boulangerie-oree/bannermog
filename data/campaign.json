@@ -40,7 +40,7 @@
 	"prisoners": {"one_in": 5, "ransom": 8},
 	"wage_per_soldier": 0.6, "loot_growth": 0.09,
 	"max_soldiers": 90,
-	"recruit": {"melee": {"count": 5, "price": 40}, "ranged": {"count": 3, "price": 35}, "riders": {"count": 2, "price": 65}},
+	"recruit": {"melee": {"count": 5, "price": 40}, "ranged": {"count": 3, "price": 35}, "riders": {"count": 2, "price": 65}, "orcs": {"count": 3, "price": 60}},
 	"encounter_days": [5, 9],
   "encounters": [
     {"who": "Le colporteur", "cast": ["voyageur", "vieux"], "line": "Du lard, des pois, du pain de dix jours. Je brade : la route n'est plus sûre, et mon âne est mort.",
@@ -126,5 +126,5 @@
 		{"name": "Escorte du convoi", "army": "bandits", "at": [0, 0], "count": 13, "gold": 70, "food": 30, "roam": 0, "road": true, "chief": {"name": "Colard l'intendant", "model": "brigand_e", "loadout": "bouclier", "hello": "Chaque sac est compté. Chaque mort aussi.", "again": "Chaque sac est compté. Chaque mort aussi.", "scar": "Chaque sac est compté. Chaque mort aussi."}},
 		{"name": "Traqueurs du Fer-Serment", "army": "fer_serment", "at": [0, 0], "count": 12, "gold": 60, "roam": 0, "road": true, "chief": {"name": "Skarn le Traqueur", "model": "centurion_nu", "hello": "La piste finit ici.", "again": "La piste finit ici.", "scar": "La piste finit ici."}}
 	],
-	"chief": {"ransom": 40, "renown": 5, "jail_days": 24, "grudge_max": 3}
+	"chief": {"ransom": 40, "renown": 5, "jail_days": 24, "grudge_max": 3, "stake": 60}
 }

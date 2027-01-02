@@ -126,6 +126,8 @@ func _fight(c: Campaign, seed_value: int) -> Array:
 	for u in b.units:
 		if u.team == 0 and u.alive() and u.group != "hero":
 			left[u.group][u.tier] += 1
+			if u.id == "legionary":
+				left["orcs"] = int(left.get("orcs", 0)) + 1
 	var hero: Unit = b.units[b.teams[0].heroes[0]]
 	var victory: bool = b.winner() == 0
 	c.reward([hero.kills], ["one" if hero.melee_stats["shield"] else "two"], victory)

@@ -95,8 +95,10 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	var ranged: int = setup.get("ranged", roundi(count * float(rules["battle"]["ranged_share"])))
 	# Les cavaliers ferment la marche de la liste ; devant un fort, ils se battent à pied.
 	var riders: int = mini(int(setup.get("riders", 0)), count)
+	# Des orcs peuvent servir sous une autre bannière.
+	var allies: int = int(setup.get("allies", 0))
 	for n in count:
-		_spawn(army["riders"] if n >= count - riders else (army["ranged"] if n < ranged else army["melee"]), i, start, facing)
+		_spawn(army["riders"] if n >= count - riders else (army["ranged"] if n < ranged else ("legionary" if n < ranged + allies else army["melee"])), i, start, facing)
 		if n >= count - riders and fort == null:
 			units[-1].climb(balance)
 	t.start_count = count + 1 + captains
@@ -135,6 +137,8 @@ func _deploy(i: int, setup: Dictionary) -> void:
 		chief.melee_stats["name"] = known["name"]
 		chief.melee_stats["look"] = (chief.melee_stats["look"] as Dictionary).duplicate()
 		chief.melee_stats["look"]["model"] = known["model"]
+		if chief.melee_stats["look"]["shield"] != "" and not (known["model"] as String).begins_with("centurion"):
+			chief.melee_stats["look"]["shield"] = "rondache"
 		chief.stats = chief.melee_stats
 	# Ce qui a été gagné en campagne : fiches des joueurs, grades des soldats.
 	var sheets: Array = setup.get("heroes", [])

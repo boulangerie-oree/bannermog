@@ -8,6 +8,7 @@ var pos: Vector2
 var goal: Vector2
 var troops: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}   ## effectifs par grade
 const KINDS: Dictionary = {"melee": "fantassins", "ranged": "tireurs", "riders": "cavaliers"}
+var orcs: int = 0              ## parmi les fantassins, ceux venus du Camp des Parjures
 var troop_xp: Dictionary = {"melee": 0, "ranged": 0, "riders": 0}    ## expérience à dépenser en promotions
 var gold: int = 0
 var food: float = 0.0
@@ -292,6 +293,8 @@ func _at_village() -> bool:
 
 func can_recruit(kind: String) -> bool:
 	var r: Dictionary = rules["recruit"][kind]
+	if kind == "orcs" and (place_here().get("folk", "") != "orc" or army == "fer_serment"):
+		return false
 	return _at_village() and gold >= int(r["price"]) and soldiers() + int(r["count"]) <= max_soldiers()
 
 
@@ -300,6 +303,11 @@ func recruit(kind: String) -> void:
 		return
 	var r: Dictionary = rules["recruit"][kind]
 	gold -= int(r["price"])
+	if kind == "orcs":
+		troops["melee"][0] += int(r["count"])
+		orcs += int(r["count"])
+		news = "%d orcs plantent leur pavois à côté des vôtres." % r["count"]
+		return
 	troops[kind][0] += int(r["count"])
 	news = "%s : %d recrues rejoignent la bannière." % [place_here()["name"], r["count"]]
 
@@ -656,7 +664,7 @@ func setups() -> Array:
 			for i in int(troops[kind][tier]):
 				tiers.append(tier)
 	var sheets: Array = party.map(func(player: String) -> Dictionary: return _sheet(player))
-	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "heroes": sheets, "morale": (morale - 60.0) * 0.4, "site": site()},
+	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "allies": mini(orcs, count_of("melee")), "heroes": sheets, "morale": (morale - 60.0) * 0.4, "site": site()},
 		{"army": foe, "count": band_size(meet), "riders": mini(int(r.get("riders", 0)), band_size(meet) / 6), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0))), "band": r["name"]}.merged(_chief_setup(meet))]
 
 
@@ -712,6 +720,49 @@ func _chief_fate(victory: bool, down: bool) -> String:
 	b["grudge"] = 0
 	b["jailed"] = day + float(rules["chief"]["jail_days"])
 	return " %s est %s : %d pièces de prime." % [name_, "prise" if c.get("she", false) else "pris", price]
+
+
+## Défier le chef : les personnages des joueurs contre lui et autant de ses lieutenants, sans la troupe.
+func can_challenge() -> bool:
+	var r: Dictionary = band_rules(meet) if meet >= 0 else {}
+	return meet >= 0 and not r.get("boss", false) and not r.get("road", false) and not chief_of(meet).is_empty()
+
+
+func challenge_setups() -> Array:
+	var both: Array = setups()
+	for s: Dictionary in both:
+		s.merge({"count": 0, "ranged": 0, "riders": 0, "tiers": [], "duel": true}, true)
+	both[0]["champion"] = 0
+	both[0]["challenge"] = true
+	both[0]["title"] = both[1]["line"]
+	both[1]["captains"] = party.size() - 1
+	return both
+
+
+## Gagné : le chef est pris et sa bande se disperse, sans une perte. Perdu : on paie, et on s'en va la tête basse.
+func settle_challenge(victory: bool) -> void:
+	if meet < 0:
+		return
+	var b: Dictionary = bands[meet]
+	var r: Dictionary = band_rules(meet)
+	var name_: String = chief_of(meet)["name"]
+	if victory:
+		var fate: String = _chief_fate(true, true)
+		var loot: int = int(r["gold"]) / 2
+		gold += loot
+		morale = minf(100.0, morale + 6.0)
+		b["beaten"] = true
+		b["back"] = day + float(rules["band_back_days"])
+		news = "%s se dispersent sans combattre, en laissant %d pièces.%s" % [r["name"], loot, fate]
+	else:
+		var lost: int = mini(gold, int(rules["chief"]["stake"]))
+		gold -= lost
+		renown = maxi(0, renown - int(rules["chief"]["renown"]))
+		morale = maxf(0.0, morale - 8.0)
+		b["last"] = "won"
+		away_from = meet
+		news = "Défi perdu contre %s : %d pièces, et la troupe s'écarte en silence." % [name_, lost]
+	meet = -1
 
 
 func _sheet(player: String) -> Dictionary:
@@ -792,6 +843,8 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 	var healed: int = int(fallen.size() * float(rules["wounded"]["victory" if victory else "defeat"]))
 	for i in healed:
 		troops[fallen[i][0]][fallen[i][1]] += 1
+	var standing: int = mini(orcs, int(left.get("orcs", orcs)))
+	orcs = mini(count_of("melee"), standing + int((orcs - standing) * float(rules["wounded"]["victory" if victory else "defeat"])))
 	var dead: int = before - soldiers()
 	if victory:
 		bands[meet]["beaten"] = true
@@ -831,7 +884,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -864,6 +917,7 @@ func from_dict(d: Dictionary) -> void:
 	met = d.get("met", -1)
 	reply = d.get("reply", "")
 	fight = d.get("fight", -1)
+	orcs = int(d.get("orcs", 0))
 	next_met = d.get("next_met", day + 3.0)
 	last_met = d.get("last_met", []).duplicate()
 	won = d["won"]

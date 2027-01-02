@@ -140,7 +140,8 @@ func _run(a: PackedStringArray) -> void:
 		var c := Campaign.new("valbrume", 3)
 		c.meet = int(OS.get_environment("CHEF"))
 		c.bands[c.meet]["last"] = OS.get_environment("DERNIERE")
-		main._open_battle(c.setups(), true, 5)
+		c.orcs = int(OS.get_environment("ORCS"))
+		main._open_battle(c.challenge_setups() if OS.has_environment("DEFI") else c.setups(), true, 5)
 	else:
 		main.start_battle(true, 5)
 	var g: BattleGame = main.battle_game

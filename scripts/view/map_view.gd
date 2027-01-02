@@ -131,8 +131,8 @@ func _build_place() -> void:
 	card.add_child(_where)
 	_news = _text(18, UiStyle.INK)
 	card.add_child(_news)
-	card.add_child(_row(["visit", "tilt", "fight", "flee"], 19))
-	card.add_child(_row(["melee", "ranged", "riders", "food"], 16))
+	card.add_child(_row(["visit", "tilt", "fight", "challenge", "flee"], 19))
+	card.add_child(_row(["melee", "ranged", "riders", "orcs", "food"], 16))
 
 
 ## À gauche : la troupe, un groupe par ligne, avec son expérience.
@@ -321,6 +321,7 @@ func _refresh() -> void:
 	_show("visit", village, true, "Entrer dans le village")
 	_show("tilt", c.can_tilt(), true, "Joute suivante (%d sur 3)" % (c.tilt + 1) if c.tilt >= 0 else "Courir la joute")
 	_show("fight", c.meet >= 0, true, "Livrer bataille")
+	_show("challenge", c.can_challenge(), true, "Défier le chef")
 	_show("flee", c.meet >= 0, true, "Rompre (25 pièces)")
 
 	_titles["troupe"].text = "Troupe  %d / %d" % [c.soldiers(), c.max_soldiers()]
@@ -336,6 +337,8 @@ func _refresh() -> void:
 			count += n
 			if n > 0:
 				ranks.append("%d %s" % [n, _many(str(c.rules["tiers"][kind][t]).to_lower(), n)])
+		if kind == "melee" and mini(c.orcs, count) > 0:
+			ranks.append("dont %d orc%s" % [mini(c.orcs, count), "s" if c.orcs > 1 else ""])
 		g["name"].text = "%d %s" % [count, Campaign.KINDS[kind]]
 		g["ranks"].text = ", ".join(ranks)
 		for node: Control in [g["head"], g["ranks"]]:
@@ -347,6 +350,7 @@ func _refresh() -> void:
 		g["xp"].visible = need > 0
 		_show("up_" + kind, c.meet < 0 and need > 0 and int(c.troop_xp[kind]) >= need, c.can_upgrade(kind),
 			"" if tier < 0 else "Promouvoir : %s  (%d p.)" % [str(c.rules["tiers"][kind][tier + 1]).to_lower(), up["price"]])
+	_show("orcs", village and c.place_here().get("folk", "") == "orc" and c.army != "fer_serment", c.can_recruit("orcs"), "+%d orcs  (%d p.)" % [c.rules["recruit"]["orcs"]["count"], c.rules["recruit"]["orcs"]["price"]])
 	_show("food", village, c.can_buy_food(), "+%d vivres  (%d p.)" % [c.rules["food"]["count"], c.rules["food"]["price"]])
 	_captives.text = "%d prisonnier%s" % [c.prisoners, "s" if c.prisoners > 1 else ""]
 	_captives.visible = c.prisoners > 0

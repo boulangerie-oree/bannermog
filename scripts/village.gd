@@ -9,7 +9,7 @@ const LIMIT: float = 17.0
 const TALK: float = 2.4
 ## Qui, ce qu'il dit, ce qu'on peut faire avec lui.
 const PEOPLE: Array = [
-	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
+	{"name": "Le recruteur", "model": "", "tint": "2c437c", "line": "Des bras, j'en ai. Des vétérans, ça se forme.", "ids": ["orcs", "melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders"]},
 	{"name": "La marchande", "model": "marchande", "tint": "7d3b26", "line": "Du pain pour la route ? Je rachète aussi la liberté de vos prisonniers.", "ids": ["food", "ransom"]},
 	{"name": "L'ancienne", "model": "ancienne", "tint": "4c4a55", "line": "La vallée a la mémoire longue. Aidez-nous et on s'en souviendra.", "ids": ["take_quest", "finish_quest"]},
 	{"name": "Le forgeron", "model": "forgeron", "tint": "5a4632", "line": "Une bonne lame et des mailles serrées, voilà ce qui ramène un homme.", "ids": ["weapon", "armor"]},
@@ -217,7 +217,7 @@ func _build_ui() -> void:
 	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_state)
-	for id: String in ["melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "care", "horse0", "horse1", "horse2"]:
+	for id: String in ["orcs", "melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "care", "horse0", "horse1", "horse2"]:
 		var b := Button.new()
 		if id.begins_with("horse"):
 			b.mouse_entered.connect(_show_horse.bind(int(id.right(1))))
@@ -296,6 +296,9 @@ func _refresh() -> void:
 ## Texte d'une offre et si on peut la prendre ; texte vide : rien à proposer.
 static func offer(c: Campaign, who: String, id: String) -> Array:
 	match id:
+		"orcs":
+			var o: Dictionary = c.rules["recruit"]["orcs"]
+			return ["Engager %d pavois orcs (%d pièces)" % [o["count"], o["price"]] if c.place_here().get("folk", "") == "orc" and c.army != "fer_serment" else "", c.can_recruit("orcs")]
 		"melee", "ranged", "riders":
 			var r: Dictionary = c.rules["recruit"][id]
 			return ["Engager %d %s (%d pièces)" % [r["count"], Campaign.KINDS[id], r["price"]], c.can_recruit(id)]

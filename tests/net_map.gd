@@ -38,7 +38,7 @@ func _go() -> void:
 		await wait(2.5)
 		check(c.met < 0 and c.renown == 3 and main.roadside == null, "l'ami a choisi pour la troupe au bord de la route")
 		c.meet = 0
-		main._steer("fight")
+		main._steer("challenge" if OS.has_environment("DEFI") else "fight")    # DEFI=1 : le défi au chef, à deux
 		await wait(5.0)
 		var g: BattleGame = main.battle_game
 		check(g != null and g.battle.teams[0].heroes.size() == 2 and g.battle.time > 1.0, "bataille de campagne à deux")

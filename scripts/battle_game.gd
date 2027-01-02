@@ -85,6 +85,8 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 		b.setup(t)
 		b.visible = not battle.duel
 		_banners.append(b)
+	if setups[0].get("challenge", false):
+		_witnesses(setups)
 	_army = ArmyView.new()
 	add_child(_army)
 	_army.build(battle, leaders)
@@ -646,6 +648,31 @@ func _on_event(e: Dictionary) -> void:
 				hud.feed("%s donne un ordre" % names.get(from.index, "Un chef"), Color("ffe9b0"))
 
 
+var _ring: Array = []     ## ceux qui regardent le défi : [fighter, vue]
+
+
+## Un défi se règle devant les deux troupes, rangées en demi-cercle derrière leur chef.
+func _witnesses(setups: Array) -> void:
+	for side in 2:
+		var s: Dictionary = {"horses": false, "army": setups[side]["army"], "count": 11, "ranged": 2}
+		var crowd := Battle.new([s, {"horses": false, "army": "valbrume", "count": 0}], 40 + side)
+		var k: int = 0
+		for u in crowd.units:
+			if u.team != 0 or u.group == "hero":
+				continue
+			var a: float = lerpf(-1.05, 1.05, (k + 0.5) / 11.0) + (PI if side == 0 else 0.0)
+			u.pos = Vector2(sin(a), cos(a)) * (11.0 + 0.9 * (k % 3) * 0.5)
+			u.yaw = a + PI
+			u.velocity = Vector2.ZERO
+			var v := FighterView.new()
+			add_child(v)
+			v.setup(u, battle.teams[side].color, false)
+			v.rest(true)
+			v.update_view(0.0)
+			_ring.append([u, v])
+			k += 1
+
+
 func _stick(view: FighterView, from: Unit, to: Unit, on_shield: bool) -> void:
 	var d: Vector2 = to.pos - from.pos
 	# Le tireur a pu reprendre son épée entre-temps : on regarde son arme de tir.
@@ -676,6 +703,12 @@ func _process(delta: float) -> void:
 	for v: FighterView in _heroes.values():
 		v.update_view(visual)
 	_army.update_army(visual, host.camera.position)
+	for w: Array in _ring:
+		var v: FighterView = w[1]
+		# On crie pour les siens ; à la fin, seul le camp vainqueur lève les armes.
+		if v.cheer <= 0.0 and randf() < visual * (0.12 if not ended else (1.5 if _ring.find(w) / 11 == battle.winner() else 0.0)):
+			v.cheer = randf_range(0.8, 2.2)
+		v.update_view(visual)
 	for i in 2:
 		_banners[i].update_banner(visual, battle.units[battle.teams[i].bearer])
 	_trample.update(visual, battle.units)

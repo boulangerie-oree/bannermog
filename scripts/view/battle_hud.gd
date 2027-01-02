@@ -90,6 +90,10 @@ func _draw() -> void:
 			_text(Vector2(w - 30, y), f["text"], 18, Color(f["color"], minf(1.0, left)), 1.0)
 			y += 26.0
 	if message_time > 0.0:
+		if message.length() >= 44:
+			# Une réplique se lit même devant le soleil.
+			var wide: float = UiStyle.title.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+			draw_rect(Rect2(w * 0.5 - wide * 0.5 - 24, h * 0.25 - 30, wide + 48, 46), Color(UiStyle.NIGHT, 0.62))
 		_text(Vector2(w * 0.5, h * 0.25), message, 36 if message.length() < 44 else 24, UiStyle.PALE, 0.5, true)
 
 

@@ -172,6 +172,33 @@ func _rules() -> void:
 	k3.meet = 0
 	k3.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0]}, 0, true)
 	check(k3.chief_of(0).is_empty() and "prise" in k3.news, "le chef pris disparaît")
+	var k4 := Campaign.new("valbrume", 3)
+	k4.meet = 1
+	var fair := Battle.new(k4.challenge_setups(), 3)
+	check(k4.can_challenge() and fair.units.size() == 2 and fair.units[1].stats["name"] == "Gaspard le Borgne" and fair.units[1].steed == Fighter.Steed.NONE, "le défi : deux chefs, à pied")
+	var men: int = k4.soldiers()
+	var hoard: int = k4.gold
+	k4.settle_challenge(true)
+	check(k4.bands[1]["beaten"] and k4.meet < 0 and k4.soldiers() == men and k4.gold > hoard and k4.chief_of(1).is_empty(), "défi gagné : la bande se disperse sans pertes")
+	k4.meet = 0
+	k4.settle_challenge(false)
+	check(not k4.bands[0]["beaten"] and k4.away_from == 0 and k4.greeting(0) == k4.chief_of(0)["again"], "défi perdu : il s'en vante")
+	k4.meet = 4
+	check(not k4.can_challenge(), "le Percepteur ne se bat pas en duel")
+	k4.meet = -1
+	# Des orcs dans la troupe : ils se battent avec leur pavois et se comptent à part.
+	var k5 := Campaign.new("valbrume", 3)
+	k5.gold = 500
+	k5.pos = Vector2(1060, 545)
+	k5.meet = -1
+	check(k5.place_here().get("folk", "") == "orc" and k5.can_recruit("orcs"), "on engage des orcs au camp")
+	k5.recruit("orcs")
+	k5.recruit("orcs")
+	k5.meet = 0
+	var mixed := Battle.new(k5.setups(), 3)
+	check(k5.orcs == 6 and mixed.units.filter(func(u: Unit) -> bool: return u.team == 0 and u.id == "legionary").size() == 6 and mixed.units.filter(func(u: Unit) -> bool: return u.team == 0).size() == k5.soldiers() + 1, "six pavois orcs en bataille")
+	k5.settle(true, {"melee": [10, 0, 0], "ranged": [4, 0, 0], "orcs": 2}, 0)
+	check(k5.orcs == 4, "la moitié des orcs à terre reviennent")
 	k3.day += 30.0
 	check(not k3.chief_of(0).is_empty(), "puis il revient")
 	k2.settle(true, {"melee": [0, 0, 0], "ranged": [0, 0, 0]})
