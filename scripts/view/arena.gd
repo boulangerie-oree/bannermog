@@ -173,6 +173,7 @@ func _put(model: String, a: float, away: float, turn: float, size: float = 1.0) 
 	node.rotation.y = -a - PI / 2.0 + turn
 	node.scale = Vector3.ONE * size
 	add_child(node)
+	Flames.light(model, node)
 	return node
 
 

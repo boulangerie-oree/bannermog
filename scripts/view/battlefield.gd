@@ -911,6 +911,7 @@ func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
 	node.position = Vector3(at.x, low - 0.04, at.y)
 	node.rotation.y = turn
 	add_child(node)
+	Flames.light(model, node)
 	return node
 
 

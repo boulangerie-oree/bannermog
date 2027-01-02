@@ -221,6 +221,7 @@ func _place(model: String, at: Vector2, angle: float) -> MeshInstance3D:
 	node.position = Vector3(at.x, minf(low, 0.0) if model != "pont" else 0.0, at.y)
 	node.rotation.y = deg_to_rad(angle)
 	add_child(node)
+	Flames.light(model, node)
 	return node
 
 

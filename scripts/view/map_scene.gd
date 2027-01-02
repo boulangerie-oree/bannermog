@@ -310,9 +310,39 @@ func _forest(rng: RandomNumberGenerator) -> void:
 		mm.instance_count = spots[kind].size()
 		for i in spots[kind].size():
 			mm.set_instance_transform(i, spots[kind][i])
+			var cell := Vector2i((Vector2(spots[kind][i].origin.x, spots[kind][i].origin.z) / 4.0).floor())
+			if not _trees.has(cell):
+				_trees[cell] = []
+			_trees[cell].append([mm, i, spots[kind][i], 1.0])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		add_child(node)
+
+
+var _trees: Dictionary = {}    ## arbres par carrés de 4 m : [multimesh, rang, place, taille]
+var _low: Array = []           ## ceux qui s'effacent en ce moment
+
+
+## Les arbres qui cachent la troupe se font tout petits, puis reprennent leur taille derrière elle.
+func _clear_view(at: Vector2, delta: float) -> void:
+	var c := Vector2i((at / 4.0).floor())
+	for x in range(c.x - 1, c.x + 2):
+		for y in range(c.y - 1, c.y + 2):
+			for tree: Array in _trees.get(Vector2i(x, y), []):
+				if _hides(tree, at) and not tree in _low:
+					_low.append(tree)
+	for tree: Array in _low.duplicate():
+		var want: float = 0.28 if _hides(tree, at) else 1.0
+		tree[3] = move_toward(tree[3], want, delta * 2.5)
+		(tree[0] as MultiMesh).set_instance_transform(tree[1], (tree[2] as Transform3D).scaled_local(Vector3.ONE * float(tree[3])))
+		if want == 1.0 and tree[3] == 1.0:
+			_low.erase(tree)
+
+
+## Autour des figurines, et plus loin du côté de l'œil.
+func _hides(tree: Array, at: Vector2) -> bool:
+	var d := Vector2((tree[2] as Transform3D).origin.x, (tree[2] as Transform3D).origin.z) - at
+	return absf(d.x) < 2.3 and d.y > -2.6 and d.y < 3.6
 
 
 func _put(model: String, at: Vector2, turn: float, size: float) -> MeshInstance3D:
@@ -322,6 +352,7 @@ func _put(model: String, at: Vector2, turn: float, size: float) -> MeshInstance3
 	node.rotation.y = turn
 	node.scale = Vector3.ONE * size
 	add_child(node)
+	Flames.light(model, node)
 	return node
 
 
@@ -694,6 +725,7 @@ func update_scene(delta: float) -> void:
 		_troop = _pawn(campaign.army, true, false, size)
 		_troop.rotation.y = turn
 	_march(_troop, campaign.pos, delta)
+	_clear_view(campaign.pos * K, delta)
 	for b in campaign.bands:
 		var id: int = b["id"]
 		var chief: Dictionary = campaign.chief_of(id)

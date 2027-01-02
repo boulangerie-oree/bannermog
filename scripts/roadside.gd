@@ -109,6 +109,7 @@ func _thing(model: String) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = Nature.model(model)
 	add_child(node)
+	Flames.light(model, node)
 	return node
 
 

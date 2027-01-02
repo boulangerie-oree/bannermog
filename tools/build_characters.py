@@ -1352,7 +1352,7 @@ def clan(name, body="orc_b", kind="chasseur"):
     face(m, "orc_skin", beard=1.0, brow=.5, lash=lash, scalp=3 if she or kind == "petit" else 1)
     if kind != "petit":
         tusks(m)
-    bare = ("upper_arm", "forearm", "hand", "f_", "thumb", "shoulder", "shin", "thigh") + (("spine", "neck") if kind == "forgeron" else ())
+    bare = ("upper_arm", "forearm", "hand", "f_", "thumb", "shoulder") + (() if grey or she else ("shin", "thigh")) + (("spine", "neck") if kind == "forgeron" else ())
     m.flesh(lambda n: n.startswith(bare), "orc_skin")
     top = None
     if kind != "forgeron":
