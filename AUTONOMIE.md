@@ -47,7 +47,7 @@ Changement de fil environ une fois par jour, entre deux versions, avec l'accord 
 - « je trouve le jeu pas beau » : la beauté passe avant les ajouts. Méthode : image cible, une scène à la fois, défauts corrigés un par un, avant / après. Il a validé le village : « On progresse continue ». Rester sur Godot, garder le réalisme.
 - « je veux que tu génères tout toi meme » et « pas question de payer un autre abonnement » : modèles faits par nos programmes, jamais Meshy ni achat. Libre de droits (CC0) seulement pour photos de matières, ciels, sons, musiques.
 - « Calque toi sur bannerlord pour ce genre de mécaniques » : les mécaniques seulement. Une seule troupe commune, chacun son personnage, « Chacun peut diriger ».
-- Peuples et décors : GDD.md, « Peuples et camps ». Les deux camps sont confirmés ; il manque le nom des bleus.
+- Peuples et décors : GDD.md, « Peuples et camps ». Deux camps confirmés : les rouges « Gauche », les bleus « Droite ».
 
 ### Ce que Paul a dit sur les actions et les fichiers
 - « Avant toute action irréversible ou visible par d'autres (envoyer un message, supprimer, modifier un fichier existant, payer, publier), résume ce que tu vas faire et demande-moi confirmation. »

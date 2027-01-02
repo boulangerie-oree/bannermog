@@ -34,11 +34,13 @@ Confirmé par Paul (« oui c'est ça », 2027-01-02) :
 
 | Camp | Peuples |
 |---|---|
-| Bleu (nom demandé à Paul, pas encore donné) | humains, elfes, nains, gnomes |
-| Rouge, le « Swarm » (Paul : « j'aimerais que les rouges s'appellent Swarm » ; orthographe entendue à l'oral) | orcs, morts-vivants, hommes-taureaux, trolls |
+| Bleu, nommé « Droite » | humains, elfes, nains, gnomes |
+| Rouge, nommé « Gauche » | orcs, morts-vivants, hommes-taureaux, trolls |
+
+Noms : Paul, 2027-01-02, « appelle tout simplement les rouges gauche et les bleus droite » (remplace « Swarm », demandé juste avant). Les écrire à un seul endroit des fichiers de données, pour pouvoir en changer facilement.
 
 Ce que cela change : humains et orcs sont ennemis, et les morts-vivants rejoignent les rouges (le brief les disait alliables pour les premiers, menace à part pour les seconds).
-À reprendre dans le jeu, encore écrit avec l'ancienne histoire en v0.48 : le Camp des Parjures et ses marchands orcs, les porteurs de pavois orcs qu'on engage, la rencontre « L'orc sans marque », la place de la Cohorte du Fer-Serment dans le Swarm, la Ligue des Cimes, la Marée Blême. Les bandits et le Percepteur restent des humains hors des deux camps (proposition de Claude).
+À reprendre dans le jeu, encore écrit avec l'ancienne histoire en v0.48 : le Camp des Parjures et ses marchands orcs, les porteurs de pavois orcs qu'on engage, la rencontre « L'orc sans marque », la place de la Cohorte du Fer-Serment chez les rouges, la Ligue des Cimes, la Marée Blême. Les bandits et le Percepteur restent des humains hors des deux camps (proposition de Claude).
 
 Prudences (brief : ne reprendre ni nom ni design d'un jeu existant) :
 - « Tauren » (entendu « taurennes ») est un nom propre à Warcraft : notre peuple d'hommes-taureaux aura un nom et une apparence à nous.

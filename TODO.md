@@ -161,9 +161,9 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 
 ## v0.49 et suite : les peuples et leurs décors (Paul, 2027-01-02, appel vocal)
 Demande de Paul, mot pour mot : « J'aimerais que les architectures et les décors correspondent à ces races. » Détail et prudences : GDD.md, « Peuples et camps ».
-Les deux camps sont confirmés par Paul. Bleus : humains, elfes, nains, gnomes (nom du camp demandé à Paul). Rouges, le « Swarm » : orcs, morts-vivants, hommes-taureaux, trolls. Humains et orcs sont ennemis.
+Les deux camps sont confirmés par Paul. Bleus : humains, elfes, nains, gnomes, nommés « Droite ». Rouges, nommés « Gauche » : orcs, morts-vivants, hommes-taureaux, trolls. Humains et orcs sont ennemis.
 - [ ] v0.49 : humains (Valbrume) : image cible d'architecture, puis relire Orée, Pont-aux-Saules et le fort avec elle
 - [ ] v0.49 : orcs : image cible d'architecture, puis camp, avant-postes et machines de siège de la Cohorte dans ce style
-- [ ] v0.49 : histoire et règles : plus d'orcs alliés (Camp des Parjures, pavois orcs, « L'orc sans marque »), les rouges s'appellent Swarm dans les textes et les données ; les parties sauvegardées avec des orcs dans la troupe doivent encore s'ouvrir
+- [ ] v0.49 : histoire et règles : plus d'orcs alliés (Camp des Parjures, pavois orcs, « L'orc sans marque »), camps nommés « Gauche » (rouges) et « Droite » (bleus), noms écrits à un seul endroit des données ; les parties sauvegardées avec des orcs dans la troupe doivent encore s'ouvrir
 - [ ] v0.49 : chaque champ de bataille porte la marque du peuple qui tient la région (clôtures, ruines, bornes, étendards)
 - [ ] Ensuite, un peuple à la fois : elfes, nains, gnomes, morts-vivants, hommes-taureaux, trolls. Pour chacun une fiche (silhouette, matières, couleurs, toits, portes, lumière), une image cible, un lieu, puis les combattants. Noms et apparences à nous.
