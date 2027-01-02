@@ -4,6 +4,7 @@ extends Node3D
 
 const NEAR: float = 18.0
 const FAR: float = 36.0
+const CLOSE: float = 4.0         ## en deçà, l'ombre vient du modèle complet
 
 var views: Dictionary = {}       ## index d'unité -> FighterView
 var _units: Array[Unit] = []
@@ -44,7 +45,7 @@ func update_army(dt: float, eye: Vector3) -> void:
 			# Position toujours exacte, seule la pose attend.
 			v.settle()
 			continue
-		v.set_shadow(distance < FAR)
+		v.set_shadow(1 if distance < CLOSE else (2 if distance < FAR else 0))
 		var free: bool = u.group == "hero" or u.routed or _battle.teams[u.team].orders.get(u.group, Team.Order.CHARGE) == Team.Order.CHARGE
 		v.beat = -1.0 if free else fposmod(_beat[u.team] + (u.index % 7 - 3) * 0.012, 1.0)
 		v.update_view(_late[u.index])

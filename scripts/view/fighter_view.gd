@@ -154,8 +154,27 @@ func _is_finger(bone: String) -> bool:
 	return bone.begins_with("f_") or bone.begins_with("thumb")
 
 
-func set_shadow(on: bool) -> void:
-	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## 0 : aucune ombre, 1 : ombre du modèle complet, 2 : ombre de la silhouette allégée.
+func set_shadow(kind: int) -> void:
+	if kind == _shadow:
+		return
+	_shadow = kind
+	if kind == 2 and _shade == null:
+		_shade = MeshInstance3D.new()
+		_shade.mesh = Shade.of(_mesh.mesh)
+		_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_shade.custom_aabb = _mesh.custom_aabb
+		_mesh.get_parent().add_child(_shade)
+		_shade.transform = _mesh.transform
+		_shade.skin = _mesh.skin
+		_shade.skeleton = _shade.get_path_to(_skeleton)
+	if _shade != null:
+		_shade.visible = kind == 2
+	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+var _shadow: int = 1
+var _shade: MeshInstance3D
 
 
 var cheer: float = 0.0                       ## secondes d'acclamation restantes

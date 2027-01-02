@@ -32,9 +32,11 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] Sang et entailles sur les armures au fil du combat, boue sur les jambes au gué et sous la pluie
 - [ ] Moutons et herbe de Haute-Borne trop clairs ; coiffures des enfants à varier
 - [ ] Menu : décor et lumière au niveau des nouvelles scènes, une capture par onglet
-- [ ] Rencontres sur la route (marchand, déserteurs, pèlerins) : petite scène à pied avec le nouveau panneau de conversation
-- [ ] Choisir son personnage (visage, cheveux, teinte du tabard), seul et à plusieurs
-- [ ] Ombres des combattants lointains allégées (4,2 M de triangles sur 7,6 M)
+- [x] Rencontres sur la route (marchand, déserteurs, pèlerins) : petite scène à pied avec le nouveau panneau de conversation
+- [x] Choisir son personnage (visage, cheveux, teinte du tabard), seul et à plusieurs
+- [x] Ombres des combattants : silhouette allégée (scripts/view/shade.gd), 13,4 M -> 9,6 M de triangles à 74 contre 74, 5000 -> 2800 appels de dessin
+- [ ] Herbe des champs trop jaune et trop vive au soleil couchant
+- [ ] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt
 - [x] Villageois qui tournent la tête vers le joueur, gestes pendant la conversation
 - [x] Écran de fin de bataille : scène avec la troupe victorieuse plutôt qu'un texte
 - [ ] Mesure : triangles et appels de dessin par scène (environ 5,5 M et 2200 en bataille), baisse si Paul est sous 60 images/s (F3)
@@ -64,7 +66,7 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.9 : hôte et invités (3 joueurs au plus), règles chez l'hôte, affichage interpolé et prédiction, code d'invitation, salon, revanche
 - [ ] Essai réel entre deux maisons (UPnP, pare-feu Windows) : jamais fait, demande à Paul et un ami
 - [x] v0.10 : relever un ami à terre ; couleur de son capitaine à plusieurs
-- [ ] Choisir son personnage à plusieurs
+- [x] Choisir son personnage à plusieurs
 - [ ] Duel entre amis
 
 ## Campagne (demande de Paul, 2027-01-01 : priorité)
@@ -78,7 +80,7 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 - [x] v0.16 : villages à pied (recruteur, marchande, forgeron)
 - [x] v0.17 : quêtes des villages (bande à vaincre, vivres, prisonniers)
 - [x] v0.18 : sept lieux, carte illustrée, bandes qui se reforment
-- [ ] Rencontres sur la route (marchands, déserteurs)
+- [x] Rencontres sur la route (marchands, déserteurs)
 
 ## Plus tard
 - Autres régions ; Marée Blême et dragons

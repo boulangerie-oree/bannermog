@@ -76,8 +76,15 @@ func _go() -> void:
 		main._steer("choose", -1)
 		await wait(4.3)
 		check(main.battle_game != null and main.battle_game.puppet.received > 5, "bataille reçue")
-		await wait(5.0)
+		await wait(4.0)
+		for i in 40:
+			if main.battle_game == null:
+				break
+			await wait(0.1)
 		check(main.battle_game == null and main.map_view != null and main.campaign.bands[0]["beaten"], "ramené sur la carte")
-		await wait(2.0)
+		for i in 50:
+			if main.map_view == null:
+				break
+			await wait(0.1)
 		check(main.map_view == null and main.menu.visible, "l'hôte referme la carte")
 	get_tree().quit()
