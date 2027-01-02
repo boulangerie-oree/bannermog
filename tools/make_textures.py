@@ -30,7 +30,7 @@ def mail(n=1024, cols=12):
     q = n / rows
     y, x = np.mgrid[0:n, 0:n].astype(np.float64)
     H = np.full((n, n), -1.0)
-    r, w = p * .47, p * .105
+    r, w = p * .46, p * .090
     for s in range(rows):
         cy = (s + .5) * q
         off = .5 * p * (s % 2)
@@ -39,13 +39,16 @@ def mail(n=1024, cols=12):
             dx = (x - off + p / 2) % p - p / 2
             # Anneau penché, une rangée sur deux dans l'autre sens.
             d = np.abs(np.hypot(dx, dy * 1.02) - r)
-            z = np.sqrt(np.clip(1 - (d / w) ** 2, 0, 1)) * w + dy * .34 * (1 if s % 2 else -1) * .0 + dx * .30 * (1 if s % 2 else -1)
+            z = np.sqrt(np.clip(1 - (d / w) ** 2, 0, 1)) * w + dy * .34 * (1 if s % 2 else -1) * .0 + dx * .24 * (1 if s % 2 else -1)
             H = np.where(d < w, np.maximum(H, z), H)
     gap = H <= -1.0 + 1e-6
     H = np.where(gap, -p * .22, H)
-    t = np.clip((H + p * .22) / (p * .46), 0, 1)
+    t = np.clip((H + p * .12) / (p * .32), 0, 1)
+    # Chaque anneau garde sa teinte sur tout son tour ; l'ombre n'est que dans les trous et aux croisements.
+    near = sum(np.roll(np.roll(gap.astype(float), i, 0), j, 1) for i in (-6, 0, 6) for j in (-6, 0, 6)) / 9
+    ring = np.where(gap, .10, .40 + .24 * t - .10 * near)
     wear = noise(n, 1.3, 3)
-    save("mailles", "couleur", np.stack([(.20 + .62 * t ** 1.3) * (.8 + .4 * wear) * c for c in (.98, 1.0, 1.04)], 2))
+    save("mailles", "couleur", np.stack([ring * (.8 + .4 * wear) * c for c in (.98, 1.0, 1.04)], 2))
     save("mailles", "relief", normal(H, .55))
     save("mailles", "orm", np.stack([.25 + .75 * t, .35 + .25 * wear, np.where(gap, .1, .85)], 2))
 

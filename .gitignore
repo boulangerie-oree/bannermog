@@ -2,3 +2,4 @@
 *.import.bak
 .godot/
 build/
+__pycache__/

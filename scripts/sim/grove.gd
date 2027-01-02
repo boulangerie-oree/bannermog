@@ -34,7 +34,7 @@ func _init(seed_value: int, radius: float, place: String = "foret") -> void:
 		var at: Vector2 = Vector2.from_angle(rng.randf() * TAU) * radius * sqrt(rng.randf()) * (1.04 if place == "foret" else 0.95)
 		var kind: String = plan["of"][n % plan["of"].size()]
 		# Le chemin reste ouvert, le milieu est une clairière, les armées ont la place de se ranger.
-		if absf(at.x - sin(at.y * 0.04) * 9.0) < (3.4 if place == "foret" else 5.0) or at.length() < 9.0 or (absf(absf(at.y) - 28.0) < 5.0 and absf(at.x) < 11.0):
+		if absf(at.x - sin(at.y * 0.04) * 9.0) < (3.4 if place == "foret" else 5.0) or at.length() < 9.0 or (absf(absf(at.y) - 28.0) < 5.0 and absf(at.x) < 11.0) or (place == "champs" and absf(absf(at.y) - 22.0) < 7.0 and absf(at.x) < 15.0):
 			continue
 		if trees.any(func(t: Dictionary) -> bool: return (t["at"] as Vector2).distance_to(at) < float(plan["gap"])):
 			continue
