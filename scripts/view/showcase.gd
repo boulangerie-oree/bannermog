@@ -31,6 +31,15 @@ func build() -> void:
 	MeshKit.cyl(self, 0.025, 0.035, 3.6, Nature.photo("bois", 0.8, Color(0.5, 0.38, 0.28)), Vector3(-1.5, 1.75, -6.46), Vector3.ZERO, 10)
 	MeshKit.cyl(self, 0.02, 0.02, 1.15, Mats.get_mat("brass"), Vector3(-1.5, 3.36, -6.5), Vector3(0, 0, PI / 2.0), 10)
 
+	# Le soleil est derrière eux : un renvoi de lumière pour lire les visages et l'acier.
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0.6, 2.6, -11.2)
+	fill.light_color = Color("ffe3c4")
+	fill.light_energy = 2.6
+	fill.omni_range = 7.5
+	fill.omni_attenuation = 0.7
+	add_child(fill)
+
 
 func _process(delta: float) -> void:
 	if not visible:

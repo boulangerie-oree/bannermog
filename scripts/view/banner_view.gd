@@ -29,35 +29,56 @@ uniform sampler2D weave_n : hint_normal, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D sign : source_color, filter_linear_mipmap;
 uniform vec3 tint : source_color;
 uniform vec2 size;
-varying float fold;
-void vertex() {
-	float down = UV.y;
-	vec3 o = MODEL_MATRIX[3].xyz;
-	float a = TIME * 3.2 - down * 4.5 + UV.x * 2.5 + o.x * 0.7 + o.z;
-	float s = sin(a) + 0.5 * sin(a * 1.9 + 1.0);
+// Plis tombant de la hampe, puis ondes du vent qui descendent, plus amples vers le bas.
+float swell(vec2 uv, vec3 o) {
+	float down = uv.y;
+	float a = TIME * 3.0 - down * 5.0 + uv.x * 2.2 + o.x * 0.7 + o.z;
 	float gust = sin(TIME * 0.7 + o.x * 0.09 + o.z * 0.07) * 0.5 + 0.6;
-	VERTEX.z += (s * 0.055 + gust * 0.16 * down) * down * size.y * 0.6;
-	VERTEX.y += gust * 0.04 * down * size.y;
-	fold = cos(a);
-	NORMAL = normalize(NORMAL + vec3(-fold * 0.25, fold * 0.35, 0.0) * down);
+	float pleat = sin(uv.x * 20.0 + sin(down * 3.0 + o.x) * 0.9 + sin(TIME * 0.9) * 0.4) * 0.014 + sin(uv.x * 9.0 + 1.0 - down * 2.0) * 0.016;
+	float wave = (sin(a) + 0.5 * sin(a * 1.9 + 1.0) + 0.25 * sin(a * 3.1 + uv.x * 5.0)) * 0.060 * (0.5 + gust * 0.6);
+	return pleat * smoothstep(0.0, 0.15, down) + (wave + gust * 0.16 * down) * down * size.y * 0.6;
+}
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz;
+	float z = swell(UV, o);
+	float zx = (swell(UV + vec2(0.01, 0.0), o) - z) / (0.01 * size.x);
+	float zy = (swell(UV + vec2(0.0, 0.01), o) - z) / (-0.01 * size.y);
+	VERTEX.z += z;
+	VERTEX.y += (sin(TIME * 0.7 + o.x * 0.09 + o.z * 0.07) * 0.5 + 0.6) * 0.04 * UV.y * size.y;
+	NORMAL = normalize(vec3(-zx, -zy, 1.0));
+	TANGENT = normalize(vec3(1.0, 0.0, zx));
+	BINORMAL = normalize(cross(NORMAL, TANGENT));
 }
 void fragment() {
-	// Bas en queue d'aronde.
-	if (UV.y > 0.86 + abs(UV.x - 0.5) * 0.28) discard;
 	vec2 m = UV * size;
+	// Bas en queue d'aronde, bordé d'un galon puis d'une frange de fils d'or.
+	float foot = (0.80 + abs(UV.x - 0.5) * 0.30 - UV.y) * size.y;
+	float strand = abs(fract(m.x / 0.022 + sin(m.y * 30.0 + m.x * 90.0) * 0.12) - 0.5) * 2.0;
+	float far = smoothstep(0.25, 0.9, fwidth(m.x) / 0.022);
+	if (foot < 0.0 && (foot < -0.085 + 0.02 * sin(m.x * 210.0) || mix(strand, 0.5, far) > 0.72)) discard;
 	vec3 c = tint * texture(weave, m / 0.3).rgb * 1.9;
-	float border = step(min(min(m.x, size.x - m.x), m.y), 0.045);
+	float rim = min(min(min(m.x, size.x - m.x), m.y), foot);
+	float aa = max(fwidth(rim), 0.001);
+	float border = 1.0 - smoothstep(0.042 - aa, 0.042 + aa, rim);
+	float line = (1.0 - smoothstep(0.006, 0.006 + aa, abs(rim - 0.062))) * 0.8;
 	vec2 e = (m - vec2(size.x * 0.5, size.y * 0.40)) / (size.x * 0.74) + 0.5;
-	float mark = (e.x > 0.0 && e.y > 0.0 && e.x < 1.0 && e.y < 1.0) ? texture(sign, e).a : 0.0;
-	ALBEDO = mix(c, vec3(0.62, 0.43, 0.13), max(border, smoothstep(0.35, 0.65, mark)));
-	NORMAL_MAP = texture(weave_n, m / 0.3).rgb;
-	ROUGHNESS = 0.85;
-	BACKLIGHT = ALBEDO * 0.5;
+	float sign_a = (e.x > 0.0 && e.y > 0.0 && e.x < 1.0 && e.y < 1.0) ? texture(sign, e).a : 0.0;
+	float mark = smoothstep(0.35, 0.65, sign_a);
+	float gold = max(max(border, line), mark);
+	// Point de broderie : des fils couchés en biais, qui se perdent au loin.
+	float thread = mix(0.5 + 0.5 * sin((m.x * (mark > 0.5 ? 0.6 : 1.0) + m.y) * 620.0), 0.6, smoothstep(0.3, 1.0, fwidth(m.x + m.y) * 200.0));
+	c *= 1.0 - 0.45 * smoothstep(0.05, 0.35, sign_a) * (1.0 - mark);
+	vec3 silk = vec3(0.60, 0.40, 0.12) * mix(0.55, 1.15, thread) * (foot < 0.0 ? mix(0.75, strand * 0.5 + 0.55, 1.0 - far) : 1.0);
+	ALBEDO = mix(c, silk, gold);
+	NORMAL_MAP = mix(texture(weave_n, m / 0.3).rgb, vec3(0.5 + 0.12 * (thread - 0.5), 0.5 + 0.12 * (thread - 0.5), 1.0), gold);
+	ROUGHNESS = mix(0.88, 0.48, gold);
+	METALLIC = 0.35 * gold;
+	BACKLIGHT = ALBEDO * 0.5 * (1.0 - 0.6 * gold);
 }"""
 	var plane := QuadMesh.new()
 	plane.size = size
-	plane.subdivide_width = 10
-	plane.subdivide_depth = 16
+	plane.subdivide_width = 26
+	plane.subdivide_depth = 26
 	plane.center_offset = Vector3(0, -size.y * 0.5, 0)
 	var m := ShaderMaterial.new()
 	m.shader = _wave

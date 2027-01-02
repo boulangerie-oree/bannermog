@@ -15,11 +15,16 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] Fort : bélier couvert (`Battle._step_ram`), archers aux créneaux ; pains, choux, aboiement
 - [x] Chênes, hêtres et buissons refaits (`tools/build_oaks.py` : ramure qui pousse vers la lumière, feuilles dessinées une à une)
 - [x] Village : chien, enfants, conversation vue de près ; carte : lumière selon l'heure (`Campaign.light_hour`)
-- [x] v0.24 livrée (bélier, futaie) ; à annoncer à Paul dans la journée du 3 janvier
+- [x] v0.24 (bélier, futaie) et v0.25 (visages, poussée du bélier, étendards) livrées ; à annoncer ensemble à Paul le 3 janvier, pas avant (v0.23 annoncée le 2)
 - [x] Forêt : futaie (`scripts/sim/grove.gd`, `tools/build_forest.py`), sous-bois, troncs qui gênent et arrêtent les flèches
-- [ ] Bélier : geste de poussée, armes au fourreau
-- [ ] Étendards et drapeaux : tissu qui ondule mieux, franges
-- [ ] Visages : chapelles de mailles et coiffes vues de près (la coiffe de la marchande a un bord taillé à la hache)
+- [x] Bélier : geste de poussée, armes rangées (`FighterView._free`)
+- [x] Étendards : plis, galon brodé, frange (`BannerView.cloth`)
+- [x] Visages : capuches ovales, sourcils modelés, iris (`Mats._eye`), cheveux affinés
+- [ ] Fourreaux à la ceinture : la lame rangée y entre ; écus dans le dos hors combat (marche, village)
+- [ ] Paupières et clignement, tête qui suit celui qui parle
+- [ ] Landes : ruines et bruyère au niveau de la forêt ; pierres levées qui arrêtent les flèches comme les troncs
+- [ ] Champs : haies, meules et muret qui servent d'abri (même règle que `Grove`)
+- [ ] Pierres du pré : rochers trop « œuf », à refaire à facettes avec mousse et lichen
 - [ ] Mesure : triangles et appels de dessin par scène (environ 5,5 M et 2200 en bataille), baisse si Paul est sous 60 images/s (F3)
 
 ## Étape 1 : duel (fait, v0.4)
