@@ -66,6 +66,15 @@ static func _scene(path: String) -> Node3D:
 	return (_scenes[path] as PackedScene).instantiate()
 
 
+## Tenue ou arme du palier demandé : « nom_p0 » au départ, « nom_p1 » ensuite, « nom » à la fin du jeu. Sans modèle à ce palier, le plus proche au-dessus.
+static func worn(folder: String, model: String, level: int) -> String:
+	for k in range(level, 2):
+		var wanted: String = "%s_p%d" % [model, k]
+		if ResourceLoader.exists("res://assets/%s/%s.glb" % [folder, wanted]):
+			return wanted
+	return model
+
+
 var _gore: float = 0.0
 
 
@@ -76,7 +85,7 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	_weapon_kind = look["weapon"]
 	if tint.a == 0.0:
 		tint = Color("9c2a1e") if f.id == "orc" else Color("2450a2")
-	var model: String = look["model"]
+	var model: String = worn("characters", look["model"], int(look.get("wear", 2 if not (f is Unit) or f.group == "hero" else 0)))
 	# Jusqu'à cinq modèles par troupe : casques, coiffes et visages.
 	if f is Unit and f.group != "hero":
 		var others: Array = ["", "_b", "_c", "_d", "_e"].filter(func(e: String) -> bool: return e == "" or ResourceLoader.exists("res://assets/characters/%s.glb" % (model + e)))
@@ -116,7 +125,7 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	_play("Sword_Idle", 0.0)
 	_player.advance(_t)
 
-	weapon = _scene("res://assets/weapons/%s.glb" % look["item"])
+	weapon = _scene("res://assets/weapons/%s.glb" % worn("weapons", look["item"], int(look.get("steel", 2 if not (f is Unit) or f.group == "hero" else 0))))
 	Mats.dress(weapon, tint)
 	body.add_child(weapon)
 	if look["shield"] != "":

@@ -25,7 +25,7 @@ def enfler(b, hand=1.30, forearm=1.18, foot=1.24, shin=1.12, chest=1.08):
 
 def jonc(P, r, mat, sides=9, closed=False):
     """Bourrelet rond, épais, sans vrille ; rayon constant ou par point."""
-    P = np.array(P, float); R = np.broadcast_to(np.asarray(r, float), (len(P),)); d = norm(np.gradient(P, axis=0))
+    sides = min(sides, 7 if np.max(r) > .008 else 6); P = np.array(P, float); R = np.broadcast_to(np.asarray(r, float), (len(P),)); d = norm(np.gradient(P, axis=0))
     if closed:
         d[0] = d[-1] = norm(P[1] - P[-2])
     u = norm(np.cross(d[0], [.31, .17, .93])); V = []; L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
@@ -63,15 +63,15 @@ def epauliere(m, s, mat="steel", trim="brass", R=.168, tiers=2, rim=.0105, guard
     # Étages du dessous, du plus bas au plus haut, le long du bras.
     d = norm(b.p(f"forearm.{s}") - b.p(f"upper_arm.{s}")); sd = norm(np.cross(d, Z)); sd = sd if sd[1] > 0 else -sd
     for i in range(tiers, 0, -1):
-        a0 = b.p(f"upper_arm.{s}") + d * (.030 + .058 * i) * k; A = np.linspace(-1.95, 1.95, 29); r0, r1 = (.112 - .004 * i) * k, (.136 - .006 * i) * k
+        a0 = b.p(f"upper_arm.{s}") + d * (.030 + .058 * i) * k; A = np.linspace(-1.95, 1.95, 23); r0, r1 = (.112 - .004 * i) * k, (.136 - .006 * i) * k
         G = np.array([[a0 + d * (t * .078 - .012) * k + (r0 + (r1 - r0) * t ** 1.5) * (sd * math.cos(a) * 1.04 + Z * math.sin(a)) for a in A] for t in np.linspace(0, 1, 6)])
         W = W1 if i == 1 else {f"upper_arm__{s}": 1}; m.add(coque(G, mat2 or mat, .005, out=a0), **W); m.add(jonc(G[-1], rim * .78 * k, trim), **W)
-        for a in (4, 14, 24):
-            m.add(ball(G[3, a] + norm(G[3, a] - a0 - d * ((G[3, a] - a0) @ d)) * .002, [.0078 * k] * 3, trim, 5, 8), **W)
-    P = dome(o, ax, fr, R, prof, m_=41, lobe=ridge); m.add(coque(P, mat, .006, out=o), **W0)
+        for a in (3, 11, 19):
+            m.add(ball(G[3, a] + norm(G[3, a] - a0 - d * ((G[3, a] - a0) @ d)) * .002, [.0078 * k] * 3, trim, 4, 7), **W)
+    P = dome(o, ax, fr, R, prof, m_=33, lobe=ridge); m.add(coque(P, mat, .006, out=o), **W0)
     m.add(jonc(P[0], rim * k, trim, 10, True), **W0); m.add(jonc(P[4] * .997 + o * .003, rim * .52 * k, trim, 8, True), **W0)
     for i in range(rivets):
-        a = 2 * math.pi * (i + .5) / rivets; q = P[2, int(round(a / (2 * math.pi) * 40)) % 40]; m.add(ball(q, [.0098 * k] * 3, trim, 5, 9), **W0)
+        a = 2 * math.pi * (i + .5) / rivets; q = P[2, int(round(a / (2 * math.pi) * 32)) % 32]; m.add(ball(q, [.0098 * k] * 3, trim, 4, 7), **W0)
     if guard:      # garde-cou : une lame dressée sur le bord intérieur, plus haute devant
         A = np.linspace(-1.15, 1.15, 23); up = norm(U * 1.0 + np.array([g * .34, 0, 0])); c0 = o + ax * R * .42 - np.array([g * .050, 0, 0]) * k; L = []
         for t in np.linspace(0, 1, 6):
@@ -80,7 +80,7 @@ def epauliere(m, s, mat="steel", trim="brass", R=.168, tiers=2, rim=.0105, guard
     return o, ax, R, P, W0
 
 
-def canon(m, s, mat="steel", trim="brass", limb="arm", t0=.20, t1=.90, r0=.020, r1=.044, rim=.0095, rivets=5, M_=30):
+def canon(m, s, mat="steel", trim="brass", limb="arm", t0=.20, t1=.90, r0=.020, r1=.044, rim=.0095, rivets=5, M_=26):
     """Canon d'avant-bras ou jambière évasée : plus large vers le coude (ou le genou), deux bourrelets épais, des rivets devant."""
     k = m.k; gr = lambda t, a: (r1 + (r0 - r1) * min(1, t * 1.25) ** .7) * k
     if limb == "arm":
@@ -92,7 +92,7 @@ def canon(m, s, mat="steel", trim="brass", limb="arm", t0=.20, t1=.90, r0=.020, 
     for row, f in ((0, 1.0), (-1, .82)):
         m.add(jonc(list(G[row]) + [G[row][0]], rim * f * k, trim, 9, True), **W)
     for i in range(rivets):
-        q = G[1 if n < 11 else 2][int(round((i + .5) / rivets * M_)) % M_]; m.add(ball(q, [.0075 * k] * 3, trim, 5, 8), **W)
+        q = G[1 if n < 11 else 2][int(round((i + .5) / rivets * M_)) % M_]; m.add(ball(q, [.0075 * k] * 3, trim, 4, 7), **W)
     return G
 
 
@@ -110,7 +110,7 @@ def ceinturon(m, y, mat="leather", trim="brass", h=.085, grow=.036, boss=.066, d
     for r_ in (0, -1):
         m.add(jonc(list(G[r_]) + [G[r_][0]], .0085 * k, trim, 8, True), **W)
     for i in range(3, M_ - 2, 4):
-        m.add(ball(G[2][i], [.0098 * k] * 3, trim, 5, 8), **W)
+        m.add(ball(G[2][i], [.0098 * k] * 3, trim, 4, 7), **W)
     c = G[2][0] + np.array([0, 0, .006]); R = boss * k; P = dome(c, Z, U, R, [(0, 1.0), (.16, .98), (.28, .84), (.30, .70), (.22, .62)], m_=33); m.add(coque(P, trim, 0, out=c - Z * .1), **W)
     Q = dome(c, Z, U, R, [(.20, .66), (.30, .52), (.38, .30), (.40, .02)], m_=25); m.add(coque(Q, device or "steel", 0, out=c - Z * .1), **W)
     return G

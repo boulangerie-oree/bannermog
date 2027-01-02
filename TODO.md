@@ -180,6 +180,7 @@ Les deux camps sont confirmés par Paul. Bleus : humains, elfes, nains, gnomes, 
 - [ ] v0.56 : PROMIS À PAUL (2027-01-02 18:05) : détail des personnages comme dans les studios, modèle très fin sculpté par programme puis relief cuit (normal map) sur le modèle léger ; avant / après sur le chevalier, pour qu'il juge. Il compare aux mods de Bannerlord du Workshop : « bien plus beaux ». Captures cibles demandées
 - [ ] v0.56 : alléger le zip (510 millions d'octets sur 524 possibles) avant d'ajouter quoi que ce soit de lourd
 - [ ] v0.57 : trolls
+- [ ] v0.57 : PALIERS (Paul, 2027-01-02 21:04, sur le chevalier héroïque : « C’est un peu trop chargé donc ça se serait les armures de endgame ») : tenue de départ et intermédiaire plus sobres ; le code choisit « nom_p0 », « nom_p1 » puis « nom » selon le niveau d armure ou le grade (FighterView.worn) ; style des paliers choisi par Paul dans le fil « Choisir la direction artistique du jeu »
 - [x] v0.54 : morts-vivants (Gauche) : fiche, bâtiments, lieu à eux, habitants et combattants, armée jouable
 - [ ] v0.56 : campagne gagnée en 9 à 28 jours par l'automate : allonger le milieu de partie (plus de bandes, prise de villages ?)
 - [x] v0.55 : elfes renforcés (11 sur 20 contre les gnomes)
