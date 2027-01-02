@@ -760,20 +760,9 @@ func _torches() -> void:
 	var line: Array = battle.units.filter(func(u: Unit) -> bool: return u.team == 1 and u.group == "melee" and not u.stats.has("shield_model"))
 	for k in mini(6, line.size()):
 		var u: Unit = line[k * line.size() / mini(6, line.size())]
-		var brand := Node3D.new()
-		add_child(brand)
-		MeshKit.cyl(brand, 0.02, 0.028, 0.62, Nature.photo("bois", 0.5, Color(0.35, 0.25, 0.18)), Vector3(0, 0.12, 0), Vector3.ZERO, 8)
-		var fire: Node3D = Flames.make(0.20, 0.42, 2)
-		fire.position.y = 0.42
-		brand.add_child(fire)
-		var glow := OmniLight3D.new()
-		glow.light_color = Color("ff9440")
-		glow.light_energy = 3.2
-		glow.omni_range = 9.0
-		glow.omni_attenuation = 1.3
-		glow.position = Vector3(0, 0.75, 0)
-		brand.add_child(glow)
-		_brands.append([u, brand, glow])
+		var brand: Array = Flames.brand()
+		add_child(brand[0])
+		_brands.append([u, brand[0], brand[1]])
 
 
 func _carry(_delta: float) -> void:

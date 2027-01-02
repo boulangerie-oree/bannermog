@@ -68,6 +68,10 @@ const CAMP_TALK: Array = ["Capitaine.", "La soupe est claire, mais elle est chau
 const ORC_TALK: Array = ["Marche devant, humain. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Le Serment te cherche aussi, non ?"]
 const STROLL: float = 1.05
 
+const NIGHT_TALK: Array = ["Il est tard pour marcher en armes, capitaine.", "Tout est calme. Pourvu que ça dure.", "Parlez bas, les petits dorment.", "J'ai cru voir des feux, du côté du fort."]
+
+var dark: bool = false        ## visite de nuit
+var _brand: Array = []        ## flambeau du veilleur
 var people: Array = PEOPLE
 var life: Array = LIFE
 var host: Node                ## main.gd : caméra, clavier, ordres de campagne
@@ -126,6 +130,11 @@ func start(c: Campaign, who: String) -> void:
 				p["name"] = c.rules["companions"][p["mate"]]["name"]
 				p["model"] = c.rules["companions"][p["mate"]]["model"]
 		life = TROOP_LIFE
+	dark = scene.plan["hour"] == "nuit" and life != TROOP_LIFE
+	if dark:
+		# Les enfants dorment ; un veilleur fait la ronde, flambeau au poing.
+		life = life.slice(0, 4).duplicate(true)
+		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "homme_armes", "tint": "3a4658"}
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
@@ -174,6 +183,9 @@ func start(c: Campaign, who: String) -> void:
 		_folk_all.append(u)
 		_add_view(u, Color(life[i]["tint"]))
 		_views[-1].work(["panier", "", "mains", "", "", ""][i])
+		if dark and i == 1:
+			_brand = Flames.brand() + [_views[-1]]
+			add_child(_brand[0])
 	var own: Dictionary = c.steed_of(player_name)
 	if not own.is_empty():
 		scene.tether(own["coat"])
@@ -463,6 +475,8 @@ func _process(delta: float) -> void:
 		v.update_view(delta)
 		_sole[i] = lerpf(_sole.get(i, 0.0), scene.ground.level(v.fighter.pos.x, v.fighter.pos.y), 1.0 - exp(-10.0 * delta))
 		v.position.y = _sole[i]
+	if not _brand.is_empty():
+		(_brand[0] as Node3D).global_position = (_brand[2] as FighterView).hand_at("L")
 	_camera(delta)
 	_refresh()
 
@@ -483,7 +497,7 @@ func _greet(delta: float) -> void:
 		if _hailed.has(i) or me.pos.distance_to(u.pos) > 2.9:
 			continue
 		_hailed[i] = true
-		var words: Array = CAMP_TALK if life == TROOP_LIFE else ORC_TALK if life == ORC_LIFE else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
+		var words: Array = CAMP_TALK if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
 		_hail.text = "« %s »" % words[(i + int(campaign.day)) % words.size()]
 		_hail_for = 3.6
 		return

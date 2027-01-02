@@ -106,9 +106,9 @@ func _run(a: PackedStringArray) -> void:
 			c.goal = c.pos
 			c.hurt = [["melee", 0, 4.0], ["melee", 1, 5.0], ["ranged", 0, 3.0]]
 			c.camping = true
-			if OS.get_environment("HEURE") != "":
-				c.day = 6.0 * (float(OS.get_environment("HEURE")) + 0.7)
-				c.next_met = c.day + 9.0
+		if OS.get_environment("HEURE") != "":
+			c.day = 6.0 * (float(OS.get_environment("HEURE")) + 0.7)
+			c.next_met = c.day + 9.0
 		main.open_campaign(c)
 		main.visit_village()
 		if int(a[1]) >= 0:

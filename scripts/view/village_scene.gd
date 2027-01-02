@@ -14,6 +14,7 @@ var _strike: float = 4.0       ## secondes avant la prochaine série du forgeron
 
 
 var plan: Dictionary
+var _dark: bool = false        ## village de nuit : fenêtres et lanternes éclairent la place
 var beasts: Array[Critter] = []
 
 
@@ -28,6 +29,8 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 	var mood: Dictionary = (Arena.GOLDEN if plan["hour"] == "or" else Arena.HOURS[plan["hour"]]).duplicate()
 	if not light.is_empty():
 		mood = light
+	elif plan["hour"] == "nuit" and plan["plan"] != "bivouac":
+		mood["ambient"] = float(mood["ambient"]) * 1.9
 	elif plan["hour"] == "jour":
 		# Les murs clairs renvoient plus que l'herbe du champ de bataille.
 		mood["energy"] = float(mood["energy"]) * 0.62
@@ -82,6 +85,8 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 		_place(b[0], b[1], rng.randf() * 360.0).scale = Vector3.ONE * float(b[2])
 	if plan["trees"].is_empty():
 		_plant(rng)
+	_dark = plan["hour"] == "nuit"
+	(Nature.matter("vitre") as StandardMaterial3D).emission_energy_multiplier = 2.4 if _dark else 0.55
 	_beasts(rng)
 	_smokes()
 	_lights()
@@ -201,7 +206,7 @@ func _beasts(rng: RandomNumberGenerator) -> void:
 	for spot: Array in plan["hens"].map(func(at: Vector2) -> Array: return [at, ["poule", "poule_b", "poule", "coq"]]) + plan["sheep"].map(func(at: Vector2) -> Array: return [at, ["mouton", "mouton_b", "mouton_b"]]):
 		for model: String in spot[1]:
 			flock += 1
-			if flock == 8:
+			if flock == 8 or (_dark and model.begins_with("poule") or model == "coq" and _dark):
 				continue    # un seul coq par village
 			var at: Vector2 = slide(spot[0] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.3, 1.3), 0.45)
 			var c: Critter = Critter.make(model, at, rng.randi(), self)
@@ -236,7 +241,70 @@ func _smokes() -> void:
 			ground._smoke(self, Vector3(h[1].x, 0, h[1].y) + Basis(Vector3.UP, deg_to_rad(h[2])) * (stacks[h[0]] as Vector3))
 
 
+## Fenêtres éclairées d'un modèle : milieu et direction de chacune, retrouvés dans sa matière « vitre ».
+static func panes(mesh: Mesh) -> Array:
+	var out: Array = []
+	for i in mesh.get_surface_count():
+		if mesh.surface_get_material(i) != Nature.matter("vitre"):
+			continue
+		var data: Array = mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+		for k in points.size():
+			var found: bool = false
+			for w: Dictionary in out:
+				if (w["sum"] / w["n"] as Vector3).distance_to(points[k]) < 1.0 and (w["way"] as Vector3).dot(normals[k]) > 0.7:
+					w["sum"] += points[k]
+					w["n"] += 1
+					found = true
+					break
+			if not found:
+				out.append({"sum": points[k], "n": 1, "way": normals[k]})
+	return out.map(func(w: Dictionary) -> Array: return [w["sum"] / w["n"], w["way"]])
+
+
+## La nuit : chaque fenêtre éclairée jette sa lueur dehors, et une lanterne brûle près de chacun de ceux qu'on vient voir.
+func _night() -> void:
+	var spots: Array = []
+	for h: Array in plan["houses"]:
+		var turn := Basis(Vector3.UP, deg_to_rad(h[2]))
+		for w: Array in panes(Nature.model(h[0])):
+			var at: Vector3 = Vector3(h[1].x, 0.0, h[1].y) + turn * ((w[0] as Vector3) + (w[1] as Vector3) * 0.75)
+			spots.append([Vector2(at.x, at.z).length(), at])
+	# Les plus proches de la place seulement : au loin, la vitre suffit.
+	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for s: Array in spots.slice(0, 9):
+		_glow(s[1], Color("ffa75c"), 1.0, 4.6)
+	for i in 4:
+		# La dernière éclaire l'arrivée.
+		var who: Vector2 = plan["people"][i] if i < 3 else Vector2(0.0, -7.4)
+		for k in 12:
+			var at: Vector2 = who + Vector2.from_angle((who.angle() if i < 3 else 0.6) + k * 0.55 * (1.0 if k % 2 else -1.0)) * (1.5 if i < 3 else 3.6)
+			if slide(at, 0.3).distance_to(at) > 0.05 or not _clear(at, 0.8):
+				continue
+			var yaw: float = rad_to_deg(atan2(who.x - at.x, who.y - at.y))
+			_place("lanterne_mat", at, yaw)
+			blocks.append([at, 0.12])
+			var lamp: Vector3 = Vector3(at.x, 2.0, at.y) + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0.02, 0.0, 0.46)
+			_lamps.append(_glow(lamp, Color("ffa858"), 2.6, 8.5))
+			break
+
+
+var _lamps: Array[OmniLight3D] = []
+
+
+## Personne ne se promène par là.
+func _clear(at: Vector2, room: float) -> bool:
+	for walk: Array in plan["life"]:
+		for i in walk.size():
+			if walk[i] is Vector2 and walk[(i + 1) % walk.size()] is Vector2 and Geometry2D.get_closest_point_to_segment(at, walk[i], walk[(i + 1) % walk.size()]).distance_to(at) < room:
+				return false
+	return true
+
+
 func _lights() -> void:
+	if _dark:
+		_night()
 	for at: Vector2 in plan.get("fires", []):
 		_bonfires.append(_glow(Vector3(at.x, 1.1, at.y), Color("ff8a38"), 3.2, 11.0))
 		ground._smoke(self, Vector3(at.x, 1.5, at.y))
@@ -279,6 +347,8 @@ func _process(delta: float) -> void:
 		_anvil.play()
 		_since = 0.0
 		_strike = 3.2 if randf() < 0.7 else randf_range(7.0, 14.0)
+	for i in _lamps.size():
+		_lamps[i].light_energy = 2.6 + sin(_t * 7.0 + i * 2.1) * 0.12 + sin(_t * 17.0 + i) * 0.10
 	for b in _bonfires:
 		b.light_energy = 3.2 + sin(_t * 9.0) * 0.4 + sin(_t * 23.0 + 2.0) * 0.4
 	_fire.light_energy = 1.5 + sin(_t * 11.0) * 0.25 + sin(_t * 27.0 + 1.0) * 0.25

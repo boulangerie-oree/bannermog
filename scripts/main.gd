@@ -266,6 +266,7 @@ func visit_village() -> void:
 		return
 	map_view.visible = false
 	VillagePlans.camp_hour = campaign.site()["hour"] if campaign.light_hour() < 0.80 else "nuit"
+	VillagePlans.night = campaign.light_hour() >= 0.80
 	_remember("Campement" if campaign.camping else str(campaign.place_here()["name"]))
 	village = VillageVisit.new()
 	village.host = self

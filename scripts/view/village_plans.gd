@@ -169,6 +169,7 @@ const PLANS: Dictionary = {
 }
 
 
+static var night: bool = false          ## il fait nuit sur la carte
 static var camp_hour: String = "soir"   ## lumière du campement de la troupe
 
 
@@ -179,6 +180,8 @@ static func of(village: String) -> Dictionary:
 	p.merge(v.duplicate(true))
 	if village == "Campement":
 		p["hour"] = camp_hour
+	elif night:
+		p["hour"] = "nuit"
 	var swap: Dictionary = v.get("swap", {})
 	for h: Array in p["houses"]:
 		h[0] = swap.get(h[0], h[0])
