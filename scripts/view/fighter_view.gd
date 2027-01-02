@@ -95,6 +95,9 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	for side: String in ["R", "L"]:
 		_len["u" + side] = _skeleton.get_bone_rest(_b["forearm_" + side]).origin.length()
 		_len["f" + side] = _skeleton.get_bone_rest(_b["hand_" + side]).origin.length()
+		for bone: String in ["thigh_", "shin_", "foot_", "toe_"]:
+			_b[bone + side] = _skeleton.find_bone(bone + side)
+			_rest[bone + side] = _skeleton.get_bone_global_rest(_b[bone + side]).basis
 	_k = _skeleton.get_bone_global_rest(_b["head"]).origin.y / 1.698
 	if f is Unit and f.group != "hero":
 		# Une troupe, pas des clones : tailles et rythmes différents.
@@ -266,6 +269,7 @@ func snap_lance(broken: bool) -> void:
 
 func flash() -> void:
 	_jolt = 1.0
+	_side_hit = 1.0 if randf() < 0.5 else -1.0
 	_flash = 0.22
 
 
@@ -436,7 +440,8 @@ func update_view(dt: float) -> void:
 			var pose: Array = _swing(f.dir)
 			var t: float = f.progress()
 			var from: int = 0 if t < 0.5 else 1
-			var k: float = (t * 2.0) if t < 0.5 else (t - 0.5) * 2.0
+			# L'arme part lourde, arrive vite, puis son élan s'épuise ; elle touche au milieu du geste.
+			var k: float = pow(t * 2.0, 1.7) if t < 0.5 else 1.0 - pow(2.0 - t * 2.0, 1.9)
 			grip = (pose[from][0] as Vector3).lerp(pose[from + 1][0], k)
 			blade = (pose[from][1] as Vector3).normalized().slerp((pose[from + 1][1] as Vector3).normalized(), k)
 			# Le buste entraîne le bras : il part le premier.
@@ -478,7 +483,9 @@ func update_view(dt: float) -> void:
 						shield_rot = Vector3(0.10, 0, 0)
 		Fighter.State.STAGGER:
 			var k: float = 1.0 - f.progress()
-			lean = Vector3(-0.42 * k, 0.25 * k, 0.1 * k)
+			k = smoothstep(0.0, 0.8, k)
+			lean = Vector3(-0.40 * k, 0.50 * k * _side_hit, 0.16 * k * _side_hit)
+			sharp = 26.0 if f.progress() < 0.35 else 10.0
 			grip = Vector3(-0.50, 1.0, 0.10)
 			blade = Vector3(-0.6, -0.1, 0.5)
 			shield_pos = Vector3(0.48, 1.0, 0.1)
@@ -546,7 +553,8 @@ func update_view(dt: float) -> void:
 	var crouch: float = sin(f.progress() * PI) * 0.16 if f.state == Fighter.State.DODGE else 0.0
 	if mount == null:
 		# Descendu de cheval, il retombe sur ses pieds.
-		body.position = body.position.lerp(Vector3(0, -crouch, 0), 1.0 - exp(-(20.0 if body.position.y < 0.05 else 9.0) * dt))
+		var drop: float = 1.0 - exp(-(20.0 if body.position.y < 0.05 else 9.0) * dt)
+		_stoop = _stoop.lerp(Vector3(0, -crouch, 0), drop) if body.position.y < 0.3 else body.position.lerp(Vector3.ZERO, drop)
 	elif f.state in [Fighter.State.WINDUP, Fighter.State.RELEASE, Fighter.State.RECOVERY]:
 		# Il frappe d'en haut : penché sur l'encolure, la lame descend vers l'homme à pied.
 		lean.x += 0.26
@@ -569,6 +577,9 @@ func update_view(dt: float) -> void:
 	if mount != null:
 		_sit(f, dt)
 	_player.advance(dt)
+	_footing(f, dt)
+	if mount == null:
+		body.position = _stoop + _weight * _plant
 	_pose()
 	if mount != null:
 		_straddle()
@@ -890,10 +901,7 @@ func ride(coat: int, tint: Color) -> void:
 	mount = HorseView.new()
 	add_child(mount)
 	mount.setup(tint, coat, true, _blink_seed)
-	for side: String in ["L", "R"]:
-		for bone: String in ["thigh_", "shin_", "foot_", "toe_"]:
-			_b[bone + side] = _skeleton.find_bone(bone + side)
-			_rest[bone + side] = _skeleton.get_bone_global_rest(_b[bone + side]).basis
+
 
 
 ## Le corps suit la selle.
@@ -916,20 +924,94 @@ func _straddle() -> void:
 		var out: float = 1.0 if side == "L" else -1.0
 		var top: Vector3 = hips * s.get_bone_pose_position(_b["thigh_" + side])
 		var ankle: Vector3 = (to_horse * Vector3(out * 0.335, 0.81 + mount.sway(), 0.06) - body.position) / body.scale
-		var a: float = s.get_bone_pose_position(_b["shin_" + side]).length()
-		var b: float = s.get_bone_pose_position(_b["foot_" + side]).length()
-		var line: Vector3 = ankle - top
-		var d: float = clampf(line.length(), absf(a - b) + 0.05, (a + b) * 0.995)
-		var axis: Vector3 = line.normalized()
 		var pole: Vector3 = to_horse * Vector3(out * 0.55, 0.1, 1.0)
-		pole = (pole - axis * pole.dot(axis)).normalized()
-		var along: float = (a * a - b * b + d * d) / (2.0 * d)
-		var knee: Vector3 = top + axis * along + pole * sqrt(maxf(0.0, a * a - along * along))
-		var face: float = signf((_rest["thigh_" + side] as Basis).z.z)
-		var thigh: Transform3D = _aim("thigh_" + side, hips, (knee - top).normalized(), pole * face)
-		var shin: Transform3D = _aim("shin_" + side, thigh, (top + axis * d - knee).normalized(), pole * face)
-		var foot: Transform3D = _bone("foot_" + side, shin, to_horse * Basis.from_euler(Vector3(-0.12, out * 0.28, 0)))
-		_bone("toe_" + side, foot, to_horse * Basis.from_euler(Vector3(-0.12, out * 0.28, 0)))
+		_leg(side, hips, top, ankle, pole, to_horse * Basis.from_euler(Vector3(-0.12, out * 0.28, 0)), 0.05)
+
+
+## Hanche, genou, cheville : le pied va en `ankle`, le genou part vers `pole`.
+func _leg(side: String, hips: Transform3D, top: Vector3, ankle: Vector3, pole: Vector3, sole: Basis, near: float = 0.0) -> void:
+	var s: Skeleton3D = _skeleton
+	var a: float = s.get_bone_pose_position(_b["shin_" + side]).length()
+	var b: float = s.get_bone_pose_position(_b["foot_" + side]).length()
+	var line: Vector3 = ankle - top
+	var d: float = clampf(line.length(), absf(a - b) + near, (a + b) * 0.995)
+	var axis: Vector3 = line.normalized()
+	pole = (pole - axis * pole.dot(axis)).normalized()
+	var along: float = (a * a - b * b + d * d) / (2.0 * d)
+	var knee: Vector3 = top + axis * along + pole * sqrt(maxf(0.0, a * a - along * along))
+	var face: float = signf((_rest["thigh_" + side] as Basis).z.z)
+	var thigh: Transform3D = _aim("thigh_" + side, hips, (knee - top).normalized(), pole * face)
+	var shin: Transform3D = _aim("shin_" + side, thigh, (top + axis * d - knee).normalized(), pole * face)
+	var foot: Transform3D = _bone("foot_" + side, shin, sole)
+	_bone("toe_" + side, foot, sole)
+
+
+var _stoop := Vector3.ZERO       ## corps baissé (esquive, descente de cheval)
+var _plant: float = 0.0          ## 1 : les deux pieds tenus au sol, 0 : pas de l'animation
+var _weight := Vector3.ZERO      ## déport du bassin : le poids passe d'un pied sur l'autre
+var _feet: Array[float] = [0.20, -0.24]   ## avancée du pied gauche, du pied droit
+var _lift: float = 0.0           ## hauteur du pied qui fait le pas
+var _side_hit: float = 1.0       ## de quel côté le choc l'a tourné
+
+
+## Appuis : on recule sur la jambe arrière pour armer, on fend en frappant, on rattrape le choc d'un pas en arrière.
+func _footing(f: Fighter, dt: float) -> void:
+	var hold: float = 0.0
+	var weight := Vector3.ZERO
+	var feet: Array = [0.20, -0.24]
+	var quick: float = 9.0
+	_lift = 0.0
+	match f.state:
+		Fighter.State.WINDUP:
+			hold = 1.0
+			weight = Vector3(0, -0.02, -0.10)
+		Fighter.State.RELEASE:
+			hold = 1.0
+			var t: float = smoothstep(0.0, 0.62, f.progress())
+			weight = Vector3(0, -0.02 - 0.06 * t, lerpf(-0.10, 0.24, t))
+			feet = [0.20 + 0.28 * t, -0.24]
+			_lift = sin(t * PI) * 0.07
+			quick = 40.0
+		Fighter.State.RECOVERY:
+			hold = 1.0 - smoothstep(0.6, 1.0, f.progress())
+			var t: float = 1.0 - smoothstep(0.25, 1.0, f.progress())
+			weight = Vector3(0, -0.08 * t, 0.24 * t)
+			feet = [0.20 + 0.28 * t, -0.24]
+		Fighter.State.BLOCK:
+			hold = 1.0
+			weight = Vector3(0, -0.03, -0.03)
+			feet = [0.24, -0.28]
+		Fighter.State.STAGGER:
+			var t: float = f.progress()
+			hold = 1.0 - smoothstep(0.7, 1.0, t)
+			weight = Vector3(0.04 * _side_hit, -0.10, -0.16) * sin(minf(1.0, t * 1.6 + 0.25) * PI)
+			feet = [0.10, -0.24 - 0.20 * smoothstep(0.0, 0.3, t)]
+			quick = 26.0
+	hold *= 1.0 - smoothstep(0.9, 1.9, f.velocity.length() / _k)
+	if f is Unit and f.shooting or mount != null:
+		hold = 0.0
+	_plant = move_toward(_plant, hold, dt * 9.0)
+	var k: float = 1.0 - exp(-quick * dt)
+	_weight = _weight.lerp(weight * (hold if hold < 1.0 else 1.0), k)
+	for i in 2:
+		_feet[i] = lerpf(_feet[i], feet[i], k)
+	if _plant < 0.01:
+		return
+	var s: Skeleton3D = _skeleton
+	var hips: Transform3D = s.get_bone_pose(_b["root"]) * s.get_bone_pose(_b["hips"])
+	for i in 2:
+		var side: String = "L" if i == 0 else "R"
+		var out: float = 1.0 if i == 0 else -1.0
+		var thigh: Transform3D = hips * s.get_bone_pose(_b["thigh_" + side])
+		var shin: Transform3D = thigh * s.get_bone_pose(_b["shin_" + side])
+		var walk: Transform3D = shin * s.get_bone_pose(_b["foot_" + side])
+		var heel: float = clampf((_weight.z - 0.06) * 0.35, 0.0, 0.07) if i == 1 else 0.0
+		var at := Vector3(out * 0.13, 0.095 + (_lift if i == 0 else heel), _feet[i]) * _k
+		at -= Vector3(_weight.x, _weight.y, _weight.z) / body.scale
+		var sole := Basis.from_euler(Vector3(heel * 7.0 - (_lift * 3.0 if i == 0 else 0.0), out * (0.12 if i == 0 else 0.60), 0))
+		var was: Quaternion = (walk.basis.orthonormalized() * (_rest["foot_" + side] as Basis).inverse()).get_rotation_quaternion()
+		var turned := Basis(was.slerp(sole.get_rotation_quaternion(), _plant))
+		_leg(side, hips, thigh.origin, walk.origin.lerp(at, _plant), turned * Vector3(out * 0.25, 0.0, 1.0), turned)
 
 
 ## Mort : chute capturée, l'arme et le bouclier restent dans les mains.

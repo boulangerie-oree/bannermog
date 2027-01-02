@@ -43,7 +43,7 @@ func _shoot(a: PackedStringArray) -> void:
 	var cam := Camera3D.new()
 	world.add_child(cam)
 	cam.fov = 42
-	cam.position = Vector3(0, 2.9, -7.2)
+	cam.position = Vector3(0, 1.9, -6.4)
 	cam.look_at(Vector3(0, 0.95, 1.0))
 	for i in 5:
 		await process_frame
