@@ -37,11 +37,16 @@ func _go() -> void:
 		c.met = 2
 		await wait(2.5)
 		check(c.met < 0 and c.renown == 3 and main.roadside == null, "l'ami a choisi pour la troupe au bord de la route")
+		if OS.has_environment("NUIT"):    # NUIT=1 : la bande attaque le camp, une compagne dans la ligne
+			c.raid = true
+			c.company = {"brune": {"since": 0.0, "bond": false, "hurt": 0.0}}
 		c.meet = 0
 		main._steer("challenge" if OS.has_environment("DEFI") else "fight")    # DEFI=1 : le défi au chef, à deux
 		await wait(5.0)
 		var g: BattleGame = main.battle_game
 		check(g != null and g.battle.teams[0].heroes.size() == 2 and g.battle.time > 1.0, "bataille de campagne à deux")
+		if OS.has_environment("NUIT"):
+			check(g.field.hour == "nuit" and g.battle.units.any(func(u: Unit) -> bool: return u.id_named == "brune"), "de nuit, entre les tentes, avec Brune")
 		# Victoire forcée : l'ennemi tombe.
 		for u in g.battle.units:
 			if u.team == 1:
@@ -97,6 +102,8 @@ func _go() -> void:
 		main._steer("choose", -1)
 		await wait(4.3)
 		check(main.battle_game != null and main.battle_game.puppet.received > 5, "bataille reçue")
+		if OS.has_environment("NUIT"):
+			check(main.battle_game.field.hour == "nuit" and main.battle_game.battle.units.any(func(u: Unit) -> bool: return u.id_named == "brune"), "la même nuit chez l'ami")
 		await wait(4.0)
 		for i in 40:
 			if main.battle_game == null:
