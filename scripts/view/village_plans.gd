@@ -16,6 +16,7 @@ const VILLAGES: Dictionary = {
 	"Tournecoque": {"plan": "spirale", "mirror": 1.0, "hour": "matin", "trees_of": ["chene_a", "chene_b"], "folk": "gnome"},
 	"Mille-Veilles": {"plan": "veillee", "mirror": 1.0, "hour": "veille", "trees_of": ["arbre_bougies", "arbre_bougies", "sapin_b"], "heath": 0.12, "folk": "mort"},
 	"Hautes-Jarres": {"plan": "potiers", "mirror": 1.0, "hour": "jour", "trees_of": ["chene_b", "sapin_b"], "heath": 0.16, "folk": "taureau"},
+	"Pont-Goulu": {"plan": "peage", "mirror": 1.0, "hour": "matin", "trees_of": ["bosquet_champi", "chene_b", "bosquet_champi", "sapin_b"], "folk": "troll"},
 	"Fort": {"plan": "cour", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a"], "folk": "troupe", "heart": Vector2(4.9, 28.0)},
 	"Campement": {"plan": "bivouac", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a", "sapin_a"], "folk": "troupe"},
 }
@@ -26,6 +27,7 @@ const HALF: Dictionary = {
 	"maison_volute": Vector2(2.5, 3.5), "maison_volute_b": Vector2(2.6, 3.8), "maison_volute_c": Vector2(2.3, 3.2), "maison_toupie": Vector2(3.1, 2.9), "grand_nautile": Vector2(7.0, 2.6), "tour_vis": Vector2(2.7, 2.8),
 	"maison_cierge": Vector2(3.0, 3.0), "maison_cierge_b": Vector2(2.7, 2.7), "maison_torse": Vector2(2.6, 2.6), "maison_eteinte": Vector2(2.9, 2.9), "mere_veille": Vector2(6.2, 6.0), "tour_cierge": Vector2(2.1, 2.1),
 	"maison_jarre": Vector2(3.3, 3.3), "maison_jarre_b": Vector2(2.9, 2.9), "maison_couchee": Vector2(2.7, 4.2), "maison_pile": Vector2(3.0, 3.0), "maison_bol": Vector2(3.3, 3.3), "grand_four": Vector2(5.2, 7.6), "tour_pots": Vector2(1.9, 1.9),
+	"maison_coque": Vector2(4.8, 2.8), "maison_debout": Vector2(2.4, 2.3), "maison_double": Vector2(4.8, 3.3), "maison_champi": Vector2(2.3, 2.1), "grand_pont": Vector2(13.4, 3.4), "tour_vigie": Vector2(2.3, 2.3),
 }
 ## "people" suit l'ordre de VillageVisit.PEOPLE : recruteur, marchande, ancienne, forgeron. "life" suit VillageVisit.LIFE :
 ## la villageoise et le vieux ne bougent pas (place, puis ce qu'ils regardent), le paysan et le voyageur se promènent.
@@ -208,6 +210,37 @@ const PLANS: Dictionary = {
 		"sheep": [],
 	},
 	## Mille-Veilles, chez les morts-vivants : les deux mains de cire, la vasque aux bougies, le long cierge, puis la Mère-Veille au fond.
+	"peage": {
+		"houses": [
+			["grand_pont", Vector2(0, 20.5), 180.0], ["tour_vigie", Vector2(9.0, 7.9), 218.0], ["maison_coque", Vector2(-10.8, 11.4), 136.0],
+			["maison_debout", Vector2(-13.2, 3.4), 96.0], ["maison_champi", Vector2(13.4, 2.6), -84.0], ["maison_double", Vector2(-11.6, -8.4), 52.0], ["maison_coque", Vector2(12.4, -7.6), -62.0],
+			["maison_champi", Vector2(-17.6, 17.6), 140.0], ["maison_debout", Vector2(18.0, 20.4), 215.0],
+		],
+		"forge": [Vector2(-8.3, .6), 105.0], "forge_model": "forge_epave",
+		"brook": [Vector2(.2, 17.5), Vector2(8.0, 12.8)],
+		"props": [
+			["porte_goulue", Vector2(0, -6.4), 180.0, 0.0], ["vivier_troll", Vector2(0, 4.6), 180.0, 2.2], ["etal_barque", Vector2(7.1, 2.0), -96.0, 1.7],
+			["lampe_champi", Vector2(3.0, -2.5), 200.0, 0.3], ["lampe_champi", Vector2(-4.6, -1.8), -30.0, 0.3], ["lampe_champi", Vector2(5.4, 6.6), 190.0, 0.3], ["lampe_champi", Vector2(-5.1, 6.4), 0.0, 0.3], ["lampe_champi", Vector2(2.6, -12.0), 180.0, 0.3],
+			["lampe_champi", Vector2(-2.9, 15.6), 180.0, 0.3], ["borne_ancre", Vector2(-3.2, -12.4), 180.0, 0.6], ["borne_ancre", Vector2(3.4, 10.0), 190.0, 0.6],
+			["sechoir_poisson", Vector2(-6.2, 14.9), 30.0, 1.5], ["sechoir_poisson", Vector2(8.3, -2.6), -66.0, 1.5], ["banc_epave", Vector2(-4.4, 10.4), 150.0, 0.8], ["banc_epave", Vector2(2.4, 8.9), 200.0, 0.8],
+			["butin_peage", Vector2(5.9, -7.6), 200.0, 1.3], ["butin_peage", Vector2(-6.6, -4.2), 150.0, 1.3], ["bosquet_champi", Vector2(-15.2, -2.6), 60.0, 1.9], ["bosquet_champi", Vector2(6.3, 16.6), 200.0, 1.9], ["bosquet_champi", Vector2(13.8, 8.6), 120.0, 1.9],
+			["tonneau", Vector2(-7.0, 7.0), 0.0, 0.45], ["tonneau_ouvert", Vector2(-7.7, 7.5), 30.0, 0.45], ["cible", Vector2(6.6, 10.0), 205.0, 0.4], ["banniere_troll", Vector2(4.6, 8.4), 200.0, 0.3], ["banniere_troll", Vector2(-6.0, -7.4), 190.0, 0.3], ["banniere_troll", Vector2(-3.8, 13.0), 180.0, 0.3],
+			["sac", Vector2(-6.2, 3.9), 20.0, 0.3], ["sac", Vector2(6.3, 4.6), 60.0, 0.3], ["caisse", Vector2(6.1, -.5), 24.0, 0.4],
+		],
+		"posts": [[Vector2(3.35, -6.4), 1.1], [Vector2(-3.35, -6.4), 1.1], [Vector2(5.1, -6.9), 0.5], [Vector2(-5.1, -6.9), 0.5], [Vector2(1.6, 15.3), 2.0], [Vector2(5.0, 13.2), 1.8], [Vector2(8.6, 12.7), 1.8], [Vector2(12.0, 12.9), 1.8], [Vector2(-.1, 17.4), 1.9]],
+		"fence_model": "muret_galets",
+		"fences": [
+			[Vector2(5.6, -6.0), Vector2(9.6, -5.2)], [Vector2(-5.6, -6.0), Vector2(-8.8, -5.6)], [Vector2(-10.6, 6.2), Vector2(-9.0, 8.0)], [Vector2(10.6, 10.2), Vector2(4.6, 10.6)],
+		],
+		"trees": [["chene_b", Vector2(-19.5, 9.5), 0.8], ["chene_b", Vector2(19.0, -2.0), 0.85]], "bushes": [],
+		"people": [Vector2(4.0, 7.4), Vector2(5.1, 1.7), Vector2(-3.4, 9.6), Vector2(-6.1, .1)],
+		"life": [
+			[Vector2(-2.9, 6.8), Vector2(0, 4.6)], [Vector2(.3, -3.4), Vector2(3.3, .6), Vector2(3.9, 4.6), Vector2(3.3, .6)],
+			[Vector2(-4.3, 9.1), Vector2(-3.4, 9.6)], [Vector2(-1.2, -3.0), Vector2(-3.2, 1.2), Vector2(-3.5, 5.4), Vector2(-1.8, 12.0), Vector2(-3.5, 5.4), Vector2(-3.2, 1.2)],
+		],
+		"hens": [Vector2(3.6, -4.6), Vector2(-6.6, 9.0)],
+		"sheep": [],
+	},
 	"potiers": {
 		"houses": [
 			["grand_four", Vector2(0, 21.0), 180.0], ["tour_pots", Vector2(9.8, 13.6), 218.0], ["maison_jarre", Vector2(-10.8, 12.0), 130.0],

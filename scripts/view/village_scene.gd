@@ -89,7 +89,7 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 ## Sol, ciel et lumière du village.
 func _land(rng: RandomNumberGenerator, light: Dictionary) -> void:
 	ground = Battlefield.new()
-	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp", "clairiere": "_elfe", "orgues": "_nain", "spirale": "_gnome", "veillee": "_mort", "potiers": "_taureau"}[plan["plan"]])
+	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp", "clairiere": "_elfe", "orgues": "_nain", "spirale": "_gnome", "veillee": "_mort", "potiers": "_taureau", "peage": "_troll"}[plan["plan"]])
 	ground.lay_mirror = plan["mirror"]
 	ground.hour = plan["hour"]
 	ground.folk = plan.get("folk", "")
@@ -315,7 +315,7 @@ func _night() -> void:
 			if slide(at, 0.3).distance_to(at) > 0.05 or not _clear(at, 0.8):
 				continue
 			var yaw: float = rad_to_deg(atan2(who.x - at.x, who.y - at.y))
-			_place({"elfe": "lampe_fleur", "nain": "lampe_creuset", "gnome": "lampe_bocal", "mort": "lampe_veille", "taureau": "lampe_percee"}.get(plan.get("folk", ""), "lanterne_mat"), at, yaw)
+			_place({"elfe": "lampe_fleur", "nain": "lampe_creuset", "gnome": "lampe_bocal", "mort": "lampe_veille", "taureau": "lampe_percee", "troll": "lampe_champi"}.get(plan.get("folk", ""), "lanterne_mat"), at, yaw)
 			blocks.append([at, 0.12])
 			var lamp: Vector3 = Vector3(at.x, 2.0, at.y) + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0.02, 0.0, 0.46)
 			_lamps.append(_glow(lamp, {"elfe": Color("bfe8d0"), "gnome": Color("f4ec9c"), "mort": Color("8f8cff")}.get(plan.get("folk", ""), Color("ffa858")), 2.6, 8.5))
@@ -467,6 +467,8 @@ func listen() -> void:
 	if plan.has("bridge"):
 		for x: float in [-9.0, 0.0, 9.0]:
 			Sfx.spot(self, "stream", Vector3(x, 0.0, 6.0), -12.0, 16.0, true).seek((x + 9.0) * 0.4)
+	for at: Vector2 in plan.get("brook", []):
+		Sfx.spot(self, "stream", Vector3(at.x, 0.0, at.y), -12.0, 16.0, true).seek(at.x * 0.4)
 	for b in beasts:
 		b.voice = Sfx.spot(b, "dog" if b.dog else ("hen" if b.hen else "sheep"), Vector3(0, 0.3, 0), -12.0 if b.hen else (-10.0 if b.dog else -8.0), 18.0, false)
 

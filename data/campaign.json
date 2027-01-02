@@ -161,9 +161,10 @@
 		{"name": "Sonnebraise", "kind": "village", "folk": "nain", "at": [1130, 330]},
 		{"name": "Tournecoque", "kind": "village", "folk": "gnome", "at": [505, 790]},
 		{"name": "Mille-Veilles", "kind": "village", "folk": "mort", "at": [345, 385]},
-		{"name": "Hautes-Jarres", "kind": "village", "folk": "taureau", "at": [1470, 400]}
+		{"name": "Hautes-Jarres", "kind": "village", "folk": "taureau", "at": [1470, 400]},
+		{"name": "Pont-Goulu", "kind": "village", "folk": "troll", "at": [1040, 790]}
 	],
-	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 10], [10, 5], [5, 3], [0, 6], [6, 2], [7, 3], [2, 8], [8, 9], [9, 7], [11, 6], [11, 1], [12, 7], [12, 3]],
+	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 10], [10, 5], [5, 3], [0, 6], [6, 2], [7, 3], [2, 8], [8, 9], [9, 7], [11, 6], [11, 1], [12, 7], [12, 3], [13, 3], [13, 5]],
 	"free": {"line": "Tu crois avoir gagné ? La vallée paie depuis trente ans. Dans un mois, ils chercheront à qui payer.",
 		"next": "Le fort est à vous : la vallée y verse sa part chaque jour. Mais la Cohorte du Fer-Serment voudra le reprendre.",
 		"tribute": 30, "room": 15, "host_days": 9, "host_back": 16, "host_grows": 7, "host_max": 72, "pace": 0.13,

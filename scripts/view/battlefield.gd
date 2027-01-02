@@ -87,6 +87,8 @@ func build(radius: float, site: Dictionary = {}) -> void:
 				_vigil(Vector3(radius * 0.60, 0, radius * 1.02))
 			elif folk == "taureau":
 				_pottery(Vector3(radius * 0.60, 0, radius * 1.02))
+			elif folk == "troll":
+				_tollhouse(Vector3(radius * 0.60, 0, radius * 1.02))
 			else:
 				_farm(Vector3(radius * 0.72, 0, radius * 0.95))
 				_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
@@ -115,7 +117,7 @@ func _signs(radius: float) -> Array:
 	if place in ["fort", "camp"]:
 		return []
 	var out: Array = []
-	var post: String = "mat_crane_loin" if folk == "orc" else "borne_elfe" if folk == "elfe" else "borne_nain" if folk == "nain" else "borne_gnome" if folk == "gnome" else "borne_veille" if folk == "mort" else "borne_corne" if folk == "taureau" else "borne_lune"
+	var post: String = "mat_crane_loin" if folk == "orc" else "borne_elfe" if folk == "elfe" else "borne_nain" if folk == "nain" else "borne_gnome" if folk == "gnome" else "borne_veille" if folk == "mort" else "borne_corne" if folk == "taureau" else "borne_ancre" if folk == "troll" else "borne_lune"
 	for side: float in [-1.0, 1.0]:    # de part et d'autre du chemin, à l'entrée et à la sortie du champ
 		for z: float in [radius + 3.5, -radius - 3.5]:
 			out.append([post, Vector2(path_x(z) + side * 3.6, z), 0.0 if z < 0.0 else PI, 1.2])
@@ -143,6 +145,13 @@ func _signs(radius: float) -> Array:
 			var spot := Vector2(path_x(radius + 9.0) + side * (9.0 + k * 4.6), radius + 7.0 + 2.5 * (k % 3))
 			out.append(["borne_corne_loin" if k % 3 else "pile_pots_loin", spot, PI + 0.3 * side, 1.2])
 			out.append(["banniere_taureau", spot + Vector2(side * 2.3, -1.0), PI + 0.2 * side, 0.4])
+	elif folk == "troll":
+		out.append(["porte_goulue_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 4.5])
+		for k in 7:
+			var side: float = -1.0 if k % 2 == 0 else 1.0
+			var spot := Vector2(path_x(radius + 9.0) + side * (9.0 + k * 4.6), radius + 7.0 + 2.5 * (k % 3))
+			out.append(["bosquet_champi_loin" if k % 3 else "butin_peage_loin", spot, PI + 0.3 * side, 1.9])
+			out.append(["banniere_troll", spot + Vector2(side * 2.5, -1.6), PI + 0.2 * side, 0.4])
 	elif folk == "mort":
 		out.append(["porte_mains_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 5.0])
 		for k in 7:
@@ -812,7 +821,7 @@ func _fence(radius: float, rng: RandomNumberGenerator) -> void:
 				spots.append(Transform3D(Basis(Vector3.UP, -angle), Vector3(spot.x, rng.randf_range(-0.12, 0.0), spot.y)))
 		_lay(Nature.model("pieu_os_loin"), spots, true)
 		return
-	if folk in ["elfe", "nain", "gnome", "mort", "taureau"]:
+	if folk in ["elfe", "nain", "gnome", "mort", "taureau", "troll"]:
 		var hedge: Array[Transform3D] = []
 		var n: int = roundi(TAU * (radius + 1.4) / 2.6)
 		for i in n:
@@ -820,7 +829,7 @@ func _fence(radius: float, rng: RandomNumberGenerator) -> void:
 			var spot := Vector2(cos(angle), sin(angle)) * (radius + 1.4)
 			if absf(spot.x - path_x(spot.y)) >= 4.0 and i % 17 != 7:
 				hedge.append(Transform3D(Basis(Vector3.UP, -angle + PI * 0.5), Vector3(spot.x, height(spot.x, spot.y) - 0.05, spot.y)))
-		_lay(Nature.model({"elfe": "haie_tressee_loin", "nain": "muret_orgue_loin", "gnome": "muret_peigne_loin", "mort": "grille_veille_loin", "taureau": "muret_tessons_loin"}[folk]), hedge, true)
+		_lay(Nature.model({"elfe": "haie_tressee_loin", "nain": "muret_orgue_loin", "gnome": "muret_peigne_loin", "mort": "grille_veille_loin", "taureau": "muret_tessons_loin", "troll": "muret_galets_loin"}[folk]), hedge, true)
 		return
 	var wood := Nature.photo("bois", 1.4, Color(0.62, 0.54, 0.45), true)
 	var count: int = 110
@@ -1216,6 +1225,13 @@ func _pottery(at: Vector3) -> void:
 			["pile_pots", -3.0, 7.0, 0.4], ["pile_pots", 11.0, -1.0, 1.0], ["sechoir_jarres", -4.5, -2.0, 3.0], ["tour_potier", 8.6, -1.6, 2.9], ["lampe_percee", -2.0, -2.5, PI], ["lampe_percee", 8.5, -3.6, PI], ["bassin_jarre", -2.5, 2.4, 0.0]]:
 		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
 	_smoke(self, Vector3(at.x + 3.0, height(at.x + 3.0, at.z + 21.0) + 11.4, at.z + 21.2))
+
+
+## Pont-Goulu au bord du champ : le pont qui regarde, la vigie, trois bateaux où l'on dort.
+func _tollhouse(at: Vector3) -> void:
+	for h: Array in [["grand_pont_loin", 3.0, 17.0, PI], ["tour_vigie_loin", 17.0, 5.0, -2.4], ["maison_coque", -9.5, 3.0, 2.7], ["maison_champi_loin", -18.0, 10.0, 2.6], ["maison_debout", 5.0, 1.0, -2.7], ["maison_double_loin", 25.0, 14.0, -2.5],
+			["bosquet_champi", -2.5, 7.5, 0.4], ["bosquet_champi", 11.5, 1.0, 1.0], ["sechoir_poisson", -3.5, -2.0, 3.0], ["butin_peage", 9.0, -2.6, 2.9], ["lampe_champi", -1.0, -2.5, PI], ["lampe_champi", 8.0, -4.0, PI], ["borne_ancre", 0.5, 2.0, PI]]:
+		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
 
 
 ## Hameau au bord du champ : les maisons du village, leurs clos et leurs arbres.
