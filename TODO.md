@@ -159,7 +159,12 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 - [ ] v0.49 : noms qui se chevauchent au loin ; ombres des combattants proches encore lourdes (fort : 2,7 M de triangles d'ombre)
 - [ ] v0.49 : chevaux et cavaliers de près contre image cible
 
+## Sons (Paul, 2027-01-02, appel vocal : « les sons buggaient encore beaucoup quand j'avais testé », en bataille, sous Windows)
+- [x] v0.49 : un son sur dix était coupé net (18 voix tournantes), claquements (232 sauts brusques par minute, 4 après), volumes inégaux : voix réservées par famille, fondu, niveaux mesurés (`tools/level_sounds.py`, `data/sounds.json`), gauche et droite, mémoire tampon audio de 40 ms
+- [ ] Vérifier avec lui à l'oreille : ce qu'il entendait exactement (coupures, grésillements, répétitions) n'est pas connu, ni la version essayée
+
 ## v0.49 et suite : les peuples et leurs décors (Paul, 2027-01-02, appel vocal)
+« Il faut pas que tu hésites à aller vers la fantaisie. » (Paul, 2027-01-02)
 Demande de Paul, mot pour mot : « J'aimerais que les architectures et les décors correspondent à ces races. » Détail et prudences : GDD.md, « Peuples et camps ».
 Les deux camps sont confirmés par Paul. Bleus : humains, elfes, nains, gnomes, nommés « Droite ». Rouges, nommés « Gauche » : orcs, morts-vivants, hommes-taureaux, trolls. Humains et orcs sont ennemis.
 - [ ] v0.49 : humains (Valbrume) : image cible d'architecture, puis relire Orée, Pont-aux-Saules et le fort avec elle

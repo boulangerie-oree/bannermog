@@ -124,6 +124,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--battle-view"):
 			add_child(load("res://tests/view_battle.gd").new())
+		elif a.begins_with("--sound-test"):
+			add_child(load("res://tests/sound_battle.gd").new())
 		elif a.begins_with("--net-test"):
 			add_child(load("res://tests/net_player.gd").new())
 		elif a.begins_with("--net-life"):

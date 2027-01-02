@@ -30,6 +30,8 @@ Les 2-3 joueurs forment **une seule troupe** sur la carte, chacun avec son perso
 ## Peuples et camps (Paul, 2027-01-02, appel vocal)
 Demande de Paul, mot pour mot : « J'aimerais que les architectures et les décors correspondent à ces races. »
 
+Puis : « Il faut pas que tu hésites à aller vers la fantaisie. » (Paul, 2027-01-02). Donc des silhouettes franches et impossibles dans la vraie vie, avec des matières réalistes : tours penchées, éclats de lune qui flottent et éclairent, os de géants. Le fantastique vient des mogs, notre univers.
+
 Confirmé par Paul (« oui c'est ça », 2027-01-02) :
 
 | Camp | Peuples |

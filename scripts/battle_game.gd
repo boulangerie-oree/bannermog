@@ -486,7 +486,7 @@ func _sound(name_: String, at: Vector2, pitch: float = 1.0, volume: float = 0.0)
 	if _heard >= 4 or distance > 45.0:
 		return
 	_heard += 1
-	host.sfx.play(name_, pitch, volume - distance * 0.55)
+	host.sfx.play(name_, pitch, volume - distance * 0.55, Vector3(at.x, 1.3, at.y) if distance > 1.5 else Vector3.INF)
 
 
 func _on_event(e: Dictionary) -> void:
