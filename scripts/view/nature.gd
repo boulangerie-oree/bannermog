@@ -585,9 +585,10 @@ void vertex() {
 	vec3 fresh = mix(vec3(0.050, 0.090, 0.032), vec3(0.112, 0.172, 0.062), COLOR.g);
 	vec3 dry = mix(vec3(0.092, 0.086, 0.046), vec3(0.275, 0.248, 0.140), COLOR.g);
 	tone = mix(fresh, dry, smoothstep(0.55, 1.0, COLOR.r * 0.62 + patch * 0.48 + dry_add));
-	float flat_ = textureLod(trample, w.xz / 160.0 + 0.5, 0.0).r;
+	vec2 worn = textureLod(trample, w.xz / 160.0 + 0.5, 0.0).rg;
+	float flat_ = worn.r;
 	VERTEX.xz *= 1.0 + flat_ * 0.35;
-	VERTEX.y *= 1.0 - flat_ * 0.72;
+	VERTEX.y *= (1.0 - flat_ * 0.72) * (1.0 - 0.9 * smoothstep(0.25, 0.9, worn.g + (fract(w.x * 3.7 + w.z * 5.3) - 0.5) * 0.5));
 	tone = mix(tone, tone * vec3(0.8, 0.74, 0.62), flat_);
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * sway(w, 0.13 * UV2.x * (1.0 - flat_));
 }

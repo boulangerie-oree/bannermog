@@ -253,6 +253,7 @@ uniform bool village;
 uniform bool ford = false;
 uniform bool yard = false;
 uniform bool woods = false;
+uniform sampler2D trample : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D litter_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D litter_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stone_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -335,6 +336,8 @@ void fragment() {
 		col = mix(dead, col, max(smoothstep(0.56, 0.72, big * 0.5 + mid * 0.5), far * 0.72));
 		dirt *= 0.8;
 	}
+	float worn = village ? 0.0 : textureLod(trample, p / 160.0 + 0.5, 0.0).g;
+	dirt = max(dirt, worn * 0.95);
 	dirt = smoothstep(0.35, 0.75, dirt + (small - 0.5) * 0.5);
 	vec3 mud = texture(dirt_c, p / 2.6).rgb;
 	mud = mix(texture(mud_c, p / 2.2).rgb, texture(mud_c, p.yx / 5.1 + 0.3).rgb, 0.4) * vec3(0.95, 0.86, 0.74);
@@ -405,6 +408,8 @@ void fragment() {
 	blot.width = 256
 	blot.height = 256
 	m.set_shader_parameter("blot", blot)
+	if lay == null:
+		Trample.ground = m
 	m.set_shader_parameter("stone_c", Mats.texture("galets_couleur"))
 	m.set_shader_parameter("grass_c", Mats.texture("herbe_couleur"))
 	m.set_shader_parameter("grass_n", Mats.texture("herbe_relief"))
