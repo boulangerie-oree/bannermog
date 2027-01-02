@@ -77,7 +77,7 @@ class Maker:
         targets = {k: v for k, v in targets.items() if os.path.exists(MH + "targets/" + k + ".target")}
         self.kind, self.b = kind.split("_")[0] if kind.startswith(("human", "orc")) else kind, Body(rig, targets, height)
         self.k = height / 1.8
-        b = self.b
+        b = self.b; self.hero = hero
         if hero is not None:      # style héroïque : extrémités plus fortes (tools/heroique.py)
             H.enfler(b, **hero)
         self.torso = b.region(lambda n: n.startswith(("hips", "spine", "neck", "shoulder")))
@@ -214,6 +214,8 @@ class Maker:
 
     def pauldron(self, s, lames=4, mat="steel", trim="brass", r=.098, wide=1.0):
         """Spallière : lames qui se recouvrent, de l'épaule au haut du bras."""
+        if self.hero is not None:
+            return H.epauliere(self, s, mat, trim or "iron", R=.112 + .012 * lames, tiers=1 if lames < 4 else 2, rim=.0092, rivets=7)
         b, k, sg = self.b, self.k, 1 if s == "L" else -1
         o = b.p(f"upper_arm.{s}") + [0, -.012, -.004]
         for i in range(lames):
@@ -234,6 +236,8 @@ class Maker:
                     self.add(ball(lam.V[3 * 23 + j], [.0055 * k] * 3, trim, n=4, m=6), **w)
 
     def belt(self, y, grow, mat="leather", h=.045, buckle="brass", bones=None):
+        if self.hero is not None:
+            return H.ceinturon(self, y, mat, buckle, h=h * 1.55, grow=grow + .003, boss=.050, device="iron")
         b = self.b
         c = [(0, y + h * (t - .5), b.p("hips")[2] - .005) for t in (0, .33, .67, 1)]
         p = loft(c, Z, X, self.trunk[0], M=40, grow=lambda t, a: grow + .004 * math.sin(t * math.pi), mat=mat, soft=(3, 1))
@@ -860,6 +864,9 @@ def trousers(m, mat, grow=.016, t1=1.05):
 
 def bracers(m, mat, trim, t0=.18, t1=.9, grow=.010):
     for s in "LR":
+        if m.hero is not None:
+            H.canon(m, s, mat, trim, "arm", max(.22, t0), min(.87, t1), grow + .002, grow + .020, rim=.0085)
+            continue
         v = m.sleeve(s, t0, t1, lambda t, a: grow + .004 * (1 - t), mat, src=("forearm", "hand"), M=22, soft=(2.5, 1.5))
         m.add(v.solid(.003), **{f"forearm__{s}": 1})
         for q in v.edge_trim(.004, trim):
@@ -868,6 +875,9 @@ def bracers(m, mat, trim, t0=.18, t1=.9, grow=.010):
 
 def greaves(m, mat, trim):
     for s in "LR":
+        if m.hero is not None:
+            H.canon(m, s, mat, trim, "leg", .14, .90, .018, .032); H.genouillere(m, s, mat, trim)
+            continue
         g = m.legging(s, "shin", "foot", .10, .90, lambda t, a: .018 + .006 * math.exp(-(a if a < math.pi else a - 2 * math.pi) ** 2 / .03), mat, n=14, M=26, soft=(1.6, 1.2))
         m.add(g.solid(.003), **{f"shin__{s}": 1})
         for q in g.edge_trim(.0042, trim):
@@ -940,7 +950,7 @@ def knight(name="chevalier", body="human", head="heaume"):
 
 
 def man_at_arms(name="homme_armes", hat=True, style=0, helm=None):
-    m = Maker("human_d" if helm == "nasal" else "human" if hat else ("human_b" if style == 0 else "human_c")); b = m.b
+    m = Maker("human_d" if helm == "nasal" else "human" if hat else ("human_b" if style == 0 else "human_c"), hero=HOMME); b = m.b
     hauberk(m, sleeve_to=.98)
     waist = surcoat(m, low=b.p("shin.L")[1] + .12, trim=None, second="cloth2", emblem="couronne", grow=.026, flare=.08)
     m.skirt(waist - .05, b.p("shin.L")[1] + .06, .013, "mail", depth=.008, flare=.06, folds=5)
@@ -961,13 +971,15 @@ def man_at_arms(name="homme_armes", hat=True, style=0, helm=None):
     for s in "LR":
         m.add(m.sleeve(s, -.05, .9, .012, "mail", src=("forearm", "hand"), n=12, soft=(2, 1)).solid(.004), W=m.arm[s])
         m.boots(s, tall=.35)
+        H.epauliere(m, s, "steel", "brass", R=.158, tiers=1, rim=.0095, rivets=7, guard=.085 if s == "L" and style == 0 else 0)
+    bracers(m, "steel", "brass", .24, .86, .014); greaves(m, "steel", "brass")
     hands(m, "leather", .003)
     trousers(m, "cloth2" if style == 0 else "leather_dark")
     m.write(name)
 
 
 def crossbowman(name="arbaletrier", hat=True, style=0, helm=None):
-    m = Maker("human_b" if helm else "human_d" if hat else ("human_c" if style == 0 else "human")); b = m.b
+    m = Maker("human_b" if helm else "human_d" if hat else ("human_c" if style == 0 else "human"), hero=HOMME); b = m.b
     waist = b.p("spine.001")[1] - .01
     polys = b.region(lambda q: q.startswith(("hips", "spine", "shoulder", "neck")), ("helper-tights",))[1]
     sx = b.p("upper_arm.L")[0] + .01
@@ -989,7 +1001,8 @@ def crossbowman(name="arbaletrier", hat=True, style=0, helm=None):
     hands(m, "skin"); trousers(m, "cloth"); quiver(m)
     bracers(m, "leather", "leather_dark", .3, .9, .016)
     for s in "LR":
-        m.boots(s, "leather", tall=.5)
+        m.boots(s, "leather", tall=.5); H.genouillere(m, s, "leather_dark", "brass", r=.92)
+    H.epauliere(m, "L", "leather", "brass", R=.160, tiers=2, rim=.0095, rivets=8, mat2="leather_dark"); H.epauliere(m, "R", "leather", "brass", R=.136, tiers=1, rim=.0085, rivets=7)
     m.write(name)
 
 
@@ -997,7 +1010,7 @@ def companion(name):
     """Compagnons de la troupe : chacun sa silhouette, reconnaissable de loin."""
     if name == "sergente":
         # Brune Talvard : surcot aux couleurs de la troupe, camail rabattu, natte, une épaule de fer, fourrure au col.
-        m = Maker("woman_c"); b = m.b
+        m = Maker("woman_c", hero=DAME); b = m.b
         hauberk(m, sleeve_to=.98)
         waist = surcoat(m, low=b.p("shin.L")[1] + .16, trim="leather_dark", second="cloth2", emblem="couronne", grow=.026, flare=.08)
         m.skirt(waist - .05, b.p("shin.L")[1] + .09, .013, "mail", depth=.008, flare=.06, folds=5)
@@ -1014,7 +1027,7 @@ def companion(name):
             m.boots(s, tall=.5)
     else:
         # Anselme le Maigre : capuche et mantelet, long gambison, carquois.
-        m = Maker("human_b"); b = m.b
+        m = Maker("human_b", hero=GENS); b = m.b
         waist = b.p("spine.001")[1] - .01
         surcoat(m, "leather", low=b.p("shin.L")[1] + .04, trim="leather_dark", grow=.026, shoulders=-.005, flare=.10)
         sleeves(m, "cloth", fore="padding", grow=.015)
@@ -1029,7 +1042,7 @@ def companion(name):
 
 
 def bandit(name, captain=False, archer=False, bare=False, style=0, helm=None):
-    m = Maker("human_c" if captain else ["human", "human_b", "human_d"][style]); b = m.b
+    m = Maker("human_c" if captain else ["human", "human_b", "human_d"][style], hero=HOMME); b = m.b
     waist = b.p("spine.001")[1] - .01
     if captain:
         hauberk(m)
@@ -1097,7 +1110,7 @@ def pelt(m, under, rows=9, seed=4, big=1.0, front=True):
 
 def chief(name, body, kind):
     """Chefs de bande : chacun sa tête et sa carrure, qu'on reconnaît d'une bataille à l'autre."""
-    m = Maker(body); b, k = m.b, m.k
+    m = Maker(body, hero=DAME if kind == "pie" else HOMME); b, k = m.b, m.k
     waist = b.p("spine.001")[1] - .01
     if kind != "pie":
         hauberk(m)
@@ -1160,6 +1173,9 @@ def legion_helm_human(m):
         m.add(ball((0, c[1] + .055 * k, c[2]) + R(1, a) * np.array([math.sin(a), 0, math.cos(a)]), (.015, .015, .015), "brass", n=5, m=8), head=1)
 
 
+HOMME = dict(hand=1.26, forearm=1.16, foot=1.22, shin=1.10, chest=1.06)      # soldats
+DAME = dict(hand=1.16, forearm=1.10, foot=1.13, shin=1.06, chest=1.02)
+GENS = dict(hand=1.14, forearm=1.10, foot=1.13, shin=1.05, chest=1.02)       # habitants
 ORC = dict(hand=1.44, forearm=1.36, foot=1.30, shin=1.16, chest=1.10)
 
 
@@ -1405,7 +1421,7 @@ def cuffs(m, mat, grow=.015):
 
 
 def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, hat=None, grey=False, beard=.5, bald=False, rolled=False, hem=.02):
-    m = Maker(body); b = m.b
+    m = Maker(body, hero=GENS); b = m.b
     waist = b.p("spine.001")[1] - .01
     main = "linen" if rolled else mat
     top = hauberk(m, main, grow=.017)
@@ -1436,7 +1452,7 @@ def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, h
 
 
 def woman(name, body="woman", mat="cloth", apron_="linen", scarf="linen", grey=False, shawl_=False, bun=True):
-    m = Maker(body); b = m.b
+    m = Maker(body, hero=GENS); b = m.b
     waist = b.p("spine.002")[1] - .03
     top = hauberk(m, mat, grow=.013)
     collar(m, top)
