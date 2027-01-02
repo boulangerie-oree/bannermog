@@ -868,10 +868,24 @@ def cour(m):
         m.wall("moellon", (s * 45.6, -1, -45) if s > 0 else (s * 45.6, -1, 0), (0, 0, 45) if s > 0 else (0, 0, -45), (0, H + 1, 0), bulge=.06, frame=0, dirt=.35, step=1.5, tone=.6)
         m.wall("dalles", (s * 45.6, H, 0) if s > 0 else (-47, H, 0), (1.4, 0, 0), (0, 0, -45), bulge=0, frame=0, dirt=0, step=3)
     # Porte et marches du donjon, face à la cour.
-    m.block((9, 2.0, -19.0), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 2.9, 4.2, .5, "dalles", .85)
-    m.planks((7.9, 0, -18.72), (2.2, 0, 0), (0, 3.3, 0), 6, thick=.1, tone=.42)
-    for y in (.7, 2.5):
-        m.beam(V3(7.95, y, -18.58), V3(10.05, y, -18.58), .14, .05, "fer", tone=.5, bend=0, segs=1)
+    m.planks((7.9, .36, -18.86), (2.2, 0, 0), (0, 3.2, 0), 9, thick=.1, tone=.25, tint=(.90, .94, 1.0), ragged=.004)
+    for y in (.85, 1.75, 2.65):
+        m.beam(V3(7.95, y, -18.74), V3(10.05, y, -18.74), .11, .03, "fer", tone=.34, bend=0, segs=1)
+        for x in np.linspace(8.05, 9.95, 9):
+            m.block((x, y, -18.71), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), .045, .045, .05, "fer", .6)
+    m.beam(V3(9.72, 1.95, -18.68), V3(9.72, 2.25, -18.68), .04, .04, "fer", tone=.5, bend=0, segs=1)
+    # Piédroits en besace, arc en plein cintre, clé saillante.
+    for s in (-1, 1):
+        for i in range(5):
+            long = .78 if i % 2 else .56
+            m.block((9 + s * (1.08 + long / 2), .24 + i * .48, -18.80), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), long, .47, .50, "dalles", .60 + .07 * (i * 7 % 3))
+    for i in range(11):
+        a = np.pi * (i + .5) / 11
+        d = V3(np.cos(a), np.sin(a), 0)
+        m.block(V3(9, 2.42, -18.80 + (.06 if i == 5 else 0)) + d * (1.40 if i == 5 else 1.37), V3(-d[1], d[0], 0), d, V3(0, 0, 1), .40, .66 if i == 5 else .58, .50, "dalles", .58 + .08 * (i * 5 % 3))
+    # Deux marches usées.
+    m.block((9, .09, -17.95), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 3.9, .20, 1.5, "dalles", .62)
+    m.block((9, .26, -18.25), V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1), 3.0, .18, .9, "dalles", .68)
     # Logis des hommes d'armes : soubassement, colombages, étage en encorbellement.
     with m.at((-22, 0, -23.4)):
         house(m, 18.0, 8.6, 2.7, .95, hip=1.5, hip_y=2.4, bays=9, side_bays=5, front={0: "fenetre", 2: "porte", 4: "fenetre", 6: "porte", 8: "fenetre"}, upper_front={1: "fenetre", 3: "fenetre", 5: "fenetre", 7: "fenetre"},

@@ -366,6 +366,27 @@ void fragment() {
 		ALBEDO *= mix(1.0, 0.50, soak);
 		ROUGHNESS = mix(ROUGHNESS, 0.30, soak);
 	}
+	if (yard) {
+		// Chaussée de pavés usés, de la porte du fort à celle du donjon, à demi mangée par la boue ; paille et flaques autour.
+		vec2 c = p - vec2(4.9, 14.0);
+		float axis = abs(c.x + 9.0 * smoothstep(3.0, 15.0, c.y));
+		float way = max(smoothstep(3.3, 2.3, axis) * smoothstep(-12.0, -7.0, c.y) * smoothstep(19.0, 17.5, c.y), smoothstep(5.2, 4.0, length((c - vec2(-9.0, 17.0)) * vec2(0.8, 1.0))));
+		vec3 cobble = texture(stone_c, p / 2.1).rgb;
+		float top = smoothstep(0.20, 0.34, dot(cobble, vec3(0.33)));
+		float fine = texture(mud_c, p / 1.3).g;
+		float keep = smoothstep(0.42, 0.58, way - 0.55 * smoothstep(0.50, 0.72, mid * 0.5 + small * 0.5) + (top - 0.5) * 0.25 + (fine - 0.3) * 0.2);
+		float inside = smoothstep(0.0, 2.0, c.y) * smoothstep(46.0, 44.0, max(abs(c.x), c.y));
+		// Paille piétinée en traînées, loin de la chaussée.
+		float straw = inside * smoothstep(0.50, 0.66, texture(blot, p * 0.13 + 0.3).r * 0.6 + small * 0.4) * (1.0 - keep);
+		ALBEDO = mix(ALBEDO, dot(texture(dry_c, p / 1.7).rgb, vec3(0.33)) * vec3(1.35, 1.10, 0.70), straw * 0.50);
+		// Creux humides.
+		float damp = inside * smoothstep(0.63, 0.72, texture(blot, p * 0.055 + 0.61).r * 0.75 + texture(blot, p * 0.21).r * 0.25) * (1.0 - keep * 0.6);
+		ALBEDO *= mix(1.0, 0.50, damp);
+		ROUGHNESS = mix(ROUGHNESS, 0.50, damp);
+		ALBEDO = mix(ALBEDO, cobble * vec3(0.58, 0.58, 0.54) * mix(0.75, 1.05, mid), keep);
+		NORMAL_MAP = mix(NORMAL_MAP, texture(stone_n, p / 2.1).rgb, keep);
+		ROUGHNESS = mix(ROUGHNESS, 0.72, keep);
+	}
 	if (wetness > 0.0) {
 		// Sous la pluie : terre sombre, flaques dans les ornières.
 		float pool = wetness * dirt * smoothstep(0.52, 0.60, mid * 0.5 + (1.0 - small) * 0.5);
@@ -436,6 +457,9 @@ void fragment() {
 		m.set_shader_parameter("litter_c", Mats.texture("litiere_couleur"))
 		m.set_shader_parameter("litter_n", Mats.texture("litiere_relief"))
 	m.set_shader_parameter("yard", place == "fort" and lay == null)
+	if place == "fort" and lay == null:
+		m.set_shader_parameter("stone_c", Mats.texture("dalles_couleur"))
+		m.set_shader_parameter("stone_n", Mats.texture("dalles_relief"))
 	if place == "gue" and lay == null:
 		m.set_shader_parameter("ford", true)
 		m.set_shader_parameter("stone_n", Mats.texture("galets_relief"))
@@ -651,6 +675,8 @@ func _trodden(x: float, z: float) -> float:
 	var c: Vector2 = Vector2(x, z) - FORT
 	if absf(c.x) > 46.5 or c.y > 46.5:
 		return 0.0
+	if absf(c.x + 9.0 * smoothstep(3.0, 15.0, c.y)) < 3.2 and c.y < 19.0:
+		return 1.5    # la chaussée pavée
 	# Contre les murs, l'herbe tient encore.
 	var court: float = smoothstep(-1.0, 1.5, c.y) * (1.0 if absf(c.x) < 43.5 and c.y < 42.0 else 0.6)
 	return maxf(court, smoothstep(13.0, 5.0, Vector2(c.x * 0.75, c.y + 3.0).length()))
@@ -694,6 +720,12 @@ func _fort() -> void:
 		fire.light_energy = 3.0
 		fire.omni_range = 12.0
 		add_child(fire)
+	# Étendards du Percepteur sur le donjon, au-dessus de sa porte et au revers du châtelet.
+	for p: Array in [[-11.9, 18.15, 9.4, PI], [-6.1, 18.15, 9.4, PI], [0.0, 2.75, 10.2, 0.0]]:
+		var flag: MeshInstance3D = BannerView.cloth(Color("5f5a3c"), "piece", Vector2(1.7, 4.4))
+		flag.position = Vector3(FORT.x + p[0], p[2], FORT.y + p[1])
+		flag.rotation.y = p[3]
+		add_child(flag)
 	_build_ram()
 	for s: float in [-1.0, 1.0]:
 		var leaf: MeshInstance3D = _put("battant", FORT + Vector2(s * 2.38, Fort.DOOR), 0.0)
