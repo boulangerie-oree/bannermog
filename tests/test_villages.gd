@@ -29,8 +29,8 @@ func _init() -> void:
 		var todo: Array[Vector2i] = [Vector2i(0, roundi(-9.0 / 0.4))]
 		while not todo.is_empty():
 			var c: Vector2i = todo.pop_back()
-			var at: Vector2 = Vector2(c) * 0.4
-			if seen.has(c) or at.length() > 13.5 or s.slide(at) != at:
+			var at: Vector2 = s.heart + Vector2(c) * 0.4
+			if seen.has(c) or at.distance_to(s.heart) > (13.5 if s.heart == Vector2.ZERO else 17.0) or s.slide(at) != at:
 				continue
 			seen[c] = true
 			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
@@ -42,7 +42,7 @@ func _init() -> void:
 		for p: Vector2 in s.plan["people"] + ([s.groom] if s.groom != Vector2.INF else []):
 			var near: bool = false
 			for c: Vector2i in seen:
-				near = near or (Vector2(c) * 0.4).distance_to(p) < 2.0
+				near = near or (s.heart + Vector2(c) * 0.4).distance_to(p) < 2.0
 			if not near:
 				print("%s : impossible de rejoindre %s" % [village, p])
 				bad += 1

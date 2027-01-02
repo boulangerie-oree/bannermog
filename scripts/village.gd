@@ -43,7 +43,7 @@ const ORC_LIFE: Array = [
 ]
 ## Au campement de la troupe.
 const TROOP: Array = [
-	{"name": "Le doyen de la troupe", "mate": "brune", "model": "", "tint": "2c437c", "line": "Les tentes sont droites, les gardes sont prises. Ceux qui ont assez vu le feu méritent mieux que des hardes de recrue.", "ids": ["up_melee", "up_ranged", "up_riders"]},
+	{"name": "Le doyen de la troupe", "mate": "brune", "model": "", "tint": "2c437c", "home": "Les gardes sont montées au rempart, la porte est barrée. Ceux qui ont tenu ce mur méritent mieux que des hardes de recrue.", "line": "Les tentes sont droites, les gardes sont prises. Ceux qui ont assez vu le feu méritent mieux que des hardes de recrue.", "ids": ["up_melee", "up_ranged", "up_riders"]},
 	{"name": "L'infirmière", "mate": "odile", "model": "marchande", "tint": "5a5f4a", "line": "Je recouds ce que les haches défont. Donnez-moi du linge propre et de quoi payer les herbes.", "ids": ["tend"]},
 	{"name": "Le cuistot", "model": "vieux", "work": "mains", "tint": "7a4a2c", "line": "Un homme qui a le ventre plein oublie la moitié de ses raisons de partir.", "ids": ["feast"]},
 	{"name": "Le maître d'armes", "model": "forgeron", "tint": "4a4238", "line": "Une lame ébréchée, c'est un coup de plus à donner. Et le coup de plus, c'est toujours l'autre qui le place.", "ids": ["hone"]},
@@ -65,6 +65,7 @@ const HAILS: Array = [
 const WARM: Array = ["", "", "Pour vous, je fais un effort sur le prix. ", "Vous êtes chez vous : prenez, on s'arrangera. "]
 const KIDS: Array = ["C'est une vraie épée ?", "Moi aussi, je serai chevalier !", "Le cheval, il mord ?", "On joue au Percepteur ! C'est toi qui perds."]
 const CAMP_TALK: Array = ["Capitaine.", "La soupe est claire, mais elle est chaude.", "On repart quand ?", "J'ai rêvé du fort. On gagnait."]
+const HOME_TALK: Array = ["D'ici, on voit arriver l'orage. Et les autres.", "J'ai dormi sous un toit, capitaine. Un vrai.", "Le Percepteur avait douze cheminées. Douze !", "Qu'ils viennent. On a de la pierre à revendre."]
 const ORC_TALK: Array = ["Marche devant, humain. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Le Serment te cherche aussi, non ?"]
 const STROLL: float = 1.05
 
@@ -112,7 +113,7 @@ func start(c: Campaign, who: String) -> void:
 		if a.begins_with("--village="):
 			village = a.trim_prefix("--village=")
 	if c.camping:
-		village = "Campement"
+		village = "Fort" if c.at_home() else "Campement"
 	scene = VillageScene.new()
 	add_child(scene)
 	scene.build(rng, village)
@@ -140,7 +141,7 @@ func start(c: Campaign, who: String) -> void:
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
 	var crowd := Battle.new([{"horses": false, "army": c.army, "count": 3, "ranged": 1, "loadouts": [host.net.my_loadout()]}, {"horses": false, "army": "bandits", "count": 2}], 7)
 	me = crowd.units[crowd.teams[0].heroes[0]]
-	me.pos = Vector2(0, -9)
+	me.pos = scene.heart + Vector2(0, -9)
 	me.yaw = 0.0
 	_add_view(me)
 	var cast: Array[Unit] = []
@@ -158,7 +159,7 @@ func start(c: Campaign, who: String) -> void:
 			u = Battle.new([{"horses": false, "army": "bandits", "count": 1}, {"horses": false, "army": "bandits", "count": 1}], 31).units[0]
 			u.pos = scene.groom
 			_show_horse(0)
-		u.yaw = atan2(-u.pos.x, -4.0 - u.pos.y)
+		u.yaw = atan2(scene.heart.x - u.pos.x, scene.heart.y - 4.0 - u.pos.y)
 		if i == 3:
 			var post: Array = scene.smith_spot()
 			u.pos = post[0]
@@ -309,14 +310,14 @@ func _text(px: int, color: Color) -> Label:
 
 func _refresh() -> void:
 	var c: Campaign = campaign
-	_title.text = "%s   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d" % ["Campement" if c.camping else "%s, %s" % [c.place_here().get("name", ""), c.rank_text(c.place_here().get("name", ""))], c.gold, int(c.food), c.soldiers(), c.max_soldiers()]
+	_title.text = "%s   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d" % [("Le fort" if c.at_home() else "Campement") if c.camping else "%s, %s" % [c.place_here().get("name", ""), c.rank_text(c.place_here().get("name", ""))], c.gold, int(c.food), c.soldiers(), c.max_soldiers()]
 	var near: int = nearest()
 	_prompt.visible = talking < 0
 	_prompt.text = "E : parler à %s" % (people[near]["name"] if people[near].has("mate") and campaign.fit(people[near]["mate"]) else people[near]["name"].to_lower()) if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
 	_panel.visible = talking >= 0
 	if talking < 0:
 		return
-	var said: String = people[talking]["line"]
+	var said: String = people[talking].get("home", people[talking]["line"]) if c.at_home() else people[talking]["line"]
 	var last: String = c.news
 	if "take_quest" in people[talking]["ids"]:
 		var q: int = c.quest if c.quest >= 0 else c.quest_here()
@@ -497,7 +498,7 @@ func _greet(delta: float) -> void:
 		if _hailed.has(i) or me.pos.distance_to(u.pos) > 2.9:
 			continue
 		_hailed[i] = true
-		var words: Array = CAMP_TALK if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
+		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
 		_hail.text = "« %s »" % words[(i + int(campaign.day)) % words.size()]
 		_hail_for = 3.6
 		return
@@ -560,7 +561,7 @@ func _face(delta: float) -> void:
 
 func walk(move: Vector2, sprint: bool, delta: float) -> void:
 	me.velocity = move * (RUN if sprint else WALK)
-	me.pos = (me.pos + me.velocity * delta).limit_length(LIMIT - 3.5)
+	me.pos = scene.heart + (me.pos + me.velocity * delta - scene.heart).limit_length(LIMIT - 3.5 if scene.heart == Vector2.ZERO else LIMIT)
 	for u in _folk_all:
 		var away: Vector2 = me.pos - u.pos
 		if away.length() < 0.8:

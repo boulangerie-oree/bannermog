@@ -11,6 +11,7 @@ const VILLAGES: Dictionary = {
 	"Les Granges": {"plan": "gue", "mirror": -1.0, "hour": "or", "swap": {"maison_b": "grange", "maison_d": "maison_a"}, "trees_of": ["chene_a"], "heath": 0.12},
 	"Saint-Aubin": {"plan": "hauts", "mirror": -1.0, "hour": "soir", "swap": {"maison_b": "maison_a"}, "trees_of": ["sapin_b", "chene_b"], "heath": 0.05},
 	"Camp des Parjures": {"plan": "camp", "mirror": 1.0, "hour": "soir", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10, "folk": "orc"},
+	"Fort": {"plan": "cour", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a"], "folk": "troupe", "heart": Vector2(4.9, 28.0)},
 	"Campement": {"plan": "bivouac", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a", "sapin_a"], "folk": "troupe"},
 }
 ## Demi-largeur et demi-profondeur des bâtiments.
@@ -79,6 +80,31 @@ const PLANS: Dictionary = {
 		"life": [
 			[Vector2(-1.3, 7.3), Vector2(0, 4.6)], [Vector2(.9, -6.2), Vector2(3.4, .2), Vector2(3.9, 5.4), Vector2(3.4, .2)],
 			[Vector2(2.7, 5.9), Vector2(0, 4.6)], [Vector2(-1.2, -7.6), Vector2(-2.4, 1.2), Vector2(-4.9, 4.6), Vector2(-4.4, 8.6)],
+		],
+		"hens": [],
+		"sheep": [],
+	},
+	## La cour du fort une fois qu'il est à nous : le donjon à droite, le logis à gauche, le décor vient du champ de bataille.
+	"cour": {
+		"houses": [],
+		"forge": [Vector2(-14.6, -2.6), 128.0], "forge_model": "forge_camp",
+		"fires": [Vector2(5.6, 0.6)],
+		"props": [
+			["foyer", Vector2(5.6, 0.6), 0.0, 1.45], ["banc", Vector2(7.6, 2.1), 42.0, 0.6], ["banc", Vector2(3.5, 2.4), -38.0, 0.6], ["bois", Vector2(8.7, -1.9), 120.0, 0.9],
+			["tonneau", Vector2(10.6, 1.4), 10.0, 0.45], ["tonneau_ouvert", Vector2(10.9, 0.5), 70.0, 0.45], ["caisse_choux", Vector2(10.3, -0.4), 60.0, 0.4], ["caisse", Vector2(11.2, -0.9), 24.0, 0.4],
+			["cible", Vector2(-5.4, 2.0), 180.0, 0.4], ["cible", Vector2(-7.0, 2.1), 176.0, 0.4], ["banniere", Vector2(2.9, 7.0), 190.0, 0.3], ["banniere", Vector2(10.4, 5.6), 170.0, 0.3],
+			["charrette", Vector2(13.4, -4.6), 75.0, 1.1], ["sac", Vector2(11.4, -3.6), 20.0, 0.3], ["sac", Vector2(11.0, -4.2), 80.0, 0.3], ["tente", Vector2(6.4, 20.5), 182.0, 1.5], ["tente", Vector2(10.4, 19.6), 200.0, 1.5],
+			["panier", Vector2(9.6, 3.0), 0.0, 0.3], ["seau", Vector2(4.0, -0.6), 0.0, 0.3],
+		],
+		"masonry": [
+			[Vector2(-8.85, 13.0), Vector2(8.7, 8.7)], [Vector2(-1.5, 5.5), Vector2(2.9, 2.9)], [Vector2(22.0, 9.0), Vector2(9.6, 5.6)],
+			[Vector2(0.0, -11.3), Vector2(46.0, 1.6)], [Vector2(-7.5, -6.0), 0.5], [Vector2(7.5, -6.0), 0.5], [Vector2(-12.0, 3.0), 0.5],
+		],
+		"fences": [], "trees": [], "bushes": [],
+		"people": [Vector2(4.5, 4.7), Vector2(9.4, 4.3), Vector2(7.5, -0.9), Vector2(-11.9, -3.4)],
+		"life": [
+			[Vector2(4.6, 3.1), Vector2(5.6, .6)], [Vector2(-2.0, -5.0), Vector2(-9.5, -2.0), Vector2(-4.5, -1.0), Vector2(-9.5, -2.0)],
+			[Vector2(6.6, 3.1), Vector2(5.6, .6)], [Vector2(2.2, -4.5), Vector2(2.2, 4.2), Vector2(5.6, 8.0), Vector2(7.2, 15.0), Vector2(5.6, 8.0), Vector2(2.2, 4.2)],
 		],
 		"hens": [],
 		"sheep": [],
@@ -178,7 +204,7 @@ static func of(village: String) -> Dictionary:
 	var v: Dictionary = VILLAGES.get(village, VILLAGES["Orée"])
 	var p: Dictionary = PLANS[v["plan"]].duplicate(true)
 	p.merge(v.duplicate(true))
-	if village == "Campement":
+	if village == "Campement" or village == "Fort":
 		p["hour"] = camp_hour
 	elif night:
 		p["hour"] = "nuit"
@@ -187,7 +213,21 @@ static func of(village: String) -> Dictionary:
 		h[0] = swap.get(h[0], h[0])
 	if v["mirror"] < 0.0:
 		p = _flip(p)
+	if v.has("heart"):
+		for k: String in ["forge", "fires", "props", "masonry", "people", "life"]:
+			_shift(p[k], v["heart"], k in ["props", "masonry"])
 	return p
+
+
+## Déplace tout un plan. Dans une liste d'objets, seule la première position compte : la suivante est une taille.
+static func _shift(list: Array, by: Vector2, once: bool) -> void:
+	for i in list.size():
+		if list[i] is Array:
+			_shift(list[i], by, once)
+		elif list[i] is Vector2:
+			list[i] += by
+			if once:
+				return
 
 
 ## Retourne toutes les positions (x devient -x) et les angles.

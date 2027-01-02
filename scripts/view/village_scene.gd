@@ -14,30 +14,18 @@ var _strike: float = 4.0       ## secondes avant la prochaine série du forgeron
 
 
 var plan: Dictionary
+var heart := Vector2.ZERO      ## centre du lieu, dans le repère du décor
 var _dark: bool = false        ## village de nuit : fenêtres et lanternes éclairent la place
 var beasts: Array[Critter] = []
 
 
 func build(rng: RandomNumberGenerator, village: String = "Orée", light: Dictionary = {}) -> void:
 	plan = VillagePlans.of(village)
-	ground = Battlefield.new()
-	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp"}[plan["plan"]])
-	ground.lay_mirror = plan["mirror"]
-	ground.hour = plan["hour"]
-	ground.heath = plan.get("heath", 0.0) * 5.0
-	add_child(ground)
-	var mood: Dictionary = (Arena.GOLDEN if plan["hour"] == "or" else Arena.HOURS[plan["hour"]]).duplicate()
-	if not light.is_empty():
-		mood = light
-	elif plan["hour"] == "nuit" and plan["plan"] != "bivouac":
-		mood["ambient"] = float(mood["ambient"]) * 1.9
-	elif plan["hour"] == "jour":
-		# Les murs clairs renvoient plus que l'herbe du champ de bataille.
-		mood["energy"] = float(mood["energy"]) * 0.62
-		mood["ambient"] = float(mood["ambient"]) * 1.15
-	Arena.add_sky(ground, rng, 62.0, 0.0035, mood)
-	ground.build_meadow(FLAT, rng)
-	Nature.grass_material().set_shader_parameter("dry_add", plan.get("heath", 0.0))
+	heart = plan.get("heart", Vector2.ZERO)
+	if plan["plan"] == "cour":
+		_courtyard()
+	else:
+		_land(rng, light)
 	for h: Array in plan["houses"]:
 		_place(h[0], h[1], h[2])
 		blocks.append([h[1], VillagePlans.HALF[h[0]], deg_to_rad(h[2])])
@@ -83,17 +71,57 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 		_place(t[0], t[1], rng.randf() * 360.0).scale = Vector3.ONE * float(t[2])
 	for b: Array in plan["bushes"]:
 		_place(b[0], b[1], rng.randf() * 360.0).scale = Vector3.ONE * float(b[2])
-	if plan["trees"].is_empty():
+	if plan["trees"].is_empty() and plan["plan"] != "cour":
 		_plant(rng)
 	_dark = plan["hour"] == "nuit"
 	(Nature.matter("vitre") as StandardMaterial3D).emission_energy_multiplier = 2.4 if _dark else 0.55
 	_beasts(rng)
 	_smokes()
 	_lights()
-	if plan["hour"] != "pluie":
+	if plan["plan"] == "cour":
+		pass    # le champ de bataille a déjà sa pluie et sa brume
+	elif plan["hour"] != "pluie":
 		_mist()
 	else:
 		add_child(Rain.new())
+
+
+## Sol, ciel et lumière du village.
+func _land(rng: RandomNumberGenerator, light: Dictionary) -> void:
+	ground = Battlefield.new()
+	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp"}[plan["plan"]])
+	ground.lay_mirror = plan["mirror"]
+	ground.hour = plan["hour"]
+	ground.heath = plan.get("heath", 0.0) * 5.0
+	add_child(ground)
+	var mood: Dictionary = (Arena.GOLDEN if plan["hour"] == "or" else Arena.HOURS[plan["hour"]]).duplicate()
+	if not light.is_empty():
+		mood = light
+	elif plan["hour"] == "nuit" and plan["plan"] != "bivouac":
+		mood["ambient"] = float(mood["ambient"]) * 1.9
+	elif plan["hour"] == "jour":
+		# Les murs clairs renvoient plus que l'herbe du champ de bataille.
+		mood["energy"] = float(mood["energy"]) * 0.62
+		mood["ambient"] = float(mood["ambient"]) * 1.15
+	Arena.add_sky(ground, rng, 62.0, 0.0035, mood)
+	ground.build_meadow(FLAT, rng)
+	Nature.grass_material().set_shader_parameter("dry_add", plan.get("heath", 0.0))
+
+
+## La cour du fort : le décor du siège, à nos couleurs, porte fermée.
+func _courtyard() -> void:
+	Battlefield.woods = null
+	Battlefield.walls = null
+	Battlefield.taken = true
+	tree_exiting.connect(func() -> void:
+		Battlefield.taken = false
+		Battlefield.keeper = [])
+	ground = Battlefield.new()
+	Battlefield.keeper = [Color("2c437c"), "couronne"]
+	add_child(ground)
+	ground.build(60.0, {"place": "fort", "hour": plan["hour"]})
+	for b: Array in plan["masonry"]:
+		blocks.append(b if b[1] is float else [b[0], b[1], 0.0])
 
 
 ## Arbres et buissons là où il n'y a ni maison, ni chemin, ni eau.
@@ -123,6 +151,7 @@ var groom := Vector2.INF         ## place du palefrenier, à la tête du cheval
 func tether(coat: int) -> void:
 	for at: Vector2 in [Vector2(2.4, -7.2), Vector2(-2.4, -7.2), Vector2(2.6, -9.4), Vector2(-2.6, -9.4), Vector2(3.4, -5.8)]:
 		var yaw: float = -0.5 * signf(at.x)
+		at += heart
 		var way := Vector2(sin(yaw), cos(yaw))
 		var free: bool = true
 		for step: float in [-1.1, 0.0, 1.1]:
@@ -161,7 +190,7 @@ func _beside(at: Vector2, way: Vector2) -> Vector2:
 func _stable(rng: RandomNumberGenerator) -> void:
 	for k in 2:
 		for tries in 400:
-			var at: Vector2 = [Vector2(-3.0, 2.0), Vector2(3.4, 4.0)][k] + Vector2.from_angle(rng.randf() * TAU) * rng.randf() * (0.5 + tries * 0.022)
+			var at: Vector2 = heart + [Vector2(-3.0, 2.0), Vector2(3.4, 4.0)][k] + Vector2.from_angle(rng.randf() * TAU) * rng.randf() * (0.5 + tries * 0.022)
 			var yaw: float = rng.randf() * TAU
 			var way := Vector2(sin(yaw), cos(yaw))
 			# Il faut de la place du nez à la croupe.
@@ -277,9 +306,9 @@ func _night() -> void:
 		_glow(s[1], Color("ffa75c"), 1.0, 4.6)
 	for i in 4:
 		# La dernière éclaire l'arrivée.
-		var who: Vector2 = plan["people"][i] if i < 3 else Vector2(0.0, -7.4)
+		var who: Vector2 = plan["people"][i] if i < 3 else heart + Vector2(0.0, -7.4)
 		for k in 12:
-			var at: Vector2 = who + Vector2.from_angle((who.angle() if i < 3 else 0.6) + k * 0.55 * (1.0 if k % 2 else -1.0)) * (1.5 if i < 3 else 3.6)
+			var at: Vector2 = who + Vector2.from_angle(((who - heart).angle() if i < 3 else 0.6) + k * 0.55 * (1.0 if k % 2 else -1.0)) * (1.5 if i < 3 else 3.6)
 			if slide(at, 0.3).distance_to(at) > 0.05 or not _clear(at, 0.8):
 				continue
 			var yaw: float = rad_to_deg(atan2(who.x - at.x, who.y - at.y))

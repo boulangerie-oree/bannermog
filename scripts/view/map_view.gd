@@ -311,7 +311,7 @@ func _refresh() -> void:
 
 	var here: Dictionary = c.place_here()
 	var village: bool = c.meet < 0 and here.get("kind", "") == "village"
-	_where.text = "Ennemi en vue" if c.meet >= 0 else c.name_of(here) if not here.is_empty() else "En chemin" if c.moving() else "Campement" if c.camping else "Halte"
+	_where.text = "Ennemi en vue" if c.meet >= 0 else c.name_of(here) if not here.is_empty() else "En chemin" if c.moving() else ("Au fort" if c.at_home() else "Campement") if c.camping else "Halte"
 	var lines: PackedStringArray = [c.news]
 	if c.meet >= 0 and c.greeting(c.meet) != "":
 		var who: String = c.chief_of(c.meet)["name"]
@@ -332,7 +332,7 @@ func _refresh() -> void:
 		lines.append(c.quest_line())
 	_news.text = "\n".join(lines)
 	_news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_show("visit", village or c.camping, true, "Entrer dans le village" if village else "Parcourir le camp")
+	_show("visit", village or c.camping, true, "Entrer dans le village" if village else "Parcourir le fort" if c.at_home() else "Parcourir le camp")
 	var host_: String = c.waiting()
 	_show("hear", host_ != "", true, "" if host_ == "" else "Écouter %s" % c.rules["companions"][host_]["name"])
 	_show("tilt", c.can_tilt(), true, "Joute suivante (%d sur 3)" % (c.tilt + 1) if c.tilt >= 0 else "Courir la joute")
