@@ -543,6 +543,7 @@ func _grass(rng: RandomNumberGenerator) -> void:
 				if heath > 0.0 and lay == null and _heather(x, z) > rng.randf_range(0.0, 0.14):
 					continue
 				var s: float = rng.randf_range(0.16, 0.36) * (1.0 + 0.5 * _relief.get_noise_2d(x * 6.0, z * 6.0))
+				s *= _lush(x, z)
 				if lists and absf(x) < 8.4 and absf(z) < 32.0:
 					s *= 0.5    # fauché pour la fête
 				if off < 2.6 and _bare == 0.0 and lay == null:
@@ -565,6 +566,14 @@ func _grass(rng: RandomNumberGenerator) -> void:
 			add_child(node)
 
 
+## Le pré n'est pas un gazon : plaques d'herbe haute et coins ras.
+func _lush(x: float, z: float) -> float:
+	if lay != null:
+		return 1.0
+	var n: float = _relief.get_noise_2d(x * 3.2 + 90.0, z * 3.2)
+	return 0.80 + 0.95 * smoothstep(0.10, 0.34, n) - 0.25 * smoothstep(-0.10, -0.35, n)
+
+
 ## Au-delà de l'herbe fine : touffes larges et clairsemées, pour que le pré ne s'arrête pas net.
 func _wide_grass(rng: RandomNumberGenerator) -> void:
 	var mesh: ArrayMesh = Nature.tuft(rng, 14, 0.75, 3.2)
@@ -581,7 +590,7 @@ func _wide_grass(rng: RandomNumberGenerator) -> void:
 			for i in mm.instance_count:
 				var x: float = (cx + rng.randf()) * size
 				var z: float = (cz + rng.randf()) * size
-				var s: float = rng.randf_range(0.18, 0.38)
+				var s: float = rng.randf_range(0.18, 0.38) * _lush(x, z)
 				if absf(absf(x - path_x(z)) - 1.05) < 0.9:
 					s = 0.02
 				if place == "gue" and shore(x, z) < 1.35 or _trodden(x, z) > 0.5 or place == "foret" and _relief.get_noise_2d(x * 5.0, z * 5.0) < rng.randf_range(0.0, 0.4) or heath > 0.0 and _heather(x, z) > rng.randf_range(0.0, 0.14):

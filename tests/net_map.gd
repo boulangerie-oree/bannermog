@@ -68,7 +68,12 @@ func _go() -> void:
 	else:
 		await wait(1.0)
 		net.join("127.0.0.1")
-		await wait(3.0)
+		# Un démarrage lent (premier lancement) ne doit pas faire échouer le test.
+		for i in 80:
+			if main.map_view != null:
+				break
+			await wait(0.1)
+		await wait(1.0)
 		check(main.map_view != null and main.campaign != null and main.campaign.soldiers() == 20 and main.map_view.me == "ami", "carte reçue")
 		main.visit_village()
 		check(main.village != null and not main.map_view.visible, "visite du village à pied")

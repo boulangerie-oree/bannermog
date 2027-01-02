@@ -446,6 +446,14 @@ func _countryside(rng: RandomNumberGenerator) -> void:
 				add.call("buisson_a" if k % 2 == 0 else "buisson_b", p, rng.randf_range(0.11, 0.20))
 			elif k % 130 == 0:
 				add.call("foin", p, rng.randf_range(0.17, 0.24))
+	for k in 150:
+		# Fourrés et buissons isolés dans les prés.
+		var at := Vector2(rng.randf_range(3.0, _w - 3.0), rng.randf_range(3.0, _h - 3.0))
+		for j in rng.randi_range(1, 6):
+			var p: Vector2 = at + Vector2(rng.randfn(), rng.randfn()) * 0.8
+			if absf(p.y - river(p.x)) < 4.0 or _road_gap(p) < 0.9 or _places.any(func(v: Vector2) -> bool: return v.distance_to(p) < 11.5) or height(p.x, p.y) > 11.0:
+				continue
+			add.call("buisson_a" if rng.randf() < 0.5 else "buisson_b", p, rng.randf_range(0.14, 0.34))
 	for k in 46:
 		# Troupeaux dispersés dans les prés ouverts.
 		var at := Vector2(rng.randf_range(4.0, _w - 4.0), rng.randf_range(4.0, _h - 4.0))
@@ -502,8 +510,30 @@ func _crops(rng: RandomNumberGenerator) -> void:
 		_sow(green, at[1])
 	# Prés et roseaux, par carrés de la carte pour n'afficher que les plus proches.
 	var grass: Mesh = Nature.tuft(rng, 9, 0.9, 3.2)
+	var lawn: ArrayMesh = Nature.tuft(rng, 15, 2.1, 6.0)
+	# Vue d'en haut, l'herbe prend la lumière du sol : sans cela, ses brins font des points noirs.
+	var sward := Shader.new()
+	sward.code = """
+shader_type spatial;
+render_mode cull_disabled;
+varying vec3 tone;
+void vertex() {
+	vec2 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	float drift = sin(w.x * 0.31 + sin(w.y * 0.23) * 2.0) * 0.5 + 0.5;
+	tone = mix(mix(vec3(0.075, 0.120, 0.030), vec3(0.150, 0.170, 0.050), drift), vec3(0.235, 0.205, 0.085), smoothstep(0.55, 1.0, COLOR.r)) * mix(0.75, 1.35, COLOR.g);
+}
+void fragment() {
+	ALBEDO = tone;
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.1;
+}"""
+	var turf := ShaderMaterial.new()
+	turf.shader = sward
+	lawn.surface_set_material(0, turf)
 	var beds: Dictionary = {}
-	for k in 34000:
+	var lawns: Dictionary = {}
+	for k in 46000:
 		var p := Vector2(rng.randf_range(0.0, _w), rng.randf_range(0.0, _h))
 		var size: float = rng.randf_range(0.14, 0.26)
 		if k % 6 == 0:
@@ -511,20 +541,37 @@ func _crops(rng: RandomNumberGenerator) -> void:
 			size *= 1.9
 			if _noise.get_noise_2d(p.x * 9.0, 40.0) < 0.0:
 				continue
-		elif absf(p.y - river(p.x)) < 4.0 or _noise.get_noise_2d(p.x * 7.0 + 300.0, p.y * 7.0) < -0.04:
+		elif absf(p.y - river(p.x)) < 4.0 or _noise.get_noise_2d(p.x * 7.0 + 300.0, p.y * 7.0) < rng.randf_range(-0.45, 0.0):
 			continue
 		var h: float = height(p.x, p.y)
 		if h > 9.0 or _road_gap(p) < 0.6 or _places.any(func(v: Vector2) -> bool: return v.distance_to(p) < 11.0):
 			continue
 		var key := Vector2i(p / 20.0)
-		if not beds.has(key):
-			beds[key] = []
-		beds[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, h - 0.02, p.y)))
+		if k % 6 != 0:
+			size *= 1.55
+		var into: Dictionary = beds if k % 6 == 0 else lawns
+		if not into.has(key):
+			into[key] = []
+		into[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, h - 0.02, p.y)))
 	for key: Vector2i in beds:
 		_sow(grass, beds[key])
+	for key: Vector2i in lawns:
+		_sow(lawn, lawns[key], 64.0)
+	# Fleurs des prés, par nappes.
+	for tint: Color in [Color(0.95, 0.93, 0.85), Color(0.80, 0.12, 0.06), Color(0.92, 0.72, 0.12)]:
+		var bloom: Array = []
+		for i in 34:
+			var mid := Vector2(rng.randf_range(2.0, _w - 2.0), rng.randf_range(2.0, _h - 2.0))
+			for j in rng.randi_range(14, 40):
+				var p: Vector2 = mid + Vector2(rng.randfn(), rng.randfn()) * 1.3
+				var h: float = height(p.x, p.y)
+				if h > 8.0 or absf(p.y - river(p.x)) < 4.0 or _road_gap(p) < 0.6 or Campaign.woods(p / K) > 0.05 or _places.any(func(v: Vector2) -> bool: return v.distance_to(p) < 11.0):
+					continue
+				bloom.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.9, 1.3)), Vector3(p.x, h - 0.01, p.y)))
+		_sow(Nature.flower(rng, tint), bloom, 64.0)
 
 
-func _sow(mesh: Mesh, at: Array) -> void:
+func _sow(mesh: Mesh, at: Array, far: float = 78.0) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -534,7 +581,7 @@ func _sow(mesh: Mesh, at: Array) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = 78.0
+	node.visibility_range_end = far
 	add_child(node)
 
 

@@ -80,14 +80,19 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.43 : objets posés au village qui flottent de quelques centimètres (caisse près de la forge)
 - [x] v0.44 : flammes visibles dans les feux (foyer du camp, forge, braseros) : aujourd'hui braises et fumée seulement
 - [x] v0.44 : orcs recrutables au Camp des Parjures (quelques porteurs de pavois dans la troupe), avec un effet sur la bataille
-- [ ] v0.45 : menu : scène qui change selon les visites (village, camp orc, champ de bataille)
+- [x] v0.45 : menu : scène qui change selon les visites (village, camp orc, champ de bataille)
 - [x] v0.44 : chefs de bande : réplique quand ils tombent ou s'enfuient, duel proposé avant la bataille
 - [x] v0.44 : carte : arbres qui cachent la troupe à rendre transparents, prés encore un peu lisses de près
-- [ ] v0.45 : le fort du Percepteur vu de la cour : trois défauts de beauté
-- [ ] v0.45 : bataille au matin et au soleil couchant : premier plan (herbe, chemin) et ciel comparés à une image cible
-- [ ] v0.45 : prés de la carte encore lisses de près ; feux du camp et des villages visibles la nuit
-- [ ] v0.45 : réputation auprès des villages (prix, recrues, accueil) selon les quêtes et les batailles gagnées à côté
-- [ ] v0.45 : défi au chef : IA de duel plus rusée (feintes, distance) pour les chefs endurcis
+- [x] v0.45 : le fort du Percepteur vu de la cour : trois défauts de beauté
+- [x] v0.45 : bataille au matin et au soleil couchant : premier plan (herbe, chemin) et ciel comparés à une image cible
+- [x] v0.45 : prés de la carte encore lisses de près ; feux du camp et des villages visibles la nuit
+- [x] v0.45 : réputation auprès des villages (prix, recrues, accueil) selon les quêtes et les batailles gagnées à côté
+- [x] v0.45 : défi au chef : IA de duel plus rusée (feintes, distance) pour les chefs endurcis
+- [ ] v0.46 : villages : gens qui saluent, réagissent à l'estime (répliques par rang), enfants qui suivent la troupe
+- [ ] v0.46 : campement de la troupe : s'arrêter la nuit, tentes, feu, parler aux hommes, soigner les blessés
+- [ ] v0.46 : blessés à part des morts : ils reviennent après quelques jours, plus vite au village ou au camp
+- [ ] v0.46 : butin d'équipement après bataille : armes et armures prises aux chefs, avec un nom et une apparence
+- [ ] v0.46 : image cible de la bataille au contact : poussière, mêlée lisible, armures salies par la boue et le sang
 - [x] v0.34 : difficulté de la campagne : automate 2 à 3 victoires sur 4 en 30 batailles (Patrouille et fort trop durs depuis les cavaliers)
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt

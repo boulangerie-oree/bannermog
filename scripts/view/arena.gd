@@ -39,7 +39,7 @@ const HOURS: Dictionary = {
 	"jour": FIELD,
 	"matin": {
 		"from": Vector3(0.66, 0.42, 0.55), "sky": "matin", "azimuth": 2.401, "gain": Vector3(0.44, 0.50, 0.60), "clip": 1.5,
-		"color": Color("ffd09a"), "energy": 2.7, "ambient": 1.5, "exposure": 0.95, "fog": Color("9db0c6"), "mist": 0.006, "haze": 0.5, "density": 0.005, "moon": false,
+		"color": Color("ffd09a"), "energy": 2.7, "ambient": 1.5, "exposure": 0.95, "fog": Color("9db0c6"), "mist": 0.006, "haze": 0.5, "density": 0.0042, "scatter": 0.07, "moon": false,
 	},
 	"soir": {
 		"from": Vector3(-0.70, 0.30, 0.62), "sky": "soir_dore", "azimuth": 2.419, "gain": Vector3(0.92, 0.66, 0.50), "clip": 3.0,
@@ -99,7 +99,7 @@ void sky() {
 	env.fog_enabled = fog > 0.0
 	env.fog_light_color = mood["fog"]
 	env.fog_light_energy = 0.7
-	env.fog_sun_scatter = 0.25
+	env.fog_sun_scatter = mood.get("scatter", 0.25)
 	env.fog_density = mood.get("density", fog)
 	env.fog_sky_affect = 0.15
 	env.fog_aerial_perspective = mood.get("haze", 0.0)

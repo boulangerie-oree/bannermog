@@ -612,7 +612,10 @@ void vertex() {
 	high = COLOR.g;
 	vec3 fresh = mix(vec3(0.050, 0.090, 0.032), vec3(0.112, 0.172, 0.062), COLOR.g);
 	vec3 dry = mix(vec3(0.092, 0.086, 0.046), vec3(0.275, 0.248, 0.140), COLOR.g);
-	tone = mix(fresh, dry, smoothstep(0.55, 1.0, COLOR.r * 0.62 + patch * 0.48 + dry_add));
+	// Trois essences qui se partagent le pré : herbe grasse et sombre, herbe claire, graminées blondes.
+	float drift = sin(w.x * 0.083 + sin(w.z * 0.061 + 0.7) * 2.3) * sin(w.z * 0.071 + sin(w.x * 0.047) * 1.9);
+	fresh *= mix(vec3(0.62, 0.78, 0.80), vec3(1.30, 1.16, 0.80), smoothstep(-0.55, 0.55, drift + (patch - 0.5) * 0.6));
+	tone = mix(fresh, dry, smoothstep(0.50, 0.95, COLOR.r * 0.58 + patch * 0.42 + drift * 0.16 + dry_add));
 	vec2 worn = textureLod(trample, w.xz / 160.0 + 0.5, 0.0).rg;
 	float flat_ = worn.r;
 	VERTEX.xz *= 1.0 + flat_ * 0.35;
