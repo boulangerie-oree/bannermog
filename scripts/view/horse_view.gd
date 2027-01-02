@@ -21,7 +21,9 @@ const RAM: int = 7
 const BONES: int = 8
 ## La dixième porte les hommes-taureaux : grand, lourd, roux, un chanfrein de terre peinte à longues cornes.
 const HORNED: int = 9
-const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("683f29"), Color("7a5638")], [Color("332925"), Color("1c1715")], [Color("9a9792"), Color("6c6a68")], [Color("9c7c50"), Color("1b1512")], [Color("b9bcae"), Color("d8d6c4")], [Color("6b5f54"), Color("b39a72")], [Color("c9b797"), Color("8a6a4c")], [Color("2e2823"), Color("77705f")], [Color("6e3216"), Color("c49a63")]]
+## La onzième est le cheval de rivière des trolls : noir d'eau, crins d'algue, bois flotté et champignons au front.
+const RIVER: int = 10
+const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("683f29"), Color("7a5638")], [Color("332925"), Color("1c1715")], [Color("9a9792"), Color("6c6a68")], [Color("9c7c50"), Color("1b1512")], [Color("b9bcae"), Color("d8d6c4")], [Color("6b5f54"), Color("b39a72")], [Color("c9b797"), Color("8a6a4c")], [Color("2e2823"), Color("77705f")], [Color("6e3216"), Color("c49a63")], [Color("27312f"), Color("5d6a2c")]]
 
 var size := Vector3.ONE         ## le poney est plus bas et plus large
 var speed: float = 0.0          ## mètres par seconde
@@ -40,7 +42,7 @@ var _graze: float = 0.0
 
 ## Monture du peuple de ce cavalier, -1 : un cheval comme les autres.
 static func native(model: String) -> int:
-	return STAG if model.begins_with("elfe_") else PONY if model.begins_with("nain_") else RAM if model.begins_with("gnome_") else BONES if model.begins_with("mort_") else HORNED if model.begins_with("taureau_") else -1
+	return STAG if model.begins_with("elfe_") else PONY if model.begins_with("nain_") else RAM if model.begins_with("gnome_") else BONES if model.begins_with("mort_") else HORNED if model.begins_with("taureau_") else RIVER if model.begins_with("troll_") else -1
 
 
 
@@ -71,8 +73,11 @@ func setup(tint: Color, coat: int = 0, tacked: bool = true, seed_value: float = 
 	if coat == HORNED:
 		size = Vector3(1.16, 1.06, 1.06)
 		body.scale = size
-	if coat == STAG or coat == RAM or coat == BONES or coat == HORNED or coat == PONY and tacked:
-		var crown: Node3D = (load("res://assets/weapons/%s.glb" % ({STAG: "bois_argent", PONY: "chanfrein_nain", RAM: "cornes_belier", BONES: "crane_cheval", HORNED: "chanfrein_taureau"}[coat])) as PackedScene).instantiate()
+	if coat == RIVER:
+		size = Vector3(1.18, 1.10, 1.10)
+		body.scale = size
+	if coat == STAG or coat == RAM or coat == BONES or coat == HORNED or coat == RIVER or coat == PONY and tacked:
+		var crown: Node3D = (load("res://assets/weapons/%s.glb" % ({STAG: "bois_argent", PONY: "chanfrein_nain", RAM: "cornes_belier", BONES: "crane_cheval", HORNED: "chanfrein_taureau", RIVER: "chanfrein_troll"}[coat])) as PackedScene).instantiate()
 		Mats.dress(crown, tint)
 		var hold := BoneAttachment3D.new()
 		_skeleton.add_child(hold)

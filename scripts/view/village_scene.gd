@@ -214,7 +214,7 @@ func _stable(rng: RandomNumberGenerator) -> void:
 				continue
 			var h := HorseView.new()
 			add_child(h)
-			h.setup(Color("2450a2"), HorseView.STAG if k == 1 and plan.get("folk", "") == "elfe" else HorseView.PONY if k == 1 and plan.get("folk", "") == "nain" else HorseView.RAM if k == 1 and plan.get("folk", "") == "gnome" else HorseView.BONES if k == 1 and plan.get("folk", "") == "mort" else HorseView.HORNED if k == 1 and plan.get("folk", "") == "taureau" else rng.randi() % 5, k == 0, rng.randf())
+			h.setup(Color("2450a2"), HorseView.STAG if k == 1 and plan.get("folk", "") == "elfe" else HorseView.PONY if k == 1 and plan.get("folk", "") == "nain" else HorseView.RAM if k == 1 and plan.get("folk", "") == "gnome" else HorseView.BONES if k == 1 and plan.get("folk", "") == "mort" else HorseView.HORNED if k == 1 and plan.get("folk", "") == "taureau" else HorseView.RIVER if k == 1 and plan.get("folk", "") == "troll" else rng.randi() % 5, k == 0, rng.randf())
 			h.graze = float(k)
 			if k == 0:
 				for_sale = h

@@ -39,7 +39,10 @@ const TABLE: Dictionary = {
 	# Trolls : peau de pierre, écorce, corde, bois flotté.
 	"troll_skin": ["peau", 0.34, Color("6f6c78"), 0.0, 1.5, 0.95],
 	"ecorce": ["bois", 0.7, Color(1.15, 1.08, 0.98), 0.0, 1.5, 1.2],
-	"rope": ["lin", 0.09, Color(0.78, 0.62, 0.42), 0.0, 1.0, 1.0],
+	"rope": ["lin", 0.09, Color(0.60, 0.44, 0.27), 0.0, 1.0, 1.0],
+	"galet": ["granit", 0.30, Color(0.43, 0.48, 0.46), 0.0, 1.2, 1.1],
+	"bordage": ["bois", 0.6, Color(0.60, 0.16, 0.10), 0.0, 1.2, 1.0],
+	"bordage_ocre": ["bois", 0.6, Color(0.74, 0.50, 0.20), 0.0, 1.2, 1.0],
 	"derive": ["bois", 0.6, Color(0.72, 0.70, 0.66), 0.0, 1.4, 1.1],
 	"padding": ["lin", 0.20, Color(0.58, 0.54, 0.46), 0.0, 1.0, 1.0],
 }
