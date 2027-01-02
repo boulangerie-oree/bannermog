@@ -118,7 +118,8 @@
 	],
 	"roads": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [0, 5], [5, 3], [0, 6], [6, 2], [7, 3]],
 	"band_back_days": 10,
-	"wounded": {"victory": 0.5, "defeat": 0.2},
+	"wounded": {"victory": 0.3, "defeat": 0.1, "hurt": {"victory": 0.35, "defeat": 0.25, "days": [3, 7]}},
+	"camp": {"pace": 2.2, "heal": 3.0, "morale": 6.0, "morale_max": 75, "away": 60, "tend": {"price": 3, "days": 2.5}, "feast": {"food": 10, "morale": 8, "every": 2}, "hone": {"price": 20, "damage": 1.08}},
 	"after_defeat": {"gold": 140, "morale": 45, "soldiers": 20, "food": 20},
 	"bands": [
 		{"name": "Maraudeurs", "army": "bandits", "at": [520, 720], "count": 14, "gold": 60, "roam": 90, "chief": {"name": "Maheut la Pie", "she": true, "model": "chef_pie", "color": "6e2029", "emblem": "plume", "coat": 3, "loadout": "bouclier", "hello": "Tout ce qui brille sur toi est déjà à moi.", "again": "Encore toi ? Je n'ai pas fini de dépenser ta bourse.", "scar": "J'ai une cicatrice qui porte ton nom. Viens chercher la tienne."}},

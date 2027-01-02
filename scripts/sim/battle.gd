@@ -152,6 +152,16 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	var tiers: Array = setup.get("tiers", [])
 	for n in mini(tiers.size(), count):
 		units[units.size() - count + n].promote(int(tiers[n]))
+	var edge: float = float(setup.get("edge", 1.0))
+	if edge != 1.0:
+		# Lames affûtées au camp.
+		for u in units:
+			if u.team == i:
+				var same: bool = u.stats == u.melee_stats
+				u.melee_stats = u.melee_stats.duplicate()
+				u.melee_stats["damage"] = float(u.melee_stats["damage"]) * edge
+				if same:
+					u.stats = u.melee_stats
 	for g: String in t.orders:
 		t.anchors[g] = start
 		t.facings[g] = facing

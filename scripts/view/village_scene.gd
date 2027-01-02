@@ -20,7 +20,7 @@ var beasts: Array[Critter] = []
 func build(rng: RandomNumberGenerator, village: String = "Orée", light: Dictionary = {}) -> void:
 	plan = VillagePlans.of(village)
 	ground = Battlefield.new()
-	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp"}[plan["plan"]])
+	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp"}[plan["plan"]])
 	ground.lay_mirror = plan["mirror"]
 	ground.hour = plan["hour"]
 	ground.heath = plan.get("heath", 0.0) * 5.0

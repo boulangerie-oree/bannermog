@@ -211,11 +211,25 @@ func _rules() -> void:
 	k6._welcome()
 	var copy := Campaign.new("valbrume", 3)
 	copy.from_dict(k6.to_dict())
+	# Le camp : le temps passe sur place, les blessés reviennent, plus vite qu'en marche.
+	var k7 := Campaign.new("valbrume", 3)
+	k7.pos = Vector2(60, 560)
+	k7.goal = k7.pos
+	k7.hurt = [["melee", 1, 3.0], ["ranged", 0, 9.0]]
+	k7.morale = 50.0
+	var whole: int = k7.soldiers()
+	k7.camp()
+	var pitched: bool = k7.camping
+	for i in 60 * 3:
+		k7.step(1.0 / 60.0)
+	check(pitched and k7.soldiers() == whole + 1 and k7.hurt.size() == 1 and int(k7.troops["melee"][1]) == 1 and k7.morale > 55.0 and k7.pos == Vector2(60, 560), "au camp, les blessés se remettent")
+	k7.travel(Vector2(60, 640))
+	check(not k7.camping and k7.moving(), "repartir lève le camp")
 	check(k6.food == larder and copy.fare(100) == 80, "un seul cadeau à la fois, estime sauvegardée")
 	k3.day += 30.0
 	check(not k3.chief_of(0).is_empty(), "puis il revient")
 	k2.settle(true, {"melee": [0, 0, 0], "ranged": [0, 0, 0]})
-	check(k2.soldiers() == int(k2.rules["after_defeat"]["soldiers"]) / 2, "la moitié des hommes à terre ne sont que blessés")
+	check(k2.soldiers() == 6 and k2.hurt.size() == 3 + 7, "sur vingt hommes à terre : six se relèvent, sept suivent au chariot")
 	k.rules = k.rules.duplicate(true)
 	k.rules["wounded"] = {"victory": 0.0, "defeat": 0.0}
 	var spirits: float = k.morale

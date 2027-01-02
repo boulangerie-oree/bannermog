@@ -40,6 +40,8 @@ func _run(a: PackedStringArray) -> void:
 			c.hero(main.net.my_name)["xp"] = 25
 		if OS.get_environment("HEURE") != "":
 			c.day = 6.0 * (float(OS.get_environment("HEURE")) + 0.7)
+		if OS.has_environment("CAMP"):
+			c.camping = true
 		main.open_campaign(c)
 		main.set_physics_process(false)
 		if OS.has_environment("ZOOM"):
@@ -74,6 +76,11 @@ func _run(a: PackedStringArray) -> void:
 		c.gold = 400
 		c.prisoners = 3
 		c.hero(main.net.my_name)["steed"] = {"name": "Givre", "kind": 0, "coat": 3, "price": 140, "lame": 9.0}
+		if OS.get_environment("VILLAGE") == "Campement":
+			c.pos = Vector2(60, 560)
+			c.goal = c.pos
+			c.hurt = [["melee", 0, 4.0], ["melee", 1, 5.0], ["ranged", 0, 3.0]]
+			c.camping = true
 		main.open_campaign(c)
 		main.visit_village()
 		if int(a[1]) >= 0:

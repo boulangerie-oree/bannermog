@@ -9,6 +9,11 @@ var goal: Vector2
 var troops: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}   ## effectifs par grade
 const KINDS: Dictionary = {"melee": "fantassins", "ranged": "tireurs", "riders": "cavaliers"}
 var orcs: int = 0              ## parmi les fantassins, ceux venus du Camp des Parjures
+var hurt: Array = []           ## blessés au chariot : [troupe, grade, jours de repos qu'il leur faut encore]
+var honed: bool = false        ## lames affûtées au camp : la prochaine bataille seulement
+var tended: float = 0.0        ## jour à partir duquel la rebouteuse peut recommencer
+var feasted: float = 0.0       ## jour à partir duquel on peut refaire bombance
+var camping: bool = false      ## la troupe a monté ses tentes : le temps passe sans qu'elle marche
 var troop_xp: Dictionary = {"melee": 0, "ranged": 0, "riders": 0}    ## expérience à dépenser en promotions
 var gold: int = 0
 var food: float = 0.0
@@ -96,6 +101,7 @@ func travel(to: Vector2) -> void:
 		tilt = -1
 		news = "La troupe quitte le tournoi avant la fin."
 	goal = to.clamp(Vector2(20, 20), size - Vector2(20, 20))
+	camping = false
 
 
 func moving() -> bool:
@@ -104,11 +110,17 @@ func moving() -> bool:
 
 ## Le temps ne passe que lorsque la troupe marche.
 func step(dt: float) -> void:
-	if not moving() or won:
+	if meet >= 0 or met >= 0:
+		camping = false
+	if not (moving() or camping) or won:
 		return
 	var before: int = int(day)
 	pos = pos.move_toward(goal, float(rules["speed"]) * dt)
-	day += dt / float(rules["day_seconds"])
+	var span: float = dt / float(rules["day_seconds"]) * (float(rules["camp"]["pace"]) if camping else 1.0)
+	day += span
+	_heal(span * (float(rules["camp"]["heal"]) if camping else 1.0))
+	if camping:
+		morale = maxf(morale, minf(float(rules["camp"]["morale_max"]), morale + span * float(rules["camp"]["morale"])))
 	if int(day) > before:
 		_pay()
 	if away_from >= 0 and pos.distance_to(bands[away_from]["at"]) > 70.0:
@@ -137,6 +149,73 @@ func step(dt: float) -> void:
 	_welcome()
 	if day >= next_met and quiet():
 		_cross()
+
+
+## Peut-on monter les tentes ici ? Pas au village, ni sous le nez d'une bande.
+func can_camp() -> bool:
+	if meet >= 0 or met >= 0 or won or tilt >= 0 or not place_here().is_empty() or absf(pos.y - river(pos.x)) < 42.0:
+		return false
+	return bands.all(func(b: Dictionary) -> bool: return b["beaten"] or pos.distance_to(b["at"]) > float(rules["camp"]["away"]))
+
+
+## Monter ou lever le camp.
+func camp() -> void:
+	if camping:
+		camping = false
+		news = "On plie les toiles. En route."
+	elif can_camp():
+		goal = pos
+		camping = true
+		news = "Les tentes sont montées. Les hommes soufflent, les blessés se remettent."
+
+
+func can_tend() -> bool:
+	return camping and not hurt.is_empty() and day >= tended and gold >= hurt.size() * int(rules["camp"]["tend"]["price"])
+
+
+## Onguents et bandages : les blessés gagnent quelques jours.
+func tend() -> void:
+	if can_tend():
+		gold -= hurt.size() * int(rules["camp"]["tend"]["price"])
+		tended = day + 1.0
+		news = "Les plaies sont propres. Ils se lèveront plus tôt."
+		_heal(float(rules["camp"]["tend"]["days"]))
+
+
+func can_feast() -> bool:
+	return camping and day >= feasted and food >= float(rules["camp"]["feast"]["food"]) and morale < 100.0
+
+
+func feast_camp() -> void:
+	if can_feast():
+		food -= float(rules["camp"]["feast"]["food"])
+		morale = minf(100.0, morale + float(rules["camp"]["feast"]["morale"]))
+		feasted = day + float(rules["camp"]["feast"]["every"])
+		news = "On mange chaud, on chante faux. Le moral remonte."
+
+
+func can_hone() -> bool:
+	return camping and not honed and gold >= int(rules["camp"]["hone"]["price"])
+
+
+func hone() -> void:
+	if can_hone():
+		gold -= int(rules["camp"]["hone"]["price"])
+		honed = true
+		news = "Toutes les lames sont passées à la meule. Elles mordront à la prochaine bataille."
+
+
+## Le temps et le repos rendent les blessés à leur rang.
+func _heal(days: float) -> void:
+	var up: int = 0
+	for h: Array in hurt:
+		h[2] = float(h[2]) - days
+		if float(h[2]) <= 0.0:
+			troops[h[0]][int(h[1])] += 1
+			up += 1
+	if up > 0:
+		hurt = hurt.filter(func(h: Array) -> bool: return float(h[2]) > 0.0)
+		news = "Un blessé reprend sa place dans le rang." if up == 1 else "%d blessés reprennent leur place dans le rang." % up
 
 
 ## Ni village ni bande à portée de vue : la route est à ceux qui marchent.
@@ -259,14 +338,14 @@ func _come_back(b: Dictionary, r: Dictionary) -> void:
 
 ## Chaque jour : la solde puis les vivres. Les impayés et les affamés s'en vont.
 func _pay() -> void:
-	var due: int = ceili(soldiers() * float(rules["wage_per_soldier"]))
+	var due: int = ceili((soldiers() + hurt.size()) * float(rules["wage_per_soldier"]))
 	var missing: String = ""
 	if gold >= due:
 		gold -= due
 	else:
 		gold = 0
 		missing = "La solde manque"
-	var eaten: float = soldiers() * float(rules["food"]["per_man_day"])
+	var eaten: float = (soldiers() + hurt.size()) * float(rules["food"]["per_man_day"])
 	if food >= eaten:
 		food -= eaten
 	else:
@@ -344,7 +423,7 @@ func can_recruit(kind: String) -> bool:
 	var r: Dictionary = rules["recruit"][kind]
 	if kind == "orcs" and (place_here().get("folk", "") != "orc" or army == "fer_serment"):
 		return false
-	return _at_village() and gold >= fare(r["price"]) and soldiers() + int(r["count"]) <= max_soldiers()
+	return _at_village() and gold >= fare(r["price"]) and soldiers() + hurt.size() + int(r["count"]) <= max_soldiers()
 
 
 func recruit(kind: String) -> void:
@@ -379,14 +458,14 @@ func ransom() -> void:
 
 
 func can_enlist() -> bool:
-	return _at_village() and prisoners > 0 and soldiers() < max_soldiers()
+	return _at_village() and prisoners > 0 and soldiers() + hurt.size() < max_soldiers()
 
 
 ## Les prisonniers enrôlés rejoignent comme recrues ; les anciens apprécient peu.
 func enlist() -> void:
 	if not can_enlist():
 		return
-	var n: int = mini(prisoners, max_soldiers() - soldiers())
+	var n: int = mini(prisoners, max_soldiers() - soldiers() - hurt.size())
 	prisoners -= n
 	troops["melee"][0] += n
 	morale = maxf(0.0, morale - 5.0)
@@ -578,7 +657,7 @@ func lame(player: String) -> bool:
 
 
 func can_care(player: String) -> bool:
-	return _at_village() and lame(player) and gold >= fare(rules["stable"]["care"])
+	return (_at_village() or camping) and lame(player) and gold >= fare(rules["stable"]["care"])
 
 
 func care(player: String) -> void:
@@ -715,7 +794,7 @@ func setups() -> Array:
 			for i in int(troops[kind][tier]):
 				tiers.append(tier)
 	var sheets: Array = party.map(func(player: String) -> Dictionary: return _sheet(player))
-	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "allies": mini(orcs, count_of("melee")), "heroes": sheets, "morale": (morale - 60.0) * 0.4, "site": site()},
+	return [{"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "allies": mini(orcs, count_of("melee")), "edge": float(rules["camp"]["hone"]["damage"]) if honed else 1.0, "heroes": sheets, "morale": (morale - 60.0) * 0.4, "site": site()},
 		{"army": foe, "count": band_size(meet), "riders": mini(int(r.get("riders", 0)), band_size(meet) / 6), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0))), "band": r["name"]}.merged(_chief_setup(meet))]
 
 
@@ -884,6 +963,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 		return
 	var r: Dictionary = band_rules(meet)
 	var fate: String = _chief_fate(victory, chief_down)
+	honed = false
 	var before: int = soldiers()
 	var fallen: Array = []   ## [troupe, grade] de chaque soldat tombé, les plus gradés d'abord
 	for tier: int in [2, 1, 0]:
@@ -896,9 +976,14 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 	var healed: int = int(fallen.size() * float(rules["wounded"]["victory" if victory else "defeat"]))
 	for i in healed:
 		troops[fallen[i][0]][fallen[i][1]] += 1
+	# D'autres suivent au chariot, et reviendront après quelques jours.
+	var care_: Dictionary = rules["wounded"].get("hurt", {"victory": 0.0, "defeat": 0.0, "days": [3, 7]})
+	var carried: int = int(fallen.size() * float(care_["victory" if victory else "defeat"]))
+	for i in range(healed, mini(fallen.size(), healed + carried)):
+		hurt.append([fallen[i][0], fallen[i][1], rng.randf_range(float(care_["days"][0]), float(care_["days"][1]))])
 	var upright: int = mini(orcs, int(left.get("orcs", orcs)))
-	orcs = mini(count_of("melee"), upright + int((orcs - upright) * float(rules["wounded"]["victory" if victory else "defeat"])))
-	var dead: int = before - soldiers()
+	orcs = mini(count_of("melee"), upright + int((orcs - upright) * (float(rules["wounded"]["victory" if victory else "defeat"]) + float(rules["wounded"].get("hurt", {}).get("victory" if victory else "defeat", 0.0)))))
+	var dead: int = before - soldiers() - mini(carried, maxi(0, fallen.size() - healed))
 	if victory:
 		bands[meet]["beaten"] = true
 		bands[meet]["back"] = day + float(rules["band_back_days"])
@@ -910,7 +995,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 		_word_spreads(int(rules["standing"]["win"]))
 		prisoners += maxi(2, band_size(meet) / int(rules["prisoners"]["one_in"]))
 		won = r.get("boss", false)
-		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts dans vos rangs." % [r["name"], loot, dead] + fate
+		news = "Le Percepteur est tombé. La vallée est libre !" if won else "%s : vaincus. Butin %d pièces, %d morts et %d blessés dans vos rangs." % [r["name"], loot, dead, hurt.size()] + fate
 	else:
 		# La bande aussi a souffert : la revanche est plus abordable.
 		var foes: int = band_size(meet)
@@ -939,7 +1024,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "tended": tended, "feasted": feasted}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -980,6 +1065,11 @@ func from_dict(d: Dictionary) -> void:
 	party = d["party"]
 	standing = d.get("standing", {}).duplicate()
 	gifts = d.get("gifts", {}).duplicate()
+	hurt = d.get("hurt", []).duplicate(true)
+	camping = d.get("camping", false)
+	honed = d.get("honed", false)
+	tended = d.get("tended", 0.0)
+	feasted = d.get("feasted", 0.0)
 
 
 const SAVE: String = "user://campagne.sav"

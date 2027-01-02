@@ -261,10 +261,11 @@ func _close_map() -> void:
 
 ## Visite à pied du village où se trouve la troupe. La carte reste en place, cachée.
 func visit_village() -> void:
-	if village != null or campaign == null or campaign.meet >= 0 or campaign.place_here().get("kind", "") != "village":
+	if village != null or campaign == null or campaign.meet >= 0 or (campaign.place_here().get("kind", "") != "village" and not campaign.camping):
 		return
 	map_view.visible = false
-	_remember(campaign.place_here()["name"])
+	VillagePlans.camp_hour = campaign.site()["hour"]
+	_remember("Campement" if campaign.camping else str(campaign.place_here()["name"]))
 	village = VillageVisit.new()
 	village.host = self
 	world.add_child(village)
@@ -381,6 +382,18 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 		"fight":
 			if campaign.meet >= 0:
 				_fight()
+		"tend":
+			campaign.tend()
+			campaign.save()
+		"feast":
+			campaign.feast_camp()
+			campaign.save()
+		"hone":
+			campaign.hone()
+			campaign.save()
+		"camp":
+			campaign.camp()
+			campaign.save()
 		"challenge":
 			_update_party()
 			if campaign.can_challenge():
@@ -487,7 +500,7 @@ func _on_map_state(data: Dictionary) -> void:
 func _process_map(delta: float) -> void:
 	sfx.fray(battle_game.fray() if battle_game != null else 0.0, delta)
 	# La troupe repart (un ami la dirige) : la visite se termine.
-	if village != null and (campaign.meet >= 0 or campaign.place_here().get("kind", "") != "village"):
+	if village != null and (campaign.meet >= 0 or (campaign.place_here().get("kind", "") != "village" and not campaign.camping)):
 		leave_village()
 	if campaign != null and map_view != null and battle_game == null and (campaign.met >= 0) != (roadside != null):
 		if campaign.met >= 0:

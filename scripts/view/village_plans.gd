@@ -11,6 +11,7 @@ const VILLAGES: Dictionary = {
 	"Les Granges": {"plan": "gue", "mirror": -1.0, "hour": "or", "swap": {"maison_b": "grange", "maison_d": "maison_a"}, "trees_of": ["chene_a"], "heath": 0.12},
 	"Saint-Aubin": {"plan": "hauts", "mirror": -1.0, "hour": "soir", "swap": {"maison_b": "maison_a"}, "trees_of": ["sapin_b", "chene_b"], "heath": 0.05},
 	"Camp des Parjures": {"plan": "camp", "mirror": 1.0, "hour": "soir", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10, "folk": "orc"},
+	"Campement": {"plan": "bivouac", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a", "sapin_a"], "folk": "troupe"},
 }
 ## Demi-largeur et demi-profondeur des bâtiments.
 const HALF: Dictionary = {
@@ -60,6 +61,28 @@ const PLANS: Dictionary = {
 		"sheep": [],
 	},
 	## Campement orc : un portail, une palissade en rond, des huttes autour du grand feu, la longue hutte au fond.
+	"bivouac": {
+		"houses": [],
+		"forge": [Vector2(-8.3, 1.4), 105.0], "forge_model": "forge_camp",
+		"fires": [Vector2(0, 4.6)],
+		"props": [
+			["foyer", Vector2(0, 4.6), 0.0, 1.45], ["pavillon", Vector2(.8, 15.2), 180.0, 2.7],
+			["tente", Vector2(7.4, 10.8), 228.0, 1.5], ["tente", Vector2(10.4, 5.6), 264.0, 1.5], ["tente", Vector2(9.4, -.4), 298.0, 1.5], ["tente", Vector2(-7.0, 11.6), 135.0, 1.5], ["tente", Vector2(-10.6, 7.0), 103.0, 1.5],
+			["tente", Vector2(6.6, 16.6), 204.0, 1.5], ["tente", Vector2(-5.4, 16.8), 157.0, 1.5], ["tente", Vector2(11.4, 13.2), 232.0, 1.5], ["tente", Vector2(-11.6, 13.0), 126.0, 1.5], ["tente", Vector2(-8.6, -6.2), 38.0, 1.5], ["tente", Vector2(9.2, -6.8), 322.0, 1.5],
+			["banniere", Vector2(3.9, 12.4), 190.0, 0.3], ["banniere", Vector2(-2.5, 12.4), 170.0, 0.3], ["charrette", Vector2(6.6, -10.6), 120.0, 1.1], ["charrette_vide", Vector2(-6.6, -10.4), 250.0, 1.1],
+			["bois", Vector2(-4.1, 1.0), 40.0, 0.9], ["tonneau", Vector2(5.9, 2.4), 10.0, 0.45], ["tonneau_ouvert", Vector2(6.2, 1.5), 70.0, 0.45], ["caisse", Vector2(5.5, .7), 24.0, 0.4], ["caisse_choux", Vector2(6.6, .5), 60.0, 0.4],
+			["sac", Vector2(4.9, .2), 20.0, 0.3], ["sac", Vector2(5.3, -.2), 80.0, 0.3], ["panier", Vector2(-2.9, 10.6), 0.0, 0.3], ["banc", Vector2(1.9, 6.4), 42.0, 0.6], ["banc", Vector2(-2.0, 6.2), -38.0, 0.6], ["banc", Vector2(-2.2, 3.0), 215.0, 0.6],
+			["cible", Vector2(4.6, -4.6), 200.0, 0.4], ["cible", Vector2(3.2, -5.0), 184.0, 0.4], ["seau", Vector2(1.5, 3.2), 0.0, 0.3], ["foin", Vector2(-12.6, .6), 0.0, 1.5],
+		],
+		"fences": [], "trees": [], "bushes": [],
+		"people": [Vector2(2.6, 11.2), Vector2(-5.6, 9.4), Vector2(1.9, 2.5), Vector2(-6.1, .9)],
+		"life": [
+			[Vector2(-1.3, 7.3), Vector2(0, 4.6)], [Vector2(.9, -6.2), Vector2(3.4, .2), Vector2(3.9, 5.4), Vector2(3.4, .2)],
+			[Vector2(2.7, 5.9), Vector2(0, 4.6)], [Vector2(-1.2, -7.6), Vector2(-3.4, -1.2), Vector2(-5.0, 4.6), Vector2(-3.4, 8.6)],
+		],
+		"hens": [],
+		"sheep": [],
+	},
 	"camp": {
 		"houses": [
 			["longue", Vector2(.6, 15.6), 90.0], ["hutte", Vector2(8.0, 11.8), 228.0], ["hutte", Vector2(10.4, 5.4), 265.0], ["hutte", Vector2(-7.4, 12.4), 136.0], ["hutte", Vector2(-10.6, 7.2), 100.0],
@@ -146,11 +169,16 @@ const PLANS: Dictionary = {
 }
 
 
+static var camp_hour: String = "soir"   ## lumière du campement de la troupe
+
+
 ## Description complète d'un village : plan, réglages, positions déjà retournées si le village est en miroir.
 static func of(village: String) -> Dictionary:
 	var v: Dictionary = VILLAGES.get(village, VILLAGES["Orée"])
 	var p: Dictionary = PLANS[v["plan"]].duplicate(true)
 	p.merge(v.duplicate(true))
+	if village == "Campement":
+		p["hour"] = camp_hour
 	var swap: Dictionary = v.get("swap", {})
 	for h: Array in p["houses"]:
 		h[0] = swap.get(h[0], h[0])

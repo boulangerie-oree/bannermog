@@ -319,14 +319,20 @@ def etal_peaux(m):
         tonneau(m, .27, .7)
 
 
-def forge_orc(m):
+def forge_camp(m):
+    """Forge de campagne de la troupe : la même sous une bâche."""
+    forge_orc(m, tusks=False, tint=(1.5, 1.42, 1.22))
+
+
+def forge_orc(m, tusks=True, tint=None):
     """Même foyer et même enclume que la forge du village, sous une peau tendue."""
     W, D = 3.8, 3.0
     forge(m, shelter=False)
     for sx in (-1, 1):
         m.log((sx * W / 2, -.2, D / 2), (sx * W / 2 * 1.03, 2.7, D / 2 + .1), .085, tone=.45, sides=9)
         m.log((sx * W / 2, -.2, -D / 2), (sx * W / 2 * 1.03, 2.2, -D / 2), .085, tone=.45, sides=9)
-        tusk(m, (sx * W / 2, 2.5, D / 2 + .12), (sx * (W / 2 + .5), 3.5, D / 2 + .4), .085, bow=V3(sx, -.3, .2), amount=.3)
+        if tusks:
+            tusk(m, (sx * W / 2, 2.5, D / 2 + .12), (sx * (W / 2 + .5), 3.5, D / 2 + .4), .085, bow=V3(sx, -.3, .2), amount=.3)
     m.log((-W / 2 - .3, 2.62, D / 2 + .1), (W / 2 + .3, 2.66, D / 2 + .1), .065, tone=.45, sides=8)
     m.log((-W / 2 - .3, 2.14, -D / 2), (W / 2 + .3, 2.16, -D / 2), .065, tone=.45, sides=8)
     u, v = np.meshgrid(np.linspace(0, 1, 31), np.linspace(0, 1, 25), indexing="ij")
@@ -334,10 +340,10 @@ def forge_orc(m):
     P = np.stack([-W / 2 - .25 + u * (W + .5), 2.24 + v * .50 - .16 * np.sin(u * np.pi) * np.sin(v * np.pi) * (1 - hole) + hole * 1.15, -D / 2 - .2 + v * (D + .55)], 2)
     uv = np.stack([u * 4.3, v * 3.5], 2)
     for flip in (0, 1):
-        hide(m, back(P) if flip else P, uv[::-1] if flip else uv, 4)
+        hide(m, back(P) if flip else P, uv[::-1] if flip else uv, 4, tint)
 
 
-NAMES = [hutte, longue, palissade, portail, totem, foyer, sechoir, etal_peaux, forge_orc]
+NAMES = [hutte, longue, palissade, portail, totem, foyer, sechoir, etal_peaux, forge_orc, forge_camp]
 if __name__ == "__main__":
     for i, f in enumerate(NAMES):
         if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]:

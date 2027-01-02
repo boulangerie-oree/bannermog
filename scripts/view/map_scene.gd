@@ -730,6 +730,38 @@ func _pawn(army: String, mine: bool, boss: bool = false, strength: int = 12, chi
 	return node
 
 
+var _tents: Node3D
+var _tents_at := Vector2.INF
+
+
+## Tentes et feu autour de la troupe tant qu'elle campe.
+func _pitch() -> void:
+	var at: Vector2 = campaign.pos * K if campaign.camping else Vector2.INF
+	if at == _tents_at:
+		return
+	_tents_at = at
+	if _tents != null:
+		_tents.queue_free()
+		_tents = null
+	if at == Vector2.INF:
+		return
+	_tents = Node3D.new()
+	add_child(_tents)
+	# [modèle, place, tourné vers, taille]
+	for t: Array in [["pavillon", Vector2(-0.4, -4.6), 0.0, 0.62], ["tente", Vector2(-3.9, -2.7), 0.95, 0.72], ["tente", Vector2(3.3, -3.0), -0.85, 0.72], ["tente", Vector2(-4.6, 0.3), 1.6, 0.72], ["tente", Vector2(4.4, -0.3), -1.5, 0.72], ["tente", Vector2(-3.6, 3.0), 2.3, 0.72], ["foyer", Vector2(2.1, 1.9), 0.0, 0.62], ["bois", Vector2(3.6, 2.5), 0.6, 0.6], ["charrette", Vector2(4.6, -5.2), 1.1, 0.62]]:
+		var p: Vector2 = at + t[1]
+		if absf(p.y - river(p.x)) < 4.6 or _road_gap(p) < 1.0:
+			continue    # ni dans l'eau, ni en travers du chemin
+		var node: MeshInstance3D = _put(t[0], p, t[2], t[3])
+		node.reparent(_tents)
+	var glow := OmniLight3D.new()
+	glow.position = Vector3(at.x + 2.1, height(at.x + 2.1, at.y + 1.9) + 1.0, at.y + 1.9)
+	glow.light_color = Color("ff9a48")
+	glow.light_energy = 2.0
+	glow.omni_range = 6.5
+	_tents.add_child(glow)
+
+
 static func rank(strength: int) -> int:
 	return clampi(2 + strength / 8, 2, 7)
 
@@ -772,6 +804,7 @@ func update_scene(delta: float) -> void:
 		_troop = _pawn(campaign.army, true, false, size)
 		_troop.rotation.y = turn
 	_march(_troop, campaign.pos, delta)
+	_pitch()
 	_clear_view(campaign.pos * K, delta)
 	for b in campaign.bands:
 		var id: int = b["id"]

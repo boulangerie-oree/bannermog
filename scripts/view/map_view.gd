@@ -131,7 +131,7 @@ func _build_place() -> void:
 	card.add_child(_where)
 	_news = _text(18, UiStyle.INK)
 	card.add_child(_news)
-	card.add_child(_row(["visit", "tilt", "fight", "challenge", "flee"], 19))
+	card.add_child(_row(["visit", "tilt", "fight", "challenge", "flee", "camp"], 19))
 	card.add_child(_row(["melee", "ranged", "riders", "orcs", "food"], 16))
 
 
@@ -294,7 +294,7 @@ func _process(delta: float) -> void:
 
 func _refresh() -> void:
 	var c: Campaign = campaign
-	var wage: int = ceili(c.soldiers() * float(c.rules["wage_per_soldier"]))
+	var wage: int = ceili((c.soldiers() + c.hurt.size()) * float(c.rules["wage_per_soldier"]))
 	var stats: Dictionary = {"jour": int(c.day), "pièces": c.gold, "vivres": int(c.food), "solde par jour": wage, "moral": int(c.morale), "renommée": c.renown}
 	for id: String in stats:
 		_stats[id].text = str(stats[id])
@@ -305,7 +305,7 @@ func _refresh() -> void:
 
 	var here: Dictionary = c.place_here()
 	var village: bool = c.meet < 0 and here.get("kind", "") == "village"
-	_where.text = "Ennemi en vue" if c.meet >= 0 else str(here.get("name", "En chemin" if c.moving() else "Bivouac"))
+	_where.text = "Ennemi en vue" if c.meet >= 0 else str(here.get("name", "En chemin" if c.moving() else "Campement" if c.camping else "Halte"))
 	var lines: PackedStringArray = [c.news]
 	if c.meet >= 0 and c.greeting(c.meet) != "":
 		var who: String = c.chief_of(c.meet)["name"]
@@ -320,10 +320,11 @@ func _refresh() -> void:
 		lines.append(c.quest_line())
 	_news.text = "\n".join(lines)
 	_news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_show("visit", village, true, "Entrer dans le village")
+	_show("visit", village or c.camping, true, "Entrer dans le village" if village else "Parcourir le camp")
 	_show("tilt", c.can_tilt(), true, "Joute suivante (%d sur 3)" % (c.tilt + 1) if c.tilt >= 0 else "Courir la joute")
 	_show("fight", c.meet >= 0, true, "Livrer bataille")
 	_show("challenge", c.can_challenge(), true, "Défier le chef")
+	_show("camp", c.camping or c.can_camp(), true, "Lever le camp" if c.camping else "Monter le camp")
 	_show("flee", c.meet >= 0, true, "Rompre (25 pièces)")
 
 	_titles["troupe"].text = "Troupe  %d / %d" % [c.soldiers(), c.max_soldiers()]
@@ -354,8 +355,13 @@ func _refresh() -> void:
 			"" if tier < 0 else "Promouvoir : %s  (%d p.)" % [str(c.rules["tiers"][kind][tier + 1]).to_lower(), up["price"]])
 	_show("orcs", village and c.place_here().get("folk", "") == "orc" and c.army != "fer_serment", c.can_recruit("orcs"), "+%d orcs  (%d p.)" % [c.rules["recruit"]["orcs"]["count"], c.fare(c.rules["recruit"]["orcs"]["price"])])
 	_show("food", village, c.can_buy_food(), "+%d vivres  (%d p.)" % [c.rules["food"]["count"], c.fare(c.rules["food"]["price"])])
-	_captives.text = "%d prisonnier%s" % [c.prisoners, "s" if c.prisoners > 1 else ""]
-	_captives.visible = c.prisoners > 0
+	var carts: PackedStringArray = []
+	if c.hurt.size() > 0:
+		carts.append("%d blessé%s" % [c.hurt.size(), "s" if c.hurt.size() > 1 else ""])
+	if c.prisoners > 0:
+		carts.append("%d prisonnier%s" % [c.prisoners, "s" if c.prisoners > 1 else ""])
+	_captives.text = "   ·   ".join(carts)
+	_captives.visible = not carts.is_empty()
 	_show("ransom", village and c.prisoners > 0, true, "Rançonner  (+%d p.)" % (c.prisoners * int(c.rules["prisoners"]["ransom"])))
 	_show("enlist", village and c.prisoners > 0, c.can_enlist(), "Enrôler")
 

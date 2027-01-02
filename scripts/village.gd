@@ -41,6 +41,20 @@ const ORC_LIFE: Array = [
 	{"model": "orc_petit", "tint": "7a5a2c", "run": true},
 	{"model": "orc_petit", "tint": "5a4038", "run": true},
 ]
+## Au campement de la troupe.
+const TROOP: Array = [
+	{"name": "La sergente", "model": "", "tint": "2c437c", "line": "Les tentes sont droites, les gardes sont prises. Ceux qui ont assez vu le feu méritent mieux que des hardes de recrue.", "ids": ["up_melee", "up_ranged", "up_riders"]},
+	{"name": "La rebouteuse", "model": "marchande", "tint": "5a5f4a", "line": "Je recouds ce que les haches défont. Donnez-moi du linge propre et de quoi payer les herbes.", "ids": ["tend"]},
+	{"name": "Le cuistot", "model": "vieux", "work": "mains", "tint": "7a4a2c", "line": "Un homme qui a le ventre plein oublie la moitié de ses raisons de partir.", "ids": ["feast"]},
+	{"name": "Le maître d'armes", "model": "forgeron", "tint": "4a4238", "line": "Une lame ébréchée, c'est un coup de plus à donner. Et le coup de plus, c'est toujours l'autre qui le place.", "ids": ["hone"]},
+	{"name": "Le palefrenier", "model": "voyageur", "tint": "6a4a2c", "line": "Ils ont marché dur. Laissez-les souffler une nuit, ils vous le rendront.", "ids": ["care"]},
+]
+const TROOP_LIFE: Array = [
+	{"model": "arbaletrier", "tint": "2c437c", "still": true},
+	{"model": "homme_armes", "tint": "2c437c"},
+	{"model": "paysan", "tint": "3d4f78", "still": true},
+	{"model": "arbaletrier", "tint": "2c437c"},
+]
 const STROLL: float = 1.05
 
 var people: Array = PEOPLE
@@ -79,6 +93,8 @@ func start(c: Campaign, who: String) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--village="):
 			village = a.trim_prefix("--village=")
+	if c.camping:
+		village = "Campement"
 	scene = VillageScene.new()
 	add_child(scene)
 	scene.build(rng, village)
@@ -88,6 +104,9 @@ func start(c: Campaign, who: String) -> void:
 		people = []
 		for i in PEOPLE.size():
 			people.append((PEOPLE[i] as Dictionary).merged(ORCS[i], true))
+	elif scene.plan.get("folk", "") == "troupe":
+		people = TROOP
+		life = TROOP_LIFE
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
@@ -122,7 +141,7 @@ func start(c: Campaign, who: String) -> void:
 		if people[i]["model"] != "":
 			_dress(u, people[i]["model"], [1, 0, 3, 2, 1][i])
 		_add_view(u, Color(people[i]["tint"]))
-		_views[-1].work(["garde", "mains", "canne", "forge", ""][i])
+		_views[-1].work(people[i].get("work", ["garde", "mains", "canne", "forge", ""][i]))
 	for i in life.size():
 		var spare := Battle.new([{"horses": false, "army": "bandits", "count": 2}, {"horses": false, "army": "bandits", "count": 2}], 11 + i)
 		var u: Unit = spare.units[0]
@@ -217,7 +236,7 @@ func _build_ui() -> void:
 	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_state)
-	for id: String in ["orcs", "melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "care", "horse0", "horse1", "horse2"]:
+	for id: String in ["orcs", "melee", "ranged", "riders", "enlist", "up_melee", "up_ranged", "up_riders", "tend", "feast", "hone", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor", "care", "horse0", "horse1", "horse2"]:
 		var b := Button.new()
 		if id.begins_with("horse"):
 			b.mouse_entered.connect(_show_horse.bind(int(id.right(1))))
@@ -254,7 +273,7 @@ func _text(px: int, color: Color) -> Label:
 
 func _refresh() -> void:
 	var c: Campaign = campaign
-	_title.text = "%s, %s   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d" % [c.place_here().get("name", ""), c.rank_text(c.place_here().get("name", "")), c.gold, int(c.food), c.soldiers(), c.max_soldiers()]
+	_title.text = "%s   ·   %d pièces   ·   vivres %d   ·   %d hommes sur %d" % ["Campement" if c.camping else "%s, %s" % [c.place_here().get("name", ""), c.rank_text(c.place_here().get("name", ""))], c.gold, int(c.food), c.soldiers(), c.max_soldiers()]
 	var near: int = nearest()
 	_prompt.visible = talking < 0
 	_prompt.text = "E : parler à %s" % people[near]["name"].to_lower() if near >= 0 else "ZQSD marcher, Maj courir   ·   Échap : retour à la carte"
@@ -315,6 +334,12 @@ static func offer(c: Campaign, who: String, id: String) -> Array:
 			return ["Enrôler les prisonniers (%d)" % c.prisoners if c.prisoners > 0 else "", c.can_enlist()]
 		"ransom":
 			return ["Rançonner les prisonniers (%d pièces)" % (c.prisoners * int(c.rules["prisoners"]["ransom"])) if c.prisoners > 0 else "", true]
+		"tend":
+			return ["Soigner %d blessé%s (%d pièces)" % [c.hurt.size(), "s" if c.hurt.size() > 1 else "", c.hurt.size() * int(c.rules["camp"]["tend"]["price"])] if not c.hurt.is_empty() else "", c.can_tend()]
+		"feast":
+			return ["Une double ration pour tous (%d vivres)" % c.rules["camp"]["feast"]["food"], c.can_feast()]
+		"hone":
+			return ["Affûter toutes les lames (%d pièces)" % c.rules["camp"]["hone"]["price"] if not c.honed else "", c.can_hone()]
 		"food":
 			return ["Acheter %d vivres (%d pièces)" % [c.rules["food"]["count"], c.fare(c.rules["food"]["price"])], c.can_buy_food()]
 		"care":
