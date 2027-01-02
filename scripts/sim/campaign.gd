@@ -12,6 +12,7 @@ const KINDS: Dictionary = {"melee": "fantassins", "ranged": "tireurs", "riders":
 const FOLKS: Dictionary = {
 	"elfe": {"army": "ramelune", "melee": "lames elfes", "ranged": "archers elfes", "riders": "cavaliers elfes", "one": "elfe", "many": "elfes", "join": "%d elfes de Ramelune prennent place à côté des vôtres."},
 	"nain": {"army": "sonnebraise", "melee": "battants nains", "ranged": "tireurs nains", "riders": "cavaliers nains", "one": "nain", "many": "nains", "join": "%d nains de Sonnebraise posent leur marteau près de votre feu."},
+	"gnome": {"army": "tournecoque", "melee": "crocheteurs gnomes", "ranged": "tireurs gnomes", "riders": "cavaliers gnomes", "one": "gnome", "many": "gnomes", "join": "%d gnomes de Tournecoque se glissent dans la troupe. Comptez vos cuillères."},
 }
 var kin: Dictionary = no_kin()   ## parmi la troupe, ceux de chaque peuple : peuple -> groupe -> combien
 var hurt: Array = []           ## blessés au chariot : [troupe, grade, jours de repos qu'il leur faut encore]

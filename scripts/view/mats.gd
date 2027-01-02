@@ -45,12 +45,14 @@ const HAIRS: Array[Color] = [Color("3a2618"), Color("15100c"), Color("9a7440"), 
 const ELF_HAIRS: Array[Color] = [Color("cfc9b8"), Color("c2a66a"), Color("8a4a26"), Color("2a2630")]
 ## Nains : roux, brun, noir de charbon, cendre.
 const DWARF_HAIRS: Array[Color] = [Color("8f3d16"), Color("4a2a17"), Color("1b1512"), Color("7d6a55")]
+## Gnomes : paille, menthe, lilas, corail.
+const GNOME_HAIRS: Array[Color] = [Color("c9ab62"), Color("7aa892"), Color("9482b0"), Color("c0785f")]
 const FADE: Array[float] = [0.0, 0.12, -0.14, -0.06]
 const WORN: Array[float] = [1.0, 1.25, 1.1, 1.45]
 
 
 static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0) -> Material:
-	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "hair_elfe", "hair_nain", "steel", "iron"]
+	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "hair_elfe", "hair_nain", "hair_gnome", "steel", "iron"]
 	var v: int = variant % 4 if varies else 0
 	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "") + str(v)
 	if not _cache.has(key):
@@ -92,7 +94,7 @@ static func _hair(color: Color) -> ShaderMaterial:
 
 static func _plain(name: String, v: int) -> Material:
 	if name.begins_with("hair"):
-		return _hair(Color("8d8880") if name == "hair_grey" else (ELF_HAIRS[v] if name == "hair_elfe" else DWARF_HAIRS[v] if name == "hair_nain" else HAIRS[v]))
+		return _hair(Color("8d8880") if name == "hair_grey" else (ELF_HAIRS[v] if name == "hair_elfe" else DWARF_HAIRS[v] if name == "hair_nain" else GNOME_HAIRS[v] if name == "hair_gnome" else HAIRS[v]))
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	if name.begins_with("emblem_"):
@@ -113,6 +115,20 @@ static func _plain(name: String, v: int) -> Material:
 			m.emission_enabled = true
 			m.emission = Color(1.0, 0.42, 0.10)
 			m.emission_energy_multiplier = 3.0
+		"shell", "shell_b", "nacre":
+			# Coquille polie, rayée comme les maisons de Tournecoque.
+			if name != "nacre":
+				m.albedo_texture = load("res://assets/textures/coquille_%d.png" % (0 if name == "shell" else 1))
+			m.albedo_color = Color(0.66, 0.57, 0.49) if name == "nacre" else Color(0.74, 0.71, 0.68)
+			m.roughness = 0.4
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.7
+			m.clearcoat_roughness = 0.15
+		"firefly":
+			m.albedo_color = Color(0.9, 1.0, 0.4)
+			m.emission_enabled = true
+			m.emission = Color(0.9, 1.0, 0.3)
+			m.emission_energy_multiplier = 2.5
 		"bone":
 			m.albedo_color = Color("d8caa4")
 			m.roughness = 0.45

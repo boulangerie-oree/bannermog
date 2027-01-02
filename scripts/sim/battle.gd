@@ -74,7 +74,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	t.army = setup["army"]
 	t.name = setup.get("band", army["name"])
 	t.color = Color(str(setup.get("color", army["color"])))
-	t.emblem = setup.get("emblem", {"valbrume": "couronne", "fer_serment": "anneau", "ramelune": "feuille", "sonnebraise": "cloche"}.get(t.army, "piece"))
+	t.emblem = setup.get("emblem", {"valbrume": "couronne", "fer_serment": "anneau", "ramelune": "feuille", "sonnebraise": "cloche", "tournecoque": "spirale"}.get(t.army, "piece"))
 	t.boon = setup.get("boon", "fer")
 	t.banner_health = rules["banner"]["health"]
 	t.aura_radius = float(rules["banner"]["radius"]) + float(rules["boons"][t.boon].get("radius", 0.0))
@@ -114,7 +114,7 @@ func _deploy(i: int, setup: Dictionary) -> void:
 		mate.melee_stats["health"] = float(mate.melee_stats["health"]) * 1.6
 		mate.health = mate.melee_stats["health"]
 		mate.promote(int(who["tier"]))
-	# Des elfes et des nains servent dans la troupe commune : les premiers de chaque groupe.
+	# Elfes, nains et gnomes servent dans la troupe commune : les premiers de chaque groupe.
 	var kin: Dictionary = setup.get("kin", {})
 	for n in count:
 		var kind: String = "riders" if n >= count - riders else ("ranged" if n < ranged else "melee")

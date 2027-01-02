@@ -57,6 +57,24 @@ const ELF_LIFE: Array = [
 	{"model": "elfe_garcon", "tint": "5a7a5a", "run": true},
 	{"model": "elfe_fillette", "tint": "8a6a7a", "run": true},
 ]
+## À Tournecoque, chez les gnomes.
+const GNOMES: Array = [
+	{"name": "Pirouelle, cheffe des crocheteurs", "model": "gnome_crochet_b", "tint": "6a4488", "line": "On vise les genoux. Personne ne protège jamais ses genoux. Vous non plus, d'ailleurs."},
+	{"name": "Dame Cabriotte", "model": "gnome_marchande", "tint": "3f7a6c", "line": "Confiture de mûres, confiture de coings, confiture de quelque chose. Vos prisonniers ? Je les prends, ils sont grands, ils attrapent les choses en haut."},
+	{"name": "Le vieux Farfelin", "model": "gnome_ancien", "tint": "7a5a2a", "line": "Les escargots sont partis un mardi. Ils ont dit qu'ils revenaient. J'entretiens les maisons en attendant."},
+	{"name": "Boutefer le forgeron", "model": "gnome_forgeron", "tint": "8a4630", "line": "J'ai mis un ressort dedans. Dans quoi ? Dans tout. Reculez un peu quand même."},
+	{"name": "La palefrenière aux cornes", "model": "gnome_meuniere", "tint": "4a6a8a", "line": "Il est petit, il est têtu, il saute les haies. Ne regardez pas ses cornes, il croit que c'est un duel."},
+]
+const GNOME_LIFE: Array = [
+	{"model": "gnome_marchande", "tint": "a0563a", "still": true},
+	{"model": "gnome_meunier", "tint": "b0842e"},
+	{"model": "gnome_meuniere", "tint": "6a4488", "still": true},
+	{"model": "gnome_crochet_d", "tint": "6a4488"},
+	{"model": "gnome_garcon", "tint": "3f7a6c", "run": true},
+	{"model": "gnome_fillette", "tint": "b0602e", "run": true},
+]
+const GNOME_TALK: Array = ["Le vent vient du nord. Les moulinets disent qu'il va changer d'avis.", "Ne secouez pas les bocaux, elles dorment le jour.", "Vous êtes grand. Ça doit être pénible.", "J'ai réparé votre selle. Elle n'était pas cassée, maintenant elle plie."]
+const GNOME_KIDS: Array = ["Je tourne plus vite que toi !", "Tu veux voir mon escargot ? C'est un caillou.", "Attrape-moi ! Non, pas avec tes grandes jambes !", "Il y a une luciole qui s'appelle comme moi."]
 ## À Sonnebraise, chez les nains.
 const DWARVES: Array = [
 	{"name": "Hroda, première au marteau", "model": "nain_battant_b", "tint": "8a5a1e", "line": "Mes battants ne courent pas. Ils n'ont jamais eu besoin : on ne leur a pas appris à reculer non plus."},
@@ -164,6 +182,11 @@ func start(c: Campaign, who: String) -> void:
 		people = []
 		for i in PEOPLE.size():
 			people.append((PEOPLE[i] as Dictionary).merged(ELVES[i], true))
+	elif scene.plan.get("folk", "") == "gnome":
+		life = GNOME_LIFE
+		people = []
+		for i in PEOPLE.size():
+			people.append((PEOPLE[i] as Dictionary).merged(GNOMES[i], true))
 	elif scene.plan.get("folk", "") == "nain":
 		life = DWARF_LIFE
 		people = []
@@ -181,7 +204,7 @@ func start(c: Campaign, who: String) -> void:
 	if dark:
 		# Les enfants dorment ; un veilleur fait la ronde, flambeau au poing.
 		life = life.slice(0, 4).duplicate(true)
-		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "elfe_lame" if life[0]["model"].begins_with("elfe") else "nain_battant" if life[0]["model"].begins_with("nain") else "homme_armes", "tint": "3a4658"}
+		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "elfe_lame" if life[0]["model"].begins_with("elfe") else "nain_battant" if life[0]["model"].begins_with("nain") else "gnome_crochet" if life[0]["model"].begins_with("gnome") else "homme_armes", "tint": "3a4658"}
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
@@ -548,7 +571,7 @@ func _greet(delta: float) -> void:
 		if _hailed.has(i) or me.pos.distance_to(u.pos) > 2.9:
 			continue
 		_hailed[i] = true
-		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else (ELF_KIDS if life[i].has("run") else ELF_TALK) if people[0]["model"] == "elfe_lame_c" else (DWARF_KIDS if life[i].has("run") else DWARF_TALK) if people[0]["model"] == "nain_battant_b" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
+		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else (ELF_KIDS if life[i].has("run") else ELF_TALK) if people[0]["model"] == "elfe_lame_c" else (DWARF_KIDS if life[i].has("run") else DWARF_TALK) if people[0]["model"] == "nain_battant_b" else (GNOME_KIDS if life[i].has("run") else GNOME_TALK) if people[0]["model"] == "gnome_crochet_b" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
 		_hail.text = "« %s »" % words[(i + int(campaign.day)) % words.size()]
 		_hail_for = 3.6
 		return

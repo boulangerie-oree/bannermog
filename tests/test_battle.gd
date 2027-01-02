@@ -399,6 +399,16 @@ func _rules() -> void:
 	var anvil := Campaign.new("valbrume", 4)
 	anvil.from_dict(k9.to_dict())
 	check(int(anvil.kin["nain"]["melee"]) == 5, "la partie se souvient des nains")
+	# À Tournecoque, des gnomes ; une partie de la v0.51, qui ne les connaît pas, s'ouvre encore.
+	k9.pos = Vector2(505, 790)
+	k9.meet = -1
+	k9.gold = 500
+	k9.recruit("ranged")
+	check(k9.folk_here() == "gnome" and k9.kin["gnome"]["ranged"] == 3 and k9.recruits("ranged") == "tireurs gnomes", "trois tireurs gnomes à côté des autres")
+	var old51: Dictionary = k9.to_dict().duplicate(true)
+	(old51["kin"] as Dictionary).erase("gnome")
+	anvil.from_dict(old51)
+	check(int(anvil.kin["gnome"]["ranged"]) == 0 and int(anvil.kin["nain"]["melee"]) == 5, "une partie de la v0.51 garde ses nains")
 	check(VillageVisit.toward("Le forgeron") == "au forgeron" and VillageVisit.toward("La marchande") == "à la marchande" and VillageVisit.toward("Oshka") == "à Oshka", "à qui l'on parle")
 	# L'estime d'un village fait baisser ses prix et finit par un cadeau.
 	var k6 := Campaign.new("valbrume", 3)

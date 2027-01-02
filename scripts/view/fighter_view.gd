@@ -84,7 +84,7 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	add_child(body)
 	var variant: int = KNOWN[model] if KNOWN.has(model) else look.get("variant", (f.index * 7 + 3) % 4 if f is Unit and f.group != "hero" else 0)
 	_tint = tint
-	Mats.dress(body, tint, variant, model in SOFT or model.begins_with("elfe_") or model.begins_with("nain_"))
+	Mats.dress(body, tint, variant, model in SOFT or model.begins_with("elfe_") or model.begins_with("nain_") or model.begins_with("gnome_"))
 	_blink_seed = fposmod((f.index if f is Unit else 0) * 0.37 + f.pos.x * 0.713 + f.pos.y * 0.291, 1.0)
 	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
@@ -966,7 +966,7 @@ func _horse(f: Fighter, dt: float) -> void:
 	if f.steed == Fighter.Steed.NONE:
 		return
 	if steed == null:
-		ride(f.coat if f.coat >= 0 else HorseView.STAG if (f.stats["look"]["model"] as String).begins_with("elfe_") else HorseView.PONY if (f.stats["look"]["model"] as String).begins_with("nain_") else (f.index * 7 + f.team * 3) % 5 if f is Unit and f.group != "hero" else f.team * 2, _tint)
+		ride(f.coat if f.coat >= 0 else HorseView.STAG if (f.stats["look"]["model"] as String).begins_with("elfe_") else HorseView.PONY if (f.stats["look"]["model"] as String).begins_with("nain_") else HorseView.RAM if (f.stats["look"]["model"] as String).begins_with("gnome_") else (f.index * 7 + f.team * 3) % 5 if f is Unit and f.group != "hero" else f.team * 2, _tint)
 		steed = mount
 		steed.top_level = true
 		_last_course = f.course

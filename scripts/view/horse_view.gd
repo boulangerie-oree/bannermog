@@ -15,7 +15,9 @@ const LEGS: Array[Array] = [["brasG", "genouG", "bouletG"], ["brasD", "genouD", 
 const STAG: int = 5
 ## La septième est celle des poneys de mine : trapus, gris souris, chanfrein de bronze et lampe au front.
 const PONY: int = 6
-const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("683f29"), Color("7a5638")], [Color("332925"), Color("1c1715")], [Color("9a9792"), Color("6c6a68")], [Color("9c7c50"), Color("1b1512")], [Color("b9bcae"), Color("d8d6c4")], [Color("6b5f54"), Color("b39a72")]]
+## La huitième est celle des gnomes : tout petits, crème, des cornes de bélier enroulées.
+const RAM: int = 7
+const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("683f29"), Color("7a5638")], [Color("332925"), Color("1c1715")], [Color("9a9792"), Color("6c6a68")], [Color("9c7c50"), Color("1b1512")], [Color("b9bcae"), Color("d8d6c4")], [Color("6b5f54"), Color("b39a72")], [Color("c9b797"), Color("8a6a4c")]]
 
 var size := Vector3.ONE         ## le poney est plus bas et plus large
 var speed: float = 0.0          ## mètres par seconde
@@ -53,8 +55,11 @@ func setup(tint: Color, coat: int = 0, tacked: bool = true, seed_value: float = 
 	if coat == PONY:
 		size = Vector3(0.98, 0.80, 0.84)
 		body.scale = size
-	if coat == STAG or coat == PONY and tacked:
-		var crown: Node3D = (load("res://assets/weapons/%s.glb" % ("bois_argent" if coat == STAG else "chanfrein_nain")) as PackedScene).instantiate()
+	if coat == RAM:
+		size = Vector3(0.80, 0.68, 0.72)
+		body.scale = size
+	if coat == STAG or coat == RAM or coat == PONY and tacked:
+		var crown: Node3D = (load("res://assets/weapons/%s.glb" % ({STAG: "bois_argent", PONY: "chanfrein_nain", RAM: "cornes_belier"}[coat])) as PackedScene).instantiate()
 		Mats.dress(crown, tint)
 		var hold := BoneAttachment3D.new()
 		_skeleton.add_child(hold)

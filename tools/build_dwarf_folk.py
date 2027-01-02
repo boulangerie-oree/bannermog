@@ -19,6 +19,9 @@ BODIES |= {
 TALL = {"nain_a": 1.50, "nain_b": 1.46, "nain_old": 1.45, "naine_a": 1.42, "naine_b": 1.45, "nain_boy": 1.02, "nain_girl": .98}
 
 
+SHAPE = {}    # autres silhouettes : corps -> (largeur, profondeur, tête, jambes, tronc, longueur des bras)
+
+
 def squat(kind):
     """Écrit la « cible » qui tasse ce corps : jambes courtes, tronc et cou épais, grosse tête."""
     if kind not in TALL:
@@ -39,10 +42,12 @@ def squat(kind):
     kid = "boy" in kind or "girl" in kind
     lady = kind.startswith("naine")
     wide, deep, skull_ = (1.14, 1.12, 1.08) if kid else (1.27, 1.24, 1.16) if lady else (1.34, 1.28, 1.20)
+    legs, trunk, reach = (.84, .96, 1.0) if kid else (.68, .90, .97)
+    if kind in SHAPE:
+        wide, deep, skull_, legs, trunk, reach = SHAPE[kind]
     P = V.copy()
     y = V[:, 1]
     st = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
-    legs, trunk = (.84, .96) if kid else (.68, .90)
     P[:, 1] = np.where(y < hip, low + (y - low) * legs, low + (hip - low) * legs + (y - hip) * trunk)
     up = st(neck - .2, head + .2, y) * (np.abs(V[:, 0]) < arm * .75)
     top = low + (hip - low) * legs + (neck - hip) * trunk
@@ -51,7 +56,7 @@ def squat(kind):
     sx, sz = wide + (skull_ - wide) * up, deep + (skull_ - deep) * up
     ax = np.abs(V[:, 0])
     # Les bras épaississent sans s'allonger.
-    P[:, 0] = np.sign(V[:, 0]) * np.where(ax < arm, ax * sx, arm * wide + (ax - arm) * (1.0 if kid else .97))
+    P[:, 0] = np.sign(V[:, 0]) * np.where(ax < arm, ax * sx, arm * wide + (ax - arm) * reach)
     zc = V[np.abs(y - neck) < .3][:, 2].mean()
     P[:, 2] = zc + (V[:, 2] - zc) * sz
     D = P - V
