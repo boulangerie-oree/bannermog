@@ -363,12 +363,15 @@ def filet(m, y, drop=.20, n=22):
 
 def combattant(name, body, kind="peagers", seed=3, helm=True, nose=1.0, mat="jonc", paint="bordage", hair=1.0):
     m = Troll(body); b, k = m.b, m.k; w = b.p("spine.001")[1] - .01; cap, jet = kind == "chef", kind == "jet"
-    skin = corps(m, seed, 110, 5, nose=nose, hair=hair, mat=mat, buste=jet)
+    skin = corps(m, seed, 110, 5, nose=nose, hair=hair, mat=mat, buste=jet and not m.lady)
     jupe(m, w, b.p("shin.L")[1] + (-.08 if cap else -.02), seed); filet(m, w, .22); cordage(m, w + .020, turns=3 if not jet else 2, grow=.034)
     c = m.trunk[0].ray_cast(Vector((0, w + .02, 1.0)), Vector((0, 0, -1)), 1.5)[0]; jeton(m, np.array(c) + [0, 0, .092 * k], (.088 if cap else .072) * k, {"hips": .7, "spine__001": .3})
     for g in (1, -1):       # bouts de chaîne qui pendent
         q = np.array([g * .105 * k, w - .01, 0]); h = m.trunk[0].ray_cast(Vector((q[0], q[1], 1.0)), Vector((0, 0, -1)), 1.5)[0]; h = np.array(h) + [0, 0, .078 * k]; maillons(m, [h, h + [g * .005, -.10 * k, .03 * k], h + [g * .012, -(.24 if g > 0 else .19) * k, .045 * k]], .019 * k, {"hips": 1})
     if jet:
+        if m.lady:      # gilet court en toile de voile
+            y0 = b.p("neck")[1]; sx = b.p("upper_arm.L")[0] - .02 * k; polys = b.region(lambda q: q.startswith(("spine", "shoulder", "neck")), ("helper-tights",))[1]
+            skin = shell(b, polys, "linen", .024 * k, [((0, y0 - .36 * k, 0), (0, 1, 0)), ((sx, 0, 0), (-1, 0, 0)), ((-sx, 0, 0), (1, 0, 0)), ((0, y0 - .03 * k, 0), (0, -1, 0))], smooth=14, level=0); m.add(skin.solid(.005))
         epaule_galets(m, "L", seed, .80); sangle_ancre(m, skin); brassard(m, "L"); bandes(m, "R", False)
     else:
         bordages(m, 6, paint, w); epaule_coque(m, "L", .205 if cap else .185, paint, seed=seed)

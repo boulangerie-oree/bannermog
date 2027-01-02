@@ -230,7 +230,7 @@
 			"kinds": {"melee": "péagers", "ranged": "haleurs", "riders": "cavaliers"},
 			"tiers": {"melee": ["Gratte-mousse", "Péager", "Grand péager"], "ranged": ["Gratte-mousse", "Haleur", "Maître haleur"], "riders": ["Gratte-mousse en selle", "Cavalier de rivière", "Bras du Pont"]},
 			"free": {"line": "Des trolls dans ma cour. Nous étions du même métier, pourtant. J'aurais pu vous louer la route."},
-			"bands": {"4": {"chief": {"hello": "Un péager qui vient se plaindre du péage. Vous comprenez que c'est amusant ? Non. Évidemment."}}, "0": {"name": "Passeurs sans payer", "at": [930, 745], "roam": 50}},
+			"bands": {"4": {"chief": {"hello": "Un péager qui vient se plaindre du péage. Vous comprenez que c'est amusant ? Non. Évidemment."}}, "0": {"name": "Passeurs sans payer", "at": [900, 695], "roam": 50}, "3": {"at": [740, 640], "roam": 110}},
 			"quests": {
 				"0": {"village": "Pont-Goulu", "text": "Les Passeurs sans payer traversent la nuit, à la nage, en riant. En riant ! Ils campent au nord-ouest. Va leur présenter la note."},
 				"2": {"village": "Pont-Goulu", "text": "L'anguille ne monte plus et la mousse, ça ne nourrit que la mousse. Vingt parts de vivres. On te fera passer gratis. Une fois."},
