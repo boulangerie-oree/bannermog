@@ -89,9 +89,10 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 ## Sol, ciel et lumière du village.
 func _land(rng: RandomNumberGenerator, light: Dictionary) -> void:
 	ground = Battlefield.new()
-	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp", "clairiere": "_elfe", "orgues": "_nain", "spirale": "_gnome", "veillee": "_mort"}[plan["plan"]])
+	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp", "clairiere": "_elfe", "orgues": "_nain", "spirale": "_gnome", "veillee": "_mort", "potiers": "_taureau"}[plan["plan"]])
 	ground.lay_mirror = plan["mirror"]
 	ground.hour = plan["hour"]
+	ground.folk = plan.get("folk", "")
 	ground.heath = plan.get("heath", 0.0) * 5.0
 	add_child(ground)
 	var mood: Dictionary = (Arena.GOLDEN if plan["hour"] == "or" else Arena.HOURS[plan["hour"]]).duplicate()
@@ -266,7 +267,7 @@ var _bonfires: Array[OmniLight3D] = []
 
 ## Cheminées : place du conduit dans chaque modèle (tools/build_village.py).
 func _smokes() -> void:
-	var stacks: Dictionary = {"maison_a": Vector3(-2.5, 9.8, -1.7), "maison_b": Vector3(1.6, 6.0, .2), "maison_d": Vector3(-2.4, 13.0, -1.8), "maison_e": Vector3(2.3, 12.2, -2.2), "maison_cloche": Vector3(0, 4.9, -3.5), "maison_volute": Vector3(.6, 8.2, -1.9), "maison_volute_b": Vector3(.6, 8.7, -2.1), "maison_volute_c": Vector3(.6, 7.6, -1.8)}
+	var stacks: Dictionary = {"maison_a": Vector3(-2.5, 9.8, -1.7), "maison_b": Vector3(1.6, 6.0, .2), "maison_d": Vector3(-2.4, 13.0, -1.8), "maison_e": Vector3(2.3, 12.2, -2.2), "maison_cloche": Vector3(0, 4.9, -3.5), "maison_jarre": Vector3(0, 7.5, 0), "maison_pile": Vector3(0, 8.9, 0), "maison_couchee": Vector3(0, 5.7, -1.5), "maison_volute": Vector3(.6, 8.2, -1.9), "maison_volute_b": Vector3(.6, 8.7, -2.1), "maison_volute_c": Vector3(.6, 7.6, -1.8)}
 	for h: Array in plan["houses"]:
 		if stacks.has(h[0]):
 			ground._smoke(self, Vector3(h[1].x, 0, h[1].y) + Basis(Vector3.UP, deg_to_rad(h[2])) * (stacks[h[0]] as Vector3))
@@ -314,7 +315,7 @@ func _night() -> void:
 			if slide(at, 0.3).distance_to(at) > 0.05 or not _clear(at, 0.8):
 				continue
 			var yaw: float = rad_to_deg(atan2(who.x - at.x, who.y - at.y))
-			_place({"elfe": "lampe_fleur", "nain": "lampe_creuset", "gnome": "lampe_bocal", "mort": "lampe_veille"}.get(plan.get("folk", ""), "lanterne_mat"), at, yaw)
+			_place({"elfe": "lampe_fleur", "nain": "lampe_creuset", "gnome": "lampe_bocal", "mort": "lampe_veille", "taureau": "lampe_percee"}.get(plan.get("folk", ""), "lanterne_mat"), at, yaw)
 			blocks.append([at, 0.12])
 			var lamp: Vector3 = Vector3(at.x, 2.0, at.y) + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0.02, 0.0, 0.46)
 			_lamps.append(_glow(lamp, {"elfe": Color("bfe8d0"), "gnome": Color("f4ec9c"), "mort": Color("8f8cff")}.get(plan.get("folk", ""), Color("ffa858")), 2.6, 8.5))
@@ -334,6 +335,7 @@ func _clear(at: Vector2, room: float) -> bool:
 
 
 ## Flammes froides de Mille-Veilles : place, force et portée de leur lueur.
+const WARM: Dictionary = {"lampe_percee": [Vector3(0.72, 2.1, 0), 1.6, 6.0]}    ## braises de Hautes-Jarres
 const COLD: Dictionary = {"lampe_veille": [Vector3(0, 1.95, 0.72), 2.4, 7.0], "bassin_veille": [Vector3(0, 2.5, 0), 2.6, 7.5], "tas_bougies": [Vector3(0, 1.3, 0), 1.3, 4.5], "arbre_bougies": [Vector3(0.3, 3.6, 0), 2.0, 7.0], "borne_veille": [Vector3(0, 2.5, 0.3), 1.1, 4.0]}
 
 
@@ -347,6 +349,9 @@ func _lights() -> void:
 		if p[0] == "lampe_bocal":
 			var jar: Vector3 = Basis(Vector3.UP, deg_to_rad(p[2])) * Vector3(0, 2.0, 0.66)
 			_glow(Vector3(p[1].x, 0.0, p[1].y) + jar, Color("f4ec9c"), 2.0 if _dark else 0.9, 6.0)
+		if p[0] in WARM:
+			var w: Array = WARM[p[0]]
+			_glow(Vector3(p[1].x, 0.0, p[1].y) + Basis(Vector3.UP, deg_to_rad(p[2])) * (w[0] as Vector3), Color("ffa04a"), float(w[1]) * (1.6 if _dark else 0.7), w[2])
 		if p[0] in COLD:
 			var c: Array = COLD[p[0]]
 			_glow(Vector3(p[1].x, 0.0, p[1].y) + Basis(Vector3.UP, deg_to_rad(p[2])) * (c[0] as Vector3), Color("a6a6ff"), float(c[1]) * (1.6 if _dark else 1.0), c[2])
@@ -359,6 +364,15 @@ func _lights() -> void:
 			var turn := Basis(Vector3.UP, deg_to_rad(h[2]))
 			for g: Array in [[Vector3(1.6, 2.4, 0.3), Color("ffe08a"), 2.2, 6.5], [Vector3(-3.6, 6.6, 2.2), Color("ff8a50"), 1.6, 8.0], [Vector3(1.6, 7.6, 2.2), Color("ffb060"), 1.2, 7.0], [Vector3(0.0, 4.8, 2.4), Color("80b8ff"), 1.1, 6.0]]:
 				_glow(Vector3(h[1].x, 0.0, h[1].y) + turn * (g[0] as Vector3), g[1], g[2] * (1.5 if _dark else 0.8), g[3])
+		if h[0] == "grand_four":
+			# La braise sort par la gueule et par les yeux ; la fumée par le col.
+			var turn := Basis(Vector3.UP, deg_to_rad(h[2]))
+			var base := Vector3(h[1].x, 0.0, h[1].y)
+			_bonfires.append(_glow(base + turn * Vector3(0, 2.2, 5.9), Color("ff8a38"), 5.0 if _dark else 2.6, 11.0))
+			_glow(base + turn * Vector3(0, 6.2, 4.6), Color("ff9a48"), 2.6 if _dark else 0.9, 8.0)
+			ground._smoke(self, base + turn * Vector3(0, 11.3, -4.2))
+		if h[0] == "tour_pots":
+			_bonfires.append(_glow(Vector3(h[1].x, 10.9, h[1].y), Color("ff9a48"), 4.0 if _dark else 1.5, 9.0))
 		if h[0] == "mere_veille":
 			# La grande flamme éclaire sa couronne, les portails le parvis.
 			var front: Vector3 = Basis(Vector3.UP, deg_to_rad(h[2])) * Vector3(0, 0, 1)

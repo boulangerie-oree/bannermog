@@ -478,6 +478,28 @@ func _vigil(at: Vector2) -> void:
 	add_child(glow)
 
 
+## Hautes-Jarres : la tête du Grand Four, des jarres en rond, la tour de pots, l'arche de cornes.
+func _pottery(at: Vector2) -> void:
+	_put("grand_four_loin", at + Vector2(0.0, -3.0), 0.0, 0.33)
+	_put("tour_pots_loin", at + Vector2(3.9, -1.6), -0.6, 0.38)
+	_built.append_array([at + Vector2(0.0, -3.0), at + Vector2(3.9, -1.6)])
+	var kinds: Array[String] = ["maison_jarre_b_loin", "maison_bol_loin", "maison_pile_loin", "maison_jarre_loin", "maison_couchee_loin"]
+	for i in 5:
+		var a: float = [0.35, 1.05, 2.25, 2.95, 3.6][i]
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.7
+		_built.append(spot)
+		_put(kinds[i], spot, atan2(at.x - spot.x, at.y - spot.y), 0.31)
+	_put("bassin_jarre", at, 0.0, 0.5)
+	_put("porte_cornes_loin", at + Vector2(0.0, 4.6), 0.0, 0.34)
+	for k in 7:
+		var a: float = k * 2.4 + 0.4
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * (5.9 + fmod(k * 1.7, 2.0))
+		if _road_gap(spot) > 1.0:
+			_built.append(spot)
+			_put("pile_pots_loin" if k % 2 else "borne_corne_loin", spot, a, 0.5)
+	Battlefield._smoke(self, Vector3(at.x, height(at.x, at.y) + 3.7, at.y - 4.4), 0.34)
+
+
 var _built: Array[Vector2] = []    ## maisons et moulins : rien ne pousse dessous
 
 
@@ -499,6 +521,8 @@ func _settle(rng: RandomNumberGenerator) -> void:
 				_shells(at)
 			elif p["folk"] == "mort":
 				_vigil(at)
+			elif p["folk"] == "taureau":
+				_pottery(at)
 			else:
 				_camp(at)
 			continue
