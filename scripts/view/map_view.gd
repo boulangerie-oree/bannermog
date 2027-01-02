@@ -346,7 +346,7 @@ func _refresh() -> void:
 	_troop_body.visible = _is_open("troupe")
 	for kind: String in ["melee", "ranged", "riders"]:
 		var r: Dictionary = c.rules["recruit"][kind]
-		_show(kind, village and not c.at_truce(), c.can_recruit(kind), "+%d %s  (%d p.)" % [r["count"], (Campaign.ELVEN if c.at_elves() else Campaign.KINDS)[kind], c.fare(r["price"])])
+		_show(kind, village and not c.at_truce(), c.can_recruit(kind), "+%d %s  (%d p.)" % [r["count"], c.recruits(kind), c.fare(r["price"])])
 		var g: Dictionary = _groups[kind]
 		var count: int = 0
 		var ranks: PackedStringArray = []
@@ -355,8 +355,9 @@ func _refresh() -> void:
 			count += n
 			if n > 0:
 				ranks.append("%d %s" % [n, _many(str(c.rules["tiers"][kind][t]).to_lower(), n)])
-		if int(c.elves[kind]) > 0:
-			ranks.append("dont %d elfe%s" % [c.elves[kind], "s" if int(c.elves[kind]) > 1 else ""])
+		for folk: String in c.kin:
+			if int(c.kin[folk][kind]) > 0:
+				ranks.append("dont %d %s" % [c.kin[folk][kind], Campaign.FOLKS[folk]["many" if int(c.kin[folk][kind]) > 1 else "one"]])
 		g["name"].text = "%d %s" % [count, Campaign.KINDS[kind]]
 		g["ranks"].text = ", ".join(ranks)
 		for node: Control in [g["head"], g["ranks"]]:

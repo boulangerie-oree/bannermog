@@ -108,6 +108,11 @@ static func _plain(name: String, v: int) -> Material:
 		"dark":
 			m.albedo_color = Color("0a0a0c")
 			m.roughness = 1.0
+		"ember":
+			m.albedo_color = Color(0.3, 0.1, 0.03)
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.42, 0.10)
+			m.emission_energy_multiplier = 3.0
 		"bone":
 			m.albedo_color = Color("d8caa4")
 			m.roughness = 0.45

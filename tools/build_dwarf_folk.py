@@ -444,6 +444,31 @@ def arms():
         export_static(OUT + "../weapons/" + name + ".glb", ps)
 
 
+def chanfron():
+    """Chanfrein du poney de mine, à l'échelle du cheval (repère de la tête : voir build_horse.py), et sa lampe-creuset."""
+    c_, s_ = math.cos(.98), math.sin(.98)
+    o, d, u = np.array([0, 1.90, .94]), np.array([0, -s_, c_]), np.array([0, c_, s_])
+    at = lambda f, h=0, x=0: o + d * f + u * h + np.array([x, 0, 0])
+    parts = []
+    fs = np.array([-.03, .03, .10, .18, .28, .38, .47]); hs = np.array([.118, .124, .114, .096, .074, .062, .054]); ws = np.array([.055, .078, .080, .064, .052, .046, .030])
+    V = np.array([at(f, h - .55 * w * abs(t) ** 2.2, t * w) for f, h, w in zip(fs, hs, ws) for t in np.linspace(-1, 1, 7)])
+    F = [[i * 7 + j, i * 7 + j + 1, (i + 1) * 7 + j + 1, (i + 1) * 7 + j] for i in range(6) for j in range(6)]
+    p = Part(V, F, [[(V[q][0], fs[q // 7]) for q in f] for f in F], "bronze", angle=60)
+    if p.face_normals()[15] @ u < 0:
+        p.F = [f[::-1] for f in p.F]; p.UV = [g[::-1] for g in p.UV]
+    parts += [p, cord([at(f, h + .006) for f, h in zip(fs, hs)], .006, "brass")]
+    parts += [cord([V[i * 7 + j] for i in range(7)], .006, "brass") for j in (0, 6)]
+    for f, h in ((.10, .116), (.28, .078)):
+        parts += [ball(at(f, h, x), [.012] * 3, "brass", 4, 6) for x in (-.035, .035)]
+    # Lampe : une petite cloche retournée au bout d'une crosse, pleine de métal fondu.
+    hook = [at(-.01, .12) + np.array([0, .16 * math.sin(t * 1.9), .13 * (1 - math.cos(t * 1.9))]) for t in np.linspace(0, 1, 10)]
+    e = hook[-1]
+    parts += [cord(hook, .010, "iron"), cord([e, e - [0, .05, 0]], .005, "iron"), bell(e - [0, .125, 0], .050, .075, "bronze", (0, 1, 0)), ball(e - [0, .052, 0], [.040, .018, .040], "ember", 6, 10)]
+    for p in parts:
+        p.W = np.zeros((len(p.V), 1)) + 1
+    export_static(OUT + "../weapons/chanfrein_nain.glb", parts)
+
+
 def emblem():
     """Emblème : une cloche au-dessus de trois colonnes à six pans."""
     from PIL import Image
@@ -470,7 +495,7 @@ NAINS = {
     "nain_marchande": lambda: folk("nain_marchande", "naine_a"), "nain_ancien": lambda: folk("nain_ancien", "nain_old", tails=1, grey=True), "nain_forgeron": lambda: folk("nain_forgeron", "nain_a", "forge", tails=2),
     "nain_mineur": lambda: folk("nain_mineur", "nain_b", "mine", tails=3, hat="cloche"), "nain_mineuse": lambda: folk("nain_mineuse", "naine_b", "mine"),
     "nain_garcon": lambda: folk("nain_garcon", "nain_boy", "tunique"), "nain_fillette": lambda: folk("nain_fillette", "nain_girl", "robe"),
-    "armes": arms, "embleme": emblem,
+    "armes": arms, "chanfrein": chanfron, "embleme": emblem,
 }
 if __name__ == "__main__":
     for n in sys.argv[1:] or NAINS:

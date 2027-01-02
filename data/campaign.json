@@ -36,7 +36,8 @@
 		{"village": "Saint-Aubin", "kind": "prisoners", "amount": 5, "text": "La mine manque de bras. Amenez-nous cinq prisonniers.", "gold": 80, "renown": 10},
 		{"village": "Clairval", "kind": "prisoners", "amount": 3, "text": "Livrez-nous trois prisonniers : il faut relever les murs.", "gold": 50, "renown": 6},
 		{"village": "Camp de la Trêve", "kind": "band", "target": 2, "text": "Les Écorcheurs pillent ceux qui viennent troquer. La trêve vaut pour vous comme pour nous. Faites-les taire.", "gold": 140, "renown": 16},
-		{"village": "Ramelune", "kind": "band", "target": 3, "text": "La Cohorte abat nos arbres d'argent pour ses forges. Un arbre met trois cents ans à pousser. Arrêtez sa patrouille.", "gold": 120, "renown": 16}
+		{"village": "Ramelune", "kind": "band", "target": 3, "text": "La Cohorte abat nos arbres d'argent pour ses forges. Un arbre met trois cents ans à pousser. Arrêtez sa patrouille.", "gold": 120, "renown": 16},
+		{"village": "Sonnebraise", "kind": "food", "amount": 25, "text": "La coulée ne s'arrête pas pour aller aux champs. Vingt-cinq parts de vivres, et le Bourdon sonnera pour vous.", "gold": 110, "renown": 12}
 	],
 	"prisoners": {"one_in": 5, "ransom": 8},
 	"wage_per_soldier": 0.6, "loot_growth": 0.09,

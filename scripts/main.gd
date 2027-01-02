@@ -497,7 +497,7 @@ func end_campaign_battle() -> void:
 		_close_battle()
 		_show_map()
 		return
-	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0], "elves": {"melee": 0, "ranged": 0, "riders": 0}}
+	var left: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0], "kin": Campaign.no_kin()}
 	for u in b.units:
 		if u.team == 0 and u.id_named != "":
 			if not u.alive():
@@ -505,8 +505,9 @@ func end_campaign_battle() -> void:
 			continue
 		if u.team == 0 and u.alive() and u.group != "hero":
 			left[u.group][u.tier] += 1
-			if u.id.begins_with("elf_"):
-				left["elves"][u.group] += 1
+			for folk: String in Campaign.FOLKS:
+				if b.rules["armies"][Campaign.FOLKS[folk]["army"]][u.group] == u.id:
+					left["kin"][folk][u.group] += 1
 	var kills: Array = []
 	var skills: Array = []
 	for i in b.teams[0].heroes:
@@ -572,7 +573,7 @@ func _side(id: String) -> Array:
 
 func _battle_tab() -> VBoxContainer:
 	var box: VBoxContainer = _tab("Bataille")
-	box.add_child(field("Ton armée", _choice(["valbrume", "ramelune", "fer_serment"].map(_side), army, func(v: String) -> void: army = v)))
+	box.add_child(field("Ton armée", _choice(["valbrume", "ramelune", "sonnebraise", "fer_serment"].map(_side), army, func(v: String) -> void: army = v)))
 	box.add_child(field("Adversaire", _choice([["bandits", "Bandits du Percepteur"], ["rival", "Le camp d'en face"]], enemy, func(v: String) -> void: enemy = v)))
 	box.add_child(field("Champ de bataille", _choice([["", "Au hasard"], ["champs", "Champs"], ["landes", "Landes"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Fort à prendre"], ["tenu", "Fort à tenir"], ["camp", "Camp, la nuit"]], terrain, func(v: String) -> void: terrain = v)))
 	box.add_child(field("Éclat de ton étendard", _choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v)))
@@ -632,7 +633,7 @@ func _duel_tab() -> VBoxContainer:
 func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 	var foe: String = enemy
 	if foe == "rival":
-		foe = "fer_serment" if army != "fer_serment" else ["valbrume", "ramelune"].pick_random()
+		foe = "fer_serment" if army != "fer_serment" else ["valbrume", "ramelune", "sonnebraise"].pick_random()
 	var mine: Dictionary = {"army": army, "count": army_size, "riders": army_size / 7, "boon": boon, "human": not demo, "loadouts": [net.my_loadout()]}
 	if army_color != "":
 		mine["color"] = army_color

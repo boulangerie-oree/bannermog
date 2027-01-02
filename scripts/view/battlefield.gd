@@ -79,6 +79,8 @@ func build(radius: float, site: Dictionary = {}) -> void:
 				_outpost(Vector3(radius * 0.72, 0, radius * 0.95))
 			elif folk == "elfe":
 				_grovestead(Vector3(radius * 0.60, 0, radius * 1.02))
+			elif folk == "nain":
+				_foundry(Vector3(radius * 0.60, 0, radius * 1.02))
 			else:
 				_farm(Vector3(radius * 0.72, 0, radius * 0.95))
 				_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
@@ -107,7 +109,7 @@ func _signs(radius: float) -> Array:
 	if place in ["fort", "camp"]:
 		return []
 	var out: Array = []
-	var post: String = "mat_crane_loin" if folk == "orc" else "borne_elfe" if folk == "elfe" else "borne_lune"
+	var post: String = "mat_crane_loin" if folk == "orc" else "borne_elfe" if folk == "elfe" else "borne_nain" if folk == "nain" else "borne_lune"
 	for side: float in [-1.0, 1.0]:    # de part et d'autre du chemin, à l'entrée et à la sortie du champ
 		for z: float in [radius + 3.5, -radius - 3.5]:
 			out.append([post, Vector2(path_x(z) + side * 3.6, z), 0.0 if z < 0.0 else PI, 1.2])
@@ -121,6 +123,11 @@ func _signs(radius: float) -> Array:
 		for k in 7:
 			var side: float = -1.0 if k % 2 == 0 else 1.0
 			out.append(["arbre_argent_loin", Vector2(path_x(radius + 9.0) + side * (7.0 + k * 4.3), radius + 7.0 + 2.5 * (k % 3)), k * 1.7, 2.0])
+	elif folk == "nain":
+		out.append(["porte_torque_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 4.5])
+		for k in 7:
+			var side: float = -1.0 if k % 2 == 0 else 1.0
+			out.append(["orgues_loin", Vector2(path_x(radius + 9.0) + side * (9.0 + k * 4.6), radius + 7.0 + 2.5 * (k % 3)), k * 1.7, 2.6])
 	elif place != "champs":
 		out.append(["arche_brisee", Vector2(path_x(far), far), PI, 6.5])
 	return out
@@ -771,7 +778,7 @@ func _fence(radius: float, rng: RandomNumberGenerator) -> void:
 				spots.append(Transform3D(Basis(Vector3.UP, -angle), Vector3(spot.x, rng.randf_range(-0.12, 0.0), spot.y)))
 		_lay(Nature.model("pieu_os_loin"), spots, true)
 		return
-	if folk == "elfe":
+	if folk in ["elfe", "nain"]:
 		var hedge: Array[Transform3D] = []
 		var n: int = roundi(TAU * (radius + 1.4) / 2.6)
 		for i in n:
@@ -779,7 +786,7 @@ func _fence(radius: float, rng: RandomNumberGenerator) -> void:
 			var spot := Vector2(cos(angle), sin(angle)) * (radius + 1.4)
 			if absf(spot.x - path_x(spot.y)) >= 4.0 and i % 17 != 7:
 				hedge.append(Transform3D(Basis(Vector3.UP, -angle + PI * 0.5), Vector3(spot.x, height(spot.x, spot.y) - 0.05, spot.y)))
-		_lay(Nature.model("haie_tressee_loin"), hedge, true)
+		_lay(Nature.model("haie_tressee_loin" if folk == "elfe" else "muret_orgue_loin"), hedge, true)
 		return
 	var wood := Nature.photo("bois", 1.4, Color(0.62, 0.54, 0.45), true)
 	var count: int = 110
@@ -1143,6 +1150,15 @@ func _grovestead(at: Vector3) -> void:
 	for h: Array in [["arbre_coeur_loin", 4.0, 15.0, PI], ["halle_feuille_loin", 15.0, 3.0, -1.0], ["maison_bourgeon_loin", -8.0, 4.0, 2.9], ["maison_bourgeon_loin", -15.0, 12.0, 2.6], ["maison_bourgeon_loin", 4.0, 0.0, -2.9],
 			["arbre_argent", -2.0, 8.0, 0.4], ["arbre_argent", 22.0, 12.0, 2.0], ["arbre_argent", -20.0, 5.0, 3.0], ["arbre_argent", 10.0, -3.0, 1.0], ["lampe_fleur", -3.0, -2.0, PI], ["lampe_fleur", 9.0, -1.5, PI], ["source_elfe", -2.0, 3.0, 0.0]]:
 		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
+
+
+## Une fonderie naine au bord du champ : le Grand Bourdon, la halle aux orgues et trois maisons-cloches.
+func _foundry(at: Vector3) -> void:
+	for h: Array in [["grand_bourdon_loin", 3.0, 17.0, PI], ["halle_orgue_loin", 15.0, 3.0, -1.0], ["maison_cloche_loin", -8.5, 4.0, 2.9], ["maison_cloche_loin", -16.0, 12.0, 2.6], ["maison_cloche_loin", 3.5, 0.0, -2.9],
+			["orgues", -2.5, 9.0, 0.4], ["orgues", 24.0, 12.0, 2.0], ["orgues", -22.0, 4.0, 3.0], ["sapin_a", 11.0, 12.0, 1.0], ["sapin_b", -11.0, 15.0, 2.0], ["lampe_creuset", -3.0, -2.5, PI], ["lampe_creuset", 9.0, -2.0, PI], ["source_nain", -2.5, 3.0, 0.0]]:
+		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
+	_smoke(self, Vector3(at.x + 3.0, height(at.x + 3.0, at.z + 17.0) + 10.5, at.z + 20.0), 0.9)
+	_smoke(self, Vector3(at.x - 8.5, height(at.x - 8.5, at.z + 4.0) + 5.0, at.z + 7.4), 0.4)
 
 
 ## Hameau au bord du champ : les maisons du village, leurs clos et leurs arbres.

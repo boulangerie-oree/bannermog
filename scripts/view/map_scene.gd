@@ -397,6 +397,29 @@ func _glade(at: Vector2) -> void:
 		_put("lampe_fleur_loin", at + Vector2(s * 1.5, 2.2), -s * 1.2, 0.55)
 
 
+## Sonnebraise : le Grand Bourdon entre ses falaises d'orgues, les maisons-cloches autour de la fontaine chaude.
+func _foundry(at: Vector2) -> void:
+	_put("grand_bourdon_loin", at + Vector2(0.0, -3.4), 0.0, 0.34)
+	_put("halle_orgue_loin", at + Vector2(3.5, -0.3), 2.7, 0.27)
+	for a: float in [0.55, 2.3, 3.0, 3.75]:
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.4
+		_built.append(spot)
+		_put("maison_cloche_loin", spot, atan2(at.x - spot.x, at.y - spot.y), 0.27)
+		Battlefield._smoke(self, Vector3(spot.x, height(spot.x, spot.y) + 1.5, spot.y), 0.18)
+	_built.append(at + Vector2(0.0, -3.4))
+	_put("source_nain", at, 0.0, 0.5)
+	_put("porte_torque_loin", at + Vector2(0.0, 4.4), 0.0, 0.38)
+	for k in 9:
+		var a: float = k * 2.4 + 0.4
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * (6.0 + fmod(k * 1.7, 2.0))
+		if _road_gap(spot) > 1.0:
+			_built.append(spot)
+			_put("orgues_loin", spot, a, 0.26 + 0.07 * (k % 3))
+	for s: float in [-1.0, 1.0]:
+		_put("lampe_creuset_loin", at + Vector2(s * 1.5, 2.2), -s * 1.2, 0.55)
+	Battlefield._smoke(self, Vector3(at.x, height(at.x, at.y - 3.4) + 3.6, at.y - 4.4), 0.35)
+
+
 var _built: Array[Vector2] = []    ## maisons et moulins : rien ne pousse dessous
 
 
@@ -412,6 +435,8 @@ func _settle(rng: RandomNumberGenerator) -> void:
 		if p.has("folk"):
 			if p["folk"] == "elfe":
 				_glade(at)
+			elif p["folk"] == "nain":
+				_foundry(at)
 			else:
 				_camp(at)
 			continue

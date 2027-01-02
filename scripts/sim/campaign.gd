@@ -8,8 +8,12 @@ var pos: Vector2
 var goal: Vector2
 var troops: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0, 0, 0]}   ## effectifs par grade
 const KINDS: Dictionary = {"melee": "fantassins", "ranged": "tireurs", "riders": "cavaliers"}
-const ELVEN: Dictionary = {"melee": "lames elfes", "ranged": "archers elfes", "riders": "cavaliers elfes"}
-var elves: Dictionary = {"melee": 0, "ranged": 0, "riders": 0}   ## parmi la troupe, ceux venus de Ramelune
+## Peuples alliés qui s'engagent chez eux : leur armée dans units.json, et comment on les nomme.
+const FOLKS: Dictionary = {
+	"elfe": {"army": "ramelune", "melee": "lames elfes", "ranged": "archers elfes", "riders": "cavaliers elfes", "one": "elfe", "many": "elfes", "join": "%d elfes de Ramelune prennent place à côté des vôtres."},
+	"nain": {"army": "sonnebraise", "melee": "battants nains", "ranged": "tireurs nains", "riders": "cavaliers nains", "one": "nain", "many": "nains", "join": "%d nains de Sonnebraise posent leur marteau près de votre feu."},
+}
+var kin: Dictionary = no_kin()   ## parmi la troupe, ceux de chaque peuple : peuple -> groupe -> combien
 var hurt: Array = []           ## blessés au chariot : [troupe, grade, jours de repos qu'il leur faut encore]
 var spoils: Array = []         ## trophées pris aux chefs, que personne ne porte encore (numéros de bandes)
 var company: Dictionary = {}        ## compagnons : nom court -> {since, bond, hurt, told}
@@ -633,15 +637,31 @@ func at_truce() -> bool:
 	return place_here().get("folk", "") == "orc"
 
 
-## À Ramelune, ce sont des elfes qui s'engagent.
-func at_elves() -> bool:
-	return place_here().get("folk", "") == "elfe"
+static func no_kin() -> Dictionary:
+	var out: Dictionary = {}
+	for folk: String in FOLKS:
+		out[folk] = {"melee": 0, "ranged": 0, "riders": 0}
+	return out
 
 
-## Il n'y a jamais plus d'elfes que d'hommes dans un groupe : les partants emmènent d'abord les autres.
+## Le peuple qui s'engage ici : à Ramelune des elfes, à Sonnebraise des nains ; vide chez les humains.
+func folk_here() -> String:
+	var folk: String = place_here().get("folk", "")
+	return folk if FOLKS.has(folk) else ""
+
+
+## Comment s'appellent les recrues d'un groupe, ici.
+func recruits(kind: String) -> String:
+	return FOLKS[folk_here()][kind] if folk_here() != "" else KINDS[kind]
+
+
+## Il n'y a jamais plus d'alliés que de soldats dans un groupe : les partants emmènent d'abord les humains.
 func _tally() -> void:
-	for kind: String in elves:
-		elves[kind] = mini(int(elves[kind]), count_of(kind))
+	for kind: String in KINDS:
+		var room: int = count_of(kind)
+		for folk: String in kin:
+			kin[folk][kind] = mini(int(kin[folk][kind]), room)
+			room -= int(kin[folk][kind])
 
 
 func can_recruit(kind: String) -> bool:
@@ -658,9 +678,9 @@ func recruit(kind: String) -> void:
 	gold -= fare(r["price"])
 	troops[kind][0] += int(r["count"])
 	news = "%s : %d recrues rejoignent la bannière." % [place_here()["name"], r["count"]]
-	if at_elves():
-		elves[kind] += int(r["count"])
-		news = "%d elfes de Ramelune prennent place à côté des vôtres." % r["count"]
+	if folk_here() != "":
+		kin[folk_here()][kind] += int(r["count"])
+		news = FOLKS[folk_here()]["join"] % r["count"]
 
 
 func can_buy_food() -> bool:
@@ -1029,7 +1049,7 @@ func muster() -> Dictionary:
 			for i in int(troops[kind][tier]):
 				tiers.append(tier)
 	var sheets: Array = party.map(func(player: String) -> Dictionary: return _sheet(player))
-	return {"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "elves": elves.duplicate(), "edge": float(rules["camp"]["hone"]["damage"]) if honed else 1.0, "heroes": sheets, "morale": (morale - 60.0) * 0.4}
+	return {"army": army, "count": soldiers(), "ranged": count_of("ranged"), "riders": count_of("riders"), "boon": "fer", "human": true, "tiers": tiers, "kin": kin.duplicate(true), "edge": float(rules["camp"]["hone"]["damage"]) if honed else 1.0, "heroes": sheets, "morale": (morale - 60.0) * 0.4}
 
 
 ## Le chef d'une bande, s'il est encore libre : vide sinon (un lieutenant sans nom la mène).
@@ -1269,10 +1289,12 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 	var carried: int = int(fallen.size() * float(care_["victory" if victory else "defeat"]))
 	for i in range(healed, mini(fallen.size(), healed + carried)):
 		hurt.append([fallen[i][0], fallen[i][1], rng.randf_range(float(care_["days"][0]), float(care_["days"][1]))])
-	# Les elfes tombés se relèvent dans la même proportion que les autres.
-	for kind: String in elves:
-		var upright: int = mini(int(elves[kind]), int(left.get("elves", elves).get(kind, 0)))
-		elves[kind] = upright + roundi((int(elves[kind]) - upright) * float(healed + carried) / maxf(1.0, fallen.size()))
+	# Les alliés tombés se relèvent dans la même proportion que les autres.
+	for folk: String in kin:
+		for kind: String in KINDS:
+			var had: int = int(kin[folk][kind])
+			var upright: int = mini(had, int(left.get("kin", kin).get(folk, {}).get(kind, 0)))
+			kin[folk][kind] = upright + roundi((had - upright) * float(healed + carried) / maxf(1.0, fallen.size()))
 	_tally()
 	var dead: int = before - soldiers() - mini(carried, maxi(0, fallen.size() - healed))
 	if victory:
@@ -1320,7 +1342,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "elves": elves, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "company": company, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted, "dues": dues}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "kin": kin, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "company": company, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted, "dues": dues}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1333,7 +1355,9 @@ func from_dict(d: Dictionary) -> void:
 	goal = d["goal"]
 	troops = d["troops"].duplicate(true)
 	troop_xp = d["troop_xp"].duplicate()
-	elves = d.get("elves", {"melee": 0, "ranged": 0, "riders": 0}).duplicate()
+	# Les parties d'avant la v0.51 ne comptaient que les elfes.
+	kin = no_kin()
+	kin.merge((d.get("kin", {"elfe": d["elves"]} if d.has("elves") else {}) as Dictionary).duplicate(true), true)
 	# Les parties d'avant la cavalerie.
 	if not troops.has("riders"):
 		troops["riders"] = [0, 0, 0]
