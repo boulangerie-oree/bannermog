@@ -104,6 +104,7 @@ const MATTERS: Dictionary = {
 	"ardoise": ["granit", Color(0.20, 0.265, 0.40), 0.85, 1.2, 0.0],
 	"or": ["laiton", Color(0.95, 0.72, 0.32), 0.8, 0.4, 1.0],
 	"os": ["torchis", Color(0.80, 0.71, 0.58), 0.8, 1.0, 0.0],
+	"bois_vif": ["ecorce", Color(1.9, 2.0, 2.35), 0.9, 1.5, 0.0],
 	"fer_noir": ["fer", Color(0.50, 0.48, 0.50), 0.85, 1.0, 0.8],
 }
 
@@ -181,6 +182,34 @@ static func matter(name: String) -> StandardMaterial3D:
 			m.roughness = 0.08
 			m.rim_enabled = true
 			m.rim = 0.8
+		"feuille", "petale":
+			# Feuilles géantes et pétales : la lumière passe au travers.
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.albedo_color = Color(1.25, 1.25, 1.25) if name == "feuille" else Color(1.5, 1.5, 1.5)
+			m.roughness = 0.5
+			m.backlight_enabled = true
+			if name == "petale":
+				m.emission_enabled = true
+				m.emission = Color(0.55, 0.95, 0.60)
+				m.emission_energy_multiplier = 0.30
+			m.backlight = Color(0.30, 0.42, 0.14) if name == "feuille" else Color(0.55, 0.60, 0.50)
+		"lueur":
+			# Cœur des fleurs-lanternes.
+			m.albedo_color = Color(0.9, 1.3, 0.7)
+			m.emission_enabled = true
+			m.emission = Color(0.62, 1.0, 0.42)
+			m.emission_energy_multiplier = 1.6
+		"eau_elfe":
+			m.albedo_color = Color(0.10, 0.35, 0.28)
+			m.emission_enabled = true
+			m.emission = Color(0.20, 0.75, 0.50)
+			m.emission_energy_multiplier = 0.35
+			m.roughness = 0.03
+		"verre_elfe":
+			m.albedo_color = Color(0.9, 0.9, 0.9)
+			m.roughness = 0.08
+			m.rim_enabled = true
+			m.rim = 0.7
 		"vitre":
 			m.vertex_color_use_as_albedo = false
 			m.albedo_color = Color(0.05, 0.035, 0.02)

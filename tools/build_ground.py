@@ -50,6 +50,11 @@ PLANS = {
                          [(.1, -4), (-1.6, -1), (-2.6, 2), (-3.4, 5.5), (-1.2, 8.4), (.5, 9.5)], [(.3, -12), (6, -13), (14, -12), (23.5, -14)]],
                  yard=[(0, 4, 8.5, 8), (-7, 1.6, 2.6, 2.4), (0, -7, 3, 3)],
                  pools=[(1.6, -2.2, 1.1, .5, .3), (-3.2, -1.4, .9, .45, -.5), (4.2, 5.6, .9, .4, .8), (-.8, -9.6, 1.5, .6, .1)]),
+    # Chez les elfes : des sentiers doux, ni roues ni bourbier.
+    "elfe": dict(ruts=.12, wide=1.35, feet=900,
+                 tracks=[[(0, -23.5), (-.4, -14), (0, -6), (-1.7, -.5), (-2.9, 4), (-1.8, 9), (0, 13), (0, 18)], [(0, -5), (2.3, -.5), (3.0, 4), (1.9, 9), (.2, 12.5)],
+                         [(-2.6, 2), (-5, 1.4), (-7, 1.2)], [(-2.0, 8.6), (-4.6, 9.4), (-7.5, 10.4)], [(2.6, 6.5), (5, 7.4), (7.5, 8.2)]],
+                 yard=[(0, 4.2, 3.2, 3.2), (-6.6, 1.4, 1.8, 1.8), (5.2, 2, 1.6, 1.6)], pools=[]),
     "hauts": dict(tracks=[[(1, -23.5), (.2, -14), (-.6, -7), (-2.2, 0), (-2.0, 6), (.6, 11), (1.6, 15.5), (2.5, 23.5)],
                           [(-.3, -9), (3, -9.0), (10, -10.2), (23.5, -12)], [(-.9, -5), (2.0, -2.2), (3.6, 2), (3.4, 5.5), (.9, 8.2), (-1.4, 7.4)]],
                   yard=[(.5, 1, 4.5, 8), (-6.8, .6, 2.5, 2.2), (-5, -9.4, 2.4, 2)],
@@ -62,22 +67,22 @@ h = noise(3.0, 1) * .010 + noise(.9, 2) * .006 + noise(.3, 4) * .0035
 mud = np.max([np.exp(-(np.hypot((X - x) / a, (Z - z) / b) ** 4)) for x, z, a, b in PLAN["yard"]], 0)
 along = noise(1.6, 9)
 for k, t in enumerate(TRACKS):
-    depth = [.075, .065, .050, .04, .04][k]
+    depth = [.075, .065, .050, .04, .04][k] * PLAN.get("ruts", 1)
     for s in (-.62, .62):
         for q in range(2):       # deux passages presque au même endroit
             d = dist(t, s + (q - .5) * .17 * (k + 1) ** .5, .05)
             deep = depth * (.75 + .3 * along) * (1 if q else .6)
-            h -= np.clip(deep, .01, .12) * np.exp(-(d / .085) ** 4)
-            h += .030 * np.exp(-((d - .17) / .065) ** 2)
+            h -= np.clip(deep, .01 * PLAN.get("ruts", 1), .12) * np.exp(-(d / .085) ** 4)
+            h += .030 * PLAN.get("ruts", 1) * np.exp(-((d - .17) / .065) ** 2)
             # Empreinte des clous de la roue.
     mid = dist(t)
-    mud = np.maximum(mud, np.exp(-(mid / 1.9) ** 4))
+    mud = np.maximum(mud, np.exp(-(mid / PLAN.get("wide", 1.9)) ** 4))
 # Cuvettes où l'eau reste.
 for x, z, a, b, r in PLAN["pools"]:
     u, v = (X - x) * np.cos(r) + (Z - z) * np.sin(r), -(X - x) * np.sin(r) + (Z - z) * np.cos(r)
     h -= .060 * np.exp(-((u / a) ** 2 + (v / b) ** 2) ** 1.5)
 # Pas et sabots.
-for i in range(2600):
+for i in range(PLAN.get("feet", 2600)):
     x, z = rng.normal(0, 5.5), rng.normal(-1, 7)
     i0, j0 = int((z + SIZE / 2) / PX), int((x + SIZE / 2) / PX)
     if not (20 < i0 < N - 20 and 20 < j0 < N - 20):

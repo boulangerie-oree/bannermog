@@ -11,12 +11,14 @@ const VILLAGES: Dictionary = {
 	"Les Granges": {"plan": "gue", "mirror": -1.0, "hour": "or", "swap": {"maison_b": "grange", "maison_d": "maison_a"}, "trees_of": ["chene_a"], "heath": 0.12},
 	"Saint-Aubin": {"plan": "hauts", "mirror": -1.0, "hour": "soir", "swap": {"maison_b": "maison_a"}, "trees_of": ["sapin_b", "chene_b"], "heath": 0.05},
 	"Camp de la Trêve": {"plan": "camp", "mirror": 1.0, "hour": "soir", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10, "folk": "orc"},
+	"Ramelune": {"plan": "clairiere", "mirror": 1.0, "hour": "soir", "trees_of": ["arbre_argent", "arbre_argent", "chene_b"], "folk": "elfe"},
 	"Fort": {"plan": "cour", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a"], "folk": "troupe", "heart": Vector2(4.9, 28.0)},
 	"Campement": {"plan": "bivouac", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a", "sapin_a"], "folk": "troupe"},
 }
 ## Demi-largeur et demi-profondeur des bâtiments.
 const HALF: Dictionary = {
 	"maison_a": Vector2(4.7, 3.3), "maison_b": Vector2(6.4, 2.8), "maison_c": Vector2(3.0, 2.7), "maison_d": Vector2(3.8, 3.3), "maison_e": Vector2(4.4, 3.6), "grange": Vector2(5.2, 3.5), "hutte_cornue": Vector2(2.5, 2.5), "salle_echine": Vector2(5.6, 3.5), "clocher": Vector2(3.1, 3.1), "tour_fourneau": Vector2(3.6, 3.6),
+	"maison_bourgeon": Vector2(3.0, 3.0), "halle_feuille": Vector2(5.0, 3.4), "arbre_coeur": Vector2(3.9, 3.9),
 }
 ## "people" suit l'ordre de VillageVisit.PEOPLE : recruteur, marchande, ancienne, forgeron. "life" suit VillageVisit.LIFE :
 ## la villageoise et le vieux ne bougent pas (place, puis ce qu'ils regardent), le paysan et le voyageur se promènent.
@@ -136,6 +138,36 @@ const PLANS: Dictionary = {
 		],
 		"hens": [Vector2(-4.2, -10.6)],
 		"sheep": [Vector2(5.6, -12.4)],
+	},
+	## Ramelune, chez les elfes : une clairière ronde, la source au milieu, l'arbre-cœur au fond, des maisons qui ont poussé.
+	"clairiere": {
+		"houses": [
+			["arbre_coeur", Vector2(0, 21.5), 180.0], ["halle_feuille", Vector2(11.4, 9.6), 154.0], ["maison_bourgeon", Vector2(-9.4, 11.8), 129.0],
+			["maison_bourgeon", Vector2(-13.8, 4.6), 92.0], ["maison_bourgeon", Vector2(11.6, -1.2), -76.0], ["maison_bourgeon", Vector2(-12.4, -9.6), 50.0], ["maison_bourgeon", Vector2(13.6, -11.0), -50.0],
+			["maison_bourgeon", Vector2(-11.0, 20.5), 148.0],
+		],
+		"forge": [Vector2(-8.3, 1.4), 105.0], "forge_model": "forge_elfe",
+		"props": [
+			["portail_tresse", Vector2(0, -5.6), 180.0, 0.0], ["source_elfe", Vector2(0, 4.2), 10.0, 1.45], ["etal_elfe", Vector2(6.0, 1.7), -96.0, 1.4],
+			["lampe_fleur", Vector2(2.6, -2.6), -60.0, 0.25], ["lampe_fleur", Vector2(-4.2, -1.2), 60.0, 0.25], ["lampe_fleur", Vector2(4.6, 5.6), -100.0, 0.25], ["lampe_fleur", Vector2(-4.5, 7.2), 110.0, 0.25],
+			["lampe_fleur", Vector2(2.3, 13.8), -150.0, 0.25], ["lampe_fleur", Vector2(-2.3, 13.8), 150.0, 0.25], ["lampe_fleur", Vector2(1.9, -11.0), -40.0, 0.25],
+			["borne_elfe", Vector2(-2.6, -9.4), 0.0, 0.5], ["borne_elfe", Vector2(3.5, 11.2), 40.0, 0.5], ["banc_elfe", Vector2(-3.7, 10.3), 130.0, 0.6], ["banc_elfe", Vector2(2.9, 8.0), 215.0, 0.6],
+			["cible", Vector2(6.3, 12.9), 205.0, 0.4], ["cible", Vector2(5.1, 13.6), 192.0, 0.4], ["banniere", Vector2(4.7, 10.2), 205.0, 0.3],
+			["panier", Vector2(5.5, 3.9), 0.0, 0.3], ["panier_pommes", Vector2(5.3, -.4), 0.0, 0.35], ["sac", Vector2(-6.3, 3.6), 20.0, 0.3], ["panier", Vector2(-6.6, 8.8), 0.0, 0.3], ["tonneau_ouvert", Vector2(-6.4, -.9), 30.0, 0.45],
+		],
+		"posts": [[Vector2(2.85, -5.6), 0.75], [Vector2(-2.85, -5.6), 0.75]],
+		"fence_model": "haie_tressee",
+		"fences": [
+			[Vector2(3.9, -5.5), Vector2(8.9, -4.6)], [Vector2(-3.9, -5.5), Vector2(-8.9, -4.6)], [Vector2(-6.2, 15.4), Vector2(-3.6, 16.6)], [Vector2(6.2, 15.6), Vector2(3.6, 16.6)], [Vector2(-10.4, 7.6), Vector2(-7.9, 7.7)],
+		],
+		"trees": [], "bushes": [],
+		"people": [Vector2(3.9, 9.3), Vector2(4.3, 1.5), Vector2(-2.6, 9.2), Vector2(-6.1, .9)],
+		"life": [
+			[Vector2(-1.3, 6.0), Vector2(0, 4.2)], [Vector2(.3, -3.4), Vector2(3.0, .8), Vector2(3.1, 4.6), Vector2(3.0, .8)],
+			[Vector2(-3.9, 8.6), Vector2(-2.6, 9.2)], [Vector2(-1.2, -3.0), Vector2(-2.9, 1.2), Vector2(-3.0, 6.0), Vector2(-.6, 11.6)],
+		],
+		"hens": [],
+		"sheep": [],
 	},
 	## Une rue, un ruisseau qu'on passe à gué, un vieux pont de pierre.
 	"gue": {

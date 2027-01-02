@@ -64,7 +64,7 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 		var run: Vector2 = f[1] - f[0]
 		var n: int = maxi(1, roundi(run.length() / 2.6))
 		for i in n:
-			var node: MeshInstance3D = _place("cloture", f[0] + run * (i + 0.5) / n, rad_to_deg(-run.angle()))
+			var node: MeshInstance3D = _place(plan.get("fence_model", "cloture"), f[0] + run * (i + 0.5) / n, rad_to_deg(-run.angle()))
 			node.scale.x = run.length() / n / 2.6
 		blocks.append([(f[0] + f[1]) * 0.5, Vector2(run.length() * 0.5, 0.15), -run.angle()])
 	for t: Array in plan["trees"]:
@@ -89,7 +89,7 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 ## Sol, ciel et lumière du village.
 func _land(rng: RandomNumberGenerator, light: Dictionary) -> void:
 	ground = Battlefield.new()
-	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp"}[plan["plan"]])
+	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp", "clairiere": "_elfe"}[plan["plan"]])
 	ground.lay_mirror = plan["mirror"]
 	ground.hour = plan["hour"]
 	ground.heath = plan.get("heath", 0.0) * 5.0
@@ -313,10 +313,10 @@ func _night() -> void:
 			if slide(at, 0.3).distance_to(at) > 0.05 or not _clear(at, 0.8):
 				continue
 			var yaw: float = rad_to_deg(atan2(who.x - at.x, who.y - at.y))
-			_place("lanterne_mat", at, yaw)
+			_place("lampe_fleur" if plan.get("folk", "") == "elfe" else "lanterne_mat", at, yaw)
 			blocks.append([at, 0.12])
 			var lamp: Vector3 = Vector3(at.x, 2.0, at.y) + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0.02, 0.0, 0.46)
-			_lamps.append(_glow(lamp, Color("ffa858"), 2.6, 8.5))
+			_lamps.append(_glow(lamp, Color("bfe8d0") if plan.get("folk", "") == "elfe" else Color("ffa858"), 2.6, 8.5))
 			break
 
 
@@ -335,6 +335,10 @@ func _clear(at: Vector2, room: float) -> bool:
 func _lights() -> void:
 	if _dark:
 		_night()
+	for p: Array in plan["props"]:
+		if p[0] == "lampe_fleur":
+			var bell: Vector3 = Basis(Vector3.UP, deg_to_rad(p[2])) * Vector3(0, 2.0, 0.62)
+			_glow(Vector3(p[1].x, 0.0, p[1].y) + bell, Color("c4f0dc"), 1.9 if _dark else 1.1, 6.0)
 	for at: Vector2 in plan.get("fires", []):
 		_bonfires.append(_glow(Vector3(at.x, 1.1, at.y), Color("ff8a38"), 3.2, 11.0))
 		ground._smoke(self, Vector3(at.x, 1.5, at.y))

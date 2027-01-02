@@ -8,7 +8,7 @@ def unit(a):
 
 
 V3 = lambda *a: np.array(a, float)
-TILE = {"chene": .9, "planche": 1.6, "torchis": 2.2, "moellon": 2.1, "roseau": 2.0, "fer": .5, "toile": .3, "lin": .3, "cuir": .35, "bois": .8, "dalles": 1.5, "ardoise": .9, "or": .4, "os": 1.4, "fer_noir": .7}
+TILE = {"chene": .9, "planche": 1.6, "torchis": 2.2, "moellon": 2.1, "roseau": 2.0, "fer": .5, "toile": .3, "lin": .3, "cuir": .35, "bois": .8, "dalles": 1.5, "ardoise": .9, "or": .4, "os": 1.4, "fer_noir": .7, "bois_vif": .8}
 
 
 class Model:

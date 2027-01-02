@@ -23,6 +23,11 @@ const TABLE: Dictionary = {
 	"blade": ["acier", 0.6, Color(0.95, 0.96, 1.0), 1.0, 0.75, 0.25],
 	"blade_dark": ["fer", 0.5, Color(1.25, 1.22, 1.2), 1.0, 0.8, 0.5],
 	"linen": ["lin", 0.20, Color(1.02, 0.92, 0.74), 0.0, 1.0, 1.0],
+	# Elfes : métal vert pâle, cuir teint, feuilles cousues, bois clair.
+	"jade": ["acier", 0.5, Color(0.72, 0.93, 0.83), 1.0, 0.9, 0.35],
+	"leather_leaf": ["cuir", 0.35, Color(0.30, 0.38, 0.26), 0.0, 1.4, 1.0],
+	"leaf": ["cuir", 0.5, Color(0.34, 0.43, 0.25), 0.0, 1.2, 0.8],
+	"wood_pale": ["bois", 0.5, Color(1.25, 1.2, 1.1), 0.0, 0.9, 0.6],
 	"padding": ["lin", 0.20, Color(0.58, 0.54, 0.46), 0.0, 1.0, 1.0],
 }
 
@@ -35,12 +40,14 @@ static func texture(name: String) -> Texture2D:
 const SKINS: Array[Color] = [Color("c2947d"), Color("bb8d77"), Color("cfa58e"), Color("936d57")]
 const ORC_SKINS: Array[Color] = [Color("6a6a4a"), Color("5a6044"), Color("756c4c"), Color("5c5c50")]
 const HAIRS: Array[Color] = [Color("3a2618"), Color("15100c"), Color("9a7440"), Color("6a4a30")]
+## Elfes : argent, blond de lune, cuivre, nuit.
+const ELF_HAIRS: Array[Color] = [Color("cfc9b8"), Color("c2a66a"), Color("8a4a26"), Color("2a2630")]
 const FADE: Array[float] = [0.0, 0.12, -0.14, -0.06]
 const WORN: Array[float] = [1.0, 1.25, 1.1, 1.45]
 
 
 static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0) -> Material:
-	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "steel", "iron"]
+	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "hair_elfe", "steel", "iron"]
 	var v: int = variant % 4 if varies else 0
 	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "") + str(v)
 	if not _cache.has(key):
@@ -82,7 +89,7 @@ static func _hair(color: Color) -> ShaderMaterial:
 
 static func _plain(name: String, v: int) -> Material:
 	if name.begins_with("hair"):
-		return _hair(Color("8d8880") if name == "hair_grey" else HAIRS[v])
+		return _hair(Color("8d8880") if name == "hair_grey" else (ELF_HAIRS[v] if name == "hair_elfe" else HAIRS[v]))
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	if name.begins_with("emblem_"):
@@ -270,7 +277,7 @@ void fragment() {
 static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
 	var t: Array = TABLE[name]
 	var cloth: bool = name.begins_with("cloth") or name in ["linen", "padding", "embroidery"]
-	var kind: int = 1 if cloth else (2 if name.begins_with("leather") or name.begins_with("wood") else (3 if name.ends_with("skin") else 0))
+	var kind: int = 1 if cloth else (2 if name.begins_with("leather") or name.begins_with("wood") or name == "leaf" else (3 if name.ends_with("skin") else 0))
 	if not _worn_shader.has(kind):
 		var shader := Shader.new()
 		shader.code = WORN_CODE.replace("CULL", "cull_disabled" if kind == 1 else "cull_back").replace("EXTRA", "RIM = 0.35; RIM_TINT = 0.6;" if kind == 1 else "")
@@ -279,7 +286,7 @@ static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
 	m.shader = _worn_shader[kind]
 	var color: Color = t[2]
 	var photo: String = t[0]
-	if name == "embroidery" or name == "linen" or name == "padding":
+	if name == "embroidery" or name in ["linen", "padding", "leaf", "leather_leaf"]:
 		photo = "drap"
 	if name.begins_with("cloth"):
 		# Le lin photographié est bleu : on garde sa trame et on applique la couleur de l'armée.

@@ -84,7 +84,7 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	add_child(body)
 	var variant: int = KNOWN[model] if KNOWN.has(model) else look.get("variant", (f.index * 7 + 3) % 4 if f is Unit and f.group != "hero" else 0)
 	_tint = tint
-	Mats.dress(body, tint, variant, model in SOFT)
+	Mats.dress(body, tint, variant, model in SOFT or model.begins_with("elfe_"))
 	_blink_seed = fposmod((f.index if f is Unit else 0) * 0.37 + f.pos.x * 0.713 + f.pos.y * 0.291, 1.0)
 	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
