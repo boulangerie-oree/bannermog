@@ -55,6 +55,17 @@ const TROOP_LIFE: Array = [
 	{"model": "paysan", "tint": "3d4f78", "still": true},
 	{"model": "arbaletrier", "tint": "2c437c"},
 ]
+## Ce que lancent les passants quand on les croise, selon l'estime du village (0 à 3). Les enfants ont les leurs.
+const HAILS: Array = [
+	["Encore des soldats…", "Gardez vos mains loin du puits.", "Bonjour. Et au revoir, j'espère.", "C'est la couronne fendue, ça ? Jamais vue par ici."],
+	["Bonjour, capitaine.", "On dit que vous payez ce que vous prenez.", "Les loups se tiennent tranquilles depuis votre passage.", "Belle bannière. Un peu de boue, mais belle."],
+	["Content de vous revoir, vous autres !", "Ma porte est ouverte, et la marmite aussi.", "Mon fils veut s'engager. Dites-lui non.", "On a bu à votre santé, hier."],
+	["Voilà les nôtres qui rentrent !", "Cette nuit, on dort tranquilles.", "Le banc devant chez moi, c'est le vôtre.", "Sans vous, il n'y aurait plus de toit ici."],
+]
+const WARM: Array = ["", "", "Pour vous, je fais un effort sur le prix. ", "Vous êtes chez vous : prenez, on s'arrangera. "]
+const KIDS: Array = ["C'est une vraie épée ?", "Moi aussi, je serai chevalier !", "Le cheval, il mord ?", "On joue au Percepteur ! C'est toi qui perds."]
+const CAMP_TALK: Array = ["Capitaine.", "La soupe est claire, mais elle est chaude.", "On repart quand ?", "J'ai rêvé du fort. On gagnait."]
+const ORC_TALK: Array = ["Marche devant, humain. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Le Serment te cherche aussi, non ?"]
 const STROLL: float = 1.05
 
 var people: Array = PEOPLE
@@ -75,6 +86,9 @@ var _title: Label
 var _prompt: Label
 var _panel: PanelContainer
 var _line: Label
+var _hail: Label
+var _hailed: Dictionary = {}     ## passants qui ont déjà parlé
+var _hail_for: float = -1.0
 var _who: Label
 var _state: Label
 var _prices: Dictionary = {}     ## offre -> étiquette du prix
@@ -211,6 +225,11 @@ func _build_ui() -> void:
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_prompt.offset_top = -80
 	_ui.add_child(_prompt)
+	_hail = _text(20, Color("f2e3bd"))
+	_hail.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_hail.offset_top = -124
+	_hail.modulate.a = 0.0
+	_ui.add_child(_hail)
 	_panel = PanelContainer.new()
 	# À gauche : la personne à qui l'on parle reste visible de la tête aux mains.
 	_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
@@ -295,6 +314,9 @@ func _refresh() -> void:
 	if "horse0" in people[talking]["ids"]:
 		var own: Dictionary = c.steed_of(player_name)
 		last = ("Votre cheval : %s. Je le reprends à moitié prix." % c.steed_name(own)) if not own.is_empty() else "Vous montez un cheval de la troupe, sans qualité ni défaut."
+	var rank: int = c.rank_in(c.place_here().get("name", "")) if not c.camping else 0
+	if people == PEOPLE and ("food" in people[talking]["ids"] or "weapon" in people[talking]["ids"] or "horse0" in people[talking]["ids"]):
+		said = WARM[rank] + said
 	_who.text = people[talking]["name"]
 	_line.text = "« %s »" % said
 	_state.text = last
@@ -414,6 +436,7 @@ func _process(delta: float) -> void:
 		var cmd: Command = host.player.command(me, null, delta)
 		walk(cmd.move, cmd.sprint, delta)
 	_stroll(delta)
+	_greet(delta)
 	# Le forgeron bat le fer, s'arrête quand on lui parle, puis s'y remet.
 	scene.smith_works = talking != 3
 	_views[4].stroke = scene.hammer()
@@ -442,6 +465,23 @@ func _process(delta: float) -> void:
 ## Chemin d'un passant ; les enfants se poursuivent le long de celui du paysan.
 func _route(i: int) -> Array:
 	return scene.plan["life"][i if i < 4 else 1]
+
+
+## Un passant qu'on croise lance un mot, une fois par visite.
+func _greet(delta: float) -> void:
+	_hail_for -= delta
+	_hail.modulate.a = move_toward(_hail.modulate.a, 1.0 if _hail_for > 0.0 and talking < 0 else 0.0, delta * 3.0)
+	if _hail_for > -1.5 or talking >= 0:
+		return
+	for i in _passers.size():
+		var u: Unit = _passers[i]["unit"]
+		if _hailed.has(i) or me.pos.distance_to(u.pos) > 2.9:
+			continue
+		_hailed[i] = true
+		var words: Array = CAMP_TALK if life == TROOP_LIFE else ORC_TALK if life == ORC_LIFE else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
+		_hail.text = "« %s »" % words[(i + int(campaign.day)) % words.size()]
+		_hail_for = 3.6
+		return
 
 
 ## Les passants vont d'un point à l'autre, s'arrêtent un moment, et laissent passer le joueur.

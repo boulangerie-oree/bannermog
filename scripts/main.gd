@@ -382,6 +382,9 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 		"fight":
 			if campaign.meet >= 0:
 				_fight()
+		"claim":
+			campaign.claim(player)
+			campaign.save()
 		"tend":
 			campaign.tend()
 			campaign.save()

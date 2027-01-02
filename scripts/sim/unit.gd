@@ -61,11 +61,17 @@ func develop(sheet: Dictionary) -> void:
 	var skill: int = int(sheet.get("one" if melee_stats["shield"] else "two", 0))
 	skill_damage = 1.0 + 0.06 * int(sheet.get("vig", 0)) + 0.10 * int(sheet.get("weapon", 0)) + 0.004 * skill
 	skill_armor = 0.05 * int(sheet.get("armor", 0))
+	# Trophées pris aux chefs.
+	var gains: Dictionary = sheet.get("gains", {})
+	skill_damage += float(gains.get("damage", 0.0))
+	skill_armor += float(gains.get("armor", 0.0))
 	damage_bonus = skill_damage
 	armor_bonus = skill_armor
 	melee_stats = melee_stats.duplicate()
 	for key: String in ["health", "stamina"]:
-		melee_stats[key] = float(melee_stats[key]) * (1.0 + 0.10 * int(sheet.get("end", 0)))
+		melee_stats[key] = float(melee_stats[key]) * (1.0 + 0.10 * int(sheet.get("end", 0))) + float(gains.get(key, 0.0))
+	for key: String in ["walk_speed", "sprint_speed"]:
+		melee_stats[key] = float(melee_stats[key]) * (1.0 + float(gains.get("speed", 0.0)))
 	stats = melee_stats
 	health = melee_stats["health"]
 	stamina = melee_stats["stamina"]

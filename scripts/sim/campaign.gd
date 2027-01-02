@@ -10,6 +10,7 @@ var troops: Dictionary = {"melee": [0, 0, 0], "ranged": [0, 0, 0], "riders": [0,
 const KINDS: Dictionary = {"melee": "fantassins", "ranged": "tireurs", "riders": "cavaliers"}
 var orcs: int = 0              ## parmi les fantassins, ceux venus du Camp des Parjures
 var hurt: Array = []           ## blessés au chariot : [troupe, grade, jours de repos qu'il leur faut encore]
+var spoils: Array = []         ## trophées pris aux chefs, que personne ne porte encore (numéros de bandes)
 var honed: bool = false        ## lames affûtées au camp : la prochaine bataille seulement
 var tended: float = 0.0        ## jour à partir duquel la rebouteuse peut recommencer
 var feasted: float = 0.0       ## jour à partir duquel on peut refaire bombance
@@ -827,6 +828,31 @@ func _chief_setup(i: int) -> Dictionary:
 	return out
 
 
+## Le trophée d'un chef, pris une seule fois.
+func _seize(i: int) -> String:
+	var t: Dictionary = trophy(i)
+	if t.is_empty() or i in spoils or heroes.values().any(func(h: Dictionary) -> bool: return i in h.get("trophies", [])):
+		return ""
+	spoils.append(i)
+	return " Trophée : %s." % t["name"]
+
+
+func trophy(i: int) -> Dictionary:
+	return rules["bands"][i].get("chief", {}).get("trophy", {})
+
+
+## Un joueur prend le premier trophée qui attend.
+func claim(player: String) -> void:
+	if spoils.is_empty():
+		return
+	var h: Dictionary = hero(player)
+	var all: Array = h.get("trophies", []).duplicate()
+	var i: int = int(spoils.pop_front())
+	all.append(i)
+	h["trophies"] = all
+	news = "%s porte désormais : %s (%s)." % [player, trophy(i)["name"], trophy(i)["say"]]
+
+
 ## Après la bataille : pris, enfui avec sa rancune, ou vainqueur.
 func _chief_fate(victory: bool, down: bool) -> String:
 	var b: Dictionary = bands[meet]
@@ -849,7 +875,7 @@ func _chief_fate(victory: bool, down: bool) -> String:
 	b["last"] = "fled"
 	b["grudge"] = 0
 	b["jailed"] = day + float(rules["chief"]["jail_days"])
-	return " %s est %s : %d pièces de prime." % [name_, "prise" if c.get("she", false) else "pris", price]
+	return " %s est %s : %d pièces de prime." % [name_, "prise" if c.get("she", false) else "pris", price] + _seize(meet)
 
 
 ## Défier le chef : les personnages des joueurs contre lui et autant de ses lieutenants, sans la troupe.
@@ -905,6 +931,10 @@ func _sheet(player: String) -> Dictionary:
 			for key: String in rules["stable"]["lame"]:
 				breed[key] = float(breed.get(key, 1.0)) * float(rules["stable"]["lame"][key])
 		s["steed"]["breed"] = breed
+	var gains: Dictionary = {}
+	for i: int in s.get("trophies", []):
+		gains[trophy(i)["gain"]] = float(gains.get(trophy(i)["gain"], 0.0)) + float(trophy(i)["by"])
+	s["gains"] = gains
 	return s
 
 
@@ -1024,7 +1054,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "tended": tended, "feasted": feasted}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "spoils": spoils, "tended": tended, "feasted": feasted}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1068,6 +1098,7 @@ func from_dict(d: Dictionary) -> void:
 	hurt = d.get("hurt", []).duplicate(true)
 	camping = d.get("camping", false)
 	honed = d.get("honed", false)
+	spoils = d.get("spoils", []).duplicate()
 	tended = d.get("tended", 0.0)
 	feasted = d.get("feasted", 0.0)
 

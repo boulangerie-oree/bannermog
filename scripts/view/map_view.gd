@@ -186,6 +186,7 @@ func _build_self() -> void:
 		_marks[a[0]] = pips
 	_skills = _text(16, Color(UiStyle.INK, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
 	_self_body.add_child(_skills)
+	_self_body.add_child(_button("claim", 15))
 	_self_body.add_child(_button("weapon", 15))
 	_self_body.add_child(_button("armor", 15))
 	_friends = _text(16, Color(UiStyle.PALE, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
@@ -376,6 +377,10 @@ func _refresh() -> void:
 		(_marks[a[0]] as Gauge).fill(float(h[a[0]]) / Campaign.ATTRIBUTE_MAX)
 		_show(a[0], points > 0, int(h[a[0]]) < Campaign.ATTRIBUTE_MAX, "+")
 	_skills.text = "Une main %d  ·  deux mains %d\nArme de rang %d  ·  armure de rang %d" % [h["one"], h["two"], int(h["weapon"]) + 1, int(h["armor"]) + 1]
+	for i: int in h.get("trophies", []):
+		_skills.text += "\n%s : %s" % [str(c.trophy(i)["name"]).get_slice(",", 0), c.trophy(i)["say"]]
+	_show("claim", not c.spoils.is_empty(), true, "" if c.spoils.is_empty() else "Prendre : %s" % str(c.trophy(int(c.spoils[0]))["name"]).get_slice(",", 0))
+	_buttons["claim"].tooltip_text = "" if c.spoils.is_empty() else "%s (%s)" % [c.trophy(int(c.spoils[0]))["name"], c.trophy(int(c.spoils[0]))["say"]]
 	for a: Array in [["weapon", "Meilleure arme"], ["armor", "Meilleure armure"]]:
 		var price: int = c.gear_price(me, a[0])
 		_show(a[0], village and price >= 0, c.can_buy_gear(me, a[0]), "%s  (%d p.)" % [a[1], price])

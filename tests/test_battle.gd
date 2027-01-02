@@ -222,6 +222,14 @@ func _rules() -> void:
 	var pitched: bool = k7.camping
 	for i in 60 * 3:
 		k7.step(1.0 / 60.0)
+	# Trophée : pris une fois, porté par qui le réclame, utile en bataille.
+	k7.meet = 1
+	k7.challenge_setups()
+	k7.settle_challenge(true)
+	var bare: float = Battle.new([{"army": "valbrume", "count": 1, "heroes": [k7._sheet("Joueur")]}, {"army": "bandits", "count": 1}], 2).units[0].damage_bonus
+	k7.claim("Joueur")
+	var armed: float = Battle.new([{"army": "valbrume", "count": 1, "heroes": [k7._sheet("Joueur")]}, {"army": "bandits", "count": 1}], 2).units[0].damage_bonus
+	check(k7.spoils.is_empty() and k7.hero("Joueur")["trophies"] == [1] and is_equal_approx(armed - bare, 0.06) and k7._seize(1) == "", "le trophée du Borgne se porte et ne se prend qu'une fois")
 	check(pitched and k7.soldiers() == whole + 1 and k7.hurt.size() == 1 and int(k7.troops["melee"][1]) == 1 and k7.morale > 55.0 and k7.pos == Vector2(60, 560), "au camp, les blessés se remettent")
 	k7.travel(Vector2(60, 640))
 	check(not k7.camping and k7.moving(), "repartir lève le camp")
