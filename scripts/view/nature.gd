@@ -83,7 +83,7 @@ static func model(name: String) -> Mesh:
 	var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	for i in mesh.get_surface_count():
 		var material: String = mesh.surface_get_material(i).resource_name
-		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else (skin(material) if material.begins_with("ecorce_") else matter(material)))
+		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else (skin(material) if material.begins_with("ecorce_") else molten() if material == "fonte" else matter(material)))
 	scene.free()
 	_models[name] = mesh
 	return mesh
@@ -105,6 +105,9 @@ const MATTERS: Dictionary = {
 	"or": ["laiton", Color(0.95, 0.72, 0.32), 0.8, 0.4, 1.0],
 	"os": ["torchis", Color(0.80, 0.71, 0.58), 0.8, 1.0, 0.0],
 	"bois_vif": ["ecorce", Color(1.9, 2.0, 2.35), 0.9, 1.5, 0.0],
+	"basalte": ["granit", Color(0.33, 0.325, 0.35), 0.95, 1.5, 0.0],
+	"bronze": ["acier", Color(0.84, 0.50, 0.265), 1.0, 0.8, 0.85],
+	"vert_de_gris": ["torchis", Color(0.30, 0.58, 0.50), 0.8, 0.7, 0.25],
 	"fer_noir": ["fer", Color(0.50, 0.48, 0.50), 0.85, 1.0, 0.8],
 }
 
@@ -252,6 +255,37 @@ static func matter(name: String) -> StandardMaterial3D:
 			m.backlight_enabled = true
 			m.backlight = Color(0.05, 0.05, 0.03)
 	_mats[key] = m
+	return m
+
+
+## Métal fondu : blanc de chaleur là où la couleur des sommets est claire, croûte sombre ailleurs, et qui bouge lentement.
+static func molten() -> ShaderMaterial:
+	if _mats.has("fonte"):
+		return _mats["fonte"]
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+varying vec3 at;
+float h(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 4375.5); }
+float noise(vec3 p) {
+	vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec3 p = at * 2.2 + vec3(0.0, TIME * 1.1, TIME * 0.12);
+	float n = noise(p) * 0.6 + noise(p * 2.7 + 5.0) * 0.4;
+	float heat = clamp(COLOR.r * 1.55 + (n - 0.5) * 1.1, 0.0, 1.25);
+	vec3 c = mix(vec3(0.05, 0.012, 0.006), vec3(1.0, 0.14, 0.015), smoothstep(0.12, 0.5, heat));
+	c = mix(c, vec3(1.0, 0.52, 0.12), smoothstep(0.5, 0.95, heat));
+	ALBEDO = vec3(0.04, 0.03, 0.03);
+	ROUGHNESS = 0.6;
+	EMISSION = c * (0.35 + 2.1 * heat * heat);
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	_mats["fonte"] = m
 	return m
 
 

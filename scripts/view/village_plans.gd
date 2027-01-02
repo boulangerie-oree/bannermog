@@ -12,13 +12,14 @@ const VILLAGES: Dictionary = {
 	"Saint-Aubin": {"plan": "hauts", "mirror": -1.0, "hour": "soir", "swap": {"maison_b": "maison_a"}, "trees_of": ["sapin_b", "chene_b"], "heath": 0.05},
 	"Camp de la Trêve": {"plan": "camp", "mirror": 1.0, "hour": "soir", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10, "folk": "orc"},
 	"Ramelune": {"plan": "clairiere", "mirror": 1.0, "hour": "soir", "trees_of": ["arbre_argent", "arbre_argent", "chene_b"], "folk": "elfe"},
+	"Sonnebraise": {"plan": "orgues", "mirror": 1.0, "hour": "or", "trees_of": ["sapin_a", "sapin_b"], "folk": "nain"},
 	"Fort": {"plan": "cour", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a"], "folk": "troupe", "heart": Vector2(4.9, 28.0)},
 	"Campement": {"plan": "bivouac", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a", "sapin_a"], "folk": "troupe"},
 }
 ## Demi-largeur et demi-profondeur des bâtiments.
 const HALF: Dictionary = {
 	"maison_a": Vector2(4.7, 3.3), "maison_b": Vector2(6.4, 2.8), "maison_c": Vector2(3.0, 2.7), "maison_d": Vector2(3.8, 3.3), "maison_e": Vector2(4.4, 3.6), "grange": Vector2(5.2, 3.5), "hutte_cornue": Vector2(2.5, 2.5), "salle_echine": Vector2(5.6, 3.5), "clocher": Vector2(3.1, 3.1), "tour_fourneau": Vector2(3.6, 3.6),
-	"maison_bourgeon": Vector2(3.0, 3.0), "halle_feuille": Vector2(5.0, 3.4), "arbre_coeur": Vector2(3.9, 3.9),
+	"maison_bourgeon": Vector2(3.0, 3.0), "halle_feuille": Vector2(5.0, 3.4), "arbre_coeur": Vector2(3.9, 3.9), "maison_cloche": Vector2(3.5, 3.5), "halle_orgue": Vector2(4.9, 3.6), "grand_bourdon": Vector2(7.5, 4.3),
 }
 ## "people" suit l'ordre de VillageVisit.PEOPLE : recruteur, marchande, ancienne, forgeron. "life" suit VillageVisit.LIFE :
 ## la villageoise et le vieux ne bougent pas (place, puis ce qu'ils regardent), le paysan et le voyageur se promènent.
@@ -167,6 +168,36 @@ const PLANS: Dictionary = {
 			[Vector2(-3.9, 8.6), Vector2(-2.6, 9.2)], [Vector2(-1.2, -3.0), Vector2(-2.9, 1.2), Vector2(-3.0, 6.0), Vector2(-1.2, 11.6), Vector2(-3.1, 6.0), Vector2(-2.9, 1.2)],
 		],
 		"hens": [],
+		"sheep": [],
+	},
+	## Sonnebraise, chez les nains : le torque de bronze, la fontaine chaude, puis le Grand Bourdon au bout du parvis.
+	"orgues": {
+		"houses": [
+			["grand_bourdon", Vector2(0, 22.5), 180.0], ["halle_orgue", Vector2(11.6, 10.0), 152.0], ["maison_cloche", Vector2(-9.9, 12.6), 132.0],
+			["maison_cloche", Vector2(-14.6, 4.8), 92.0], ["maison_cloche", Vector2(12.2, -.8), -78.0], ["maison_cloche", Vector2(-12.6, -9.6), 50.0], ["maison_cloche", Vector2(13.8, -11.4), -50.0],
+		],
+		"forge": [Vector2(-8.3, 1.4), 105.0], "forge_model": "forge_nain",
+		"props": [
+			["porte_torque", Vector2(0, -5.6), 180.0, 0.0], ["source_nain", Vector2(0, 4.2), 10.0, 1.3], ["etal_nain", Vector2(6.0, 1.9), -96.0, 1.4],
+			["lampe_creuset", Vector2(2.9, -2.4), -60.0, 0.3], ["lampe_creuset", Vector2(-4.3, -1.4), 60.0, 0.3], ["lampe_creuset", Vector2(4.6, 5.6), -100.0, 0.3], ["lampe_creuset", Vector2(-4.5, 7.2), 110.0, 0.3],
+			["lampe_creuset", Vector2(2.6, 12.6), -150.0, 0.3], ["lampe_creuset", Vector2(-2.6, 12.6), 150.0, 0.3], ["lampe_creuset", Vector2(2.0, -11.0), -40.0, 0.3],
+			["borne_nain", Vector2(-2.6, -9.4), 0.0, 0.6], ["borne_nain", Vector2(3.9, 10.9), 40.0, 0.6], ["banc_nain", Vector2(-3.9, 10.1), 130.0, 0.7], ["banc_nain", Vector2(3.1, 7.9), 215.0, 0.7],
+			["rigole", Vector2(-1.35, 15.6), 0.0, 0.0], ["rigole", Vector2(1.35, 15.6), 0.0, 0.0], ["orgues", Vector2(7.6, 17.6), 30.0, 1.9], ["orgues", Vector2(-9.0, 18.6), 170.0, 1.9], ["orgues", Vector2(-7.9, -6.4), 60.0, 1.9],
+			["cible", Vector2(6.1, 13.7), 205.0, 0.4], ["cible", Vector2(4.9, 14.2), 192.0, 0.4], ["banniere", Vector2(4.9, 11.0), 205.0, 0.3],
+			["tonneau", Vector2(5.4, 4.0), 0.0, 0.45], ["tonneau", Vector2(6.1, 4.3), 40.0, 0.45], ["tonneau_ouvert", Vector2(-6.4, -1.1), 30.0, 0.45], ["sac", Vector2(-6.2, 3.9), 20.0, 0.3], ["caisse", Vector2(5.3, -.4), 24.0, 0.4], ["charrette", Vector2(-5.3, -3.0), 65.0, 1.1],
+		],
+		"posts": [[Vector2(3.0, -5.6), 0.55], [Vector2(-3.0, -5.6), 0.55], [Vector2(4.5, -5.5), 1.3], [Vector2(-4.5, -5.5), 1.3]],
+		"fence_model": "muret_orgue",
+		"fences": [
+			[Vector2(6.0, -5.5), Vector2(10.0, -4.7)], [Vector2(-6.0, -5.5), Vector2(-10.0, -4.7)], [Vector2(-10.8, 7.8), Vector2(-8.2, 7.9)],
+		],
+		"trees": [], "bushes": [],
+		"people": [Vector2(3.9, 9.3), Vector2(4.3, 1.6), Vector2(-2.6, 9.0), Vector2(-6.1, .9)],
+		"life": [
+			[Vector2(-1.6, 6.3), Vector2(0, 4.2)], [Vector2(.3, -3.4), Vector2(3.0, .8), Vector2(3.1, 4.6), Vector2(3.0, .8)],
+			[Vector2(-3.9, 8.4), Vector2(-2.6, 9.0)], [Vector2(-1.2, -3.0), Vector2(-2.9, 1.2), Vector2(-3.0, 6.0), Vector2(-1.2, 11.6), Vector2(-3.1, 6.0), Vector2(-2.9, 1.2)],
+		],
+		"hens": [Vector2(-3.4, -4.6)],
 		"sheep": [],
 	},
 	## Une rue, un ruisseau qu'on passe à gué, un vieux pont de pierre.
