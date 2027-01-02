@@ -6,9 +6,11 @@ var host: Node                ## main.gd
 var campaign: Campaign
 var _views: Array[FighterView] = []
 var _ui: Control
+var _who: Label
 var _line: Label
 var _purse: Label
 var _buttons: Array[Button] = []
+var _tails: Array[Label] = []
 var _go: Button
 var _t: float = 0.0
 var _fov: float = 70.0
@@ -135,10 +137,30 @@ func _build_ui(rule: Dictionary) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
-	_line = _text(20, UiStyle.PALE)
+	_who = _text(23, UiStyle.PALE)
+	_who.add_theme_font_override("font", UiStyle.title)
+	_who.text = rule["who"]
+	box.add_child(_who)
+	_line = _text(20, UiStyle.INK)
 	box.add_child(_line)
 	for i in rule["choices"].size():
-		var b := _button(rule["choices"][i]["text"])
+		# « Titre (effets) » : le titre en haut, ce que ça coûte et rapporte dessous.
+		var parts: PackedStringArray = (rule["choices"][i]["text"] as String).trim_suffix(")").split(" (", true, 1)
+		var b := _button(parts[0])
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if parts.size() > 1:
+			b.text += "\n "
+			var tail := _text(16, Color("ffd98a"))
+			tail.text = _effects(rule["choices"][i], parts[1])
+			tail.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+			tail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			tail.offset_left = 14
+			tail.offset_bottom = -6
+			tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(tail)
+			_tails.append(tail)
+		else:
+			_tails.append(null)
 		b.pressed.connect(func() -> void: host._steer("choose", i))
 		box.add_child(b)
 		_buttons.append(b)
@@ -148,6 +170,17 @@ func _build_ui(rule: Dictionary) -> void:
 	_purse = _text(16, Color("9fb4d8"))
 	box.add_child(_purse)
 	_refresh()
+
+
+## Les nombres du texte, avec leur signe : on lit d'un coup d'œil ce qu'on donne et ce qu'on reçoit.
+func _effects(o: Dictionary, text: String) -> String:
+	var out: PackedStringArray = []
+	for bit in text.split(", "):
+		for pair: Array in [["pièces", "gold"], ["vivres", "food"]]:
+			if bit.ends_with(pair[0]) and o.has(pair[1]):
+				bit = ("+" if float(o[pair[1]]) > 0.0 else "\u2212") + bit
+		out.append(bit.replace("-", "\u2212") if bit.contains(" -") else bit)
+	return "   ·   ".join(out)
 
 
 func _button(text: String) -> Button:
@@ -172,13 +205,15 @@ func _refresh() -> void:
 		return
 	var done: bool = c.reply != ""
 	var rule: Dictionary = c.rules["encounters"][c.met]
-	_line.text = "%s : « %s »" % [rule["who"], c.reply if done else rule["line"]]
+	_line.text = "« %s »" % (c.reply if done else rule["line"])
 	for i in _buttons.size():
 		_buttons[i].visible = not done
 		_buttons[i].disabled = not c.can_choose(i)
+		if _tails[i] != null:
+			_tails[i].modulate.a = 1.0 if c.can_choose(i) else 0.45
 	_go.visible = done
 	_go.text = "Aux armes !" if c.fight >= 0 else "Reprendre la route"
-	_purse.text = "%d pièces   ·   vivres %d   ·   %d hommes sur %d   ·   moral %d   ·   renommée %d" % [c.gold, int(c.food), c.soldiers(), c.max_soldiers(), int(c.morale), c.renown]
+	_purse.text = "%d pièces · vivres %d · %d/%d hommes · moral %d · renommée %d" % [c.gold, int(c.food), c.soldiers(), c.max_soldiers(), int(c.morale), c.renown]
 
 
 func _process(delta: float) -> void:

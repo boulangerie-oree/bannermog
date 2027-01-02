@@ -15,6 +15,7 @@ const TABLE: Dictionary = {
 	"cloth": ["lin", 0.20, Color(1, 1, 1), 0.0, 1.0, 1.0],
 	"cloth2": ["lin", 0.20, Color(1, 1, 1), 0.0, 1.0, 1.0],
 	"skin": ["peau", 0.30, Color("c2947d"), 0.0, 1.0, 0.5],
+	"soft_skin": ["peau", 0.30, Color("c2947d"), 0.0, 0.95, 0.28],   # femmes et enfants
 	"orc_skin": ["peau", 0.30, Color("66703f"), 0.0, 1.0, 0.9],
 	"embroidery": ["lin", 0.20, Color("a98a48"), 0.0, 1.0, 1.0],
 	"wood_dark": ["bois", 0.5, Color(0.40, 0.32, 0.25), 0.0, 1.3, 1.0],
@@ -39,7 +40,7 @@ const WORN: Array[float] = [1.0, 1.25, 1.1, 1.45]
 
 
 static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0) -> Material:
-	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "orc_skin", "hair", "steel", "iron"]
+	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "steel", "iron"]
 	var v: int = variant % 4 if varies else 0
 	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "") + str(v)
 	if not _cache.has(key):
@@ -205,8 +206,8 @@ void fragment() {
 		// Peau : sang sous la surface dans les creux, traces de terre.
 		col *= mix(vec3(1.0), vec3(0.86, 0.64, 0.56), hollow * 0.7);
 		// La photo de peau est marbrée : on l'adoucit, et la crasse reste légère.
-		col = mix(col, tint * 0.62, 0.55);
-		col *= 1.0 - 0.14 * smoothstep(0.50, 0.70, big * 0.65 + fine * 0.35);
+		col = mix(col, tint * mix(0.70, 0.62, age), mix(0.80, 0.55, age));
+		col *= 1.0 - 0.14 * age * smoothstep(0.50, 0.70, big * 0.65 + fine * 0.35);
 		// Barbe, sourcils et lèvres : peints à la maille du modèle, le grain fin casse le contour.
 		float grain = texture(stain, UV * 19.0).r;
 		float hairy = smoothstep(0.25, 0.75, UV2.y + (grain - 0.5) * 0.45 * step(0.02, UV2.y)) * 0.85;
@@ -270,7 +271,7 @@ static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
 		photo = "drap"
 		# cloth2 : seconde moitié du mi-parti, plus sombre et tirant vers l'acier.
 		color = (tint if name == "cloth" else tint.lerp(Color("50555f"), 0.55).darkened(0.25)) * 1.25
-	if name == "skin":
+	if name in ["skin", "soft_skin"]:
 		color = SKINS[v]
 	elif name == "orc_skin":
 		color = ORC_SKINS[v]
@@ -291,14 +292,15 @@ static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
 	if kind == 3:
 		var hair: Color = HAIRS[v].srgb_to_linear()
 		m.set_shader_parameter("beard", Vector3(hair.r, hair.g, hair.b) * (0.35 if name == "orc_skin" else 1.0))
-	m.set_shader_parameter("age", 0.35 if name.begins_with("blade") else 1.0)
+	m.set_shader_parameter("age", 0.35 if name.begins_with("blade") else (0.15 if name == "soft_skin" else 1.0))
 	return m
 
 
 ## Remplace les matières d'un modèle importé d'après leur nom.
-static func dress(model: Node, tint: Color, variant: int = 0) -> void:
+static func dress(model: Node, tint: Color, variant: int = 0, soft: bool = false) -> void:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh
 		for i in mesh.get_surface_count():
 			var source: Material = mesh.surface_get_material(i)
-			(node as MeshInstance3D).set_surface_override_material(i, get_mat(source.resource_name if source != null else "", tint, variant))
+			var name: String = source.resource_name if source != null else ""
+			(node as MeshInstance3D).set_surface_override_material(i, get_mat("soft_skin" if soft and name == "skin" else name, tint, variant))

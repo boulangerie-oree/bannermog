@@ -15,6 +15,8 @@ const PALM := Vector3(0.0, 0.085, 0.0)
 const TIP: Dictionary = {"sword": 1.1, "cleaver": 0.82, "axe": 0.62, "spear": 0.9, "lance": 2.3}
 
 static var _scenes: Dictionary = {}
+const SOFT: Array[String] = ["marchande", "villageoise", "chevalier_dame", "fillette", "garcon"]   ## peau sans barbe ni crasse
+
 static var _fists: Dictionary = {}       ## animation de repos -> doigts fermés
 
 var fighter: Fighter
@@ -80,7 +82,7 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	add_child(body)
 	var variant: int = look.get("variant", (f.index * 7 + 3) % 4 if f is Unit and f.group != "hero" else 0)
 	_tint = tint
-	Mats.dress(body, tint, variant)
+	Mats.dress(body, tint, variant, model in SOFT)
 	_blink_seed = fposmod((f.index if f is Unit else 0) * 0.37 + f.pos.x * 0.713 + f.pos.y * 0.291, 1.0)
 	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
@@ -331,6 +333,11 @@ func rest(armed: bool = false) -> void:
 	weapon.visible = false
 	if shield != null:
 		shield.visible = false
+	# Mains vides : les doigts se détendent, le petit doigt plus plié que l'index.
+	for bone: String in _fists[_player.get_animation("Idle")]:
+		var i: int = _skeleton.find_bone(bone)
+		var open: float = 0.72 if bone.begins_with("f_index") else (0.45 if bone.begins_with("f_pinky") else 0.60)
+		_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_pose_rotation(i).slerp(_skeleton.get_bone_rest(i).basis.get_rotation_quaternion(), open))
 
 
 ## Fourreau de cuir à la ceinture, bouterolle et chape de laiton.

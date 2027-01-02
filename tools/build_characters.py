@@ -19,7 +19,10 @@ BODIES = {
                    "nose/nose-width3-incr": 1, "nose/nose-nostrils-width-incr": .8, "forehead/forehead-trans-forward": .9, "forehead/forehead-scale-vert-decr": .5,
                    "mouth/mouth-scale-horiz-incr": .9, "mouth/mouth-lowerlip-volume-incr": .8, "mouth/mouth-angles-down": .8, "ears/l-ear-shape-pointed": 1, "ears/r-ear-shape-pointed": 1,
                    "ears/l-ear-scale-incr": .6, "ears/r-ear-scale-incr": .6}),
-    "woman": (1.68, {M + "caucasian-female-young": 1, M + "universal-female-young-averagemuscle-averageweight": 1, "head/head-age-incr": .25}),
+    "woman": (1.68, {M + "caucasian-female-young": 1, M + "universal-female-young-averagemuscle-averageweight": 1, "head/head-oval": .5, "chin/chin-width-decr": .7, "chin/chin-height-decr": .25, "chin/chin-triangle": .25,
+                      "eyes/l-eye-scale-incr": .55, "eyes/r-eye-scale-incr": .55, "nose/nose-scale-horiz-decr": .45, "nose/nose-scale-depth-decr": .25, "nose/nose-point-up": .3, "nose/nose-hump-decr": .3,
+                      "mouth/mouth-upperlip-volume-incr": .6, "mouth/mouth-lowerlip-volume-incr": .4, "mouth/mouth-scale-horiz-decr": .2, "mouth/mouth-angles-up": .25,
+                      "cheek/l-cheek-bones-incr": .4, "cheek/r-cheek-bones-incr": .4, "neck/neck-scale-horiz-decr": .6, "neck/neck-scale-depth-decr": .4}),
     "woman_old": (1.60, {M + "caucasian-female-old": 1, M + "universal-female-old-averagemuscle-averageweight": 1, "head/head-age-incr": .8}),
     "man_old": (1.72, {M + "caucasian-male-old": 1, M + "universal-male-old-averagemuscle-averageweight": 1, "nose/nose-hump-incr": .6}),
     "man_strong": (1.84, {M + "caucasian-male-young": .75, M + "caucasian-male-old": .25, M + "universal-male-young-maxmuscle-averageweight": .45, M + "universal-male-young-maxmuscle-maxweight": .55,
@@ -36,6 +39,9 @@ def _kin(base, grow=1.0, **more):
 
 
 BODIES |= {
+    # La brune : visage plus long, pommettes, nez droit.
+    "woman_b": _kin("woman", 1.02, t={"head/head-oval": .2, "head/head-age-incr": .2, "chin/chin-width-decr": .4, "chin/chin-triangle": .5, "nose/nose-scale-horiz-decr": .35, "nose/nose-greek-incr": .4,
+                                      "cheek/lr-cheek-bones-incr": .8, "cheek/lr-cheek-volume-decr": .3, "eyes/lr-eye-corner2-up": .4, "eyebrows/eyebrows-angle-up": .3}),
     "boy": (1.24, {M + "caucasian-male-child": 1, M + "universal-male-child-averagemuscle-averageweight": 1}),
     "girl": (1.17, {M + "caucasian-female-child": 1, M + "universal-female-child-averagemuscle-averageweight": 1}),
     # Le sec : long visage, nez busqué, joues creuses.
@@ -880,7 +886,9 @@ def knight(name="chevalier", body="human", head="heaume"):
             circlet(m)
         else:
             coif(m, "mail", low=-.085, grow=.022, high=-.045)
-            hair(m, "hair", low=-.075, bun=body == "woman")
+            hair(m, "hair", low=-.075)
+            if body == "woman":
+                tresses(m, braid=False)
     cape(m)
     hands(m, "leather_dark", .0035)
     greaves(m, "steel", "brass")
@@ -1082,6 +1090,71 @@ def hair(m, mat="hair", grow=.013, low=-.055, bun=False, bald=False):
         m.add(ball((0, c[1] + .03 * k, c[2] - rz - .03 * k), np.array([.042, .04, .036]) * k, mat, n=8, m=14), head=1)
 
 
+def tresses(m, mat="hair", braid=True, over=.040):
+    """Cheveux longs : raie au milieu, bandeaux tirés vers la nuque par-dessus les oreilles, natte sur l'épaule."""
+    b, k = m.b, m.k
+    c, rx, rz, top = head_axes(m)
+    nape = np.array([0, c[1] - .050 * k, c[2] - rz - .006 * k])
+    near = lambda p, lift: (lambda h: np.array(h[0]) + np.array(h[1]) * lift)(b.bvh.find_nearest(Vector(p)))
+    for s in (1, -1):
+        for i in range(8):
+            f = i / 7
+            # De la raie (de plus en plus haut et en arrière) à la nuque, en couvrant la tempe puis l'oreille.
+            pts = [(s * .002, c[1] + (.072 + .030 * f) * k, c[2] + rz * (.93 - .55 * f)), (s * rx * .62, c[1] + (.060 + .034 * f) * k, c[2] + rz * (.72 - .50 * f)),
+                   (s * rx * 1.0, c[1] + (.012 + .050 * f) * k, c[2] + rz * (.30 - .42 * f)), (s * rx * 1.02, c[1] + (-.030 + .045 * f) * k, c[2] - rz * (.18 + .30 * f)),
+                   (s * rx * .62, c[1] + (-.045 + .030 * f) * k, c[2] - rz * (.80 + .08 * f)), tuple(nape)]
+            line = [np.array(q) for q in pts]
+            fine = []
+            for j in range(len(line) - 1):
+                for t in np.linspace(0, 1, 5)[:-1 if j < len(line) - 2 else None]:
+                    p0, p1, p2, p3 = line[max(j - 1, 0)], line[j], line[j + 1], line[min(j + 2, len(line) - 1)]
+                    q = .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+                    fine.append(near(q, .009 * k))
+            q = cord(fine, .0105 * k, mat, sides=6)
+            n = len(fine)
+            for j in range(n):
+                t = j / (n - 1)
+                q.V[j * 6:j * 6 + 6] = fine[j] + (q.V[j * 6:j * 6 + 6] - fine[j]) * (.55 + .75 * math.sin(math.pi * t) ** .6)
+            q.ao = np.clip(.72 + .28 * np.tile([1, .9, .55, .4, .6, .95], n), 0, 1)[:len(q.V)] if len(q.V) == 6 * n else None
+            m.add(q, head=1)
+    m.add(ball(nape + [0, -.004 * k, 0], np.array([.030, .026, .024]) * k, mat, n=8, m=12), head=1)
+    if not braid:
+        return
+    # La natte passe sur l'épaule gauche et descend sur la poitrine.
+    sh = b.p("neck")[1]
+    way = [nape + [.012, -.02 * k, 0], np.array([.055 * k, sh + .030, nape[2] + .015])]
+    for y, x in ((sh - .005, .088), (sh - .055, .092), (sh - .115, .088), (sh - .175, .082), (sh - .235, .078)):
+        hit = b.bvh.ray_cast(Vector((x * k, y, .8)), Vector((0, 0, -1)), 1.6)[0]
+        way.append(np.array([x * k, y, (hit[2] if hit is not None else 0) + over]))
+    way[2] = np.array([.092 * k, sh + .020, (way[1][2] + way[3][2]) / 2])
+    path = []
+    for j in range(len(way) - 1):
+        for t in np.linspace(0, 1, 9)[:-1]:
+            p0, p1, p2, p3 = way[max(j - 1, 0)], way[j], way[j + 1], way[min(j + 2, len(way) - 1)]
+            path.append(.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    path = np.array(path)
+    n = len(path)
+    for strand in range(3):
+        pts = []
+        for j, p in enumerate(path):
+            t = j / (n - 1)
+            tan = unit(path[min(j + 1, n - 1)] - path[max(j - 1, 0)])
+            a = unit(np.cross(tan, [.3, .1, 1.0])); d = np.cross(tan, a)
+            ph = j * .62 + strand * 2 * math.pi / 3
+            pts.append(p + (a * math.sin(ph) * .0125 + d * math.sin(2 * ph) * .0055) * k * (1 - .45 * t))
+        q = cord(pts, .0108 * k, mat, sides=7)
+        for j in range(n):
+            q.V[j * 7:j * 7 + 7] = pts[j] + (q.V[j * 7:j * 7 + 7] - pts[j]) * (1.05 - .45 * j / (n - 1))
+        W = np.zeros((len(q.V), len(rig.names)))
+        for i in range(len(q.V)):
+            t = min(1, (min(i // 7, n - 1) / (n - 1)) * 3.2)
+            W[i, rig.index["DEF-head"]] = (1 - t) ; W[i, rig.index["DEF-spine.003"]] = t
+        q.W = W
+        m.parts.append(q)
+    m.add(ball(path[-1] - [0, .020, 0], np.array([.008, .024, .008]) * k, mat, n=7, m=8), spine__003=1)
+    m.add(ball(path[-1], np.array([.0095, .006, .0095]) * k, "cloth2", n=6, m=10), spine__003=1)
+
+
 def apron(m, top, sk, mat, half=.15, bib=.0, lift=.006):
     """Tablier : le devant du corsage et de la jupe, recopié et décollé, avec son cordon."""
     zc = m.b.p("hips")[2]
@@ -1123,7 +1196,7 @@ def collar(m, top):
 
 
 def shawl(m, mat="cloth"):
-    coif(m, mat, low=-.17, grow=.030, high=-.02)
+    coif(m, mat, low=-.17, grow=.026, high=-.090)
 
 
 def cuffs(m, mat, grow=.015):
@@ -1178,7 +1251,8 @@ def woman(name, body="woman", mat="cloth", apron_="linen", scarf="linen", grey=F
     cuffs(m, mat, .012)
     hands(m)
     face(m, beard=1.0, brow=1.0, lash="hair_grey" if grey else "hair")
-    hair(m, "hair_grey" if grey else "hair", bun=bun and not scarf, grow=.005 if scarf else .011)
+    hair(m, "hair_grey" if grey else "hair", bun=False, grow=.005 if scarf else .009)
+    tresses(m, "hair_grey" if grey else "hair", braid=body != "woman_old" and not scarf, over=.062 if shawl_ else (.046 if scarf else .034))
     if scarf:
         hood(m, scarf, point=False, grow=.014, wide=.86, tall=.098, mid=-.022)
     if shawl_:
@@ -1371,7 +1445,7 @@ ALL = {"chevalier": knight, "chevalier_camail": lambda: knight("chevalier_camail
        "centurion_nu": lambda: orc("centurion_nu", captain=True, bare=True), "homme_armes": man_at_arms, "arbaletrier": crossbowman, "centurion": lambda: orc("centurion", captain=True), "legionnaire": lambda: orc("legionnaire"),
        "lanceur": lambda: orc("lanceur", light=True), "percepteur": lambda: bandit("percepteur", captain=True), "brigand": lambda: bandit("brigand"),
        "braconnier": lambda: bandit("braconnier", archer=True), "armes": weapons,
-       "marchande": lambda: woman("marchande"), "villageoise": lambda: woman("villageoise", scarf=None, apron_=None, shawl_=True), "ancienne": lambda: woman("ancienne", "woman_old", grey=True, scarf="cloth2", shawl_=True, apron_=None),
+       "marchande": lambda: woman("marchande"), "villageoise": lambda: woman("villageoise", "woman_b", scarf=None, apron_=None, shawl_=True), "ancienne": lambda: woman("ancienne", "woman_old", grey=True, scarf="cloth2", shawl_=True, apron_=None),
        "forgeron": lambda: peasant("forgeron", "man_strong", "cloth", apron_="leather_dark", beard=.35, rolled=True), "paysan": lambda: peasant("paysan", hat="bonnet"),
        "vieux": lambda: peasant("vieux", "man_old", grey=True, bald=True, beard=.8, hem=-.12), "voyageur": lambda: peasant("voyageur", hat="capuche", beard=.4),
        "garcon": lambda: peasant("garcon", "boy", beard=1.0, hem=-.04), "fillette": lambda: woman("fillette", "girl", apron_="linen", scarf=None, bun=False),
