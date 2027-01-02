@@ -88,7 +88,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	hud.game = self
 	host.ui.add_child(hud)
 	host.ui.move_child(hud, 0)
-	hud.say("Aux armes !" if battle.fort == null else "Enfoncez la porte ! [3] Charger", 2.0 if battle.fort == null else 4.0)
+	hud.say("Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
 	host.player.cam_yaw = 0.0
 	host.player.lock_on = false
 	host.sfx.play("horn", 1.0, -4.0)
@@ -368,6 +368,15 @@ func _on_event(e: Dictionary) -> void:
 			if mine:
 				host._damage_number(Vector3(hit.x, 1.6, hit.y), int(e["damage"]), false)
 				_shake = maxf(_shake, 0.12)
+		"ram":
+			var front: Vector2 = battle.fort.at + Vector2(0, Fort.DOOR - 0.2)
+			_sound("thud", front, 0.5, 5.0)
+			_sound("wood", front, 0.42, 5.0)
+			field.gate_hit(2.0)
+			if front.distance_to(me.pos) < 25.0:
+				host._burst(Vector3(front.x, 1.1, front.y), Color("8a6a44"), 26)
+				_shake = maxf(_shake, 0.16)
+				_impacts.dust(front)
 		"gate_down":
 			field.gate_fall()
 			hud.say("La porte cède ! À l'assaut !", 2.5)

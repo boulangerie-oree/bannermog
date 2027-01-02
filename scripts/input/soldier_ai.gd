@@ -19,6 +19,8 @@ func wake() -> void:
 func think(me: Unit, battle: Battle, dt: float) -> Command:
 	if me.routed:
 		return _run_away(me, battle)
+	if me.haul >= 0:
+		return _push(me, battle.fort)
 	var team: Team = battle.teams[me.team]
 	var order: int = team.orders.get(me.group, Team.Order.CHARGE)
 	_look -= dt
@@ -85,13 +87,29 @@ func _wait(me: Unit, face: float) -> Command:
 	return cmd
 
 
-## À la porte : six hommes cognent, les autres attendent derrière, bouclier levé.
+## Au bélier : on entre par l'arrière, puis on pousse.
+func _push(me: Unit, fort: Fort) -> Command:
+	me.use_ranged(false)
+	var bar: Vector2 = fort.bar(me.haul)
+	var l: Vector2 = me.pos - fort.at
+	var goal: Vector2 = bar
+	if absf(l.x) > 0.6 and l.y > fort.ram - 2.9:
+		goal = fort.at + Vector2(signf(l.x) * 1.3, fort.ram - 3.6) if l.y > fort.ram - 3.2 else fort.at + Vector2(0.0, fort.ram - 3.4)
+	var way: Vector2 = goal - me.pos
+	var cmd := Command.new()
+	cmd.move = way / maxf(way.length(), 0.7)
+	cmd.face = 0.0 if me.pos.distance_to(bar) < 1.0 else atan2(way.x, way.y)
+	cmd.sprint = way.length() > 4.0 and me.stamina > 30.0
+	return cmd
+
+
+## À la porte : quatre hommes cognent de part et d'autre du bélier, les autres attendent derrière, bouclier levé.
 func _ram(me: Unit, battle: Battle) -> Command:
 	me.use_ranged(false)
 	var fort: Fort = battle.fort
 	var here: bool = fort.in_pass(me.pos)
 	if not here and fort.crew >= 6:
-		var place: Vector2 = fort.at + Vector2((me.index % 7 - 3) * 1.5, -7.5 - (me.index % 3) * 1.4)
+		var place: Vector2 = fort.at + Vector2((2.2 + (me.index % 4) * 1.3) * (1.0 if me.index % 2 == 0 else -1.0), -7.5 - (me.index % 3) * 1.4)
 		var wait: Command = _advance(me, place, me.pos.distance_to(place) > 8.0 and me.stamina > 45.0)
 		if me.pos.distance_to(place) < 0.8:
 			wait.move = Vector2.ZERO
@@ -99,7 +117,7 @@ func _ram(me: Unit, battle: Battle) -> Command:
 			wait.block_held = me.stats["shield"]
 			wait.dir = Fighter.Dir.THRUST
 		return wait
-	var spot: Vector2 = fort.at + Vector2((me.index % 3 - 1) * 1.3, Fort.DOOR - 0.9)
+	var spot: Vector2 = fort.at + Vector2(1.45 if me.pos.x >= fort.at.x else -1.45, Fort.DOOR - 0.9)
 	var cmd: Command = _advance(me, fort.way(me.pos, spot), me.pos.distance_to(spot) > 9.0 and me.stamina > 45.0)
 	if here:
 		cmd.face = 0.0

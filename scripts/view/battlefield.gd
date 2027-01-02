@@ -550,6 +550,7 @@ func _fort() -> void:
 		fire.light_energy = 3.0
 		fire.omni_range = 12.0
 		add_child(fire)
+	_build_ram()
 	for s: float in [-1.0, 1.0]:
 		var leaf: MeshInstance3D = _put("battant", FORT + Vector2(s * 2.38, Fort.DOOR), 0.0)
 		leaf.position.y = 0.02
@@ -562,8 +563,43 @@ var _jolt: float = 0.0
 var _falling: float = -1.0
 
 
-func gate_hit() -> void:
-	_jolt = minf(1.0, _jolt + 0.5)
+var _ram: Node3D
+var _log: MeshInstance3D
+var _wheels: Array[MeshInstance3D] = []
+
+
+func gate_hit(force: float = 0.5) -> void:
+	_jolt = minf(3.0, _jolt + force)
+
+
+func _build_ram() -> void:
+	_ram = Node3D.new()
+	add_child(_ram)
+	var parts: Array = [["belier", Vector3.ZERO], ["belier_tronc", Vector3(0, 1.95, 0)]]
+	for s: float in [-1.0, 1.0]:
+		for z: float in [-1.75, 1.75]:
+			parts.append(["belier_roue", Vector3(s * 0.83, 0.42, z)])
+	for p: Array in parts:
+		var node := MeshInstance3D.new()
+		node.mesh = Nature.model(p[0])
+		node.position = p[1]
+		_ram.add_child(node)
+		if p[0] == "belier_tronc":
+			_log = node
+		elif p[0] == "belier_roue":
+			_wheels.append(node)
+
+
+## Le bélier roule, son tronc recule lentement puis frappe.
+func _move_ram() -> void:
+	if walls == null:
+		return
+	_ram.position = Vector3(FORT.x, 0.0, FORT.y + walls.ram)
+	for w in _wheels:
+		w.rotation.x = walls.ram / 0.42
+	var s: float = walls.swing
+	_log.position.z = -0.85 * (smoothstep(0.0, 0.72, s) - smoothstep(0.84, 1.0, s)) + 0.25 * smoothstep(0.90, 1.0, s) + 0.25 * smoothstep(0.25, 0.0, s) * float(s > 0.0)
+	_log.position.y = 1.95 + absf(_log.position.z) * 0.18
 
 
 func gate_fall() -> void:
@@ -794,5 +830,6 @@ func _mill(at: Vector3) -> void:
 func _process(delta: float) -> void:
 	if not _leaves.is_empty():
 		_gate(delta)
+		_move_ram()
 	if _sails != null:
 		_sails.rotation.z += delta * 0.5

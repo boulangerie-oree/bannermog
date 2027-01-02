@@ -13,6 +13,7 @@ var target: int = -1
 var was: Vector2 = Vector2.INF    ## position au pas précédent (retenue par les murs)
 var within: bool = false           ## dans le fort (tenu à jour par la bataille)
 var lofty: bool = false            ## sur le rempart ou ses escaliers
+var haul: int = -1                 ## place au bélier, ou -1
 var post: Vector2 = Vector2.INF   ## poste fixe sur un rempart
 var shooting: bool = false     ## le geste en cours est un tir
 var kills: int = 0

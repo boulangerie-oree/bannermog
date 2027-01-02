@@ -277,16 +277,71 @@ def navet(m, p):
     m.blob("lisse", p, .055, 1.0, (.62, .48, .46), .9, .05, 8)
 
 
+def vrai(c):
+    """Couleur réelle (linéaire) vers la teinte attendue par la matière « bete »."""
+    return np.clip(c / 2.3, 0, 1) ** (1 / 1.7)
+
+
 def chou(m, p, r=.12):
-    for k in range(3):
-        rr = r * (1 - .18 * k)
-        m.blob("lisse", np.array(p) + V3(0, .025 * k, 0), rr, .7 + .25 * k, (.25, .42, .14), .85, .16, 12)
+    """Chou pommé : un coeur serré et des feuilles cloquées qui s'ouvrent, nervures claires."""
+    rng = m.rng
+    a, v = np.meshgrid(np.linspace(0, 2 * np.pi, 15), np.linspace(-.9, np.pi / 2, 8), indexing="ij")
+    R = r * .74 * (1 + .03 * np.sin(a * 5 + v * 4))
+    P = np.stack([np.cos(a) * np.cos(v) * R, r * .72 + np.sin(v) * R * .92, np.sin(a) * np.cos(v) * R], 2)
+    swirl = np.clip(np.sin(a * 2 + v * 2.2) * 3, 0, 1)[..., None]
+    m.grid("bete", P + np.array(p), np.stack([a, v], 2) * r, vrai(np.array([.30, .38, .17]) * (1 - .25 * swirl)), flip=True)
+    turn = rng.uniform(0, 6)
+    for k in range(9):
+        ring = k // 5                       # cinq feuilles serrées, quatre étalées
+        f, w = np.meshgrid(np.linspace(0, 1, 9), np.linspace(-1, 1, 11), indexing="ij")
+        wide = np.sin(np.pi * np.clip(f * .60 + .12, 0, 1)) ** .7 * (.62 + .10 * ring)
+        ang = turn + k * 2 * np.pi / (5 if ring == 0 else 4) + ring * .5
+        # La feuille épouse le coeur, puis s'en écarte vers le bord.
+        el = -1.15 + f * [2.05, 1.45][ring] + rng.normal(0, .05)
+        away = [.80, .90][ring] + .012 * (k % 5) + f ** 3 * [.10, .42][ring] + (np.abs(w) ** 3) * .07
+        bump = .022 * np.sin(w * 15 + k) * np.sin(f * 17) + .035 * np.sin(w * 12 + k * 2) * np.abs(w) ** 4 + .05 * f ** 5 * np.sin(w * 9 + k)
+        rad = r * (away + bump)
+        th = ang + w * wide * 1.5
+        P = np.stack([np.cos(th) * np.cos(el) * rad, r * .74 + np.sin(el) * rad * .92, np.sin(th) * np.cos(el) * rad], 2)
+        vein = np.exp(-(w / .07) ** 2) * (1 - f * .6) + .55 * np.exp(-((((f * 6 - np.abs(w) * 2.2) % 1) - .5) / .12) ** 2) * (np.abs(w) < .85)
+        C = np.array([.055, .105, .045]) * (.80 + .25 * f)[..., None] + np.array([.16, .19, .10]) * np.clip(vein, 0, 1)[..., None] + np.array([.03, .035, .015]) * (np.abs(w) ** 4)[..., None]
+        for flip in (False, True):
+            m.grid("bete", P + np.array(p), np.stack([w, f], 2) * r, vrai(C * (.9 if flip else .75)), flip=flip)
 
 
-def miche(m, p, r=.13):
-    with m.at(p, yaw=m.rng.uniform(0, 3)):
-        m.lathe("lisse", [(r * np.cos(a) + 1e-4, r * .55 * np.sin(a)) for a in np.linspace(-.5, np.pi / 2, 8)], sides=16, tone=1.0, tint=(.55, .30, .11),
-                fn=lambda t, h: (.006 * np.sin(t * 5), .75 + .35 * (h / r / .55) + .9 * np.exp(-((np.abs(np.sin(t)) * 6) % 2.2) * 5) * (h > r * .2)))
+def miche(m, p, r=.13, long=None):
+    """Pain au levain : croûte brune, farine du banneton, grigne ouverte."""
+    rng = m.rng
+    long = rng.random() < .4 if long is None else long
+    ax, az, h = (r * 1.42, r * .78, r * .80) if long else (r, r, r * .80)
+    a, v = np.meshgrid(np.linspace(0, 2 * np.pi, 41), np.linspace(-.62, np.pi / 2, 26), indexing="ij")
+    flat = np.cos(v) ** .72
+    X, Z, Y = np.cos(a) * flat * ax, np.sin(a) * flat * az, np.maximum(np.sin(v), -.30) * h
+    s1, s2 = rng.uniform(0, 6, 2)
+    lump = 1 + .020 * np.sin(a * 3 + s1) + .012 * np.sin(a * 7 + v * 5 + s2)
+    X, Z = X * lump, Z * lump
+    grain = .5 + .25 * np.sin(X * 61 + s1) * np.sin(Z * 53 + s2) + .25 * np.sin(X * 131 + Z * 97)
+    top = np.clip(np.sin(v), 0, 1)
+    crust = np.array([.29, .165, .080]) + (np.array([.11, .056, .030]) - np.array([.29, .165, .080])) * np.clip(.25 + .55 * top + .35 * (grain - .5), 0, 1)[..., None]
+    crust = crust * (1 - .45 * np.clip(-np.sin(v) * 3, 0, 1))[..., None]
+    # Traces de farine en spirale, laissées par le panier.
+    rho = np.hypot(X / ax, Z / az)
+    flour = np.clip(np.sin(rho * 26 + a) * 1.6 - .1, 0, 1) * np.clip(top * 1.5, 0, 1) * (.35 + .55 * grain)
+    C = crust + (np.array([.50, .42, .32]) - crust) * (.50 * flour)[..., None]
+    # Grigne : une lame le long du pain, l'oreille se soulève d'un côté.
+    off = Z - .10 * r * np.sin(X / ax * 2.2) - .05 * r
+    along = np.clip(1.25 - (np.abs(X) / ax) ** 4 * 1.9, 0, 1) * (top > .15)
+    gap = np.exp(-(off / (.15 * r)) ** 2) * along
+    ear = np.exp(-((off - .19 * r) / (.075 * r)) ** 2) * along
+    Y = Y - gap * .075 * r + ear * .085 * r
+    C = C + (np.array([.46, .28, .12]) * (.85 + .3 * grain)[..., None] - C) * np.clip(gap * 1.25, 0, 1)[..., None]
+    C = C + (np.array([.045, .020, .010]) - C) * np.clip(ear * .9, 0, 1)[..., None]
+    with m.at(p, yaw=rng.uniform(0, 3)):
+        P = np.stack([X, Y + .24 * h, Z], 2)
+        wrap = np.concatenate([P[-2:-1], P, P[1:2]])          # normales continues au raccord
+        N = -unit(np.cross(np.gradient(wrap, axis=0), np.gradient(wrap, axis=1)))[1:-1]
+        N[:, -1] = [0, 1, 0]
+        m.grid("bete", P, np.stack([a, v], 2) * r, vrai(C * .75), N=N)
 
 
 def caisse(m, w=.62, h=.34, d=.42, fill=None):
@@ -680,6 +735,47 @@ def battant(m):
         m.beam(V3(0, y, -.18), V3(2.15, y, -.18), .22, .14, tone=.5)
 
 
+def belier(m):
+    """Bélier couvert, avant vers +z : châssis, toit de bardeaux et de peaux. Le tronc et les roues sont à part."""
+    L, W = 5.0, .66
+    for s in (-1, 1):
+        m.beam(V3(s * W, .55, -L / 2), V3(s * W, .55, L / 2), .17, .20, tone=.42)
+        for z in (-2.3, -.8, .8, 2.3):
+            m.beam(V3(s * W, .5, z), V3(s * W, 1.95, z), .13, tone=.45)
+            m.beam(V3(s * (W + .16), 1.86, z), V3(0, 2.72, z), .10, tone=.42)
+        m.beam(V3(s * W, 1.93, -L / 2), V3(s * W, 1.93, L / 2), .13, tone=.42)
+        m.beam(V3(s * W, .7, -2.3), V3(s * W, 1.8, -.8), .09, tone=.45)
+        m.beam(V3(s * W, .7, 2.3), V3(s * W, 1.8, .8), .09, tone=.45)
+        # Barres de poussée.
+        m.beam(V3(s * .62, 1.05, -2.45), V3(s * .1, 1.05, -2.45), .08, tone=.6)
+    for z in (-2.3, 0, 2.3):
+        m.beam(V3(-W - .1, .50, z), V3(W + .1, .50, z), .14, tone=.42)
+    for z in (-1.5, 1.5):
+        m.beam(V3(-W, 2.0, z), V3(W, 2.0, z), .14, tone=.4)
+    with m.at((0, 1.72, 0), yaw=0):
+        with m.at((0, 0, 0), yaw=np.pi / 2):
+            m.shingles(L + .35, .98, 1.02, 1.06, tone=.30, moss=.25)
+    m.beam(V3(0, 2.80, -L / 2 - .1), V3(0, 2.80, L / 2 + .1), .12, tone=.35)
+
+
+def belier_tronc(m):
+    """Le tronc du bélier, pendu à ses cordes ; origine au point d'attache."""
+    m.log((0, -.95, -2.1), (0, -.95, 2.75), .19, tone=.50, sides=12, bend=.0)
+    for z in (-1.9, -.3, 1.3, 2.2, 2.62):
+        with m.at((0, -.95, z), pitch=np.pi / 2):
+            m.lathe("fer", [(.17, -.05), (.212, -.05), (.216, 0), (.212, .05), (.17, .05)], sides=16, tone=.55)
+    with m.at((0, -.95, 2.70), pitch=np.pi / 2):
+        m.lathe("fer", [(.19, -.02), (.245, 0), (.255, .10), (.235, .22), (.17, .33), (.08, .40), (.001, .42)], sides=16, tone=.6)
+    for z in (-1.5, 1.5):
+        for s in (-1, 1):
+            m.log((s * .20, -.95, z), (s * .05, 0, z), .022, "chene", tone=.9, sides=5, bend=0)
+
+
+def belier_roue(m):
+    with m.at((0, 0, 0), yaw=np.pi / 2):
+        roue(m, .42, 8)
+
+
 def cour(m):
     """Cour du fort, dans le repère du rempart : escaliers du chemin de ronde, mur du fond et sa poterne, appentis."""
     H = 8.5
@@ -932,9 +1028,9 @@ def brasero(m):
         m.blob("braise" if i % 4 else "noir", (np.cos(a) * q * .25, 1.03 + .09 * (1 - q), np.sin(a) * q * .25), m.rng.uniform(.035, .06), 1.0, (1, 1, 1), .8, .3, 6)
 
 
-NAMES = [brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
+NAMES = [brasero, ruine_a, ruine_b, ruine_c, ruine_d, colonne, colonne_b, eboulis, fort, rempart, cour, battant, belier, belier_tronc, belier_roue, pont, moulin, moulin_ailes, rocher, rocher_b, maison_a, maison_b, maison_c, maison_d, maison_e, grange, puits, etal, charrette, forge, tonneau, caisse, sac, seau, cloture, bois, foin, banc, echelle, banniere, cible]
 EXTRA = {"panier_pommes": lambda m: panier(m, .25, .22, fill=(pomme, 34)), "panier": lambda m: panier(m, .27, .3), "caisse_choux": lambda m: caisse(m, fill=(chou, 7)),
-         "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
+         "essai_pain": lambda m: [miche(m, (x * .34, 0, 0), .13, x % 2 == 1) for x in range(3)] + [chou(m, (x * .34, 0, .42), .13) for x in range(3)], "tonneau_ouvert": lambda m: tonneau(m, open_=True), "charrette_vide": lambda m: charrette(m, False)}
 if __name__ == "__main__":
     todo = {f.__name__: f for f in NAMES} | EXTRA
     for i, (name, f) in enumerate(todo.items()):

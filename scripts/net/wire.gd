@@ -38,7 +38,7 @@ static func header(battle: Battle, acks: Dictionary) -> PackedByteArray:
 	var stamina: Dictionary = {}
 	for i in battle.teams[0].heroes:
 		stamina[i] = battle.units[i].stamina
-	return var_to_bytes([battle.time, acks, stamina, teams, battle.fort.gate if battle.fort != null else 0.0])
+	return var_to_bytes([battle.time, acks, stamina, teams, [battle.fort.gate, battle.fort.ram, battle.fort.swing, battle.fort.pushers] if battle.fort != null else []])
 
 
 static func read_teams(battle: Battle, teams: Array) -> void:

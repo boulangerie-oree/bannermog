@@ -82,7 +82,40 @@ def hen():
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ac", "1", "-ar", "44100", "-i", "-", "-c:a", "libvorbis", "-q:a", "4", OUT + f"hen_{v + 1}.ogg"], input=(a / abs(a).max() * .85).astype(np.float32).tobytes(), check=True)
 
 
+def dog():
+    """Aboiements d'un chien de ferme, synthétisés : voix rauque qui monte puis tombe, gueule qui s'ouvre et se ferme."""
+    import numpy as np
+    from scipy.signal import lfilter
+    rng = np.random.default_rng(7)
+    for v, notes in enumerate([[(0, .17)], [(0, .15), (.29, .18)], [(0, .14), (.24, .14), (.52, .19)]]):
+        a = np.zeros(int(.95 * 44100))
+        for at, l in notes:
+            n = int(l * 44100)
+            x = np.arange(n) / n
+            f = (290 + 190 * np.sin(np.pi * x ** .6)) * (1 + .03 * lfilter([.02], [1, -.98], rng.normal(size=n)) * 5) * rng.uniform(.95, 1.05)
+            ph = np.cumsum(f) / 44100
+            src = 2 * (ph % 1) - 1 + .55 * (2 * ((ph * .5) % 1) - 1) + rng.normal(size=n) * (.35 + .5 * np.exp(-x * 14))
+            out = np.zeros(n)
+            open_ = np.sin(np.pi * np.clip(x * 1.15, 0, 1))
+            for c0, c1, bw, g in ((480, 820, 160, 1.0), (1150, 1650, 260, .75), (2500, 2900, 420, .35)):
+                # Deux résonances fixes que l'on fond de l'une à l'autre : la gueule s'ouvre.
+                for c, mix in ((c0, 1 - open_), (c1, open_)):
+                    r = np.exp(-np.pi * bw / 44100)
+                    y = lfilter([1 - r], [1, -2 * r * np.cos(2 * np.pi * c / 44100), r * r], src)
+                    out += g * mix * y / (abs(y).max() + 1e-9)
+            out *= np.clip(x * 22, 0, 1) * np.clip((1 - x) * 5, 0, 1) ** 1.3
+            i = int(at * 44100)
+            a[i:i + n] += out * rng.uniform(.85, 1)
+        room = np.concatenate([np.zeros(1900), a])[:len(a)] * .12
+        a = a + room
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ac", "1", "-ar", "44100", "-i", "-", "-c:a", "libvorbis", "-q:a", "4", OUT + f"dog_{v + 1}.ogg"], input=(a / abs(a).max() * .85).astype(np.float32).tobytes(), check=True)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["dog"]:
+        dog()
+        sys.exit()
+    dog()
     if sys.argv[1:]:
         SOUNDS = {k: v for k, v in SOUNDS.items() if k in sys.argv[1:]}
     hen()

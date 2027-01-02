@@ -47,7 +47,7 @@ func add_part(tick: int, part: int, parts: int, bytes: PackedByteArray) -> void:
 		return
 	received += 1
 	_since = 0.0
-	_snaps.append({"time": float(head[0]), "stamina": head[2], "teams": head[3], "gate": float(head[4]), "units": body})
+	_snaps.append({"time": float(head[0]), "stamina": head[2], "teams": head[3], "fort": head[4], "units": body})
 	if _snaps.size() > 12:
 		_snaps.pop_front()
 	_recall(head[1].get(me_peer, 0), _snaps[-1])
@@ -92,7 +92,12 @@ func _show(dt: float) -> void:
 	var k: float = clampf((_clock - a["time"]) / span, 0.0, 1.0) if span > 0.0 else 0.0
 	Wire.read_teams(battle, a["teams"])
 	if battle.fort != null:
-		battle.fort.gate = a["gate"]
+		var f: Array = a["fort"]
+		var g: Array = b["fort"]
+		battle.fort.gate = f[0]
+		battle.fort.ram = lerpf(f[1], g[1], k)
+		battle.fort.swing = f[2] + (g[2] - f[2]) * k if g[2] >= f[2] else f[2]
+		battle.fort.pushers = f[3]
 	var from: PackedByteArray = a["units"]
 	var to: PackedByteArray = b["units"]
 	for u in battle.units:
@@ -144,6 +149,8 @@ func _predict(cmd: Command, dt: float) -> void:
 			me.pos += away / d * (room - d) * 0.35
 	me.pos = me.pos.limit_length(battle.rules["battle"]["radius"])
 	if battle.fort != null:
+		if me.pos.y > battle.fort.at.y + battle.fort.ram - 1.0:
+			me.pos = battle.fort.skirt(me.pos)
 		me.pos = battle.fort.confine(was, me.pos)
 	_past[_seq] = [me.pos, me.state]
 	_past.erase(_seq - HISTORY)

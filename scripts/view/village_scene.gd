@@ -170,7 +170,7 @@ func listen() -> void:
 		for x: float in [-9.0, 0.0, 9.0]:
 			Sfx.spot(self, "stream", Vector3(x, 0.0, 6.0), -12.0, 16.0, true).seek((x + 9.0) * 0.4)
 	for b in beasts:
-		b.voice = Sfx.spot(b, "hen" if b.hen else "sheep", Vector3(0, 0.3, 0), -12.0 if b.hen else -8.0, 18.0, false)
+		b.voice = Sfx.spot(b, "dog" if b.dog else ("hen" if b.hen else "sheep"), Vector3(0, 0.3, 0), -12.0 if b.hen else (-10.0 if b.dog else -8.0), 18.0, false)
 
 
 ## Repousse un marcheur hors des obstacles.

@@ -369,6 +369,7 @@ func step(player_cmds: Dictionary, dt: float) -> void:
 		u.step(u.cmd, dt, balance)
 	_separate()
 	if fort != null:
+		_step_ram(dt)
 		_walls()
 	for u in units:
 		if u.state == Fighter.State.RELEASE and not u.has_hit and u.progress() >= 0.5:
@@ -515,6 +516,8 @@ func _walls() -> void:
 	for u in units:
 		if not u.present():
 			continue
+		if u.haul < 0 and (u.group != "hero" or u.pos.y > fort.at.y + fort.ram - 1.0):
+			u.pos = fort.skirt(u.pos)
 		u.pos = fort.confine(u.was, u.pos)
 		u.was = u.pos
 		u.within = fort.inside(u.pos)
@@ -526,19 +529,71 @@ func _walls() -> void:
 			_emit("fled", u.index)
 
 
+## Le bélier : quatre hommes le poussent à l'abri de son toit, puis le balancent contre la porte.
+func _step_ram(dt: float) -> void:
+	if not fort.shut():
+		return
+	if tick % 15 == 0:
+		_man_ram()
+	fort.pushers = 0
+	var hand: Unit = null
+	for u in units:
+		if u.team != 0 or not u.active():
+			continue
+		var l: Vector2 = u.pos - fort.at - Vector2(0.0, fort.ram)
+		if (u.haul >= 0 and u.pos.distance_to(fort.bar(u.haul)) < 0.9) or (u.group == "hero" and absf(l.x) < 1.1 and l.y < -1.2 and l.y > -4.0):
+			fort.pushers += 1
+			hand = u
+	if fort.pushers == 0:
+		return
+	var force: float = minf(fort.pushers, 5.0)
+	if fort.ram < Fort.RAM_END:
+		fort.ram = minf(Fort.RAM_END, fort.ram + force * float(fort.plan["push"]) * dt)
+		fort.swing = 0.0
+		return
+	fort.swing += dt / float(fort.plan["period"])
+	if fort.swing >= 1.0:
+		fort.swing = 0.0
+		_batter(hand, float(fort.plan["damage"]) * force / 4.0, "ram")
+
+
+## Quatre volontaires, remplacés quand ils tombent.
+func _man_ram() -> void:
+	var free: Array[int] = [0, 1, 2, 3]
+	for u in units:
+		if u.haul >= 0:
+			if u.active() and teams[0].orders["melee"] == Team.Order.CHARGE:
+				free.erase(u.haul)
+			else:
+				u.haul = -1
+	if teams[0].orders["melee"] != Team.Order.CHARGE:
+		return
+	for slot: int in free:
+		var best: Unit = null
+		for u in units:
+			if u.team == 0 and u.group == "melee" and u.active() and u.haul < 0 and (best == null or u.pos.distance_squared_to(fort.bar(slot)) < best.pos.distance_squared_to(fort.bar(slot))):
+				best = u
+		if best != null:
+			best.haul = slot
+
+
 ## Un coup donné dans la porte, faute d'ennemi à portée.
 func hits_gate(u: Unit) -> bool:
 	return fort != null and fort.shut() and u.team == 0 and not fort.inside(u.pos) and fort.in_pass(u.pos) and cos(u.yaw) > 0.5
 
 
 func _strike_gate(u: Unit) -> void:
-	var damage: float = float(u.stats["damage"]) * u.damage_bonus
+	_batter(u, float(u.stats["damage"]) * u.damage_bonus, "gate")
+
+
+func _batter(u: Unit, damage: float, kind: String) -> void:
 	fort.gate = maxf(0.0, fort.gate - damage)
-	_emit("gate", u.index, -1, damage)
+	_emit(kind, u.index, -1, damage)
 	if not fort.shut():
 		_emit("gate_down", u.index)
 		for o in units:
 			o.brain.wake()
+			o.haul = -1
 
 
 func _swing(u: Unit) -> void:
@@ -645,7 +700,7 @@ func _arrow_target(a: Dictionary) -> Unit:
 			if not _grid.has(c + Vector2i(x, y)):
 				continue
 			for u: Unit in _grid[c + Vector2i(x, y)]:
-				if u.team != team and u.present() and u.pos.distance_squared_to(flat) < 0.2:
+				if u.team != team and u.present() and u.pos.distance_squared_to(flat) < 0.2 and (u.haul < 0 or not a.get("high", false)):
 					return u
 	return null
 

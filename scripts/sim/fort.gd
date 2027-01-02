@@ -16,11 +16,17 @@ const RECTS: Dictionary = {       ## emprises pour x positif (le fort est symét
 }
 ## Donjon, sa tourelle, logis : on les contourne.
 const BLOCKS: Array[Rect2] = [Rect2(-17.7, 18.3, 17.4, 17.4), Rect2(-4.4, 16.6, 5.8, 5.8), Rect2(12.4, 17.4, 19.2, 11.2)]
+const RAM := Vector2(0.95, 2.75)  ## demi-largeur et demi-longueur du bélier, passants compris
+const RAM_END: float = -4.5       ## il touche la porte
 const POSTERN := Vector2(8.0, 42.6)
 
 var at: Vector2                   ## milieu de la porte sur le terrain
 var gate: float
 var gate_max: float
+var ram: float = -32.0            ## milieu du bélier, le long de l'axe de la porte
+var swing: float = 0.0            ## avancée du coup de bélier, de 0 à 1
+var pushers: int = 0              ## hommes qui le poussent
+var plan: Dictionary
 var crew: int = 0                 ## assaillants au contact de la porte
 
 
@@ -28,6 +34,8 @@ func _init(rules: Dictionary) -> void:
 	at = Vector2(rules["at"][0], rules["at"][1])
 	gate_max = rules["gate"]
 	gate = gate_max
+	plan = rules["ram"]
+	ram = plan["start"]
 
 
 func shut() -> bool:
@@ -136,6 +144,21 @@ func confine(was: Vector2, now: Vector2) -> Vector2:
 	return b + at
 
 
+## Place d'un pousseur sous le toit du bélier.
+func bar(slot: int) -> Vector2:
+	return at + Vector2(-0.34 if slot % 2 == 0 else 0.34, ram - 1.9 + (slot / 2) * 1.15)
+
+
+## Le bélier se contourne par les côtés ; ceux qui le poussent sont dessous.
+func skirt(p: Vector2) -> Vector2:
+	var l: Vector2 = p - at - Vector2(0.0, ram)
+	if absf(l.x) >= RAM.x or absf(l.y) >= RAM.y:
+		return p
+	if RAM.y - absf(l.y) < 0.35:
+		return Vector2(p.x, at.y + ram + RAM.y * signf(l.y))
+	return Vector2(at.x + RAM.x * (1.0 if l.x >= 0.0 else -1.0), p.y)
+
+
 ## Prochain point à viser pour aller d'ici à là.
 func way(from: Vector2, goal: Vector2) -> Vector2:
 	var a: Vector2 = from - at
@@ -143,12 +166,13 @@ func way(from: Vector2, goal: Vector2) -> Vector2:
 	var here: Area = area(a)
 	var there: Area = area(b)
 	var same: bool = signf(a.x) == signf(b.x)
-	var lane: float = clampf(a.x, -1.5, 1.5)
+	# De part et d'autre du bélier, arrêté sous le châtelet.
+	var lane: float = 1.45 if a.x >= 0.0 else -1.45
 	match here:
 		Area.OUT:
 			if there == Area.OUT:
 				return goal
-			return at + (Vector2(lane, -4.8) if absf(a.x) > 1.8 else Vector2(lane, 8.5))
+			return at + (Vector2(lane, -5.0) if absf(a.x) > 1.8 or absf(a.x) < 0.9 else Vector2(lane, 8.5))
 		Area.PASS:
 			if there == Area.PASS:
 				return goal
@@ -244,9 +268,9 @@ func sees(a: Vector2, b: Vector2) -> bool:
 	return inside(a) == inside(b) or above(a) or above(b)
 
 
-## Place d'un tireur sur le chemin de ronde, ou un point infini s'il n'y en a plus.
+## Place d'un tireur sur le chemin de ronde, entre deux merlons, ou un point infini s'il n'y en a plus.
 func post(n: int) -> Vector2:
 	var k: int = n / 2
-	if k > 6:
+	if k > 5:
 		return Vector2.INF
-	return at + Vector2((9.6 + k * 1.75) * (1.0 if n % 2 == 0 else -1.0), 1.25)
+	return at + Vector2((9.56 + k * 2.0625) * (1.0 if n % 2 == 0 else -1.0), 1.25)
