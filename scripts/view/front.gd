@@ -52,6 +52,8 @@ func open(to: int) -> void:
 	_solo.visible = to == SOLO
 	_lobby.visible = to == SHARED
 	refresh()
+	if _maker.visible:
+		main.pick_folk(net.my_folk)    # le personnage se choisit toujours dans sa ville
 	main.aim_menu()
 
 
