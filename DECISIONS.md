@@ -42,6 +42,12 @@
 - une nouvelle campagne commence toujours avec Valbrume (les orcs sont ennemis des villages). Les parties sauvegardées avec une troupe orc s'ouvrent encore ; les orcs restent jouables en bataille et en duel. Une campagne côté Gauche viendra avec ses propres lieux.
 - le rempart du fort est découpé en `rempart_0…` : le nettoyage de `build_village.py` ne vise que ces numéros (il effaçait `rempart_os`).
 
+## v0.51
+- Les peuples alliés sont comptés ensemble dans `Campaign.kin` (peuple, groupe, combien) ; `Campaign.FOLKS` dit quelle armée et quels mots. Ajouter un peuple : une entrée là, un lieu dans campaign.json, une armée dans units.json. Les parties de la v0.50 (clé « elves ») s'ouvrent encore.
+- Nains tassés par une déformation du corps avant la pose du squelette : mêmes animations que les hommes.
+- Métal fondu : un seul shader (`Nature.molten`), la couleur des sommets donne la chaleur.
+- Monture naine : le même cheval, réduit (`HorseView.PONY`), pour garder les allures.
+
 ## v0.50
 - Les elfes servent dans la troupe commune : `elves` (par groupe) dans la partie sauvegardée, `elves` dans la mise en place d'une bataille (les premiers de chaque groupe prennent les fiches de l'armée « ramelune »). Même prix et mêmes grades que les humains.
 - Humains renforcés (homme d'armes : vie 65, dégâts 14,5, armure 0,17) : ils perdaient sept batailles sur huit contre la Cohorte.

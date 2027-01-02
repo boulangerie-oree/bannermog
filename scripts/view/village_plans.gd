@@ -12,7 +12,7 @@ const VILLAGES: Dictionary = {
 	"Saint-Aubin": {"plan": "hauts", "mirror": -1.0, "hour": "soir", "swap": {"maison_b": "maison_a"}, "trees_of": ["sapin_b", "chene_b"], "heath": 0.05},
 	"Camp de la Trêve": {"plan": "camp", "mirror": 1.0, "hour": "soir", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10, "folk": "orc"},
 	"Ramelune": {"plan": "clairiere", "mirror": 1.0, "hour": "soir", "trees_of": ["arbre_argent", "arbre_argent", "chene_b"], "folk": "elfe"},
-	"Sonnebraise": {"plan": "orgues", "mirror": 1.0, "hour": "or", "trees_of": ["sapin_a", "sapin_b"], "folk": "nain"},
+	"Sonnebraise": {"plan": "orgues", "mirror": 1.0, "hour": "jour", "trees_of": ["sapin_a", "sapin_b"], "folk": "nain"},
 	"Fort": {"plan": "cour", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a"], "folk": "troupe", "heart": Vector2(4.9, 28.0)},
 	"Campement": {"plan": "bivouac", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a", "sapin_a"], "folk": "troupe"},
 }

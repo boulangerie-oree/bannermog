@@ -104,6 +104,21 @@ def scales(m, tree, y0, count, length, w, grow, mat="bronze", **k):
         E.leaf_plate = old
 
 
+def gorget(m, mat="leather"):
+    """Collet d'écailles de cuir, posé sur les épaules."""
+    b, k = m.b, m.k
+    n = b.p("neck")
+    for row, (r0, r1, count) in enumerate(((.110, .185, 15), (.072, .135, 13))):
+        for i in range(count):
+            a = 2 * math.pi * (i + .5 * row) / count; o = np.array([math.sin(a), 0, math.cos(a) * .85])
+            pts = []
+            for r in np.linspace(r0, r1, 3):
+                h = b.bvh.find_nearest(Vector(tuple(n + o * r * k + [0, .015 * k - (r - .07) * .75 * k, .012])))
+                pts.append(np.array(h[0]) + np.array(h[1]) * (.030 + .006 * row))
+            for q in hex_plate(pts, np.cross(o, U), .040 * k if row == 0 else .030 * k, mat):
+                m.add(q, spine__003=.85, neck=.15)
+
+
 def ring_at(p, d, r, h=.016, mat="brass"):
     """Bague large autour d'une natte."""
     d = norm(np.array(d, float))
@@ -292,7 +307,7 @@ def fighter(name, body, kind="marteau", helm=True, tails=2, woman_=False, seed=3
             scales(m, t, y0 - step * r, 17, step * 1.55, .050 * k, .007 + .002 * (rows - r), "bronze" if r % 2 == 0 or captain else "iron", phase=.5 * (r % 2), rib=r % 2 == 0)
         scales(m, hem, waist - .006, 15, .19, .056 * k, .008, "bronze", legs=True, zc=b.p("hips")[2], lift=.03, rib=True)
     else:
-        scales(m, t, b.p("neck")[1] - .050 * k, 15, .11, .056 * k, .010, "leather", rib=True)
+        gorget(m)
         scales(m, hem, waist - .006, 13, .15, .062 * k, .008, "leather", legs=True, zc=b.p("hips")[2], lift=.03, rib=True)
     sleeves(m, "cloth2", fore="cloth2", grow=.012)
     big_belt(m, waist + .006, .044 if kind != "tir" else .034)
@@ -339,7 +354,7 @@ def folk(name, body, kind="robe", tails=1, grey=False, hat=None):
     if kind in ("forge", "mine"):
         apron(m, top, sk, "leather_dark", .19, b.p("neck")[1] - .10)
     if not kid:
-        scales(m, over([top]), b.p("neck")[1] - .045 * k, 13, .085, .052 * k, .008, "leather", rib=True)
+        gorget(m)
     big_belt(m, waist - .002, .034) if not kid else m.belt(waist, .030, "leather_dark", h=.035)
     if kind == "forge":
         for s in "LR":
