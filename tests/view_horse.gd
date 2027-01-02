@@ -42,6 +42,21 @@ func _shoot(a: PackedStringArray) -> void:
 	var list: PackedStringArray = a[0].split(",")
 	for i in list.size():
 		var p: PackedFloat64Array = list[i].split_floats(":")
+		if OS.has_environment("CAVALIER"):
+			# CAVALIER=rest|garde : un capitaine en selle.
+			var u: Unit = Battle.new([{"army": "valbrume", "count": 1, "loadouts": ["longue:nu" if i % 2 else "bouclier"]}, {"army": "bandits", "count": 1}], 3).units[0]
+			u.pos = Vector2((i % 2 - 0.5) * 2.9, -2.6 * (i / 2))
+			u.yaw = deg_to_rad(p[3])
+			u.velocity = Vector2(sin(u.yaw), cos(u.yaw)) * p[0]
+			var v := FighterView.new()
+			world.add_child(v)
+			v.setup(u, Color("2c437c"), false)
+			v.ride(int(p[2]), Color("2c437c"))
+			if OS.get_environment("CAVALIER") == "rest":
+				v.rest(true)
+			for k in 90:
+				v.update_view(1.0 / 60.0)
+			continue
 		var h := HorseView.new()
 		world.add_child(h)
 		h.setup(Color("2c437c"), int(p[2]), a.size() < 3, i * 0.3)

@@ -67,7 +67,7 @@ void fragment() {
 	// Le relief de couleur du modèle est celui d'une robe baie (rouge 0,079 au plus clair).
 	vec3 c = mix(COLOR.rgb * 2.0, coat * COLOR.r * 2.0 / 0.079, COLOR.a);
 	float strands = sin((at.x * 0.8 + at.z) * 420.0 + sin(at.y * 9.0) * 2.5) * 0.5 + 0.5;
-	c = mix(c, coat * (0.7 + 0.5 * strands), hair);
+	c = mix(c, coat * (0.86 + 0.22 * strands), hair);
 	ALBEDO = c * mix(1.0, 0.6, rain);
 	ROUGHNESS = mix(mix(0.58, 0.5, hair), 0.35, rain);
 	SPECULAR = 0.35;
@@ -99,6 +99,11 @@ static func _nothing() -> ShaderMaterial:
 ## Milieu de la selle, dans le monde.
 func saddle() -> Transform3D:
 	return _skeleton.global_transform * _skeleton.get_bone_global_pose(_b["racine"]) * Transform3D(Basis.IDENTITY, Vector3(0, 0.27, 0.06))
+
+
+## Hauteur prise ou perdue par le tronc dans la foulée.
+func sway() -> float:
+	return _skeleton.get_bone_pose_position(_b["racine"]).y - _skeleton.get_bone_rest(_b["racine"]).origin.y
 
 
 func pose(dt: float) -> void:

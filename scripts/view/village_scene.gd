@@ -99,7 +99,39 @@ func _plant(rng: RandomNumberGenerator) -> void:
 			break
 
 
+var _horses: Array[HorseView] = []
+
+
+## Chevaux au bord de la place, en vue de l'arrivée : l'un broute, l'autre attend son cavalier.
+func _stable(rng: RandomNumberGenerator) -> void:
+	var near: Vector2 = plan["people"][0] * 0.6
+	for k in 2:
+		for tries in 60:
+			var at: Vector2 = near + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 2.5 + tries * 0.1)
+			var yaw: float = rng.randf() * TAU
+			var way := Vector2(sin(yaw), cos(yaw))
+			# Il faut de la place du nez à la croupe.
+			var free: bool = true
+			for step: float in [-1.1, 0.0, 1.1, 1.9]:
+				free = free and slide(at + way * step, 0.75).distance_to(at + way * step) < 0.05
+			for who: Vector2 in plan["people"]:
+				free = free and who.distance_to(at) > 2.4
+			if not free:
+				continue
+			var h := HorseView.new()
+			add_child(h)
+			h.setup(Color("2c437c"), rng.randi() % 5, k == 0, rng.randf())
+			h.graze = float(k)
+			h.position = Vector3(at.x, 0, at.y)
+			h.rotation.y = yaw
+			_horses.append(h)
+			for step: float in [-0.7, 0.0, 0.7]:
+				blocks.append([at + way * step, 0.55])
+			break
+
+
 func _beasts(rng: RandomNumberGenerator) -> void:
+	_stable(rng)
 	var dog: Critter = Critter.make("chien", slide(plan["people"][0] + Vector2(1.6, -1.8), 0.4), rng.randi(), self)
 	beasts.append(dog)
 	add_child(dog)
@@ -165,6 +197,8 @@ func _mist() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_strike -= delta
+	for h in _horses:
+		h.pose(delta)
 	if _anvil != null and _strike < 0.0:
 		_anvil.play()
 		_strike = 3.2 if randf() < 0.7 else randf_range(7.0, 14.0)

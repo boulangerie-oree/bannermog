@@ -21,12 +21,13 @@ const THINGS: Array[Array] = [
 	[["charrette_vide", 1.9, 3.3, 1.15], ["sac", -0.75, 0.55, 0.4], ["sac", -1.15, 0.85, 1.9], ["panier_pommes", -0.62, 0.05, 0.0], ["tonneau", -1.6, 1.5, 0.0]],
 	[["balluchon", -0.7, 0.4, 0.5]],
 	[["balluchon", 0.85, 0.15, 0.3], ["panier", -0.62, 0.35, 0.0]],
-	[["balluchon", -0.8, 0.5, 0.7]],
+	[["balluchon", -0.8, 0.5, 0.7], ["cheval", -2.3, 2.6, -2.2]],
 	[["muret", -1.6, 2.6, 0.5], ["caisse", 1.5, 2.6, 0.5], ["tonneau", 2.3, 2.9, 0.0]],
 	[["panier", -0.6, 0.25, 0.0]],
 ]
 const STAFF: Array[int] = [2]        ## rencontres où la première personne s'appuie sur un bâton
 var _staff: Node3D
+var _horse: HorseView
 
 
 func start(c: Campaign) -> void:
@@ -67,6 +68,13 @@ func start(c: Campaign) -> void:
 		_views.append(v)
 	for t: Array in THINGS[c.met] if c.met < THINGS.size() else []:
 		var spot: Vector2 = at + Vector2(t[1], t[2])
+		if t[0] == "cheval":
+			_horse = HorseView.new()
+			add_child(_horse)
+			_horse.setup(Color("2c437c"), c.met % 5, true, 0.4)
+			_horse.position = Vector3(spot.x, field.height(spot.x, spot.y), spot.y)
+			_horse.rotation.y = t[3]
+			continue
 		var thing: MeshInstance3D = _thing(t[0])
 		thing.position = Vector3(spot.x, field.height(spot.x, spot.y), spot.y)
 		thing.rotation.y = t[3]
@@ -174,6 +182,8 @@ func _process(delta: float) -> void:
 		v.gaze = wrapf(atan2(way.x, way.y) - v.fighter.yaw, -PI, PI)
 		v.chat = 1.0 if i == 0 else 0.0
 		v.update_view(delta)
+	if _horse != null:
+		_horse.pose(delta)
 	if _staff != null:
 		# Planté au sol, tenu dans la main gauche.
 		var hand: Vector3 = _views[0].hand_at("L")

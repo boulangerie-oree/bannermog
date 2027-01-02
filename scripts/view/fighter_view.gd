@@ -496,8 +496,12 @@ func update_view(dt: float) -> void:
 	var speed: float = f.velocity.length()
 	lean.x += minf(speed, 6.0) * 0.035 - _flash * 1.6
 	_lean = _lean.lerp(lean, blend if not swinging else 1.0)
+	if mount != null:
+		_sit(f, dt)
 	_player.advance(dt)
 	_pose()
+	if mount != null:
+		_straddle()
 	if _trail_node != null:
 		_update_trail(swinging)
 
@@ -570,7 +574,7 @@ func _legs(f: Fighter, dt: float) -> void:
 	var speed: float = f.velocity.length() / _k
 	var yaw: float = 0.0
 	var rate: float = 1.0
-	if speed < 0.35:
+	if speed < 0.35 or mount != null:
 		_play("Idle" if at_ease or (f is Unit and not f.ranged_stats.is_empty()) else "Sword_Idle", 0.25)
 	else:
 		var local: Vector2 = f.velocity.rotated(f.yaw)
@@ -620,6 +624,12 @@ func _pose() -> void:
 		_sheathe()
 	if _sheath != null:
 		_sheath.visible = _free or _stowed
+	if _stowed and mount != null:
+		# Les deux mains sur les rênes.
+		for s_: float in [-1.0, 1.0]:
+			_arm("R" if s_ < 0.0 else "L", chest, turn, _reins + Vector3(s_ * 0.055, 0, 0), Vector3(s_ * 0.2, 1.0, 0.25), Vector3(-s_ * 0.25, -0.1, 1.0))
+		_hang(at, chest, turn)
+		return
 	if _stowed:
 		# Bras ballants, qui suivent le pas.
 		var step: float = sin(TAU * _player.current_animation_position / maxf(_player.current_animation_length, 0.1)) if _clip in ["Walk", "Jog_Fwd", "Sprint"] else 0.0
@@ -734,6 +744,55 @@ func _arm(side: String, chest: Transform3D, turn: Basis, goal: Vector3, thumb: V
 	var fore: Transform3D = _aim("forearm_" + side, upper, (wrist - elbow).normalized(), (-pole).lerp(z, 0.5))
 	_aim("hand_" + side, fore, y, z)
 	return wrist + palm
+
+
+var mount: HorseView          ## monture, s'il est à cheval
+var _reins := Vector3.ZERO     ## mains sur les rênes, dans le repère du corps
+
+
+## En selle. `coat` : robe du cheval.
+func ride(coat: int, tint: Color) -> void:
+	mount = HorseView.new()
+	add_child(mount)
+	mount.setup(tint, coat, true, _blink_seed)
+	for side: String in ["L", "R"]:
+		for bone: String in ["thigh_", "shin_", "foot_", "toe_"]:
+			_b[bone + side] = _skeleton.find_bone(bone + side)
+			_rest[bone + side] = _skeleton.get_bone_global_rest(_b[bone + side]).basis
+
+
+## Le corps suit la selle.
+func _sit(f: Fighter, dt: float) -> void:
+	mount.speed = f.velocity.length()
+	mount.pose(dt)
+	var seat: Transform3D = global_transform.affine_inverse() * mount.saddle()
+	var hips: float = (_skeleton.get_bone_global_rest(_b["hips"]).origin.y - 0.02) * body.scale.y
+	body.position = seat.origin - Vector3(0, hips, 0.02)
+	_reins = (Vector3(0, 1.60, 0.34) + Vector3(0, seat.origin.y - 1.39, 0) - body.position) / body.scale
+
+
+## Jambes de part et d'autre : genou contre la selle, pied dans l'étrier.
+func _straddle() -> void:
+	var s: Skeleton3D = _skeleton
+	var hips: Transform3D = s.get_bone_pose(_b["root"]) * s.get_bone_pose(_b["hips"])
+	for side: String in ["L", "R"]:
+		var out: float = 1.0 if side == "L" else -1.0
+		var top: Vector3 = hips * s.get_bone_pose_position(_b["thigh_" + side])
+		var ankle: Vector3 = (Vector3(out * 0.335, 0.81 + mount.sway(), 0.06) - body.position) / body.scale
+		var a: float = s.get_bone_pose_position(_b["shin_" + side]).length()
+		var b: float = s.get_bone_pose_position(_b["foot_" + side]).length()
+		var line: Vector3 = ankle - top
+		var d: float = clampf(line.length(), absf(a - b) + 0.05, (a + b) * 0.995)
+		var axis: Vector3 = line.normalized()
+		var pole: Vector3 = Vector3(out * 0.55, 0.1, 1.0)
+		pole = (pole - axis * pole.dot(axis)).normalized()
+		var along: float = (a * a - b * b + d * d) / (2.0 * d)
+		var knee: Vector3 = top + axis * along + pole * sqrt(maxf(0.0, a * a - along * along))
+		var face: float = signf((_rest["thigh_" + side] as Basis).z.z)
+		var thigh: Transform3D = _aim("thigh_" + side, hips, (knee - top).normalized(), pole * face)
+		var shin: Transform3D = _aim("shin_" + side, thigh, (top + axis * d - knee).normalized(), pole * face)
+		var foot: Transform3D = _bone("foot_" + side, shin, Basis.from_euler(Vector3(-0.12, out * 0.28, 0)))
+		_bone("toe_" + side, foot, Basis.from_euler(Vector3(-0.12, out * 0.28, 0)))
 
 
 ## Mort : chute capturée, l'arme et le bouclier restent dans les mains.

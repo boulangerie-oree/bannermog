@@ -38,6 +38,8 @@ func _run(a: PackedStringArray) -> void:
 			c.day = 6.0 * (float(OS.get_environment("HEURE")) + 0.7)
 		main.open_campaign(c)
 		main.set_physics_process(false)
+		if OS.has_environment("ZOOM"):
+			main.map_view.scene.zoom = float(OS.get_environment("ZOOM"))
 		await _save(a[3])
 		return
 	if a[0] == "face":

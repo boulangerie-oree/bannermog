@@ -493,21 +493,24 @@ func _pawn(army: String, mine: bool, boss: bool = false, strength: int = 12) -> 
 	add_child(node)
 	var crowd := Battle.new([{"army": army, "count": 8, "loadouts": [loadout] if mine else []}, {"army": army, "count": 2}], 5)
 	var folk: Array = []
-	var places: Array = [Vector2.ZERO, Vector2(-0.55, -0.75), Vector2(0.6, -0.9), Vector2(0.05, -1.65), Vector2(-1.1, -1.75), Vector2(1.15, -1.85), Vector2(-0.5, -2.6)]
+	var places: Array = [Vector2.ZERO, Vector2(-0.95, -0.9), Vector2(1.0, -1.1), Vector2(0.1, -2.0), Vector2(-1.25, -2.1), Vector2(1.35, -2.3), Vector2(-0.4, -3.0)]
 	var tint := Color("2c437c") if mine else crowd.teams[0].color
 	for i in mini(rank(strength), crowd.units.size()):
 		var u: Unit = crowd.units[i]
 		var v := FighterView.new()
 		node.add_child(v)
 		v.setup(u, tint, false)
-		v.rest()
+		v.rest(i == 0)
+		if i == 0:
+			# Le chef va à cheval, ses hommes suivent à pied.
+			v.ride(0 if mine else (2 if boss else 1 + army.length() % 4), tint)
 		u.pos = places[i]
 		u.yaw = 0.0
 		folk.append([u, v])
-	var pole := MeshKit.cyl(node, 0.03, 0.035, 2.9, Nature.photo("bois", 0.6, Color(0.6, 0.5, 0.4)), Vector3(-0.3, 1.45, -0.28), Vector3.ZERO, 8)
+	var pole := MeshKit.cyl(node, 0.03, 0.035, 3.5, Nature.photo("bois", 0.6, Color(0.6, 0.5, 0.4)), Vector3(-0.55, 1.75, -0.75), Vector3.ZERO, 8)
 	pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var flag := BannerView.cloth(tint, BannerView.EMBLEM.get(army, "piece"), Vector2(0.85, 1.25))
-	flag.position = Vector3(-0.3, 2.85, -0.22)
+	flag.position = Vector3(-0.55, 3.45, -0.69)
 	node.add_child(flag)
 	if mine:
 		# Anneau d'or au sol : on retrouve sa troupe d'un coup d'œil.
