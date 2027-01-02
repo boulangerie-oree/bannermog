@@ -85,6 +85,7 @@ class Maker:
 
     def add(self, *parts, W=None, **bones):
         for p in parts:
+            p.tag = sys._getframe(1).f_code.co_name      # quelle pièce : la ciselure s'en sert
             if bones:
                 p.rigid(rig, **bones)
             elif p.W is None:
@@ -281,13 +282,17 @@ class Maker:
         depth_ = np.linalg.norm(p.V[:, [0, 2]] - np.array([0, zc]), axis=1).reshape(n, M_)
         rel = depth_ - (np.roll(depth_, 2, 1) + np.roll(depth_, -2, 1)) / 2
         p.ao = np.clip(.9 + rel.reshape(-1) * 22, .45, 1.0) * np.repeat(np.linspace(1, .78, n), M_)
+        p.tag = "skirt"
         self.parts.append(p)
         if trim:
             for q in p.edge_trim(.005, trim, pick=lambda v: v[:, 1].min() < y1 + .03):
                 self.parts.append(q)
         return p
 
-    def write(self, name):
+    def write(self, name, fine=None):
+        if fine:      # relief fin cuit dans une image (voir ciselure.py)
+            import ciselure
+            ciselure.ciseler(self.parts, fine, ciselure.RECIPES[fine], body=self.b)
         export_glb(OUT + name + ".glb", self.b, self.parts)
 
 
@@ -421,7 +426,7 @@ def applique(m, over, name, center, size, front=True, lift=.004, n=14):
 def halves(part, mat2):
     """Mi-parti : la moitié droite du vêtement change de teinte."""
     right = [i for i, f in enumerate(part.F) if part.V[f].mean(0)[0] < 0]
-    o = Part(part.V, [part.F[i] for i in right], [part.UV[i] for i in right], mat2, part.W, part.ao, part.angle)
+    o = Part(part.V, [part.F[i] for i in right], [part.UV[i] for i in right], mat2, part.W, part.ao, part.angle); o.tag = getattr(part, "tag", "")
     keep = sorted(set(range(len(part.F))) - set(right))
     part.F, part.UV = [part.F[i] for i in keep], [part.UV[i] for i in keep]
     return o
@@ -825,7 +830,7 @@ def cape(m, mat="cloth"):
     if p.face_normals()[100][2] > 0:
         p.F = [f[::-1] for f in F]; p.UV = [u[::-1] for u in UV]
     wave = np.array([math.sin(s * 13 + 1) for s in np.linspace(-1, 1, M_)])
-    p.ao = np.clip(.82 - .22 * np.repeat(np.linspace(0, 1, n), M_) * np.tile(wave, n), .45, 1)
+    p.ao = np.clip(.82 - .22 * np.repeat(np.linspace(0, 1, n), M_) * np.tile(wave, n), .45, 1); p.tag = "cape"
     m.parts.append(p)
     for q in p.edge_trim(.005, "brass"):
         m.parts.append(q)
@@ -882,11 +887,11 @@ def knight(name="chevalier", body="human", head="heaume"):
     """Chevalier. Tête : heaume, camail de mailles (visage découvert) ou nue, camail rabattu sur les épaules."""
     m = Maker(body); b, k = m.b, m.k
     hauberk(m)
-    waist = surcoat(m, second="cloth2", emblem="couronne")
+    waist = surcoat(m, second="cloth2", emblem=None if name == "chevalier" else "couronne")      # le chevalier ciselé porte la sienne brodée
     m.skirt(waist - .05, b.p("shin.L")[1] + .10, .014, "mail", depth=.008, flare=.07, folds=5)
     m.belt(waist - .012, .034)
     if head == "heaume":
-        coif(m, grow=.034)
+        coif(m, grow=.034, high=-.020)
         great_helm(m)
     else:
         face(m, beard=1.0 if body == "woman" else (.85 if head == "nu" else .5))
@@ -918,7 +923,7 @@ def knight(name="chevalier", body="human", head="heaume"):
         m.add(m.legging(s, "thigh", "shin", .05, 1.1, .010, "mail", n=14, soft=(2, 1)), W=m.leg[s])
         cu = m.legging(s, "thigh", "shin", .62, .93, .015, "steel", n=7, arc=(-1.7, 1.7), M=21, soft=(2, 1.5))
         m.add(cu.solid(.003), **{f"thigh__{s}": 1})
-    m.write(name)
+    m.write(name, fine="chevalier" if name == "chevalier" else None)
 
 
 def man_at_arms(name="homme_armes", hat=True, style=0, helm=None):

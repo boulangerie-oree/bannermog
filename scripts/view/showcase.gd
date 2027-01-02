@@ -10,6 +10,7 @@ var _views: Array[FighterView] = []
 var _folk: String = "humain"
 var _banner: MeshInstance3D
 var _balance: Dictionary
+var _alone: bool = false
 
 
 func build(at: String = "Orée") -> void:
@@ -88,6 +89,25 @@ func dress(loadout: String, folk: String = "humain") -> void:
 		_hang()
 
 
+## Seul devant l'étendard (création du personnage), ou avec ses deux compagnons.
+func pose(alone: bool) -> void:
+	_alone = alone
+	for i in _views.size():
+		_views[i].visible = i == 0 or not alone
+	if not alone:
+		turn(PI - _views[0].fighter.yaw)
+
+
+## Taille du capitaine, un homme valant 1.
+func tall() -> float:
+	return _views[0]._k
+
+
+## Tourner le capitaine, à la souris.
+func turn(by: float) -> void:
+	_views[0].fighter.yaw = wrapf(_views[0].fighter.yaw + by, 0.0, TAU)
+
+
 func _replace(i: int, u: Unit, tint: Color) -> void:
 	u.index = i
 	u.pos = _views[i].fighter.pos
@@ -99,6 +119,7 @@ func _replace(i: int, u: Unit, tint: Color) -> void:
 	v.at_ease = true
 	v.position.y = _ground.level(u.pos.x, u.pos.y)
 	_views[i] = v
+	v.visible = i == 0 or not _alone
 
 
 func _process(delta: float) -> void:

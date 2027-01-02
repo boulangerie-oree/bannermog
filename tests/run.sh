@@ -3,6 +3,7 @@
 cd "$(dirname "$0")/.."
 export G="${GODOT:-$HOME/godot/godot}" L="${LOGS:-/tmp/bm-tests}"
 mkdir -p "$L"
+tests/doublons.sh
 "$G" --headless --import > "$L/import.log" 2>&1
 one() {
 	local name="$1" file="$2"; shift 2

@@ -60,12 +60,12 @@ const FADE: Array[float] = [0.0, 0.12, -0.14, -0.06]
 const WORN: Array[float] = [1.0, 1.25, 1.1, 1.45]
 
 
-static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0) -> Material:
+static func get_mat(name: String, tint: Color = Color.WHITE, variant: int = 0, atlas: String = "") -> Material:
 	var varies: bool = name.begins_with("cloth") or name.begins_with("leather") or name in ["skin", "soft_skin", "orc_skin", "hair", "hair_elfe", "hair_nain", "hair_gnome", "steel", "iron", "pelage", "pelage_clair", "mufle"]
 	var v: int = variant % 4 if varies else 0
-	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "") + str(v)
+	var key: String = name + (tint.to_html() if name.begins_with("cloth") else "") + str(v) + atlas
 	if not _cache.has(key):
-		_cache[key] = _worn(name, tint, v) if TABLE.has(name) else _plain(name, v)
+		_cache[key] = _worn(name, tint, v, atlas) if TABLE.has(name) else _plain(name, v)
 	return _cache[key]
 
 
@@ -261,6 +261,12 @@ global uniform float rain;
 instance uniform float gore = 0.0;
 instance uniform float mire = 0.0;      // boue ramassée en courant, de 0 à 1
 instance uniform float soak = 0.0;      // hauteur trempée, même échelle que UV2.x
+#ifdef CISELE
+uniform sampler2D carve : hint_normal, filter_linear_mipmap_anisotropic;      // relief fin, propre au personnage (tools/ciselure.py)
+uniform sampler2D traits : filter_linear_mipmap_anisotropic;                    // creux, arête, or, crasse
+varying vec2 atlas;
+void vertex() { atlas = CUSTOM0.xy; }
+#endif
 
 void fragment() {
 	vec2 uv = UV * tile;
@@ -271,6 +277,12 @@ void fragment() {
 	float big = texture(stain, UV * 0.9 + 0.37).r;
 	float fine = texture(stain, UV * 4.3).r;
 	float edge = smoothstep(0.58, 0.86, UV2.y + (fine - 0.5) * 0.35);
+#ifdef CISELE
+	vec4 cut_ = texture(traits, atlas).rgab;
+	ao *= cut_.r;
+	edge = clamp(edge * 0.35 + (cut_.g - 0.5) * 1.5, -0.3, 1.0);
+	if (kind == 0) col *= 0.80;
+#endif
 	float hollow = clamp(1.0 - ao, 0.0, 1.0);
 	float r = o.g * rough;
 	float me = metal * mix(1.0, o.b, step(0.001, metal));
@@ -318,6 +330,26 @@ void fragment() {
 		col = mix(col, pelt * 1.25, clamp(hairy, 0.0, 0.94));
 		r = clamp(r * (0.95 + 0.3 * fine) + 0.10 - warm.r * 0.12 + hairy * 0.15, 0.38, 1.0);
 	}
+#ifdef CISELE
+	// Crasse et rouille au fond des gravures, or ou fil d'or par-dessus.
+	if (kind == 0) {
+		float foul = cut_.a * (0.75 + 0.5 * fine);
+		col = mix(col, col * vec3(0.30, 0.21, 0.14) + vec3(0.012, 0.006, 0.002), clamp(foul * 0.85, 0.0, 0.9));
+		me *= 1.0 - foul * 0.55;
+		r = mix(r, 0.78, foul * 0.8);
+		vec3 gilt = vec3(0.78, 0.50, 0.17) * (0.80 + 0.35 * fine) * (1.0 + edge * 0.3);
+		col = mix(col, gilt, cut_.b * (1.0 - foul * 0.5));
+		r = mix(r, 0.33, cut_.b * 0.8);
+	} else {
+		col *= 1.0 - cut_.a * 0.45;
+		if (kind == 1) {
+			vec3 thread = vec3(0.42, 0.25, 0.062) * (0.75 + 0.5 * fine);
+			col = mix(col, thread, cut_.b);
+			r = mix(r, 0.48, cut_.b);
+			me = 0.35 * cut_.b;
+		}
+	}
+#endif
 	vec3 dirt = vec3(0.050, 0.035, 0.022) * (0.7 + 0.6 * fine);
 	col = mix(col, dirt, mud);
 	r = mix(r, 0.92, mud);
@@ -351,20 +383,33 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.25;
 	NORMAL_MAP = texture(relief, uv).rgb;
 	NORMAL_MAP_DEPTH = depth;
+#ifdef CISELE
+	// Les deux reliefs partagent le même repère (UV en mètres) : leurs pentes s'ajoutent.
+	vec2 broad = texture(carve, atlas).rg * 2.0 - 1.0;
+	vec2 grain_ = (NORMAL_MAP.rg * 2.0 - 1.0) * depth * (kind == 0 ? 0.45 : 0.9) * (1.0 - cut_.b * 0.7);
+	vec2 slope = broad / max(sqrt(max(1.0 - dot(broad, broad), 0.0)), 0.25) + grain_;
+	vec3 nn = normalize(vec3(slope, 1.0));
+	NORMAL_MAP = nn * 0.5 + 0.5;
+	NORMAL_MAP_DEPTH = 1.0;
+#endif
 	EXTRA
 }"""
 
 
-static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
+static func _worn(name: String, tint: Color, v: int, atlas: String = "") -> ShaderMaterial:
 	var t: Array = TABLE[name]
 	var cloth: bool = name.begins_with("cloth") or name in ["linen", "padding", "embroidery", "shroud"]
 	var kind: int = 1 if cloth else (2 if name.begins_with("leather") or name.begins_with("wood") or name == "leaf" else (3 if name.ends_with("skin") else 0))
-	if not _worn_shader.has(kind):
+	var plan: String = str(kind) + ("c" if atlas != "" else "")
+	if not _worn_shader.has(plan):
 		var shader := Shader.new()
-		shader.code = WORN_CODE.replace("CULL", "cull_disabled" if kind == 1 else "cull_back").replace("EXTRA", "RIM = 0.35; RIM_TINT = 0.6;" if kind == 1 else "")
-		_worn_shader[kind] = shader
+		shader.code = ("" if atlas == "" else "#define CISELE\n") + WORN_CODE.replace("CULL", "cull_disabled" if kind == 1 else "cull_back").replace("EXTRA", "RIM = 0.35; RIM_TINT = 0.6;" if kind == 1 else "")
+		_worn_shader[plan] = shader
 	var m := ShaderMaterial.new()
-	m.shader = _worn_shader[kind]
+	m.shader = _worn_shader[plan]
+	if atlas != "":
+		m.set_shader_parameter("carve", load("res://assets/textures/%s_cisele_relief.png" % atlas))
+		m.set_shader_parameter("traits", load("res://assets/textures/%s_cisele_masque.png" % atlas))
 	var color: Color = t[2]
 	var photo: String = t[0]
 	if name == "embroidery" or name in ["linen", "padding", "shroud", "leaf", "leather_leaf"]:
@@ -401,11 +446,16 @@ static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
 	return m
 
 
+## Personnages ciselés : leur atlas de relief fin.
+const CISELES: Dictionary = {"chevalier": "chevalier"}
+
+
 ## Remplace les matières d'un modèle importé d'après leur nom.
 static func dress(model: Node, tint: Color, variant: int = 0, soft: bool = false) -> void:
+	var atlas: String = CISELES.get(model.scene_file_path.get_file().get_basename(), "") if OS.get_environment("BRUT") == "" else ""
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh
 		for i in mesh.get_surface_count():
 			var source: Material = mesh.surface_get_material(i)
 			var name: String = source.resource_name if source != null else ""
-			(node as MeshInstance3D).set_surface_override_material(i, get_mat("soft_skin" if soft and name == "skin" else name, tint, variant))
+			(node as MeshInstance3D).set_surface_override_material(i, get_mat("soft_skin" if soft and name == "skin" else name, tint, variant, atlas if mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_CUSTOM0 else ""))
