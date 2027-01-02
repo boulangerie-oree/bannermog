@@ -5,14 +5,54 @@ extends Control
 signal go_to(at: Vector2)            ## point de la carte
 signal action(id: String)            ## fight, flee, recrues, vivres, grades, points, matériel, leave
 
+const ATTRIBUTES: Array[Array] = [["vig", "Vigueur", "Plus de vie et de force"], ["end", "Endurance", "Plus de souffle"], ["cmd", "Commandement", "Plus d'hommes et de moral"]]
+
+
+## Jauge fine à filet d'or ; `steps` : autant de cases plutôt qu'une barre.
+class Gauge extends Control:
+	var steps: int = 0
+	var _part: float = 0.0
+
+	func fill(part: float) -> void:
+		part = clampf(part, 0.0, 1.0)
+		if not is_equal_approx(part, _part):
+			_part = part
+			queue_redraw()
+
+	func _draw() -> void:
+		if steps == 0:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5))
+			draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * _part, size.y)), UiStyle.GOLD)
+			return
+		var w: float = size.x / steps
+		for i in steps:
+			var at := Vector2(w * (i + 0.5), size.y * 0.5)
+			var lit: bool = i < roundi(_part * steps)
+			var d := PackedVector2Array([at + Vector2(0, -5), at + Vector2(5, 0), at + Vector2(0, 5), at + Vector2(-5, 0), at + Vector2(0, -5)])
+			if lit:
+				draw_colored_polygon(d.slice(0, 4), UiStyle.PALE)
+			draw_polyline(d, Color(UiStyle.GOLD, 0.9 if lit else 0.5), 1.2, true)
+
+
 var campaign: Campaign
 var shared: bool = false
 var me: String = "Joueur"            ## nom du joueur de cet ordinateur
-var _sheet: Label
 var scene: MapScene
 var _port: SubViewport
-var _info: Label
 var _news: Label
+var _where: Label
+var _stats: Dictionary = {}          ## nom -> étiquette du bandeau
+var _titles: Dictionary = {}
+var _open: Dictionary = {}           ## panneau -> ouvert, une fois que le joueur a choisi
+var _troop_body: VBoxContainer
+var _groups: Dictionary = {}
+var _captives: Label
+var _self_body: VBoxContainer
+var _xp: Gauge
+var _points: Label
+var _marks: Dictionary = {}
+var _skills: Label
+var _friends: Label
 var _buttons: Dictionary = {}
 var _font: Font
 var _wait: float = 0.0
@@ -38,64 +78,204 @@ func _ready() -> void:
 	_port.add_child(scene)
 	scene.build(campaign)
 
-	# En haut, l'état de la troupe sur un mince bandeau ; en bas, ce qu'on peut faire ici.
-	var top := PanelContainer.new()
-	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.add_theme_stylebox_override("panel", _strip(true))
-	add_child(top)
-	_info = _text(19, UiStyle.PALE)
-	top.add_child(_info)
-	var bar := PanelContainer.new()
-	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.add_theme_stylebox_override("panel", _strip(false))
-	add_child(bar)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 7)
-	bar.add_child(box)
-	_news = _text(19, UiStyle.INK)
-	box.add_child(_news)
-	_add_buttons(_row(box), ["visit", "tilt", "fight", "flee", "melee", "ranged", "riders", "food", "ransom", "enlist"])
-	_add_buttons(_row(box), ["up_melee", "up_ranged", "up_riders"])
-	_sheet = _text(17, Color(UiStyle.PALE, 0.85))
-	box.add_child(_sheet)
-	_add_buttons(_row(box), ["vig", "end", "cmd", "weapon", "armor", "leave"])
+	_build_top()
+	_build_place()
+	_build_troop()
+	_build_self()
 	_refresh()
 
 
-func _row(box: VBoxContainer) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	box.add_child(row)
-	return row
-
-
-## Bandeau translucide, filet d'or du côté de la carte.
-func _strip(at_top: bool) -> StyleBoxFlat:
+## En haut : l'état de la troupe, chiffres en clair et légende dessous.
+func _build_top() -> void:
+	var top := PanelContainer.new()
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color(UiStyle.NIGHT, 0.80)
 	s.border_color = Color(UiStyle.GOLD, 0.6)
-	s.border_width_bottom = 1 if at_top else 0
-	s.border_width_top = 0 if at_top else 1
-	s.content_margin_top = 7
-	s.content_margin_bottom = 8
-	return s
+	s.border_width_bottom = 1
+	s.content_margin_top = 4
+	s.content_margin_bottom = 5
+	s.content_margin_left = 14
+	s.content_margin_right = 14
+	top.add_theme_stylebox_override("panel", s)
+	add_child(top)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 44)
+	top.add_child(row)
+	for id: String in ["jour", "pièces", "vivres", "solde par jour", "moral", "renommée"]:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", -5)
+		row.add_child(cell)
+		var value := _text(23, UiStyle.PALE)
+		cell.add_child(value)
+		var under := _text(14, Color(UiStyle.INK, 0.6))
+		under.text = id
+		cell.add_child(under)
+		_stats[id] = value
+	var leave := _button("leave", 15)
+	leave.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	var hold := Control.new()
+	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(hold)
+	hold.add_child(leave)
+	leave.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	leave.grow_vertical = Control.GROW_DIRECTION_BOTH
 
 
-func _add_buttons(row: HBoxContainer, ids: Array) -> void:
+## En bas, au milieu : où l'on est, ce qui se passe, ce qu'on peut y faire.
+func _build_place() -> void:
+	var card: VBoxContainer = _card(Control.PRESET_CENTER_BOTTOM, 620.0)
+	_where = _text(23, UiStyle.PALE)
+	_where.add_theme_font_override("font", UiStyle.title)
+	card.add_child(_where)
+	_news = _text(18, UiStyle.INK)
+	card.add_child(_news)
+	card.add_child(_row(["visit", "tilt", "fight", "flee"], 19))
+	card.add_child(_row(["melee", "ranged", "riders", "food"], 16))
+
+
+## À gauche : la troupe, un groupe par ligne, avec son expérience.
+func _build_troop() -> void:
+	var card: VBoxContainer = _card(Control.PRESET_TOP_LEFT, 292.0)
+	_troop_body = _fold(card, "troupe", "[T]")
+	for kind: String in ["melee", "ranged", "riders"]:
+		var head := HBoxContainer.new()
+		_troop_body.add_child(head)
+		var name_ := _text(18, UiStyle.PALE, HORIZONTAL_ALIGNMENT_LEFT)
+		name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(name_)
+		var xp := Gauge.new()
+		xp.custom_minimum_size = Vector2(84, 6)
+		xp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		xp.tooltip_text = "Expérience avant la prochaine promotion"
+		head.add_child(xp)
+		var ranks := _text(16, Color(UiStyle.INK, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
+		_troop_body.add_child(ranks)
+		_troop_body.add_child(_button("up_" + kind, 15))
+		_groups[kind] = {"name": name_, "xp": xp, "ranks": ranks, "head": head}
+	_captives = _text(16, Color(UiStyle.INK, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
+	_troop_body.add_child(_captives)
+	_troop_body.add_child(_row(["ransom", "enlist"], 15))
+
+
+## À droite : son propre personnage.
+func _build_self() -> void:
+	var card: VBoxContainer = _card(Control.PRESET_TOP_RIGHT, 268.0)
+	_self_body = _fold(card, "soi", "[C]")
+	_xp = Gauge.new()
+	_xp.custom_minimum_size = Vector2(0, 7)
+	_self_body.add_child(_xp)
+	_points = _text(16, Color("ffd98a"), HORIZONTAL_ALIGNMENT_LEFT)
+	_self_body.add_child(_points)
+	for a: Array in ATTRIBUTES:
+		var line := HBoxContainer.new()
+		line.tooltip_text = a[2]
+		line.mouse_filter = Control.MOUSE_FILTER_PASS
+		_self_body.add_child(line)
+		var label := _text(18, UiStyle.INK, HORIZONTAL_ALIGNMENT_LEFT)
+		label.text = a[1]
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(label)
+		var pips := Gauge.new()
+		pips.steps = Campaign.ATTRIBUTE_MAX
+		pips.custom_minimum_size = Vector2(Campaign.ATTRIBUTE_MAX * 15, 12)
+		pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(pips)
+		line.add_child(_button(a[0], 16))
+		_marks[a[0]] = pips
+	_skills = _text(16, Color(UiStyle.INK, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
+	_self_body.add_child(_skills)
+	_self_body.add_child(_button("weapon", 15))
+	_self_body.add_child(_button("armor", 15))
+	_friends = _text(16, Color(UiStyle.PALE, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
+	_self_body.add_child(_friends)
+
+
+func _card(place: int, wide: float) -> VBoxContainer:
+	var card := PanelContainer.new()
+	var s: StyleBoxFlat = UiStyle.box(Color(UiStyle.NIGHT, 0.84), Color(UiStyle.GOLD, 0.55), 1)
+	s.content_margin_top = 9
+	s.content_margin_bottom = 11
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_size = 10
+	card.add_theme_stylebox_override("panel", s)
+	card.custom_minimum_size.x = wide
+	add_child(card)
+	card.set_anchors_and_offsets_preset(place as Control.LayoutPreset)
+	if place == Control.PRESET_CENTER_BOTTOM:
+		card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		card.offset_bottom = -16
+	else:
+		card.offset_top = 72
+		if place == Control.PRESET_TOP_LEFT:
+			card.offset_left = 16
+		else:
+			card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			card.offset_right = -16
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	card.add_child(box)
+	return box
+
+
+## Titre cliquable d'un panneau, et le contenu qu'il ouvre ou ferme.
+func _fold(card: VBoxContainer, id: String, key: String) -> VBoxContainer:
+	var b := Button.new()
+	b.flat = true
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_override("font", UiStyle.title)
+	b.add_theme_font_size_override("font_size", 19)
+	b.add_theme_color_override("font_color", UiStyle.PALE)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	b.tooltip_text = "Ouvrir ou fermer " + key
+	b.pressed.connect(func() -> void: _toggle(id))
+	card.add_child(b)
+	_titles[id] = b
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 5)
+	card.add_child(body)
+	return body
+
+
+func _toggle(id: String) -> void:
+	_open[id] = not _is_open(id)
+
+
+## Tant que le joueur n'a pas choisi : ouverts au village, repliés en chemin pour laisser voir la carte.
+func _is_open(id: String) -> bool:
+	return _open.get(id, campaign.meet < 0 and campaign.place_here().get("kind", "") == "village")
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event.is_pressed() and not event.is_echo():
+		match (event as InputEventKey).keycode:
+			KEY_T: _toggle("troupe")
+			KEY_C: _toggle("soi")
+
+
+func _button(id: String, px: int) -> Button:
+	var b := Button.new()
+	b.add_theme_font_size_override("font_size", px)
+	b.pressed.connect(func() -> void: action.emit(id))
+	_buttons[id] = b
+	return b
+
+
+func _row(ids: Array, px: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
 	for id: String in ids:
-		var b := Button.new()
-		b.add_theme_font_size_override("font_size", 17)
-		b.pressed.connect(func() -> void: action.emit(id))
-		row.add_child(b)
-		_buttons[id] = b
+		row.add_child(_button(id, px))
+	return row
 
 
-func _text(px: int, color: Color) -> Label:
+func _text(px: int, color: Color, side: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var l := Label.new()
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = side
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", color)
 	return l
@@ -114,49 +294,102 @@ func _process(delta: float) -> void:
 
 func _refresh() -> void:
 	var c: Campaign = campaign
-	var grades: PackedStringArray = []
-	for kind: String in ["melee", "ranged", "riders"]:
-		for tier in 3:
-			if int(c.troops[kind][tier]) > 0:
-				grades.append("%d × %s" % [int(c.troops[kind][tier]), c.rules["tiers"][kind][tier]])
-	_info.text = "Jour %d  ·  %d pièces  ·  vivres %d  ·  solde %d par jour  ·  moral %d  ·  renommée %d\n%d hommes sur %d : %s%s" % [int(c.day), c.gold, int(c.food), ceili(c.soldiers() * float(c.rules["wage_per_soldier"])), int(c.morale), c.renown, c.soldiers(), c.max_soldiers(), ", ".join(grades), "  ·  %d prisonniers" % c.prisoners if c.prisoners > 0 else ""]
+	var wage: int = ceili(c.soldiers() * float(c.rules["wage_per_soldier"]))
+	var stats: Dictionary = {"jour": int(c.day), "pièces": c.gold, "vivres": int(c.food), "solde par jour": wage, "moral": int(c.morale), "renommée": c.renown}
+	for id: String in stats:
+		_stats[id].text = str(stats[id])
+	# En rouge, ce qui va manquer sous trois jours ou fait déserter.
+	_warn("pièces", c.gold < wage * 3)
+	_warn("vivres", c.food < 5.0)
+	_warn("moral", c.morale < 35.0)
+
 	var here: Dictionary = c.place_here()
-	var where: String = ""
-	var feast: bool = c.tilt < 0 and c.can_tilt()
-	if c.meet < 0 and not here.is_empty():
-		where = "  (%s)" % here["name"]
-	_news.text = c.news + where + ("\nOn a dressé la lice : trois joutes, 220 pièces à gagner." if feast else "") + ("\n" + c.quest_line() if c.quest >= 0 else "")
 	var village: bool = c.meet < 0 and here.get("kind", "") == "village"
-	_show("visit", village, true, "ENTRER DANS LE VILLAGE")
-	_show("tilt", c.can_tilt(), true, "JOUTE SUIVANTE (%d sur 3)" % (c.tilt + 1) if c.tilt >= 0 else "TOURNOI : COURIR LA JOUTE")
-	_show("fight", c.meet >= 0, true, "LIVRER BATAILLE")
+	_where.text = "Ennemi en vue" if c.meet >= 0 else str(here.get("name", "En chemin" if c.moving() else "Bivouac"))
+	var lines: PackedStringArray = [c.news]
+	if c.tilt < 0 and c.can_tilt():
+		lines.append("On a dressé la lice : trois joutes, 220 pièces à gagner.")
+	if c.quest >= 0:
+		lines.append(c.quest_line())
+	_news.text = "\n".join(lines)
+	_news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_show("visit", village, true, "Entrer dans le village")
+	_show("tilt", c.can_tilt(), true, "Joute suivante (%d sur 3)" % (c.tilt + 1) if c.tilt >= 0 else "Courir la joute")
+	_show("fight", c.meet >= 0, true, "Livrer bataille")
 	_show("flee", c.meet >= 0, true, "Rompre (25 pièces)")
+
+	_titles["troupe"].text = "Troupe  %d / %d" % [c.soldiers(), c.max_soldiers()]
+	_troop_body.visible = _is_open("troupe")
 	for kind: String in ["melee", "ranged", "riders"]:
 		var r: Dictionary = c.rules["recruit"][kind]
-		_show(kind, village, c.can_recruit(kind), "+%d %s (%d p.)" % [r["count"], Campaign.KINDS[kind], r["price"]])
+		_show(kind, village, c.can_recruit(kind), "+%d %s  (%d p.)" % [r["count"], Campaign.KINDS[kind], r["price"]])
+		var g: Dictionary = _groups[kind]
+		var count: int = 0
+		var ranks: PackedStringArray = []
+		for t in 3:
+			var n: int = int(c.troops[kind][t])
+			count += n
+			if n > 0:
+				ranks.append("%d %s" % [n, _many(str(c.rules["tiers"][kind][t]).to_lower(), n)])
+		g["name"].text = "%d %s" % [count, Campaign.KINDS[kind]]
+		g["ranks"].text = ", ".join(ranks)
+		for node: Control in [g["head"], g["ranks"]]:
+			node.visible = count > 0
 		var tier: int = c.promotable(kind)
 		var up: Dictionary = c.rules["upgrade"]
-		_show("up_" + kind, c.meet < 0 and tier >= 0 and int(c.troop_xp[kind]) > 0, c.can_upgrade(kind),
-			"" if tier < 0 else "Promouvoir en %s (%d p., exp. %d/%d)" % [c.rules["tiers"][kind][tier + 1], up["price"], c.troop_xp[kind], int(up["xp"]) * mini(int(up["count"]), int(c.troops[kind][tier]))])
-	_show("food", village, c.can_buy_food(), "+%d vivres (%d p.)" % [c.rules["food"]["count"], c.rules["food"]["price"]])
-
-	_show("ransom", village and c.prisoners > 0, true, "Rançonner (%d p.)" % (c.prisoners * int(c.rules["prisoners"]["ransom"])))
-	_show("enlist", village and c.prisoners > 0, c.can_enlist(), "Enrôler les prisonniers")
+		var need: int = 0 if tier < 0 else int(up["xp"]) * mini(int(up["count"]), int(c.troops[kind][tier]))
+		(g["xp"] as Gauge).fill(float(c.troop_xp[kind]) / need if need > 0 else 0.0)
+		g["xp"].visible = need > 0
+		_show("up_" + kind, c.meet < 0 and need > 0 and int(c.troop_xp[kind]) >= need, c.can_upgrade(kind),
+			"" if tier < 0 else "Promouvoir : %s  (%d p.)" % [str(c.rules["tiers"][kind][tier + 1]).to_lower(), up["price"]])
+	_show("food", village, c.can_buy_food(), "+%d vivres  (%d p.)" % [c.rules["food"]["count"], c.rules["food"]["price"]])
+	_captives.text = "%d prisonnier%s" % [c.prisoners, "s" if c.prisoners > 1 else ""]
+	_captives.visible = c.prisoners > 0
+	_show("ransom", village and c.prisoners > 0, true, "Rançonner  (+%d p.)" % (c.prisoners * int(c.rules["prisoners"]["ransom"])))
+	_show("enlist", village and c.prisoners > 0, c.can_enlist(), "Enrôler")
 
 	var h: Dictionary = c.hero(me)
 	var points: int = c.free_points(me)
+	_titles["soi"].text = "%s  ·  niveau %d%s" % [me, c.level_of(me), "  +" if points > 0 else ""]
+	_self_body.visible = _is_open("soi")
+	_xp.fill(float(int(h["xp"]) % Campaign.XP_PER_LEVEL) / Campaign.XP_PER_LEVEL)
+	_points.visible = points > 0
+	_points.text = "%d point%s à placer" % [points, "s" if points > 1 else ""]
+	for a: Array in ATTRIBUTES:
+		(_marks[a[0]] as Gauge).fill(float(h[a[0]]) / Campaign.ATTRIBUTE_MAX)
+		_show(a[0], points > 0, int(h[a[0]]) < Campaign.ATTRIBUTE_MAX, "+")
+	_skills.text = "Une main %d  ·  deux mains %d\nArme de rang %d  ·  armure de rang %d" % [h["one"], h["two"], int(h["weapon"]) + 1, int(h["armor"]) + 1]
+	for a: Array in [["weapon", "Meilleure arme"], ["armor", "Meilleure armure"]]:
+		var price: int = c.gear_price(me, a[0])
+		_show(a[0], village and price >= 0, c.can_buy_gear(me, a[0]), "%s  (%d p.)" % [a[1], price])
 	var others: PackedStringArray = []
 	for player: String in c.party:
 		if player != me:
-			others.append("%s niv. %d" % [player, c.level_of(player)])
-	_sheet.text = "%s, niveau %d (%d/%d)   ·   une main %d, deux mains %d   ·   arme %d, armure %d%s%s" % [me, c.level_of(me), int(h["xp"]) % Campaign.XP_PER_LEVEL, Campaign.XP_PER_LEVEL, h["one"], h["two"], int(h["weapon"]) + 1, int(h["armor"]) + 1,
-		"   ·   %d point(s) à placer" % points if points > 0 else "", "   ·   " + ", ".join(others) if not others.is_empty() else ""]
-	for a: Array in [["vig", "Vigueur"], ["end", "Endurance"], ["cmd", "Commandement"]]:
-		_show(a[0], true, points > 0 and int(h[a[0]]) < Campaign.ATTRIBUTE_MAX, "%s %d%s" % [a[1], h[a[0]], " +" if points > 0 else ""])
-	for a: Array in [["weapon", "Meilleure arme"], ["armor", "Meilleure armure"]]:
-		var price: int = c.gear_price(me, a[0])
-		_show(a[0], village and price >= 0, c.can_buy_gear(me, a[0]), "%s (%d p.)" % [a[1], price])
+			others.append("%s, niveau %d" % [player, c.level_of(player)])
+	_friends.text = "\n".join(others)
+	_friends.visible = not others.is_empty()
 	_show("leave", true, true, "Quitter la carte")
+	# Les panneaux se resserrent sur ce qu'ils montrent.
+	for body: Control in [_troop_body, _self_body, _news]:
+		var card: Control = body.get_parent().get_parent()
+		card.reset_size()
+
+
+## Pluriel : « homme d'armes » donne « hommes d'armes ».
+func _many(what: String, n: int) -> String:
+	if n < 2:
+		return what
+	var words: PackedStringArray = what.split(" ")
+	for i in words.size():
+		if words[i].contains("'") or words[i] in ["de", "à", "du"]:
+			break
+		if not words[i].ends_with("s"):
+			words[i] += "s"
+	return " ".join(words)
+
+
+func _warn(id: String, low: bool) -> void:
+	_stats[id].add_theme_color_override("font_color", Color("ff9a80") if low else UiStyle.PALE)
 
 
 func _show(id: String, visible_: bool, enabled: bool, text: String) -> void:
@@ -185,6 +418,8 @@ func _draw() -> void:
 	var c: Campaign = campaign
 	for p: Dictionary in c.rules["places"]:
 		var fort: bool = p["kind"] == "fort"
+		if p["name"] == c.place_here().get("name", ""):
+			continue    # son nom est déjà en titre, en bas
 		_label(scene.spot(Vector2(p["at"][0], p["at"][1]), 6.4 if fort else 4.0), p["name"], 20 if fort else 19, UiStyle.PALE, true)
 		if p["kind"] == "village" and c.feast(p["name"]) != "" and c.feast(p["name"]) != c.tilted:
 			_label(scene.spot(Vector2(p["at"][0], p["at"][1]), 4.0) + Vector2(0, 20), "jour de tournoi", 16, Color("ffd98a"))
@@ -207,7 +442,7 @@ func _draw() -> void:
 				draw_circle(dot, 5.0 if i == n else 2.4, Color(0, 0, 0, 0.25))
 				draw_circle(dot, 3.6 if i == n else 1.7, Color(UiStyle.PALE, 0.9))
 	if shared:
-		_label(Vector2(size.x * 0.5, 26), "Carte partagée : chacun peut diriger, le dernier clic l'emporte", 16, UiStyle.PALE)
+		_label(Vector2(size.x * 0.5, 84), "Carte partagée : chacun peut diriger, le dernier clic l'emporte", 16, UiStyle.PALE)
 
 
 func _label(at: Vector2, text: String, px: int, color: Color, engraved: bool = false) -> void:
