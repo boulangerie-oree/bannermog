@@ -17,9 +17,9 @@ const STAG: int = 5
 const PONY: int = 6
 ## La huitième est celle des gnomes : tout petits, crème, des cornes de bélier enroulées.
 const RAM: int = 7
-## La neuvième est celle des morts-vivants : un cheval de cire pâle, des bougies allumées entre les oreilles.
-const WAX: int = 8
-const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("683f29"), Color("7a5638")], [Color("332925"), Color("1c1715")], [Color("9a9792"), Color("6c6a68")], [Color("9c7c50"), Color("1b1512")], [Color("b9bcae"), Color("d8d6c4")], [Color("6b5f54"), Color("b39a72")], [Color("c9b797"), Color("8a6a4c")], [Color("d9cba6"), Color("efe6cc")]]
+## La neuvième est celle des morts-vivants : un cheval desséché, le crâne et les côtes à nu.
+const BONES: int = 8
+const COATS: Array[Array] = [[Color("5e3a25"), Color("17120f")], [Color("683f29"), Color("7a5638")], [Color("332925"), Color("1c1715")], [Color("9a9792"), Color("6c6a68")], [Color("9c7c50"), Color("1b1512")], [Color("b9bcae"), Color("d8d6c4")], [Color("6b5f54"), Color("b39a72")], [Color("c9b797"), Color("8a6a4c")], [Color("2e2823"), Color("77705f")]]
 
 var size := Vector3.ONE         ## le poney est plus bas et plus large
 var speed: float = 0.0          ## mètres par seconde
@@ -38,7 +38,7 @@ var _graze: float = 0.0
 
 ## Monture du peuple de ce cavalier, -1 : un cheval comme les autres.
 static func native(model: String) -> int:
-	return STAG if model.begins_with("elfe_") else PONY if model.begins_with("nain_") else RAM if model.begins_with("gnome_") else WAX if model.begins_with("mort_") else -1
+	return STAG if model.begins_with("elfe_") else PONY if model.begins_with("nain_") else RAM if model.begins_with("gnome_") else BONES if model.begins_with("mort_") else -1
 
 
 
@@ -66,14 +66,22 @@ func setup(tint: Color, coat: int = 0, tacked: bool = true, seed_value: float = 
 	if coat == RAM:
 		size = Vector3(0.80, 0.68, 0.72)
 		body.scale = size
-	if coat == STAG or coat == RAM or coat == WAX or coat == PONY and tacked:
-		var crown: Node3D = (load("res://assets/weapons/%s.glb" % ({STAG: "bois_argent", PONY: "chanfrein_nain", RAM: "cornes_belier", WAX: "cierges_cheval"}[coat])) as PackedScene).instantiate()
+	if coat == STAG or coat == RAM or coat == BONES or coat == PONY and tacked:
+		var crown: Node3D = (load("res://assets/weapons/%s.glb" % ({STAG: "bois_argent", PONY: "chanfrein_nain", RAM: "cornes_belier", BONES: "crane_cheval"}[coat])) as PackedScene).instantiate()
 		Mats.dress(crown, tint)
 		var hold := BoneAttachment3D.new()
 		_skeleton.add_child(hold)
 		hold.bone_name = "tete"
 		crown.transform = _skeleton.get_bone_global_rest(_b["tete"]).affine_inverse()
 		hold.add_child(crown)
+	if coat == BONES:
+		var cage: Node3D = (load("res://assets/weapons/cotes_cheval.glb") as PackedScene).instantiate()
+		Mats.dress(cage, tint)
+		var back := BoneAttachment3D.new()
+		_skeleton.add_child(back)
+		back.bone_name = "garrot"
+		cage.transform = _skeleton.get_bone_global_rest(_b["garrot"]).affine_inverse()
+		back.add_child(cage)
 	pose(0.0)
 
 

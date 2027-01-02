@@ -29,8 +29,11 @@ const TABLE: Dictionary = {
 	"leaf": ["cuir", 0.5, Color(0.34, 0.43, 0.25), 0.0, 1.2, 0.8],
 	"wood_pale": ["bois", 0.5, Color(1.25, 1.2, 1.1), 0.0, 0.9, 0.6],
 	"bronze": ["acier", 0.5, Color(0.80, 0.49, 0.27), 1.0, 1.0, 0.45],
-	# Morts-vivants : peau de cire, vieux linceul.
-	"wax_skin": ["peau", 0.30, Color("a3947a"), 0.0, 0.8, 0.45],
+	# Morts-vivants : vieil os, peau séchée, fer de fosse, linceul.
+	"old_bone": ["torchis", 0.45, Color(0.74, 0.665, 0.53), 0.0, 0.9, 0.75],
+	"dry": ["peau", 0.22, Color("3d2f26"), 0.0, 1.6, 0.8],
+	"rust": ["fer", 0.45, Color(0.92, 0.70, 0.58), 0.55, 1.6, 1.3],
+	"mail_rust": ["mailles", 0.16, Color(0.72, 0.52, 0.42), 0.8, 1.2, 1.1],
 	"shroud": ["lin", 0.20, Color(0.86, 0.80, 0.68), 0.0, 1.0, 1.0],
 	"padding": ["lin", 0.20, Color(0.58, 0.54, 0.46), 0.0, 1.0, 1.0],
 }
@@ -118,10 +121,10 @@ static func _plain(name: String, v: int) -> Material:
 			return Nature.cold_flame()
 		"cold":
 			# Le regard des morts-vivants.
-			m.albedo_color = Color(0.2, 0.25, 0.8)
+			m.albedo_color = Color(0.05, 0.10, 0.5)
 			m.emission_enabled = true
-			m.emission = Color(0.50, 0.58, 1.0)
-			m.emission_energy_multiplier = 3.0
+			m.emission = Color(0.16, 0.42, 1.0)
+			m.emission_energy_multiplier = 1.9
 		"dark":
 			m.albedo_color = Color("0a0a0c")
 			m.roughness = 1.0
@@ -147,6 +150,9 @@ static func _plain(name: String, v: int) -> Material:
 		"bone":
 			m.albedo_color = Color("d8caa4")
 			m.roughness = 0.45
+		"tooth":
+			m.albedo_color = Color("b39f6c")
+			m.roughness = 0.35
 		"tusk":
 			m.albedo_color = Color("a8935f")
 			m.roughness = 0.38

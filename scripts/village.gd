@@ -77,11 +77,11 @@ const GNOME_TALK: Array = ["Le vent vient du nord. Les moulinets disent qu'il va
 const GNOME_KIDS: Array = ["Je tourne plus vite que toi !", "Tu veux voir mon escargot ? C'est un caillou.", "Attrape-moi ! Non, pas avec tes grandes jambes !", "Il y a une luciole qui s'appelle comme moi."]
 ## À Mille-Veilles, chez les morts-vivants.
 const DEAD: Array = [
-	{"name": "Sœur Cendrine, qui allume", "model": "mort_veilleur_b", "tint": "5a2440", "line": "On m'apporte une mèche éteinte, je demande : encore un peu ? La plupart disent oui. Ça m'étonne toujours."},
-	{"name": "Dame Suiffe", "model": "mort_marchande", "tint": "6a3048", "line": "Miel, suif, lard fumé. Nous, on n'y touche pas, c'est pour les bougeons et les visiteurs. Vos prisonniers ? On les nourrit bien. On les engraisse, même. Je plaisante."},
-	{"name": "Le doyen Mortemèche", "model": "mort_ancien", "tint": "3d3550", "line": "Je suis mort un jeudi. Il pleuvait. Depuis, on m'a rallumé quarante fois, et il pleut toujours le jeudi."},
-	{"name": "Gaspard le forgeron", "model": "mort_forgeron", "tint": "4a2c2c", "line": "Le fer, je le bats loin de ma tête. Une fois, j'ai éternué au-dessus de l'enclume. Trois jours pour recoller le nez."},
-	{"name": "La gardienne des chevaux de cire", "model": "mort_porteuse", "tint": "4f4460", "line": "Il ne mange pas, il ne dort pas, il ne mord pas. En plein soleil, il boude. Gardez-le à l'ombre."},
+	{"name": "Sœur Cendrine, qui réveille", "model": "mort_veilleur_b", "tint": "5a2440", "line": "Je frappe trois coups sur la dalle, et je demande : encore un peu ? La plupart disent oui. Ça m'étonne toujours."},
+	{"name": "Dame Suiffe", "model": "mort_marchande", "tint": "6a3048", "line": "Miel, suif, lard fumé. Nous, on n'y touche pas : ça passe au travers. Vos prisonniers ? On les nourrit bien. On les engraisse, même. Je plaisante."},
+	{"name": "Le doyen Sansnez", "model": "mort_ancien", "tint": "3d3550", "line": "Je suis mort un jeudi. Il pleuvait. Depuis, on m'a recollé quarante fois, et il pleut toujours le jeudi."},
+	{"name": "Gaspard le forgeron", "model": "mort_forgeron", "tint": "4a2c2c", "line": "Je ne crains plus les brûlures. Le marteau, si : une fois, j'ai forgé deux de mes doigts. Ils sont dans une épée, maintenant. Une bonne épée."},
+	{"name": "La gardienne des chevaux d'os", "model": "mort_porteuse", "tint": "4f4460", "line": "Il ne mange pas, il ne dort pas, il ne mord pas. Les chiens l'adorent. Gardez-le loin des chiens."},
 ]
 const DEAD_LIFE: Array = [
 	{"model": "mort_porteuse", "tint": "6a3048", "still": true},
@@ -91,8 +91,8 @@ const DEAD_LIFE: Array = [
 	{"model": "mort_bougeon", "tint": "6a5a3a", "run": true},
 	{"model": "mort_bougeon_b", "tint": "5a2c44", "run": true},
 ]
-const DEAD_TALK: Array = ["Ne soufflez pas. Même pour rire.", "Vous respirez fort. C'est charmant.", "J'avais un métier. Je ne sais plus lequel. Ça revient les soirs de lune.", "Fermez la porte. Il y a des gens qui brûlent, ici."]
-const DEAD_KIDS: Array = ["Je coule même pas !", "Toi, elle est où, ta flamme ?", "Quand je serai grand, j'aurai un nez !", "On joue au courant d'air ! C'est toi le courant d'air !"]
+const DEAD_TALK: Array = ["Ne me serrez pas la main. Vous repartiriez avec.", "Vous respirez fort. C'est charmant.", "J'avais un métier. Je ne sais plus lequel. Ça revient les soirs de lune.", "Dormir ? J'ai donné."]
+const DEAD_KIDS: Array = ["Je peux enlever ma tête, regarde !", "Toi, t'as encore ta peau ? Chanceux.", "Quand je serai grand, j'aurai un nez !", "On joue à cache-cache ! C'est moi qui ai le meilleur trou !"]
 ## À Sonnebraise, chez les nains.
 const DWARVES: Array = [
 	{"name": "Hroda, première au marteau", "model": "nain_battant_b", "tint": "8a5a1e", "line": "Mes battants ne courent pas. Ils n'ont jamais eu besoin : on ne leur a pas appris à reculer non plus."},
@@ -146,7 +146,7 @@ const HOMECOMING: Dictionary = {
 	"elfe": ["La Veille connaît ton pas. Dis un nom, ils se lèveront.", ["L'arbre-cœur a laissé tomber une feuille pour toi.", "Tu marches déjà comme eux, lourdement. Ça passera.", "Reviens avant la neige. Ou après. On sera là.", "On a gardé ton arc au sec."]],
 	"nain": ["Ceux-là te connaissent depuis le berceau. Ils viennent quand même.", ["Tu as maigri. C'est l'air d'en haut.", "Ta place est gardée, près du bassin.", "Le Bourdon a bougé, cette nuit. Il savait.", "Essuie tes bottes. Oui, même toi."]],
 	"gnome": ["Ah, c'est toi ! On a parié sur ton retour. J'ai perdu. Combien tu en veux ?", ["Ta maison a tourné d'un demi-tour. C'est le vent.", "J'ai nourri ta luciole. Elle a pris du ventre.", "Raconte encore le coup du genou !", "Tu n'as pas grandi. Bien. Continue."]],
-	"mort": ["Ils t'ont vu partir, ils t'ont vu revenir. Ici, c'est déjà beaucoup. Je t'en allume quelques-uns ?", ["Tu as raccourci d'un pouce. Ménage-toi.", "On a gardé ta place au chaud. Enfin, au tiède.", "Les bougeons ont grandi. L'un d'eux a tes yeux. Il te les rendra.", "Reviens entier. Ou reviens en morceaux, on a de la cire."]],
+	"mort": ["Ils t'ont vu partir, ils t'ont vu revenir. Ici, c'est déjà beaucoup. Je t'en réveille quelques-uns ?", ["Tu as raccourci d'un pouce. Ménage-toi.", "On a gardé ta place au chaud. Enfin, au tiède.", "Les petits ont trouvé ton tibia. Ils te le rendront.", "Reviens entier. Ou reviens en morceaux, on a de la ficelle."]],
 	"orc": ["Ceux-là ont faim, froid, et de bonnes épaules. Ils marchent si tu marches devant.", ["Chef.", "Ici, pas de chaînes. Là-bas, casses-en.", "Ta bannière sent la pluie. C'est bon signe.", "Rapporte du sel. Et ta tête."]],
 }
 ## Un orc chez ceux de la Droite : on vend, on surveille ses mains, et personne ne s'engage.
@@ -158,12 +158,12 @@ const UNWELCOME: Dictionary = {
 }
 ## Les mêmes, devant une troupe de morts-vivants.
 const UNWELCOME_DEAD: Dictionary = {
-	"humain": ["On enterre les nôtres, ici. On ne les suit pas à la guerre. Prends ce qu'il te faut, et marche loin du cimetière.", ["Ma grand-mère avait le même manteau. Elle l'a toujours, d'ailleurs.", "Il n'a pas cligné des yeux.", "Couvrez le puits.", "Il sent la cire. C'est presque l'église."]],
-	"elfe": ["Vous avez eu votre saison. Nous ne marcherons pas avec ce qui refuse de tomber.", ["Une feuille morte tombe. Pourquoi pas toi ?", "Tiens ta flamme loin des branches.", "L'arbre-cœur retient son souffle. Il ne veut pas t'éteindre."]],
-	"nain": ["Chez nous, un mort, on le descend. On ne remonte pas avec.", ["Joli coulage, le masque. Une bavure à gauche.", "Pas de flamme nue près du charbon.", "J'ai connu un type comme toi. C'était toi."]],
-	"gnome": ["Mes gars ont une règle : on ne suit pas quelqu'un qui peut fondre.", ["Je peux souffler ? Non ? Juste un peu ?", "Il coule sur le tapis.", "Ne le mets pas près de la fenêtre, il y a du vent."]],
+	"humain": ["On enterre les nôtres, ici. On ne les suit pas à la guerre. Prends ce qu'il te faut, et marche loin du cimetière.", ["Ma grand-mère avait le même manteau. Elle l'a toujours, d'ailleurs.", "Il n'a pas cligné des yeux.", "Couvrez le puits.", "Il sourit tout le temps. C'est ça, le pire."]],
+	"elfe": ["Vous avez eu votre saison. Nous ne marcherons pas avec ce qui refuse de tomber.", ["Une feuille morte tombe. Pourquoi pas toi ?", "Tes os étaient mieux sous nos racines.", "L'arbre-cœur retient son souffle. Toi, tu n'en as plus."]],
+	"nain": ["Chez nous, un mort, on le descend. On ne remonte pas avec.", ["Belle charpente. Il manque deux chevilles.", "Essuie tes pieds. Enfin, tes os.", "J'ai connu un type comme toi. C'était toi."]],
+	"gnome": ["Mes gars ont une règle : on ne suit pas quelqu'un qui perd des morceaux.", ["Je peux taper dessus ? Ça doit faire xylophone.", "Il cliquette ! Il cliquette !", "Ne le mets pas près du chien."]],
 }
-const UNWELCOME_DEAD_KIDS: Array = ["C'est ton anniversaire ?", "Tu dors avec ?", "Maman, il y a une bougie qui marche !"]
+const UNWELCOME_DEAD_KIDS: Array = ["T'as froid aux côtes ?", "Tu la manges par où, la soupe ?", "Maman, on voit dedans !"]
 const UNWELCOME_KIDS: Array = ["C'est des vraies dents ?", "Maman a dit que tu n'existais pas.", "Tu manges quoi ? Pas nous ?"]
 ## Les mêmes métiers chez chaque peuple : qui remplace qui, au camp de la troupe comme à la fête du fort.
 const DOUBLES: Dictionary = {

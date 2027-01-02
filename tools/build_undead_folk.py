@@ -1,10 +1,12 @@
 """Personnages et armes des morts-vivants (Gauche). Usage : ~/bl/bin/python tools/build_undead_folk.py [nom…]
-Des corps secs roulés dans leur linceul, un masque de cire sur le visage, une bougie allumée sur la tête : ils durent autant qu'elle.
-Matière « cire » : uv.x dit combien la flamme l'éclaire. « flamme » : uv.x est sa taille, uv.y la hauteur dedans."""
+De vrais morts (Paul, 2027-01-02 : « on dirait des bougies » pour la première version, en cire) : crâne aux orbites où luit un regard froid, côtes à l'air sur un corps desséché, os des bras et des mains, drap et fer mangés par la terre."""
 import build_dwarf_folk as N
 import build_elf_folk as E
 from build_dwarf_folk import *
+import fantasykit as K
 from build_characters import _kin
+from skimage.measure import marching_cubes
+from scipy.ndimage import map_coordinates
 
 GAUNT = {"head/head-fat-decr": 1.0, "head/head-rectangular": .5, "cheek/lr-cheek-bones-incr": 1.0, "cheek/lr-cheek-inner-decr": 1.0, "cheek/lr-cheek-volume-decr": 1.0, "eyes/lr-eye-bag-incr": .3, "nose/nose-scale-horiz-decr": .5, "chin/chin-width-decr": .5, "eyebrows/eyebrows-trans-forward": .5}
 DRY = {M + "universal-male-young-maxmuscle-averageweight": 0, M + "universal-male-young-averagemuscle-averageweight": .25, M + "universal-male-young-averagemuscle-minweight": .75}
@@ -25,43 +27,228 @@ class Mort(Nain):
         self.k = .74 if "bougeon" in body else BODIES[body][0] / 1.8
 
 
-def wax(p, glow=0.0, top=None, mat="cire", reach=.05):
-    """Passe une pièce en cire : éclairée par la flamme posée en `top`."""
-    p.mat = mat
-    g = np.full(len(p.V), glow, float) if top is None else glow * np.exp(-np.linalg.norm(p.V - np.array(top), axis=1) / reach)
-    p.UV = [[(float(round(g[i], 2)), float(round(p.V[i][1], 2))) for i in f] for f in p.F]
+def carved(f, lo, hi, step, mat, at=(0, 0, 0), k=1.0, dark=(), frame=None, tone=1.0):
+    """Maille la surface f = 0 (symétrique en x) en une pièce : creux sombres. `dark` : [(centre, rayon)…] noircis."""
+    lo, hi = np.array(lo, float), np.array(hi, float)
+    G = np.stack(np.meshgrid(*[np.arange(lo[i], hi[i] + step, step) for i in range(3)], indexing="ij"), -1)
+    D = f(np.abs(G) * [1, 0, 0] + G * [0, 1, 1], G)
+    v, tri, _, _ = marching_cubes(D, 0, spacing=(step,) * 3); v = v + lo
+    pick = lambda A: map_coordinates(A, ((v - lo) / step).T, order=1, mode="nearest")
+    g = np.stack([pick(x) for x in np.gradient(D, step)], 1)
+    T = v[tri]; bad = (np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]) * g[tri].mean(1)).sum(1) < 0
+    tri[bad] = tri[bad][:, [0, 2, 1]]
+    cav = np.clip((pick(gaussian_filter(D, 2.0)) - pick(D)) / step, -1.5, 1.5)
+    ao = tone * np.clip(.86 + .55 * cav, .2, 1.0)
+    for c, r in dark:
+        ao *= 1 - .94 * np.exp(-(np.linalg.norm((np.abs(v) * [1, 0, 0] + v * [0, 1, 1] - np.array(c)) / np.array(r), axis=1)) ** 4)
+    V = v * k if frame is None else frame(v)
+    p = Part(V + np.array(at), [list(map(int, t)) for t in tri], [[(float(v[i][0] + v[i][2]), float(v[i][1])) for i in t] for t in tri], mat, angle=180)
+    p.ao = np.clip(ao, .04, 1)
     return p
 
 
-def flame(p, h, sides=7):
-    """Flamme : goutte debout posée en p."""
-    q = np.array([0, .10, .25, .45, .65, .84, 1.0]); r = .24 * h * np.sin(q ** .62 * math.pi) ** .9 * (1 - .35 * q) * 1.15 + 1e-4
-    a = np.arange(sides) * 2 * math.pi / sides
-    V = np.array([np.array(p) + [math.sin(t) * R, Q * h, math.cos(t) * R] for Q, R in zip(q, r) for t in a])
-    F = [[i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j] for i in range(6) for j in range(sides)]
-    u = Part(V, F, [[(h, float(q[i // sides])) for i in f] for f in F], "flamme", angle=180)
-    if u.face_normals()[sides * 2] @ (V[F[sides * 2]].mean(0) - np.array(p) - [0, V[F[sides * 2]].mean(0)[1] - p[1], 0]) < 0:
-        u.F = [f[::-1] for f in u.F]; u.UV = [x[::-1] for x in u.UV]
-    return u
+def crane(m, seed=1, gape=.0, mat="old_bone", gold=False, eye="cold"):
+    """Crâne : voûte fêlée, arcades, orbites creuses, nez ouvert, dents une à une, mâchoire à part."""
+    k = m.k * 1.04; b = m.b; c, rx, rz, top = E.head_axes(m); rng = np.random.default_rng(seed)
+    e = np.array([b.V[[q[0] for f in b.faces[f"helper-{s}-eye"] for q in f]].mean(0) for s in "lr"])
+    o = np.array([0, e[0][1], c[2]]); big = 1.16 if "bougeon" in m.__dict__.get("kind", "") else 1.0
+    C, Q = K.capsule, K.ball
+    a0 = rng.uniform(-.5, .5)
+    def f(P, G):
+        d = Q(P, (0, .045, -.010), (.071, .079, .094))
+        d = K.join(d, Q(P, (0, .040, .045), (.058, .050, .048)), .03)                       # front
+        d = K.join(d, C(P, (0, -.022, .056), (0, -.054, .066), .033, .027), .018)           # maxillaire
+        d = K.join(d, C(P, (.010, .0150, .089), (.050, .0125, .066), .0100, .0095), .010)   # arcade
+        d = K.join(d, C(P, (.026, -.028, .078), (.060, -.022, .036), .0095, .0085), .010)   # pommette
+        d = K.join(d, C(P, (.060, -.022, .036), (.066, -.012, -.012), .0060, .0070), .008)
+        d = K.join(d, C(P, (0, .004, .090), (0, -.014, .101), .0075, .0055), .008)          # os du nez
+        d = K.carve(d, Q(P, (.076, .006, .034), (.014, .034, .030)), .010)                  # tempe
+        d = K.carve(d, Q(P, (.0315, -.0035, .092), (.0200, .0175, .040)), .005)             # orbite
+        d = K.carve(d, np.minimum(Q(P, (.0065, -.031, .100), (.0075, .0135, .022)), Q(P, (.002, -.022, .104), (.0055, .012, .018))), .003)
+        d = K.carve(d, Q(P, (0, -.075, .020), (.030, .028, .050)), .008)                    # palais
+        # Fêlure : une ligne brisée qui descend du sommet.
+        line = np.abs(G[..., 0] - .030 * a0 - .012 * np.sin(G[..., 1] * 90 + seed) - .006 * np.sin(G[..., 1] * 210)) - .0030
+        crack = np.maximum(line, .062 - G[..., 1]); crack = np.maximum(crack, -G[..., 2] + .01)
+        return np.maximum(d, -np.maximum(crack, -(d + .006)))
+    dark = [((.0315, -.0035, .078), (.0170, .0150, .020)), ((.004, -.029, .088), (.0095, .0150, .013))]
+    m.add(carved(f, (-.086, -.088, -.110), (.086, .130, .118), .0045, mat, o, k, dark), head=1)
+    jaw = np.array([0, -.010 - gape * .030, -.002]); th = gape * .30
+    R = np.array([[1, 0, 0], [0, math.cos(th), -math.sin(th)], [0, math.sin(th), math.cos(th)]])
+    piv = np.array([0, -.022, .0])
+    turn = lambda v: (((v - piv) @ R.T) + piv) * k
+    def g(P, G):
+        d = C(P, (.0610, -.020, -.004), (.0530, -.078, .012), .0078, .0100)
+        d = K.join(d, C(P, (.0530, -.078, .012), (.0210, -.104, .070), .0110, .0115), .012)
+        d = K.join(d, C(P, (.0210, -.104, .070), (0, -.106, .078), .0120, .0135), .010)
+        return K.join(d, C(P, (.034, -.088, .050), (0, -.088, .074), .0062, .0075), .008)
+    m.add(carved(g, (-.076, -.126, -.022), (.076, -.006, .100), .0046, mat, o, k, frame=turn, tone=.92), head=1)
+    for up in (1, 0):                                                                       # dents
+        n = 12
+        for i in range(n):
+            a = (i - (n - 1) / 2) * .205
+            if rng.random() < .11:
+                continue
+            p = np.array([math.sin(a) * .0270, -.0735 if up else -.0790, .0610 + .0300 * math.cos(a) - .002 * (1 - up)]); s = np.array([.0036, .0078 if up else .0066, .0034]) * (1 + .15 * (abs(i - 5.5) < 1))
+            q = p * k if up else turn(p[None])[0]
+            m.add(ball(o + q, s * k, "brass" if gold and i in (4, 8) else "tooth", 5, 7), head=1)
+    for s in (1, -1):
+        z = o + np.array([s * .0305, -.0030, .0735]) * k
+        m.add(ball(z, np.array([.0068, .0068, .0055]) * k, eye, 6, 10), head=1)
+    return o
 
 
-def candle(p, r, h, fl=None, sides=9, seed=0, lean=(0, 0), drips=3, mat="cire"):
-    """Bougie et sa flamme, en un point."""
-    p = np.array(p, float); rng = np.random.default_rng(seed + int(abs(p[0]) * 1e4) + int(abs(p[2]) * 1e4))
-    prof = [(0, 1.45), (.10, 1.12), (.45, 1.0), (.90, .98), (1.0, .86), (.93, .45)]
-    ph = rng.random() * 6
-    ctr = [p + [lean[0] * t, h * t, lean[1] * t] for t, _ in prof]
-    ctr = [c if i < 5 else c + [0, -1e-5, 0] for i, c in enumerate(ctr)]
-    b = loft(ctr, Z, X, None, M=sides, grow=0, radius=lambda t, a: r * prof[int(round(t * 5))][1] * (1 + .10 * math.sin(a * 3 + ph)), angle=70)
-    b.F.append([5 * sides + j for j in range(sides)]); b.UV.append([(0, 0)] * sides)
-    if b.face_normals()[-1][1] < 0:
-        b.F[-1] = b.F[-1][::-1]
-    top = p + [lean[0], h, lean[1]]; fl = fl or r * 4.2
-    out = [wax(b, 1.0 if fl else 0, top, mat, h * .45 + .01), flame(top - [0, h * .05, 0], fl)]
-    for i in range(drips):
-        a = rng.uniform(0, 6.28); L = h * rng.uniform(.35, .9); t = np.linspace(0, 1, 5); o = np.array([math.sin(a), 0, math.cos(a)])
-        q = N.strand(np.array([top - [lean[0] * L / h * s, L * s, lean[1] * L / h * s] + o * r * 1.0 for s in t]), r * .26, "cire", lambda s: .9 if s < .8 else 1.5, 1, sides=5); out.append(wax(q, .8, top, mat, h * .45))
-    return out
+def vertebres(m, a, c, n, r, W):
+    """Un bout de colonne : des vertèbres et leurs épines."""
+    k = m.k
+    for i in range(n):
+        t = (i + .5) / n; p = np.array(a) * (1 - t) + np.array(c) * t
+        for q, s in ((p, (r, r * .46, r * .86)), (p + [0, -.004 * k, -r * k * 1.15], (r * .30, r * .32, r * .75)), (p + [r * k * .95, 0, -r * k * .45], (r * .55, r * .24, r * .26)), (p + [-r * k * .95, 0, -r * k * .45], (r * .55, r * .24, r * .26))):
+            m.add(ball(q, np.array(s) * k, "old_bone", 5, 9), **W)
+
+
+def os(m, a, c, r, W, bulge=1.75, bow=(0, 0, 0), mat="old_bone"):
+    """Os long : fût mince, têtes renflées."""
+    a, c = np.array(a, float), np.array(c, float); t = np.linspace(0, 1, 13)
+    P = a + (c - a) * t[:, None] + np.sin(t * math.pi)[:, None] * np.array(bow) * m.k
+    q = cord(P, 1.0, mat, 9); f = .82 + (bulge - .82) * (np.exp(-(t / .085) ** 2) + np.exp(-((1 - t) / .085) ** 2)); f[0] *= .55; f[-1] *= .55
+    for i in range(13):
+        q.V[i * 9:i * 9 + 9] = P[i] + (q.V[i * 9:i * 9 + 9] - P[i]) * r * m.k * f[i]
+    q.UV = [[(u + i * .01, v * 4) for u, v in f_] for i, f_ in enumerate(q.UV)]; q.angle = 180
+    m.add(q, **W)
+
+
+def chair(m, test, thin, mat="dry"):
+    """Le corps desséché : la peau rentrée de `thin(points)` mètres, collée aux os."""
+    p = m.flesh(test, mat); p.V = p.V - p.vertex_normals() * thin(p.V)[:, None]
+    return p
+
+
+def bras(m, s, dried=False):
+    """Bras et main : os nus, ou chair séchée sur l'avant-bras."""
+    b, k = m.b, m.k; S, L, H = b.p(f"upper_arm.{s}"), b.p(f"forearm.{s}"), b.p(f"hand.{s}"); g = 1 if s == "L" else -1
+    os(m, S, L, .0125, {f"upper_arm__{s}": 1}, 1.9); W = {f"forearm__{s}": 1}
+    m.add(ball(S, np.array([.026, .025, .025]) * k, "old_bone", 7, 10), **{f"upper_arm__{s}": .6, f"shoulder__{s}": .4})
+    m.add(ball(L, np.array([.019, .018, .020]) * k, "old_bone", 7, 10), **{f"forearm__{s}": .6, f"upper_arm__{s}": .4})
+    for o, r in ((np.array([0, .010, .010]), .0088), (np.array([0, -.010, -.008]), .0076)):
+        os(m, L + o * k, H + o * k * .8, r, W, 1.6, (0, o[1] * .5, o[2] * .5))
+    if dried:
+        chair(m, lambda n: n == f"forearm.{s}" or n == f"upper_arm.{s}", lambda V: np.full(len(V), .011 * k))
+    for i, f in enumerate(("index", "middle", "ring", "pinky", "thumb")):
+        pre = "thumb" if f == "thumb" else f"f_{f}"; J = [b.p(f"{pre}.0{q}.{s}") for q in (1, 2, 3)]; J.append(J[2] + (J[2] - J[1]) * .85)
+        os(m, H * .75 + J[0] * .25, J[0], .0056, {f"hand__{s}": 1}, 1.4)
+        for q in range(3):
+            os(m, J[q], J[q + 1], .0056 - .0007 * q, {f"{pre}__0{q + 1}__{s}": 1}, 1.5)
+    for i in range(5):
+        m.add(ball(H + np.array([g * (.006 + .006 * (i % 2)), .002, -.016 + .008 * i]) * k, np.array([.008, .0065, .007]) * k, "old_bone", 5, 7), **{f"hand__{s}": 1})
+
+
+def jambe(m, s):
+    b = m.b; T, S, F_ = b.p(f"thigh.{s}"), b.p(f"shin.{s}"), b.p(f"foot.{s}")
+    os(m, T, S, .0165, {f"thigh__{s}": 1}, 1.8); m.add(ball(S + np.array([0, .004, .020]) * m.k, np.array([.018, .021, .012]) * m.k, "old_bone", 6, 9), **{f"shin__{s}": .6, f"thigh__{s}": .4})
+    os(m, S, F_, .0140, {f"shin__{s}": 1}, 1.7); g = 1 if s == "L" else -1
+    os(m, S + np.array([.022 * g, -.02, -.012]) * m.k, F_ + np.array([.018 * g, 0, -.006]) * m.k, .0066, {f"shin__{s}": 1}, 1.5)
+
+
+def torse(m):
+    """Tronc : peau noire et sèche collée au fond, cage de côtes, clavicules, colonne qui descend dans le bassin."""
+    b, k = m.b, m.k; body = m.flesh(lambda n: n.startswith(("spine", "hips", "shoulder", "neck")), "dry"); m.parts.pop(); t = over([body])
+    lo, hi = b.p("spine.001")[1], b.p("spine.003")[1]
+    belly = lambda V: k * (.032 + .036 * np.clip((hi - V[:, 1]) / (hi - lo), 0, 1) ** .8 * np.clip((V[:, 2] - b.p("spine.002")[2] + .05) / .08, .15, 1))
+    chair(m, lambda n: n.startswith(("spine", "hips", "shoulder")), belly)
+    ribs(m, t, "old_bone", 7, .0105, .003)
+    for g, s in ((1, "L"), (-1, "R")):
+        n_ = b.p("neck") + np.array([.014 * g, -.022, .040]) * k; e = b.p(f"upper_arm.{s}") + np.array([-.006 * g, .030, .012]) * k
+        os(m, n_, e, .0080, {f"shoulder__{s}": .6, "spine__003": .4}, 1.5, (0, .008, .012))
+    vertebres(m, b.p("neck") + np.array([0, -.03, -.004]) * k, b.p("head") + np.array([0, .035, .0]) * k, 6, .0215, {"neck": .7, "head": .3})
+    z = np.array([0, 0, .030]) * k
+    vertebres(m, b.p("hips") + z, b.p("spine.002") + z * .6, 5, .027, {"spine__001": .6, "hips": .4})
+    return t
+
+
+def troue(p, seed, much=.35, size=.05, keep=None):
+    """Mange un tissu : des trous aux bords nets, taillés au travers des mailles. `keep(points)` : 1 là où il doit tenir."""
+    rng = np.random.default_rng(seed); ph = rng.uniform(0, 6.28, 9); D = norm(rng.normal(size=(9, 3)))
+    n = sum(np.sin((p.V @ D[i]) * (6.28 / size) * (.45 + .25 * i) + ph[i]) / (1 + .22 * i) for i in range(9)) / 2.4
+    n = n + rng.normal(0, .10, len(n)) - (0 if keep is None else 3 * keep(p.V)); n = n - np.quantile(n, 1 - much) + 1e-9
+    V, W, ao = list(p.V), None if p.W is None else list(p.W), None if p.ao is None else list(np.broadcast_to(p.ao, (len(p.V),))); new = {}
+    def cut(a, b):
+        q = (min(a, b), max(a, b))
+        if q not in new:
+            t = n[q[0]] / (n[q[0]] - n[q[1]]); new[q] = len(V); V.append(p.V[q[0]] * (1 - t) + p.V[q[1]] * t)
+            if W is not None:
+                W.append(p.W[q[0]] * (1 - t) + p.W[q[1]] * t)
+            if ao is not None:
+                ao.append(ao[q[0]] * (1 - t) + ao[q[1]] * t)
+        return new[q]
+    F, UV = [], []
+    for f, u in zip(p.F, p.UV):
+        if all(n[i] < 0 for i in f):
+            F.append(f); UV.append(u); continue
+        if all(n[i] >= 0 for i in f):
+            continue
+        g, h = [], []
+        for i in range(len(f)):
+            a, b = f[i], f[(i + 1) % len(f)]; ua, ub = np.array(u[i]), np.array(u[(i + 1) % len(f)])
+            if n[a] < 0:
+                g.append(a); h.append(tuple(ua))
+            if (n[a] < 0) != (n[b] < 0):
+                t = n[a] / (n[a] - n[b]); g.append(cut(a, b)); h.append(tuple(ua * (1 - t) + ub * t))
+        if len(g) > 2:
+            F.append(g); UV.append(h)
+    p.V, p.F, p.UV = np.array(V), F, UV
+    if W is not None:
+        p.W = np.array(W)
+    if ao is not None:
+        p.ao = np.array(ao)
+    return p
+
+
+def heaume(m, seed=0, horns=False):
+    """Casque de fosse : calotte rouillée, cercle, nasal, une brèche."""
+    k = m.k; prof = [(.022, 1.04), (.050, 1.04), (.075, 1.00), (.100, .88), (.118, .68), (.130, .42), (.137, .06)]
+    p, c, R, ring = skull(m, prof, "rust", grow=.010, M_=32)
+    cc = p.V[p.F].mean(1) if all(len(f) == 4 for f in p.F) else np.array([p.V[f].mean(0) for f in p.F])
+    g = np.linalg.norm((cc - (c + np.array([(-1) ** seed * .070, .085, .035]) * k)) / k, axis=1); ok = [i for i in range(len(p.F)) if g[i] > .027]
+    p.F, p.UV = [p.F[i] for i in ok], [p.UV[i] for i in ok]
+    at = lambda a, y, e=0.0: np.array([math.sin(a) * (R(0, a) + e), c[1] + y * k, c[2] + math.cos(a) * (R(0, a) + e)])
+    for y, r in ((.026, .0065), (.050, .0045)):
+        m.add(cord([at(a, y, .002) for a in np.linspace(0, 2 * math.pi, 41)], r * k, "rust"), head=1)
+    nose = [at(0, y, .004 + .006 * (y < .0)) for y in (.05, .02, -.01, -.035)]; q = cord(nose, 1.0, "rust", 6)
+    for i, w in enumerate((.010, .012, .011, .007)):
+        q.V[i * 6:i * 6 + 6] = nose[i] + (q.V[i * 6:i * 6 + 6] - nose[i]) * np.array([w, w, .004]) * k
+    m.add(q, head=1)
+    for i in range(9):
+        m.add(ball(at(i * .698 + .35, .038, .004), [.0042 * k] * 3, "iron", 4, 6), head=1)
+    return at
+
+
+def couronne(m, grand=True):
+    """Couronne de la Grande Veilleuse : un cercle noirci, des lames hautes, des pierres froides."""
+    k = m.k; c, rx, rz, top = E.head_axes(m); R = lambda a, e: 1 / math.sqrt((math.sin(a) / (rx + .012 + e)) ** 2 + (math.cos(a) / (rz + .012 + e)) ** 2)
+    at = lambda a, y, e=0.0: np.array([math.sin(a) * R(a, e), c[1] + y * k, c[2] + math.cos(a) * R(a, e)])
+    for y, r in ((.052, .0060), (.074, .0045)):
+        m.add(cord([at(a, y) for a in np.linspace(0, 2 * math.pi, 41)], r * k, "brass"), head=1)
+    n = 11
+    for i in range(n):
+        a = i * 2 * math.pi / n; h = (.060 + .045 * (math.cos(a) * .5 + .5) ** 2 + .018 * (i % 2)) * k; P = [at(a, .056 + (h / k) * t, .004 + .020 * t ** 1.6) for t in np.linspace(0, 1, 7)]; q = cord(P, 1.0, "brass", 6)
+        for j in range(7):
+            t = j / 6; w = .0125 * (1 - t) ** .7 * (1 + .5 * math.sin(t * 5)) + .0008
+            o = np.array([math.cos(a), 0, -math.sin(a)]); d = q.V[j * 6:j * 6 + 6] - P[j]
+            q.V[j * 6:j * 6 + 6] = P[j] + (np.outer(d @ o, o) * w + (d - np.outer(d @ o, o)) * .0032) * k
+        m.add(q, head=1)
+        if i % 2 == 0:
+            m.add(ball(at(a, .063, .007), np.array([.0070, .0090, .0070]) * k, "cold" if i == 0 else "dark", 6, 8), head=1)
+
+
+def meches(m, seed=2, long=1.0, n=44, mat="hair_grey", bald=.15):
+    """Ce qui reste de cheveux : des mèches longues et rares collées au crâne."""
+    k = m.k; c, rx, rz, top = E.head_axes(m); rng = np.random.default_rng(seed); n = int(n * 1.5)
+    for i in range(n):
+        a = 2 * math.pi * .15 + (i + rng.uniform(0, 1)) / n * 2 * math.pi * .70; y0 = rng.uniform(.030, max(.045, .125 - bald * .15)); end = y0 - rng.uniform(.10, .24) * long; L = []
+        for y in np.linspace(y0, end, 11):
+            r = head_hit(m, a, c[1] + max(y, -.045) * k, (.012 + .05 * max(0, -.045 - y)) * k); L.append(np.array([r[0], c[1] + y * k, r[2] - .02 * max(0, -.02 - y)]))
+        L = np.array(L); L[:, [0, 2]] = gaussian_filter(L[:, [0, 2]], (1.4, 0), mode="nearest")
+        m.add(N.strand(L, .0040 * k * rng.uniform(.6, 1.3), mat, lambda t: 1.0 - .85 * t, .5, sides=5), head=1)
 
 
 def head_hit(m, a, y, g=0.0, far=.4):
@@ -70,158 +257,43 @@ def head_hit(m, a, y, g=0.0, far=.4):
     return (np.array(h) if h is not None else np.array([0, y, c[2]]) + o * rx * .8) + o * g
 
 
-def mask(m, mat="cire", seed=1, gold=True, smile=0.0):
-    """Masque mortuaire : le visage moulé, yeux creux où brûle une lueur, une fêlure dorée."""
-    k = m.k; c, rx, rz, top = E.head_axes(m); b = m.b
-    eye = np.array([b.V[[q[0] for f in b.faces[f"helper-{s}-eye"] for q in f]].mean(0) for s in "lr"]); ex, ey = abs(eye[0][0]), eye[0][1]
-    nx, ny = 41, 45
-    A, Y = np.linspace(-1.25, 1.25, nx), np.linspace(-.118, .088, ny)
-    P = np.array([[head_hit(m, a, c[1] + y * k, 0) for a in A] for y in Y])
-    o = np.stack([np.sin(A), 0 * A, np.cos(A)], 1)
-    R = ((P - [0, 0, c[2]]) * o[None]).sum(2); R = gaussian_filter(R, (.9, .9), mode="nearest") + .0075 * k
-    d = np.hypot(np.abs(np.sin(A)[None] * R) - ex, (P[..., 1] - ey + .001) * 1.25)
-    # Arcades lisses, orbites creuses.
-    R = R + .004 * k * np.exp(-((d - .021 * k) / (.007 * k)) ** 2) - .0060 * k * np.clip(1.6 * (1 - (d / (.021 * k)) ** 2), 0, 1)
-    my = c[1] - .076 * k; mx = np.sin(A)[None] * R
-    seam = np.exp(-((P[..., 1] - my - smile * np.abs(mx) ** 2 * 9) / (.0022 * k)) ** 2) * (np.abs(mx) < .026 * k)
-    R = R - .003 * k * seam
-    # Bord : une ogive, le bas qui a coulé.
-    V = np.stack([o[:, 0] * R, P[..., 1], c[2] + o[:, 2] * R], 2)
-    for j in range(nx):
-        V[0, j, 1] -= k * .010 * (.5 + .5 * math.sin(j * 1.9 + seed)) ** 2
-    F = [[i * nx + j, i * nx + j + 1, (i + 1) * nx + j + 1, (i + 1) * nx + j] for i in range(ny - 1) for j in range(nx - 1)]
-    V = V.reshape(-1, 3); dd = d.ravel(); ss = seam.ravel()
-    edge = lambda f: np.hypot(np.mean([A[i % nx] for i in f]) / 1.27, (np.mean([Y[i // nx] for i in f]) + .015) / .112) ** 2.6 > 1.18
-    F = [f for f in F if not edge(f)]
-    for fs, mt in ((F, mat),):
-        used = sorted({i for f in fs for i in f}); back = {q: n for n, q in enumerate(used)}
-        p = Part(V[used], [[back[i] for i in f] for f in fs], [[(V[i][0], V[i][1]) for i in f] for f in fs], mt, angle=180)
-        if (p.face_normals() @ np.array([0, 0, 1.0])).sum() < 0:
-            p.F = [f[::-1] for f in p.F]; p.UV = [u[::-1] for u in p.UV]
-        u = np.array(used)
-        p.ao = np.clip(1 - .55 * ss[u] - .45 * np.exp(-((dd[u] - .019 * k) / (.004 * k)) ** 2) - .25 * np.clip((.012 * k - np.abs(V[u][:, 0])) / (.02 * k), 0, 1) * 0, .25, 1)
-        if mt == "cire":
-            wax(p, .35, (0, top + .02, c[2] + .05), reach=.06)
-        m.add(p, head=1)
-    for s in (1, -1):
-        a = math.atan2(s * ex, eye[0][2] - c[2]); j, i = np.abs(A - a).argmin(), np.abs(P[:, 0, 1] - ey).argmin(); e = np.array([s * ex, ey, c[2] + math.cos(a) * R[i, j]])
-        m.add(ball(e, np.array([.0150, .0098, .0052]) * k, "dark", 8, 16), head=1); m.add(ball(e + [0, -.0006 * k, .0030 * k], np.array([.0074, .0046, .0036]) * k, "cold", 5, 8), head=1)
-        # Une larme de cire sous l'œil.
-        if (seed + s) % 3:
-            L = np.array([head_hit(m, a + .02 * s, ey - (.016 + .052 * t) * k, .0095 * k) for t in np.linspace(0, 1, 7)])
-            m.add(wax(N.strand(L, .0032 * k, "cire", lambda t: .8 if t < .8 else 1.35, .8, sides=6), .1), head=1)
-    if gold:
-        rng = np.random.default_rng(seed); a, y = rng.choice([-1, 1]) * .42, .080; L = []
-        for i in range(9):
-            L.append(head_hit(m, a, c[1] + y * k, .0078 * k)); a += rng.uniform(-.11, .10); y -= .012
-        m.add(cord(L, .0011 * k, "brass" if mat == "cire" else "dark", 4), head=1)
+def epaule(m, s, seed=0, spikes=2):
+    """Spallière de fosse : une vieille plaque rouillée, des pointes d'os."""
+    k = m.k; g = 1 if s == "L" else -1
+    m.pauldron(s, 3, "rust", "rust", .104)
+    o = m.b.p(f"upper_arm.{s}") + np.array([-.01 * g, .070, 0]) * k
+    for i in range(spikes):
+        z = (i - (spikes - 1) / 2) * .050 * k; P = [o + [0, -.012 * k, z], o + np.array([.018 * g, .035, 0]) * k + [0, 0, z * 1.2], o + np.array([.010 * g, .082, 0]) * k + [0, 0, z * 1.35]]
+        m.add(cordcone(P, .0125 * k, "old_bone"), **{f"shoulder__{s}": .6, f"upper_arm__{s}": .4})
 
 
-def melted(m, seed=2, long=1.0, h=.055):
-    """Tête nue : le crâne a fondu comme une bougie, la cire tombe en cheveux, la mèche brûle."""
-    k = m.k; c, rx, rz, top = E.head_axes(m); rng = np.random.default_rng(seed); cap = len(m.parts)
-    prof = [(.050, 1.03), (.075, 1.00), (.100, .88), (.120, .70), (.135, .56), (.135 + h * .6, .47), (.135 + h, .44), (.130 + h * .9, .30), (.128 + h * .7, .06)]
-    prof = [(y, r) if i < 7 else (prof[6][0] + .0005 * i, r) for i, (y, r) in enumerate(prof)]
-    p, c, R, ring = skull(m, prof, "cire", grow=.003, M_=26)
-    wick = np.array([0, c[1] + (.135 + h) * k, c[2]])
-    wax(p, 1.0, wick, reach=.045 * k)
-    n = 30
-    for i in range(n):
-        a = i * 2.39996 + rng.uniform(-.08, .08); aa = abs((a + math.pi) % (2 * math.pi) - math.pi)
-        front = aa < 1.05
-        end = rng.uniform(.040, .075) if front else (rng.uniform(-.10, .02) if aa < 1.9 else rng.uniform(-.17, -.02) * long)
-        ys = np.linspace(.135 + h * .95, end, 15); L = []
-        for y in ys:
-            if y > .085:
-                j = np.interp(-y, [-q[0] for q in prof[6::-1]], range(6, -1, -1)); j0 = int(j); f = j - j0
-                r = R(j0, a) * (1 - f) + R(min(6, j0 + 1), a) * f
-                L.append(np.array([math.sin(a) * r, c[1] + y * k, c[2] + math.cos(a) * r]))
-            else:
-                L.append(head_hit(m, a, c[1] + y * k, (.006 + .010 * (y < -.05)) * k))
-        L = np.array(L); L[:, [0, 2]] = gaussian_filter(L[:, [0, 2]], (1.2, 0), mode="nearest")
-        m.add(wax(N.strand(L, .0098 * k * rng.uniform(.75, 1.2), "cire", lambda t: .8 + .3 * t if t < .82 else 1.5 * (1.06 - t) / .24 + .5, .8, sides=6), 1.0, wick, reach=.05 * k), head=1)
-    m.add(flame(wick - [0, .004, 0], .105 * k), head=1)
+def cordcone(P, r, mat, sides=8):
+    from scipy.interpolate import CubicSpline
+    t = np.linspace(0, 1, 9); Q = CubicSpline(np.linspace(0, 1, len(P)), np.array(P))(t); q = cord(Q, 1.0, mat, sides)
+    for i in range(9):
+        q.V[i * sides:i * sides + sides] = Q[i] + (q.V[i * sides:i * sides + sides] - Q[i]) * r * (1 - .95 * t[i])
+    return q
 
 
-def crown(m, n=7, tall=1.0, hooded=True, bars=True, mat="iron"):
-    """Couronne de veille : un cercle de fer, des bougies piquées tout autour."""
-    k = m.k; c, rx, rz, top = E.head_axes(m); g = .034 if hooded else .016
-    R = lambda a, e=0.0: 1 / math.sqrt((math.sin(a) / (rx + g + e)) ** 2 + (math.cos(a) / (rz + g + e)) ** 2)
-    at = lambda a, y, e=0.0: np.array([math.sin(a) * R(a, e), c[1] + y * k, c[2] + math.cos(a) * R(a, e)])
-    for y, r in ((.050, .0062), (.074, .0048)):
-        m.add(cord([at(a, y) for a in np.linspace(0, 2 * math.pi, 41)], r * k, mat), head=1)
-    if bars:
-        for a0 in (0, math.pi / 2):
-            L = [at(a0, .062)] + [np.array([math.sin(a0) * math.cos(t) * R(a0) * .98, c[1] + .062 * k + math.sin(t) * (top - c[1] + .018 * k - .062 * k), c[2] + math.cos(a0) * math.cos(t) * R(a0) * .98]) for t in np.linspace(.12, math.pi - .12, 15)] + [at(a0 + math.pi, .062)]
-            m.add(cord(L, .0055 * k, mat), head=1)
-        t = np.array([0, top + .018 * k, c[2]])
-        for q in candle(t, .015 * k, .045 * k * tall, .085 * k):
-            m.add(q, head=1)
-    for i in range(n):
-        a = (i + .5) * 2 * math.pi / n; h = (.050 + .022 * math.sin(i * 2.7 + 1)) * k * tall * (1.25 if math.cos(a) > .6 else 1)
-        o = np.array([math.sin(a), 0, math.cos(a)]); p = at(a, .062)
-        m.add(cord([p - [0, .012 * k, 0], p + o * .012 * k, p + o * .020 * k + [0, .016 * k, 0]], .0038 * k, mat), head=1)
-        m.add(ball(p + o * .020 * k + [0, .018 * k, 0], np.array([.015, .005, .015]) * k, mat, 4, 8), head=1)
-        for q in candle(p + o * .020 * k + [0, .020 * k, 0], .0088 * k, h, .058 * k, sides=7, seed=i, drips=2):
-            m.add(q, head=1)
-    for i in range(n):
-        a = i * 2 * math.pi / n; p = at(a, .062, .003); m.add(ball(p, [.0055 * k] * 3, "brass", 4, 6), head=1)
-
-
-def mantle(m, tree, mat="cire", wide=1.0, seed=3, drip=1.0, low=.03):
-    """Collet de cire fondue sur les épaules, coulures sur la poitrine et le dos."""
-    b, k = m.b, m.k; n = b.p("neck"); rng = np.random.default_rng(seed); C = 56; rows = 8
-    V = np.zeros((rows, C, 3)); ends = []
-    lump = .5 + .5 * np.sin(np.arange(C) * 2 * math.pi / C * 9 + 1) * np.sin(np.arange(C) * 2 * math.pi / C * 4 + seed)
-    for j in range(C):
-        a = 2 * math.pi * j / C; o = np.array([math.sin(a), 0, math.cos(a) * .88])
-        side = abs(math.sin(a))
-        r1 = (.120 + .055 * side + .030 * lump[j]) * wide
-        for i, r in enumerate(np.linspace(.062, r1, rows)):
-            q = n + o * r * k + np.array([0, .022 - max(0, r - .07) * (.62 - .25 * side), .008]) * k
-            h = tree.find_nearest(Vector(tuple(q))); nn = np.array(h[1]); nn = nn if nn @ (o + [0, .8, 0]) > 0 else -nn
-            V[i, j] = np.array(h[0]) + nn * (.020 + .006 * lump[j]) * k * (1 - .5 * (i == rows - 1)) + (np.array([0, .010, 0]) * k if i == 0 else 0)
-    V = gaussian_filter(V, (.7, .9, 0), mode=("nearest", "wrap", "nearest"))
-    F = [[i * C + j, i * C + (j + 1) % C, (i + 1) * C + (j + 1) % C, (i + 1) * C + j] for i in range(rows - 1) for j in range(C)]
-    p = Part(V.reshape(-1, 3), F, [[(0, 0)] * 4] * len(F), mat, angle=180)
-    if p.face_normals()[C * 3] @ (V[3, 0] - n + [0, .1, 0]) < 0:
-        p.F = [f[::-1] for f in p.F]
-    wax(p, .25, (0, n[1] + .25 * k, n[2]), mat, .15); p.ao = np.clip(np.repeat(np.linspace(.6, 1, rows), C) * np.tile(.82 + .18 * lump, rows), .4, 1)
-    m.add(p.solid(.004), spine__003=.8, neck=.08, shoulder__L=.06, shoulder__R=.06)
-    for j in range(0, C, 2):
-        e = V[-1, j]; L = (.035 + .12 * rng.random() ** 2) * k * drip
-        if abs(e[0]) > .17 * k or L < low * k:
-            continue
-        pts = []
-        for t in np.linspace(0, 1, 7):
-            y = e[1] - L * t; z = e[2]; s = 1 if z > n[2] else -1
-            h = tree.ray_cast(Vector((e[0], y, n[2] + s * .5)), Vector((0, 0, -s)), .6)[0]
-            pts.append(np.array([e[0], y, (h[2] + s * .009 * k) if h is not None else z]))
-        pts[0] = e - [0, -.006 * k, 0]; pts = np.array(pts); pts[:, 2] = gaussian_filter(pts[:, 2], 1, mode="nearest")
-        q = wax(N.strand(pts, .0098 * k * rng.uniform(.7, 1.15), mat, lambda t: 1.0 - .25 * t if t < .8 else 1.25, .8, sides=6), 0, None, mat)
-        m.add(q)
-
-
-def ribs(m, tree, mat="iron", n=5, r=.0085):
-    """Cage de fer : des côtes rivées sur le linceul, un sternum et une échine."""
-    b, k = m.b, m.k; y0 = b.p("neck")[1] - .105 * k; y1 = b.p("spine.001")[1] + .055 * k
-    def at(a, y, g=.010):
+def ribs(m, tree, mat="old_bone", n=7, r=.0098, lift=.004):
+    """Cage thoracique posée sur `tree` : côtes qui descendent vers l'avant, sternum, échine."""
+    b, k = m.b, m.k; y0 = b.p("neck")[1] - .075 * k; y1 = b.p("spine.002")[1] - .015 * k
+    def at(a, y, g=lift):
         zc = b.p("spine.002")[2]; o = np.array([math.sin(a), 0, math.cos(a)])
         h = tree.ray_cast(Vector(tuple(np.array([0, y, zc]) + o * .4)), Vector(tuple(-o)), .4)[0]
-        return (np.array(h) if h is not None else np.array([0, y, zc]) + o * .1) + o * g * k
+        q = (np.array(h) if h is not None else np.array([0, y, zc]) + o * .1)
+        d = np.hypot(q[0], q[2] - zc); lim = .185 * k
+        return np.array([0, y, zc]) + o * (min(d, lim) + g * k)
     for i in range(n):
-        y = y0 + (y1 - y0) * i / (n - 1)
+        y = y0 + (y1 - y0) * i / (n - 1); short = max(0, i - n + 3) * .22
         for s in (1, -1):
-            A = np.linspace(.10 + .10 * (i == n - 1), math.pi - .06, 19)
-            P = np.array([at(s * a, y + k * (.050 * (a / math.pi) ** .8 - .020 * math.sin(a))) for a in A]); P = gaussian_filter(P, (1, 0), mode="nearest")
-            m.add(N.strand(P, r * k, mat, lambda t: .75 + .6 * math.sin(math.pi * min(1, t * 1.1 + .1)) ** .7, .7, sides=6))
-            m.add(ball(P[0] + [0, 0, .004], [.0085 * k] * 3, "brass", 4, 6))
-    for a, w in ((0, .020), (math.pi, .018)):
-        P = [at(a, y, .014) for y in np.linspace(y0 + .020 * k, y1 - .035 * k, 11)]
-        q = cord(P, 1.0, mat, 8)
-        for i in range(11):
-            q.V[i * 8:i * 8 + 8] = P[i] + (q.V[i * 8:i * 8 + 8] - P[i]) * np.array([w * .85, .01, .008]) * k
-        m.add(q)
+            A = np.linspace(.07 + short, math.pi - .08, 21)
+            P = np.array([at(s * a, y + k * (.070 * (a / math.pi) ** .8 - .026 * math.sin(a))) for a in A]); P = gaussian_filter(P, (1.3, 0), mode="nearest")
+            q = N.strand(P, r * k, mat, lambda t: .72 + .5 * math.sin(math.pi * min(1, t * 1.1 + .1)) ** .7, .75, sides=7); q.angle = 180; m.add(q)
+    P = [at(0, y, lift + .003) for y in np.linspace(y0 + .030 * k, y1 + .035 * k, 11)]; q = cord(P, 1.0, mat, 8)
+    for i in range(11):
+        q.V[i * 8:i * 8 + 8] = P[i] + (q.V[i * 8:i * 8 + 8] - P[i]) * np.array([.019 * (1.3 - .07 * i), .01, .008]) * k
+    m.add(q)
 
 
 def tatter(m, sk, seed=1, deep=.10):
@@ -246,154 +318,117 @@ def wraps(m, s, a="forearm", c="hand", t0=.05, t1=.95, turns=8, grow=.010, mat="
     m.add(p, W=(m.leg if leg else m.arm)[s])
 
 
-def shoulder_candles(m, s, n=3, tall=1.0, dish=True):
-    """Une soucoupe de fer rivée à l'épaule, des bougies fondues ensemble dessus."""
-    b, k = m.b, m.k; g = 1 if s == "L" else -1; o = b.p(f"upper_arm.{s}") + np.array([.012 * g, .078, 0]) * k
-    w = {f"shoulder__{s}": .55, f"upper_arm__{s}": .45}
-    prof = [(-.050, .088), (-.030, .083), (-.008, .066), (.006, .040), (.008, .01)]
-    p = loft([o + np.array([0, y * k, 0]) for y, _ in prof], Z, X, None, M=18, grow=0, mat="iron", radius=lambda t, a: k * prof[int(round(t * 4))][1] * (1 + .12 * abs(math.cos(a))), angle=60)
-    m.add(p.solid(.003), **w)
-    m.add(cord([o + np.array([math.sin(a) * .090, -.050, math.cos(a) * .100]) * k for a in np.linspace(0, 2 * math.pi, 25)], .0050 * k, "brass"), **w)
-    for i in range(n):
-        a = i * 2.2 + .6; q = o + np.array([math.cos(a) * .026 * (n > 1), .002, math.sin(a) * .034 * (n > 1)]) * k
-        for c in candle(q, (.013 + .003 * (i == 0)) * k, (.050 + .030 * ((i * 2 + 1) % 3)) * k * tall, .065 * k, seed=i):
-            m.add(c, **w)
-    for i in range(7):    # coulures sur la soucoupe
-        a = i * .9 + .3; t = np.linspace(0, 1, 6); R_ = np.interp(t, [0, .5, 1], [.030, .078, .092]); Y = np.interp(t, [0, .5, 1], [.010, -.012, -.050 - .03 * (i % 3)])
-        m.add(wax(N.strand(o + np.stack([np.sin(a) * R_, Y, np.cos(a) * R_ * 1.08], 1) * k, .0085 * k, "cire", lambda u: 1 if u < .8 else 1.3, .8, sides=5), .15), **w)
-
-
-def skin_head(m):
-    p = m.flesh(lambda n: n in ("head", "neck"), "wax_skin"); b, k = m.b, m.k
-    # Sous le masque, les paupières sont ôtées : elles perceraient la cire.
-    eye = np.array([b.V[[q[0] for f in b.faces[f"helper-{s}-eye"] for q in f]].mean(0) for s in "lr"])
-    keep = [i for i, f in enumerate(p.F) if np.linalg.norm(p.V[f].mean(0) - eye, axis=1).min() > .030 * k]
-    p.F, p.UV = [p.F[i] for i in keep], [p.UV[i] for i in keep]
-
-
 def fighter(name, body, kind="veilleur", helm=True, seed=3, candles=1):
-    """Veilleur (éteignoir et couvercle), archer aux côtes, ou Grande Veilleuse (capitaine)."""
-    m = Mort(body); b, k = m.b, m.k; captain, bow = kind == "garde", kind == "arc"
+    """Veilleur (fer de fosse), archer (côtes à l'air), ou Grande Veilleuse (capitaine)."""
+    m = Mort(body); b, k = m.b, m.k; captain, bow = kind == "garde", kind == "arc"; lady = body.startswith("morte")
     waist = b.p("spine.001")[1] - .006
-    skin_head(m)
-    n0 = len(m.parts)
-    coarse(hauberk, m, "shroud" if bow else "cloth", grow=.014)
-    t = over(m.parts[n0:n0 + 1])
-    tatter(m, m.skirt(waist, b.p("foot.L")[1] + (.10 if not captain else .02), .012, "shroud", flare=.07, depth=.020, folds=9), seed + 5, .16)
-    tatter(m, m.skirt(waist, b.p("shin.L")[1] - (.04 if not captain else .16), .024, "cloth", flare=.10, depth=.018, folds=7), seed, .20)
-    sleeves(m, "cloth2" if not bow else "shroud", t1=.72, grow=.012)
-    m.belt(waist + .006, .034, "leather_dark", h=.038, buckle="iron")
-    ribs(m, t, "iron" if not captain else "brass", 5 if not bow else 4, .0085 if not bow else .0065)
-    if helm:
-        hood(m, "cloth" if not captain else "cloth2", point=False, grow=.016)
-        mask(m, "cire" if not captain else "brass", seed, smile=.3 if captain else 0)
-        mantle(m, over(m.parts[n0:]), seed=seed, wide=1.0 if not bow else .8, drip=1.25 if captain else 1)
-        crown(m, 9 if captain else 7 if not bow else 3, 1.9 if captain else 1.15 if not bow else .8, bars=not bow, mat="iron" if not captain else "brass")
-    else:
-        mask(m, "cire" if not captain else "brass", seed, smile=.3 if captain else 0)
-        mantle(m, t, seed=seed, wide=1.0 if not bow else .85)
-        melted(m, seed, 1.5 if body.startswith("morte") else 1.0, .055)
-    if captain:
-        cape(m)
+    torse(m); crane(m, seed, .55 if seed % 3 == 0 else .2 if seed % 3 == 1 else .0, gold=captain)
     for s in "LR":
-        wraps(m, s)
-        wraps(m, s, "shin", "foot", .05, .92, 8, .012, leg=True)
-        if captain or not bow and s == "L":
-            shoulder_candles(m, s, 3 if captain else candles, 1.35 if captain else 1.0)
-        m.boots(s, "leather_dark", tall=.18)
-    if not bow:
-        bracers(m, "iron", "brass" if captain else "iron", .30, .86, .018)
-    else:
+        bras(m, s, dried=(s == "R") == bool(seed % 2)); jambe(m, s)
+    y0 = b.p("neck")[1]
+    if not bow:      # cotte en lambeaux : elle tient aux épaules et sur un flanc
+        side = 1 if seed % 2 else -1
+        p = coarse(hauberk, m, "mail_rust" if not captain else "cloth2", grow=.022)
+        troue(p, seed, .50 if not captain else .34, .11, lambda c: np.clip((c[:, 1] - y0 + .07 * k) / .05, 0, 1) * .5 + .30 * (c[:, 0] * side > .05 * k))
+    n0 = len(m.parts)
+    for lo, g, mat, fl, e, d in ((b.p("foot.L")[1] + (.12 if not captain else .03), .014, "shroud", .07, seed + 5, .22), (b.p("shin.L")[1] - (.02 if not captain else .18), .026, "cloth", .10, seed, .26)):
+        q = tatter(m, m.skirt(waist, lo, g, mat, flare=fl, depth=.020, folds=8), e, d)
+        troue(q, e, .20 if not captain else .10, .13, lambda c: np.clip((c[:, 1] - waist + .10) / .06, 0, 1))
+    m.belt(waist + .006, .034, "leather_dark", h=.042, buckle="rust")
+    for i in range(3 if captain else 1):      # crânes pendus à la ceinture
+        a = (-.75, .75, 2.4)[i]; o = np.array([math.sin(a) * .170, waist - .075 * k, b.p("hips")[2] + math.cos(a) * .140]) if captain else np.array([-.165 * k, waist - .065 * k, b.p("hips")[2] + .070 * k])
+        petit_crane(m, o, .36, a if captain else -.9, {"hips": 1})
+    if captain:
+        if helm:
+            couronne(m)
+        meches(m, seed, 1.5, 60); c_ = len(m.parts); cape(m); [troue(p, seed + 3, .16, .16, lambda c: np.clip((c[:, 1] - 1.0 * k) / .2, 0, 1)) for p in m.parts[c_:c_ + 1]]
+        for s in "LR":
+            epaule(m, s, 0, 3)
+    elif bow:
+        if helm:
+            p0 = len(m.parts); hood(m, "cloth", point=False, grow=.018); troue(m.parts[p0], seed, .16, .07)
+        else:
+            meches(m, seed, 1.25 if lady else .8, 46 if lady else 26)
         quiver(m, "leather_dark")
-    hands(m, "wax_skin", 0)
-    trousers(m, "leather_dark", grow=.008)
+    else:
+        heaume(m, seed) if helm else meches(m, seed, .9, 30)
+        epaule(m, "L" if seed % 2 else "R", 0, 2)
+        if seed % 4 == 0:
+            epaule(m, "R" if seed % 2 == 0 else "L", 0, 0)
+    for s in "LR":
+        m.boots(s, "leather_dark", tall=.24)
+        if (s == "L") == bool(seed % 2) and not captain:
+            wraps(m, s, turns=6, t0=.35)
+    if not bow:
+        bracers(m, "rust", "brass" if captain else "rust", .34, .86, .012)
+        greaves(m, "rust", "brass" if captain else "rust")
     m.write(name)
 
 
+def petit_crane(m, o, size, yaw, W):
+    """Trophée : un petit crâne pendu à un lacet."""
+    C, Q = K.capsule, K.ball
+    f = lambda P, G: K.carve(K.carve(K.join(Q(P, (0, .045, -.01), (.071, .079, .094)), C(P, (0, -.01, .050), (0, -.050, .062), .036, .030), .03), Q(P, (.0315, -.0035, .092), (.022, .020, .05)), .006), Q(P, (0, -.030, .100), (.010, .016, .03)), .004)
+    c, s = math.cos(yaw), math.sin(yaw); R = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    m.add(carved(f, (-.080, -.085, -.110), (.080, .130, .115), .0095, "old_bone", o, 1, [((.0315, -.0035, .080), (.018, .017, .024))], frame=lambda v: v @ R.T * size * m.k), **W)
+    m.add(cord([o + [0, .12 * size * m.k, 0], o + [0, .07 * m.k, 0]], .0025, "leather_dark", 5), **W)
+
+
 def folk(name, body, kind="robe", hood_=True, seed=3, old=False):
-    """Gens de Mille-Veilles : longs linceuls, voiles, tabliers ; la bougie se porte à même la tête."""
-    m = Mort(body); b, k = m.b, m.k; lady = body.startswith("morte")
-    waist = b.p("spine.001")[1] + (.02 if lady else -.002)
-    skin_head(m); n0 = len(m.parts)
-    top = hauberk(m, "cloth" if kind != "forge" else "shroud", grow=.014)
-    t = over(m.parts[n0:n0 + 1])
-    sk = tatter(m, m.skirt(waist, b.p("foot.L")[1] + (.03 if kind == "robe" else .16), .016, "cloth", flare=.10, depth=.022, folds=8, slits=False, n=18), seed, .10)
-    if kind == "forge":
-        apron(m, top, sk, "leather_dark", .15, b.p("neck")[1] - .07)
-    if kind == "porteur":
-        apron(m, top, sk, "shroud", .14, b.p("neck")[1] - .09)
-    m.belt(waist, .026, "leather_dark", h=.030, buckle="iron")
-    sleeves(m, "cloth2", fore="cloth2" if kind == "robe" else None, grow=.014)
-    if kind != "robe":
-        for s in "LR":
-            wraps(m, s)
-    if hood_:
-        hood(m, "cloth2" if not lady else "shroud", point=not lady, grow=.014)
-        mask(m, "cire", seed, gold=seed % 2 == 0, smile=.5 if lady else .1)
-        c, rx, rz, tp = E.head_axes(m)
-        for i in range(5 if old else 3):    # les bougies tiennent sur la capuche, dans leur propre cire
-            a = i * 2.3; p = np.array([math.sin(a) * .030, 0, math.cos(a) * .030 - .005]) * k * (i > 0)
-            for q in candle(np.array([p[0], tp + (.010 - .012 * (i > 0)) * k, c[2] + p[2]]), (.016 - .002 * i) * k, (.060 - .009 * i + .03 * old) * k, .075 * k, seed=i):
-                m.add(q, head=1)
-        for i in range(9):
-            a = i * .7; q = np.linspace(0, 1, 6); R_ = (.022 + .060 * q) * k; Y = tp + (.014 - .002 * q - .050 * q ** 2.4 * (1 + .5 * (i % 3))) * k
-            m.add(wax(N.strand(np.stack([np.sin(a) * R_, Y, c[2] + np.cos(a) * R_ * 1.15], 1), .010 * k, "cire", lambda u: 1 if u < .8 else 1.3, .8, sides=5), .45, (0, tp + .03, c[2]), reach=.05), head=1)
+    """Gens de Mille-Veilles : longs linceuls mangés, voiles, tabliers ; ils ont gardé leurs manies, pas leur chair."""
+    m = Mort(body); b, k = m.b, m.k; lady = body.startswith("morte"); waist = b.p("spine.001")[1] + (.02 if lady else -.002)
+    torse(m); crane(m, seed, .7 if old else .25 if seed % 2 else 0, gold=old)
+    for s in "LR":
+        bras(m, s, dried=(s == "L") == bool(seed % 2)); jambe(m, s)
+    y0 = b.p("neck")[1]; n0 = len(m.parts)
+    top = hauberk(m, "cloth" if kind != "forge" else "shroud", grow=.016)
+    sk = tatter(m, m.skirt(waist, b.p("foot.L")[1] + (.04 if kind == "robe" else .18), .018, "cloth", flare=.10, depth=.022, folds=8, slits=False, n=18), seed, .16)
+    if kind in ("forge", "porteur"):
+        apron(m, top, sk, "leather_dark" if kind == "forge" else "shroud", .15, y0 - (.07 if kind == "forge" else .09))
+    troue(top, seed, .24 if kind != "forge" else .36, .10, lambda c: np.clip((c[:, 1] - y0 + .06 * k) / .05, 0, 1) * .6)
+    troue(sk, seed + 2, .12, .14, lambda c: np.clip((c[:, 1] - waist + .10) / .06, 0, 1))
+    m.belt(waist, .028, "leather_dark", h=.030, buckle="rust")
+    if kind == "robe":
+        p0 = len(m.parts); sleeves(m, "cloth2", t1=.98, fore="cloth2", grow=.012)
+        for i, p in enumerate(m.parts[p0:]):
+            troue(p, seed + i, .26, .09)
+    if hood_ and not old:
+        p0 = len(m.parts); hood(m, "cloth2" if not lady else "shroud", point=not lady, grow=.016); troue(m.parts[p0], seed, .10, .07)
     else:
-        mask(m, "cire", seed, gold=seed % 2 == 0, smile=.5 if lady else .1)
-        melted(m, seed, 1.8 if lady else 1.0)
-    mantle(m, over(m.parts[n0:n0 + 1]), wide=.78, seed=seed, drip=.8)
+        meches(m, seed, 1.5 if lady else .8, 54 if lady else 24, bald=.5 if not lady else .1)
+    if old:      # la barbe a tenu
+        c, rx, rz, top_ = E.head_axes(m); rng = np.random.default_rng(3)
+        for i in range(30):
+            a = rng.uniform(-.55, .55); p = np.array([math.sin(a) * .040, -.118, .050 + .030 * math.cos(a)]) * k + [0, c[1] + .015 * k, c[2]]; L = rng.uniform(.10, .24) * k * (1 - abs(a) * .6)
+            m.add(N.strand(np.array([p + [math.sin(i) * .012 * t * t, -L * t, .030 * k * math.sin(t * 2.4)] for t in np.linspace(0, 1, 9)]), .0075 * k, "hair_grey", lambda t: 1 - .85 * t, .6, sides=5), head=1)
     for s in "LR":
         m.boots(s, "leather_dark", tall=.25)
-    hands(m, "wax_skin")
     m.write(name)
 
 
 def bougeon(name, body, seed=3, h=.20):
-    """Bougeon : un bout de chandelle qui marche. Ils poussent, puis on leur coud un linceul."""
-    m = Mort(body); b, k = m.b, m.k; n = b.p("neck"); c, rx, rz, top = E.head_axes(m); rng = np.random.default_rng(seed)
-    n0 = len(m.parts)
-    hauberk(m, "cloth", grow=.018); t = over(m.parts[n0:n0 + 1])
-    waist = b.p("spine.001")[1]
-    tatter(m, m.skirt(waist + .02, b.p("foot.L")[1] + .05, .022, "cloth", flare=.09, depth=.018, folds=7, slits=False), seed, .14)
-    sleeves(m, "cloth", fore="cloth", grow=.016)
-    # La tête : un gros cierge court, qui a déjà coulé.
-    y0, y1 = n[1] - .010, top + h * .30; R0 = .094; zc = (c[2] + n[2]) / 2 + .006
-    ph = rng.uniform(0, 6, 4); D = [(rng.uniform(0, 6.28), rng.uniform(.25, .85), rng.uniform(.10, .2)) for _ in range(15)]
-    def rad(t_, a):
-        r = R0 * (1.10 - .18 * t_ + .30 * math.exp(-t_ / .08)) * (1 + .03 * math.sin(a * 3 + ph[0]))
-        for d, L, w in D:
-            x = abs((a - d + math.pi) % (2 * math.pi) - math.pi)
-            if x < .6 and math.cos(d) < .93:
-                r += .014 * math.exp(-(x / w) ** 2) / (1 + math.exp(-(t_ - (1 - L)) / .03))
-        return r * (1 - .10 * max(0, (t_ - .93) / .07) ** 2)
-    rows = 30
-    head = loft([(0, y0 + (y1 - y0) * t_, zc) for t_ in np.linspace(0, 1, rows)], Z, X, None, M=44, grow=0, radius=rad, angle=180)
-    th = np.tile(np.arange(44) * 2 * math.pi / 44, rows); head.V[:, 1] += np.repeat(np.linspace(0, 1, rows) ** 3, 44) * .012 * np.sin(th * 2 + ph[1])
-    wick = np.array([0, y1 - .006, zc]); fy = y0 + (y1 - y0) * .46
-    # Les yeux : deux trous ronds ; la bouche, une petite fente étonnée.
-    for s in (1, -1):
-        d = np.hypot(head.V[:, 0] - s * .034, (head.V[:, 1] - fy) * .85); f_ = head.V[:, 2] > zc
-        head.V[:, 2] -= .010 * np.clip(1 - (d / .019) ** 2, 0, 1) * f_
-    wax(head, .8, wick, reach=.07); head.ao = np.clip(.72 + .28 * np.repeat(np.linspace(0, 1, rows), 44), .4, 1); m.add(head, head=1)
-    cap = loft([(0, y1 - .004 - .0002 * i, zc) for i in range(4)], Z, X, None, M=44, grow=0, radius=lambda t_, a: rad(1, a) * (1.0 - .32 * round(t_ * 3)), angle=180)
-    if cap.face_normals()[44][1] < 0:
-        cap.F = [f[::-1] for f in cap.F]
-    m.add(wax(cap, 1.1), head=1); m.add(flame(wick, h * .9), head=1)
-    hz = lambda x, y: zc + math.sqrt(max(1e-6, (R0 * 1.03) ** 2 - x * x))
-    for s in (1, -1):
-        x = s * .034
-        m.add(ball((x, fy, hz(x, fy) - .007), (.0190, .0235, .008), "dark", 6, 12), head=1); m.add(ball((x, fy - .002, hz(x, fy) + .000), (.0085, .0110, .005), "cold", 5, 8), head=1)
-    m.add(ball((0, fy - .040, hz(0, 0) - .003), (.0085 if seed % 2 else .014, .0095 if seed % 2 else .0055, .006), "dark", 5, 10), head=1)
-    mantle(m, t, wide=.98, seed=seed, drip=.7)
-    hands(m, "wax_skin", .004)
+    """Osselet : un petit squelette dans une chemise trop grande."""
+    m = Mort(body); b, k = m.b, m.k; m.k = .88; waist = b.p("spine.001")[1]
+    torse(m); m.k = 1.06; crane(m, seed, .5 if seed % 2 else .1); m.k = .88
+    for s in "LR":
+        bras(m, s); jambe(m, s)
+    y0 = b.p("neck")[1]; top = hauberk(m, "cloth", grow=.020); troue(top, seed, .18, .09, lambda c: np.clip((c[:, 1] - y0 + .05) / .05, 0, 1) * .6)
+    troue(tatter(m, m.skirt(waist + .02, b.p("shin.L")[1] - .06, .024, "cloth", flare=.09, depth=.018, folds=7, slits=False), seed, .16), seed, .08, .1, lambda c: np.clip((c[:, 1] - waist + .08) / .06, 0, 1))
+    if seed % 2 == 0:
+        meches(m, seed, .9, 30)
+        for s in (1, -1):      # deux couettes, un ruban
+            c, rx, rz, t_ = E.head_axes(m); o = np.array([s * (rx + .012), c[1] + .050, c[2] - .03])
+            m.add(ball(o, [.014] * 3, "cloth2", 5, 8), head=1)
+            for i in range(7):
+                m.add(N.strand(np.array([o + [s * .055 * t + .01 * math.sin(i * 2) * t, .03 * math.sin(t * 3) - .09 * t * t, .012 * math.cos(i * 2) * t] for t in np.linspace(0, 1, 7)]), .006, "hair_grey", lambda t: 1 - .8 * t, .8, sides=5), head=1)
     for s in "LR":
         m.boots(s, "leather_dark", tall=.3)
     m.write(name)
 
 
 def arms():
-    """Éteignoir de guerre, grande faux, arc de côtes, lance-cierge, couvercle de cercueil."""
-    W = {}
+    """Masse de fosse, grande faux, arc de côtes, lance d'os torsadé, couvercle de cercueil."""
+    W = {}; candle = lambda *a, **k: []; wax = lambda p, *a, **k: p
     shaft = lambda a, c, r=.014, mat="wood_dark": loft([(0, y, 0) for y in np.linspace(a, c, 8)], X, Z, None, M=10, radius=lambda t, q: r, grow=0, mat=mat)
     def cone(y, z0, z1, R, mat="iron"):
         """Cornet couché, pointe vers l'avant."""
@@ -431,7 +466,7 @@ def arms():
         W["arc_cotes"] += [wax(N.strand(np.array([L[18 + s * 5] + [x, -q * l, .012] for q in np.linspace(0, 1, 5)]), .006, "cire", lambda u: 1 if u < .8 else 1.4, 1, 5)) for x, l in ((.008, .05), (-.006, .08))]
     # Lance-cierge : la hampe est torsadée, sa garde est une coupelle où la cire brûle encore.
     tw = loft([(0, y, 0) for y in np.linspace(.20, 1.95, 60)], X, Z, None, M=12, grow=0, angle=70, radius=lambda t, q: (.021 - .007 * t) * (1 + .16 * math.sin(q * 3 + t * 46)))
-    W["lance_cierge"] = [shaft(-.70, .24, .0165), grip(-.12, .10, .0205), ball((0, -.72, 0), (.022, .030, .022), "iron", 6, 10), wax(tw, .25, (0, .2, 0), reach=.3)]
+    tw.mat = "old_bone"; W["lance_cierge"] = [shaft(-.70, .24, .0165), grip(-.12, .10, .0205), ball((0, -.72, 0), (.022, .030, .022), "iron", 6, 10), wax(tw, .25, (0, .2, 0), reach=.3)]
     cup = [(.13, .030), (.150, .075), (.185, .098), (.190, .090), (.165, .050), (.160, .01)]
     W["lance_cierge"] += [loft([(0, y_, 0) for y_, _ in [(c_[0] + 1e-5 * i, 0) for i, c_ in enumerate(cup)]], X, Z, None, M=20, grow=0, mat="iron", radius=lambda t, q: cup[int(round(t * 5))][1], angle=50)]
     for i in range(3):
@@ -455,7 +490,7 @@ def arms():
     for y_ in (-.34, .20):
         w_ = hw(y_); parts.append(cord([(x, y_, zf(x, y_) + .012) for x in np.linspace(-w_, w_, 13)], .0105, "iron", 6)); parts += [ball((x, y_, zf(x, y_) + .022), [.011] * 3, "brass", 4, 6) for x in (-w_ * .75, -w_ * .38, w_ * .38, w_ * .75)]
     seal = loft([(0, -.06, zf(0, 0) + .008 + z_) for z_ in (0, .014, .022, .0225, .017, .0171)], X, U, None, M=28, grow=0, radius=lambda t, q: [.098, .096, .084, .066, .060, .002][int(round(t * 5))] * (1 + .09 * math.sin(q * 5 + 1) * (t < .5)), angle=60)
-    parts.append(wax(seal, 0, None, "cire_rouge")); parts.append(applique(None, parts[-1:], "bougie", (0, -.06), .050))
+    seal.mat = "rust"; parts.append(seal); parts.append(applique(None, parts[-1:], "crane", (0, -.06), .050))
     for i in range(7):
         x = -.11 + .037 * i; l = .07 + .10 * ((i * 3) % 5) / 4; parts.append(wax(N.strand(np.array([[x, .478 - q * l, zf(x, .478 - q * l) + .012] for q in np.linspace(0, 1, 7)]), .0115, "cire", lambda u: 1 if u < .8 else 1.35, .8, 6), .5, (0, .5, .05), reach=.07))
     for i, x in enumerate((-.075, .0, .070)):
@@ -470,55 +505,74 @@ def arms():
     parts += [cord([(x, y_, -.022 - .052 * math.sin((y_ + .12) / .26 * math.pi)) for y_ in np.linspace(-.12, .14, 9)], .012, "leather_dark", 6) for x in (-.06, .06)]
     W["couvercle"] = parts
     for name, ps in W.items():
+        ps = [p for p in ps if p.mat != "cire"]
         for p in ps:
             p.W = np.zeros((len(p.V), 1)) + 1
         export_static(OUT + "../weapons/" + name + ".glb", ps)
 
 
 def bridle():
-    """Chanfrein de fer du cheval de cire et ses bougies entre les oreilles (repère de la tête : voir build_horse.py)."""
-    c_, s_ = math.cos(.98), math.sin(.98)
-    o, d, u = np.array([0, 1.90, .94]), np.array([0, -s_, c_]), np.array([0, c_, s_])
-    at = lambda f, h=0, x=0: o + d * f + u * h + np.array([x, 0, 0])
-    fs = np.array([-.03, .03, .10, .18, .28, .38, .47]); hs = np.array([.120, .126, .116, .098, .076, .064, .056]); ws = np.array([.050, .070, .066, .050, .040, .034, .018])
-    V = np.array([at(f, h - .55 * w * abs(t) ** 2.2, t * w) for f, h, w in zip(fs, hs, ws) for t in np.linspace(-1, 1, 7)])
-    F = [[i * 7 + j, i * 7 + j + 1, (i + 1) * 7 + j + 1, (i + 1) * 7 + j] for i in range(6) for j in range(6)]
-    p = Part(V, F, [[(V[q][0], fs[q // 7]) for q in f] for f in F], "iron", angle=60)
-    if p.face_normals()[15] @ u < 0:
-        p.F = [f[::-1] for f in p.F]; p.UV = [g[::-1] for g in p.UV]
-    parts = [p] + [cord([V[i * 7 + j] for i in range(7)], .006, "brass") for j in (0, 6)]
-    top = np.array([0, 2.045, .945])
-    for i, (x, z, h) in enumerate(((0, 0, .17), (.045, -.02, .11), (-.045, -.01, .13), (.02, -.075, .14), (-.03, -.09, .09), (.0, -.15, .12), (.01, -.23, .09))):
-        parts += candle(top + [x, -.035 - .10 * abs(z), z], .021 - .002 * (i > 2), h, .125 if i < 3 else .10, sides=10, seed=i, drips=4)
-    for i in range(12):    # cire tombée sur le front et les joues
-        a = i / 11 * 2 - 1; L = .10 + .14 * ((i * 5) % 7) / 6; q = np.linspace(0, 1, 7)
-        P = np.array([at(-.02 + L * t * (1 - .4 * abs(a)), .128 - .10 * abs(a) ** 1.6 - .10 * t * abs(a), a * (.055 + .030 * t)) for t in q])
-        parts.append(wax(N.strand(P, .012, "cire", lambda t: 1 if t < .8 else 1.3, .8, 6), .5, top, reach=.12))
+    """Crâne de cheval posé sur la tête, et ses côtes sur le tonneau (repères : voir build_horse.py)."""
+    c_, s_ = math.cos(.98), math.sin(.98); o, d, u = np.array([0, 1.90, .94]), np.array([0, -s_, c_]), np.array([0, c_, s_])
+    frame = lambda v: o + v[:, 2:3] * d + v[:, 1:2] * u + v[:, :1] * np.array([1, 0, 0])
+    C, Q = K.capsule, K.ball
+    def f(P, G):
+        q = Q(P, (0, .030, .035), (.108, .112, .130))
+        q = K.join(q, C(P, (0, .034, .12), (0, .008, .50), .088, .062), .05)
+        q = K.join(q, C(P, (.050, .095, .060), (.098, .060, .120), .022, .020), .02); q = K.join(q, C(P, (.096, .030, .165), (.070, .000, .33), .018, .012), .02)
+        q = K.carve(q, Q(P, (.112, .052, .100), (.046, .034, .044)), .010); q = K.carve(q, Q(P, (.014, .066, .50), (.020, .030, .100)), .008)
+        q = K.carve(q, Q(P, (.110, .080, .0), (.028, .05, .05)), .02)
+        return np.maximum(q, -P[..., 1] - .045)
+    parts = [carved(f, (-.150, -.060, -.110), (.150, .170, .580), .0095, "old_bone", dark=[((.095, .052, .100), (.034, .028, .036)), ((.014, .060, .52), (.020, .024, .05))], frame=frame)]
+    for s in (1, -1):
+        parts.append(ball(frame(np.array([[s * .088, .050, .100]]))[0], [.0125] * 3, "cold", 6, 9))
+        for i in range(11):
+            z = .30 + .024 * i; w = .060 - .022 * max(0, (i - 6) / 5); parts.append(ball(frame(np.array([[s * w, -.048, z]]))[0], np.array([.010, .022, .011]), "tooth", 5, 7))
     for p in parts:
         p.W = np.zeros((len(p.V), 1)) + 1
-    export_static(OUT + "../weapons/cierges_cheval.glb", parts)
+    export_static(OUT + "../weapons/crane_cheval.glb", parts)
+    # Côtes : posées sur la robe du cheval, lue dans son fichier.
+    import json as J, struct
+    raw = open(OUT + "cheval.glb", "rb").read(); n = struct.unpack("<I", raw[12:16])[0]; j = J.loads(raw[20:20 + n]); B = raw[28 + n:]
+    def read(i, t, w):
+        a = j["accessors"][i]; v = j["bufferViews"][a["bufferView"]]; t = {5126: np.float32, 5125: np.uint32, 5123: np.uint16}[a["componentType"]]
+        return np.frombuffer(B, t, a["count"] * w, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, w)
+    pr = j["meshes"][0]["primitives"][0]; V = read(pr["attributes"]["POSITION"], 0, 3); T = read(pr["indices"], 0, 1).reshape(-1, 3)
+    tree = BVHTree.FromPolygons([Vector(map(float, v)) for v in V], [tuple(map(int, t)) for t in T]); parts = []
+    def at(a, z, g=.004):
+        q = np.array([math.sin(a), math.cos(a), 0]); c = np.array([0, 1.18, z]); h = tree.ray_cast(Vector(tuple(c + q * .6)), Vector(tuple(-q)), .6)[0]
+        return (np.array(h) if h is not None else c + q * .26) + q * g
+    for i in range(11):
+        z = -.60 + .088 * i
+        for s in (1, -1):
+            P = np.array([at(s * a, z - .10 * math.sin(a * .8) * (.3 + i * .05)) for a in np.linspace(.10, 2.35 + .05 * min(i, 8), 19)]); P = gaussian_filter(P, (1.2, 0), mode="nearest")
+            q = N.strand(P, .0125, "old_bone", lambda t: 1.15 - .45 * t, .9, sides=7); q.angle = 180; parts.append(q)
+        parts.append(ball(at(0, z, .006), (.020, .020, .026), "old_bone", 6, 9))
+    for i in range(5):
+        parts.append(ball(at(0, -.65 - .05 * i, .004), (.018, .018, .020), "old_bone", 6, 9))
+    for p in parts:
+        p.W = np.zeros((len(p.V), 1)) + 1
+    export_static(OUT + "../weapons/cotes_cheval.glb", parts)
 
 
 def emblem():
-    """Emblème : une bougie qui coule, sa flamme, et sept rayons."""
+    """Emblème : un crâne de face, sept rayons."""
     from PIL import Image
     n = 2048
-    y, x = np.mgrid[0:n, 0:n] / (n / 2) - 1; y = -y
-    top = .02 + .05 * np.cos(x * 16)
-    body = (np.abs(x) < .24) & (y < top) & (y > -.72)
-    for cx, L, w in ((-.27, .55, .075), (.27, .36, .075), (-.10, .0, .0), (.16, .70, .0)):
-        body |= (np.abs(x - cx) < w) & (y < -.02) & (y > -L) | (np.hypot(x - cx, y + L) < w * 1.25)
-    for cx, L in ((-.07, .34), (.10, .50)):
-        body &= ~((np.abs(np.abs(x - cx) - .055) < .012) & (y < top - .04) & (y > -L) | (np.abs(np.hypot(x - cx, y + L) - .055) < .012) & (y < -L))
-    foot = ((x / .52) ** 2 + ((y + .76) / .10) ** 2 < 1)
-    q = np.clip((y - .07) / .52, 0, 1); fl = (np.abs(x - .03 * np.sin(q * 5)) < .155 * np.sin(q ** .62 * np.pi) ** .9 * (1 - .3 * q) * 1.15) & (y > .07) & (y < .59)
-    q2 = np.clip((y - .12) / .24, 0, 1); fl &= ~((np.abs(x) < .06 * np.sin(q2 ** .7 * np.pi)) & (y > .12) & (y < .36))
-    r, a = np.hypot(x, y - .30), np.arctan2(x, y - .30); ray = np.zeros_like(body)
+    y, x = np.mgrid[0:n, 0:n] / (n / 2) - 1; y = -y + .06; X_ = np.abs(x)
+    body = ((x / .46) ** 2 + ((y - .16) / .44) ** 2 < 1) | ((X_ < .27) & (y < 0) & (y > -.34)) | ((np.hypot((X_ - .27) / .9, y + .10) < .13))
+    body &= ~((((X_ - .195) / .135) ** 2 + ((y - .08 + .25 * (X_ - .195)) / .125) ** 2) < 1)
+    body &= ~((X_ < (.10 + y) * -.42 + .004) & (y > -.20) & (y < -.06))
+    for t in (0, .09, .18):
+        body &= ~((np.abs(X_ - t) < .011) & (y < -.235))
+    crack = np.abs(x - .10 - .05 * np.sin(y * 23)) < .012; body &= ~(crack & (y > .30))
+    jaw = (X_ < .24 - .25 * np.clip(-.40 - y, 0, 1)) & (y < -.385) & (y > -.60); jaw &= ~((np.abs(((X_ + .045) % .09) - .045) < .011) & (y > -.47))
+    r, a = np.hypot(x, y - .10), np.arctan2(x, y - .10); ray = np.zeros_like(body)
     for i in range(7):
-        b = (i - 3) * .52; ray |= (np.abs((a - b + np.pi) % (2 * np.pi) - np.pi) * r < .032 * (1.5 - r)) & (r > .42) & (r < (.66 if i % 2 else .60))
-    im_ = Image.fromarray(((body | foot | fl | ray) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS)
+        b = (i - 3) * .50; ray |= (np.abs((a - b + np.pi) % (2 * np.pi) - np.pi) * r < .045 * (1.5 - r)) & (r > .60) & (r < (.86 if i % 2 else .78))
+    im_ = Image.fromarray(((body | jaw | ray) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS)
     im = Image.new("RGBA", (512, 512), (255, 255, 255, 0)); im.putalpha(im_)
-    im.save(OUT + "../textures/embleme_bougie.png")
+    im.save(OUT + "../textures/embleme_crane.png")
 
 
 MORTS = {

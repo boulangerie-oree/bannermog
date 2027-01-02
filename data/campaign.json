@@ -193,17 +193,17 @@
 		"nain": {"side": "droite", "name": "Nain", "home": "Sonnebraise", "army": "sonnebraise", "captain": "captain_dwarf", "say": "Départ : Sonnebraise, le bourg des fondeurs de cloches.\nLents, très durs à abattre, marteaux et poneys de mine.", "patch": {"bands": {"0": {"name": "Voleurs de bronze", "at": [1245, 405], "roam": 65}}, "quests": {"0": {"village": "Sonnebraise", "text": "Les Voleurs de bronze ont décroché trois clochettes dans la nuit. Trois. On les entend encore sonner, au sud-est. Va les rechercher."}, "11": {"kind": "food", "amount": 20, "text": "Les escargots sont partis avec la réserve. Vingt parts de vivres, et on vous prête un moulinet. Un petit."}}}},
 		"gnome": {"side": "droite", "name": "Gnome", "home": "Tournecoque", "army": "tournecoque", "captain": "captain_gnome", "say": "Départ : Tournecoque, les maisons-coquilles et leurs moulinets.\nPetits, rapides, arbalètes à ressort. Ils tombent vite si on les rattrape.", "patch": {"bands": {"0": {"at": [365, 705], "roam": 60}}}},
 		"orc": {"side": "gauche", "name": "Orc", "home": "Camp de la Trêve", "army": "fer_serment", "captain": "captain_orc", "say": "Départ : le Camp de la Trêve, au bord de la rivière.\nLourds, grands boucliers, javelots. Les villages de la vallée vendent, mais n'engagent pas.", "patch": {"bands": {"0": {"name": "Chasseurs de crânes", "at": [1190, 615], "roam": 60}, "3": {"at": [750, 640], "roam": 110}}}},
-		"mort": {"side": "gauche", "name": "Mort-vivant", "home": "Mille-Veilles", "army": "mille_veilles", "captain": "captain_mort", "say": "Départ : Mille-Veilles, la ville de cire.\nLents, ils encaissent sans broncher. Faux, arcs de côtes, chevaux de cire. Chacun dure autant que sa bougie.", "patch": {
-			"intro": "Le Percepteur taxe nos mèches au pouce. Rallume des volontaires, puis prends son fort.",
-			"fort": "Fort des Mille Mèches",
-			"retreat": "Défaite. Vous rentrez à Mille-Veilles avec %d des vôtres, et un sac de bougies à rallumer.",
-			"kinds": {"melee": "veilleurs", "ranged": "archers de cire", "riders": "cavaliers"},
-			"tiers": {"melee": ["Mèche neuve", "Veilleur", "Grand veilleur"], "ranged": ["Mèche neuve", "Archer aux côtes", "Maître archer"], "riders": ["Mèche montée", "Cavalier de cire", "Bras de la Mère-Veille"]},
+		"mort": {"side": "gauche", "name": "Mort-vivant", "home": "Mille-Veilles", "army": "mille_veilles", "captain": "captain_mort", "say": "Départ : Mille-Veilles, la ville qui ne dort pas.\nLents, ils encaissent sans broncher. Os, fer de fosse, chevaux décharnés. Ce qui est déjà mort craint peu de chose.", "patch": {
+			"intro": "Le Percepteur taxe nos tombes au pied carré. Réveille des volontaires, puis prends son fort.",
+			"fort": "Fort des Mille Morts",
+			"retreat": "Défaite. Vous rentrez à Mille-Veilles avec %d des vôtres, et un sac d'os à trier.",
+			"kinds": {"melee": "veilleurs", "ranged": "archers d'os", "riders": "cavaliers"},
+			"tiers": {"melee": ["Déterré", "Veilleur", "Grand veilleur"], "ranged": ["Déterré", "Archer aux côtes", "Maître archer"], "riders": ["Déterré en selle", "Cavalier d'os", "Bras de la Mère-Veille"]},
 			"free": {"line": "Des morts dans ma cour. Et c'est moi qu'on traite de sangsue. La vallée va adorer."},
-			"bands": {"4": {"chief": {"hello": "Des morts, maintenant. Peu importe : une dette ne s'éteint pas avec la personne."}}, "0": {"name": "Moucheurs", "at": [250, 300], "roam": 55}, "1": {"at": [560, 335], "roam": 60}},
+			"bands": {"4": {"chief": {"hello": "Des morts, maintenant. Peu importe : une dette ne meurt pas avec la personne."}}, "0": {"name": "Fossoyeurs", "at": [250, 300], "roam": 55}, "1": {"at": [560, 335], "roam": 60}},
 			"quests": {
-				"0": {"village": "Mille-Veilles", "text": "Les Moucheurs nous suivent la nuit, avec leurs petits éteignoirs. Une pincée, et quelqu'un manque à table. Ils revendent la cire. Ils sont au nord-ouest."},
-				"2": {"village": "Mille-Veilles", "text": "Nous ne mangeons pas. Nos bougeons, si. Du suif, du miel, du lard, vingt parts : ils sont en pleine croissance."},
+				"0": {"village": "Mille-Veilles", "text": "Les Fossoyeurs nous suivent la nuit, avec leurs pelles. Un coup sur la nuque, un trou, et quelqu'un manque à table. Ils revendent les dents. Ils sont au nord-ouest."},
+				"2": {"village": "Mille-Veilles", "text": "Nous ne mangeons pas. Les vivants qui nous rendent visite, si, et ils repartent fâchés. Du miel, du lard, du pain, vingt parts : on a une réputation à refaire."},
 				"7": {"text": "Je n'aurais jamais cru demander ça à un mort. Trente parts de vivres. Vous, au moins, vous n'en mangerez pas en route."}
 			}
 		}}

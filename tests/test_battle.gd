@@ -454,7 +454,7 @@ func _rules() -> void:
 	vigil.pos = Vector2(345, 385)
 	vigil.gold = 500
 	vigil.recruit("melee")
-	check(vigil.folk_here() == "mort" and vigil.kin["mort"]["melee"] == 6 and vigil.recruits("ranged") == "archers de cire", "six veilleurs à côté des orcs")
+	check(vigil.folk_here() == "mort" and vigil.kin["mort"]["melee"] == 6 and vigil.recruits("ranged") == "archers d'os", "six veilleurs à côté des orcs")
 	var old53: Dictionary = vigil.to_dict().duplicate(true)
 	(old53["kin"] as Dictionary).erase("mort")
 	vigil.from_dict(old53)
