@@ -45,6 +45,10 @@ const HEADS: Array = [["", "Heaume"], ["camail", "Camail"], ["nu", "Tête nue"],
 var learned: bool = false       ## les conseils de la première bataille ont été suivis ou rangés
 var _weapon_rows: Array[HBoxContainer] = []
 var _head_rows: Array[HBoxContainer] = []
+var _folk_rows: Array[HBoxContainer] = []
+var _sides: HBoxContainer
+var _folk_text: Label
+var _last_folk: Dictionary = {"droite": "humain", "gauche": "orc"}   ## la dernière race prise dans chaque camp
 var campaign: Campaign          ## nul hors campagne
 var map_view: MapView
 var village: VillageVisit
@@ -214,10 +218,17 @@ func _campaign_tab() -> VBoxContainer:
 	resume.visible = Campaign.has_save()
 	box.add_child(resume)
 	box.visibility_changed.connect(func() -> void: resume.visible = Campaign.has_save())
-	box.add_child(field("Ton personnage", head_choice()))
+	box.add_child(HSeparator.new())
+	box.add_child(field("Ton camp", _side_choice()))
+	box.add_child(field("Ta race", folk_choice(true)))
+	_folk_text = _label("", 16, UiStyle.PALE)
+	_folk_text.custom_minimum_size.y = 46
+	box.add_child(_folk_text)
+	box.add_child(field("Ton allure", head_choice()))
 	box.add_child(field("Ton arme", weapon_choice()))
-	box.add_child(main_button("NOUVELLE CAMPAGNE", func() -> void: open_campaign(Campaign.new("valbrume", randi()))))
-	box.add_child(_label("Ton armée se choisit dans l'onglet Bataille.\nÀ plusieurs : héberge d'abord, puis reviens ici.", 15, Color("9fb4d8")))
+	box.add_child(main_button("NOUVELLE CAMPAGNE", func() -> void: open_campaign(Campaign.new("", randi(), net.my_folk))))
+	box.add_child(_label("À plusieurs : héberge d'abord, puis reviens ici. La troupe part de ta ville.", 15, Color("9fb4d8")))
+	_sync_folk()
 	return box
 
 
@@ -228,6 +239,8 @@ func open_campaign(c: Campaign) -> void:
 	if c == null:
 		return
 	campaign = c
+	if not _guest():
+		_update_party()
 	_close_battle()
 	_show_map()
 
@@ -248,7 +261,8 @@ func _show_map() -> void:
 	map_view.campaign = campaign
 	map_view.me = net.names.get(multiplayer.get_unique_id(), net.my_name) if net.active else net.my_name
 	map_view.shared = net.active
-	MapScene.coat = int(campaign.steed_of(map_view.me).get("coat", 0))
+	MapScene.coat = int(campaign.steed_of(map_view.me).get("coat", -1))
+	MapScene.rider = map_view.me
 	map_view.go_to.connect(func(at: Vector2) -> void: _steer("goto", roundi(at.x), roundi(at.y)))
 	map_view.action.connect(_on_map_button)
 	ui.add_child(map_view)
@@ -472,6 +486,10 @@ func _update_party() -> void:
 		for id: int in net.guests():
 			list.append(net.names[id])
 	campaign.party = list
+	campaign.enroll(net.my_name, net.my_folk)
+	if net.hosting:
+		for id: int in net.guests():
+			campaign.enroll(net.names[id], net.folks.get(id, ""))
 
 
 ## Fin d'une bataille de campagne : pertes et butin, puis retour à la carte.
@@ -529,7 +547,7 @@ func _on_map_state(data: Dictionary) -> void:
 	if not _guest() or battle_game != null:
 		return
 	if campaign == null or map_view == null:
-		campaign = Campaign.new(data["army"])
+		campaign = Campaign.new(data["army"], 1, data.get("origin", ""))
 		campaign.from_dict(data)
 		_show_map()
 	else:
@@ -586,6 +604,76 @@ func _battle_tab() -> VBoxContainer:
 	return box
 
 
+## Droite ou Gauche : on garde la dernière race choisie dans chaque camp.
+func _side_choice() -> HBoxContainer:
+	var known: Dictionary = Battle.load_rules()["camps"]
+	_sides = _choice([["droite", known["droite"]["name"]], ["gauche", known["gauche"]["name"]]], "", func(v: String) -> void: pick_folk(_last_folk[v]))
+	var i: int = 0
+	for side: String in ["droite", "gauche"]:
+		_sides.get_child(i).set_meta("side", side)
+		(_sides.get_child(i) as Button).tooltip_text = ", ".join(known[side]["peoples"])
+		i += 1
+	return _sides
+
+
+## Les races. Au menu Campagne, celles du camp choisi seulement, et celles qui arrivent en grisé.
+func folk_choice(by_side: bool) -> HBoxContainer:
+	var rules: Dictionary = Campaign.load_rules()
+	var folks: Dictionary = rules["folks"]
+	var row: HBoxContainer = _choice(folks.keys().map(func(id: String) -> Array: return [id, folks[id]["name"]]), net.my_folk, pick_folk)
+	for i in folks.size():
+		row.get_child(i).set_meta("folk", folks.keys()[i])
+		if by_side:
+			row.get_child(i).set_meta("side", folks[folks.keys()[i]]["side"])
+	if by_side:
+		for side: String in rules["soon"]:
+			for who: String in rules["soon"][side]:
+				var b := Button.new()
+				b.text = who
+				b.disabled = true
+				b.tooltip_text = "Bientôt, avec sa propre ville"
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				b.set_meta("side", side)
+				row.add_child(b)
+	_folk_rows.append(row)
+	return row
+
+
+## Changer de race : le capitaine du menu se montre aussitôt, dans sa ville de départ.
+func pick_folk(folk: String) -> void:
+	net.my_folk = folk
+	if folk != "humain" and net.my_head in ["camail", "dame"]:
+		net.my_head = "nu"    # seuls les humains ont quatre allures
+	_sync_folk()
+	last_stop = Campaign.load_rules()["folks"][folk]["home"]
+	_save_settings()
+	if showcase != null and menu != null and menu.visible:
+		_decor("menu")
+		showcase.dress(net.my_loadout(), net.my_folk)
+
+
+func _sync_folk() -> void:
+	var me: Dictionary = Campaign.load_rules()["folks"][net.my_folk]
+	_last_folk[me["side"]] = net.my_folk
+	for row: HBoxContainer in _folk_rows:
+		for b: Button in row.get_children():
+			b.visible = b.get_meta("side", me["side"]) == me["side"]
+			if b.toggle_mode:
+				b.set_pressed_no_signal(b.get_meta("folk") == net.my_folk)
+	if _sides != null:
+		for b: Button in _sides.get_children():
+			b.set_pressed_no_signal(b.get_meta("side") == me["side"])
+	for row in _head_rows:
+		for i in HEADS.size():
+			var b: Button = row.get_child(i)
+			b.visible = net.my_folk == "humain" or HEADS[i][0] in ["", "nu"]
+			b.set_pressed_no_signal(HEADS[i][0] == net.my_head)
+			if i == 0:
+				b.text = "Heaume" if net.my_folk == "humain" else "Casque"
+	if _folk_text != null:
+		_folk_text.text = me["say"]
+
+
 ## Arme et apparence du joueur : la même rangée dans plusieurs onglets, toutes gardées d'accord entre elles.
 func weapon_choice() -> HBoxContainer:
 	return _shared(WEAPONS, net.my_weapon, _weapon_rows, func(v: String) -> void: net.my_weapon = v)
@@ -600,7 +688,7 @@ func _shared(options: Array, current: String, rows: Array[HBoxContainer], store:
 		store.call(v)
 		_save_settings()
 		if showcase != null:
-			showcase.dress(net.my_loadout())
+			showcase.dress(net.my_loadout(), net.my_folk)
 		for other in rows:
 			for i in options.size():
 				(other.get_child(i) as Button).set_pressed_no_signal(options[i][0] == v))
@@ -736,7 +824,7 @@ func _decor(which: String) -> void:
 		world.add_child(showcase)
 		showcase.build(last_stop)
 		last_stop = showcase.where
-		showcase.dress(net.my_loadout())
+		showcase.dress(net.my_loadout(), net.my_folk)
 	if which == "duel" and arena == null:
 		arena = Arena.new()
 		world.add_child(arena)
@@ -829,6 +917,9 @@ func _load_settings() -> void:
 	net.my_name = Net.clean_name(str(config.get_value("jeu", "nom", "Joueur")))
 	net.my_weapon = str(config.get_value("jeu", "arme", "longue"))
 	net.my_head = str(config.get_value("jeu", "tete", ""))
+	net.my_folk = str(config.get_value("jeu", "race", "humain"))
+	if not Battle.FOLK_ARMIES.has(net.my_folk):
+		net.my_folk = "humain"
 	net.my_color = str(config.get_value("jeu", "couleur_capitaine", ""))
 	_music_level = config.get_value("jeu", "musique", 0.6)
 	learned = config.get_value("jeu", "appris", false)
@@ -850,6 +941,7 @@ func _save_settings() -> void:
 	config.set_value("jeu", "couleur_capitaine", net.my_color)
 	config.set_value("jeu", "arme", net.my_weapon)
 	config.set_value("jeu", "tete", net.my_head)
+	config.set_value("jeu", "race", net.my_folk)
 	config.set_value("jeu", "musique", _music_level)
 	config.set_value("jeu", "volume", db_to_linear(AudioServer.get_bus_volume_db(0)))
 	config.set_value("jeu", "qualite", quality.choice)

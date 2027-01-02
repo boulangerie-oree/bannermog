@@ -26,6 +26,7 @@ func _go() -> void:
 	var net: Net = main.net
 	main.net_demo = true
 	net.my_name = role
+	net.my_folk = "gnome" if role == "ami" else "humain"
 	if role == "host":
 		net.host()
 		await wait(3.0)
@@ -45,6 +46,7 @@ func _go() -> void:
 		await wait(5.0)
 		var g: BattleGame = main.battle_game
 		check(g != null and g.battle.teams[0].heroes.size() == 2 and g.battle.time > 1.0, "bataille de campagne à deux")
+		check(g.battle.units[0].id == "captain_valbrume" and g.battle.units[1].id == "captain_gnome", "l'ami se bat en gnome à côté d'un humain")
 		if OS.has_environment("NUIT"):
 			check(g.field.hour == "nuit" and g.battle.units.any(func(u: Unit) -> bool: return u.id_named == "brune"), "de nuit, entre les tentes, avec Brune")
 		# Victoire forcée : l'ennemi tombe.

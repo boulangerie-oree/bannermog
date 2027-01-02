@@ -23,6 +23,11 @@ var fort: Fort = null                 ## nul en rase campagne
 var puppet: bool = false              ## copie chez un invité : l'état vient de l'hôte
 
 
+## Armée de chaque peuple, et étendard de chaque armée.
+const FOLK_ARMIES: Dictionary = {"humain": "valbrume", "elfe": "ramelune", "nain": "sonnebraise", "gnome": "tournecoque", "orc": "fer_serment"}
+const EMBLEMS: Dictionary = {"valbrume": "couronne", "fer_serment": "anneau", "ramelune": "feuille", "sonnebraise": "cloche", "tournecoque": "spirale"}
+
+
 static func load_rules() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/units.json"))
 
@@ -73,8 +78,9 @@ func _deploy(i: int, setup: Dictionary) -> void:
 	t.index = i
 	t.army = setup["army"]
 	t.name = setup.get("band", army["name"])
-	t.color = Color(str(setup.get("color", army["color"])))
-	t.emblem = setup.get("emblem", {"valbrume": "couronne", "fer_serment": "anneau", "ramelune": "feuille", "sonnebraise": "cloche", "tournecoque": "spirale"}.get(t.army, "piece"))
+	var colours: String = setup.get("colours", t.army)    # la troupe d'un elfe porte la feuille de Ramelune
+	t.color = Color(str(setup.get("color", rules["armies"][colours]["color"])))
+	t.emblem = setup.get("emblem", EMBLEMS.get(colours, "piece"))
 	t.boon = setup.get("boon", "fer")
 	t.banner_health = rules["banner"]["health"]
 	t.aura_radius = float(rules["banner"]["radius"]) + float(rules["boons"][t.boon].get("radius", 0.0))
@@ -86,11 +92,14 @@ func _deploy(i: int, setup: Dictionary) -> void:
 		start.x = -LANE if i == 0 else LANE
 	t.leader = units.size()
 	var captains: int = setup.get("captains", 0)
+	var sheets: Array = setup.get("heroes", [])
 	for n in 1 + captains:
 		t.heroes.append(units.size())
 		# Les capitaines se rangent de part et d'autre du chef.
 		var aside: float = 0.0 if n == 0 else (2.2 if n % 2 == 1 else -2.2)
-		_spawn(army["captain"], i, start + forward * 2.0 + Vector2(-forward.y, forward.x) * aside, facing)
+		# Chaque joueur a sa race.
+		var people: String = str(sheets[n].get("folk", "")) if n < sheets.size() else ""
+		_spawn(rules["armies"][FOLK_ARMIES[people]]["captain"] if FOLK_ARMIES.has(people) else army["captain"], i, start + forward * 2.0 + Vector2(-forward.y, forward.x) * aside, facing)
 	# Les chefs se battent à cheval, sauf à l'assaut d'un fort et en duel.
 	if setup.get("horses", true) and (not duel or joust) and fort == null:
 		for h in t.heroes:
@@ -169,7 +178,6 @@ func _deploy(i: int, setup: Dictionary) -> void:
 			chief.melee_stats["look"]["shield"] = "rondache"
 		chief.stats = chief.melee_stats
 	# Ce qui a été gagné en campagne : fiches des joueurs, grades des soldats.
-	var sheets: Array = setup.get("heroes", [])
 	for n in mini(sheets.size(), t.heroes.size()):
 		units[t.heroes[n]].develop(sheets[n])
 	var spirit: float = float(setup.get("morale", 0.0))

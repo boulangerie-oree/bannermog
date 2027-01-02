@@ -156,8 +156,8 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 - [x] v0.47 : budget d'image : triangles et appels de dessin par scène, niveaux de détail des personnages lointains
 - [x] v0.48 : champ de bataille contre image cible : lisières, ciel, lumière du soir, poussière
 - [x] v0.48 : au fort tenu, se promener dans la cour au lieu du camp de tentes
-- [ ] v0.53 : noms qui se chevauchent au loin ; ombres des combattants proches encore lourdes (fort : 2,7 M de triangles d'ombre)
-- [ ] v0.53 : chevaux et cavaliers de près contre image cible
+- [ ] v0.54 : noms qui se chevauchent au loin ; ombres des combattants proches encore lourdes (fort : 2,7 M de triangles d'ombre)
+- [ ] v0.54 : chevaux et cavaliers de près contre image cible
 
 ## Sons (Paul, 2027-01-02, appel vocal : « les sons buggaient encore beaucoup quand j'avais testé », en bataille, sous Windows)
 - [x] v0.49 : un son sur dix était coupé net (18 voix tournantes), claquements (232 sauts brusques par minute, 4 après), volumes inégaux : voix réservées par famille, fondu, niveaux mesurés (`tools/level_sounds.py`, `data/sounds.json`), gauche et droite, mémoire tampon audio de 40 ms
@@ -172,9 +172,11 @@ Les deux camps sont confirmés par Paul. Bleus : humains, elfes, nains, gnomes, 
 - [x] v0.49 : histoire et règles : plus d'orcs alliés (Camp des Parjures, pavois orcs, « L'orc sans marque »), camps nommés « Gauche » (rouges) et « Droite » (bleus), noms écrits à un seul endroit des données ; les parties sauvegardées avec des orcs dans la troupe doivent encore s'ouvrir
 - [x] v0.49 : chaque champ de bataille porte la marque du peuple qui tient la région (clôtures, ruines, bornes, étendards)
 - [x] v0.50 : elfes : fiche (silhouette, matières, toits, lumière), bâtiments dans `tools/build_elves.py`, Ramelune sur la carte, habitants et combattants (`tools/build_elf_folk.py`), montures à bois d'argent, enrôlement
-- [ ] v0.53 : portails et tentes de la troupe dans le style humain (campement, lanternes à éclat)
+- [ ] v0.54 : portails et tentes de la troupe dans le style humain (campement, lanternes à éclat)
 - [x] v0.51 : nains : fiche, bâtiments (`tools/build_dwarves.py`), Sonnebraise sur la carte, habitants et combattants (`tools/build_dwarf_folk.py`), poneys de mine, enrôlement
 - [x] v0.52 : gnomes : fiche, bâtiments (`tools/build_gnomes.py`), Tournecoque sur la carte, habitants et combattants (`tools/build_gnome_folk.py`), chevaux à cornes de bélier, enrôlement
-- [ ] v0.53 : morts-vivants (Gauche) : fiche, bâtiments, lieu à eux, habitants et combattants, armée jouable
-- [ ] v0.53 : elfes trop faibles contre les gnomes (6 sur 20) : revoir
+- [x] v0.53 : camp, race et ville de départ au choix, campagne côté Gauche
+- [ ] v0.54 : morts-vivants (Gauche) : fiche, bâtiments, lieu à eux, habitants et combattants, armée jouable
+- [ ] v0.54 : campagne gagnée en 9 à 28 jours par l'automate : allonger le milieu de partie (plus de bandes, prise de villages ?)
+- [ ] v0.54 : elfes trop faibles contre les gnomes (6 sur 20) : revoir
 - [ ] Ensuite, un peuple à la fois : morts-vivants, hommes-taureaux, trolls. Pour chacun une fiche (silhouette, matières, couleurs, toits, portes, lumière), une image cible, un lieu, puis les combattants. Noms et apparences à nous.

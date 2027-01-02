@@ -34,6 +34,12 @@ var _going: float = 0.0         ## 0 à l'arrêt, 1 en marche
 var _graze: float = 0.0
 
 
+## Monture du peuple de ce cavalier, -1 : un cheval comme les autres.
+static func native(model: String) -> int:
+	return STAG if model.begins_with("elfe_") else PONY if model.begins_with("nain_") else RAM if model.begins_with("gnome_") else -1
+
+
+
 func setup(tint: Color, coat: int = 0, tacked: bool = true, seed_value: float = 0.0) -> void:
 	var body: Node3D = (load("res://assets/characters/cheval.glb") as PackedScene).instantiate()
 	add_child(body)

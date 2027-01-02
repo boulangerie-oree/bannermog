@@ -1,0 +1,469 @@
+{
+	"_": "Ce qui change quand la troupe est de la Gauche. Fusionné sur campaign.json ; une clé chiffrée vise un élément d'une liste.",
+	"intro": "Le Percepteur taxe jusqu'aux crânes de la trêve. Rassemble des guerriers, puis prends son fort.",
+	"fort": "Fort du Serment",
+	"retreat": "Défaite. Vous vous repliez au Camp de la Trêve avec %d guerriers.",
+	"host": "L'Ost de Valbrume",
+	"start": {
+		"melee": 12,
+		"ranged": 6,
+		"riders": 2
+	},
+	"recruit": {
+		"melee": {
+			"count": 6,
+			"price": 50
+		},
+		"ranged": {
+			"count": 4,
+			"price": 45
+		},
+		"riders": {
+			"count": 3,
+			"price": 95
+		}
+	},
+	"tiers": {
+		"melee": [
+			"Jeune cogneur",
+			"Légionnaire",
+			"Vétéran du Serment"
+		],
+		"ranged": [
+			"Jeteur",
+			"Lanceur",
+			"Maître lanceur"
+		],
+		"riders": [
+			"Éclaireur monté",
+			"Cavalier",
+			"Bras du Serment"
+		]
+	},
+	"bands": {
+		"3": {
+			"name": "Patrouille de Valbrume",
+			"army": "valbrume",
+			"chief": {
+				"name": "sire Aldemar",
+				"trophy": {
+					"name": "Le Gorgerin d'Aldemar",
+					"gain": "health",
+					"by": 14,
+					"say": "+14 vie"
+				},
+				"model": "chevalier_camail",
+				"hello": "Cette route est à la Couronne. Faites demi-tour, ou couchez-vous dessus.",
+				"again": "Encore debout ? On s'était pourtant appliqués.",
+				"scar": "J'ai dû expliquer ma fuite à des gens qui n'étaient pas là. À toi, je n'explique rien."
+			}
+		},
+		"6": {
+			"name": "Veneurs de Valbrume",
+			"army": "valbrume",
+			"chief": {
+				"name": "Hersende la Veneuse",
+				"trophy": {
+					"name": "Les Bottes de la Veneuse",
+					"gain": "speed",
+					"by": 0.05,
+					"say": "+5 % de vitesse"
+				},
+				"model": "chevalier_dame",
+				"hello": "Trois jours que je suis vos traces. Vous marchez lourd.",
+				"again": "Trois jours que je suis vos traces. Vous marchez lourd.",
+				"scar": "Trois jours que je suis vos traces. Vous marchez lourd."
+			}
+		},
+		"7": {
+			"name": "Ost de Valbrume",
+			"army": "valbrume",
+			"chief": {
+				"name": "le connétable Baudry",
+				"trophy": {
+					"name": "Le Gant du Connétable",
+					"gain": "damage",
+					"by": 0.07,
+					"say": "+7 % de dégâts"
+				},
+				"model": "chevalier",
+				"hello": "Un fort pris à un voleur n'appartient pas au voleur suivant.",
+				"again": "J'ai dormi dans ce fort. Le lit est bon. Je compte y retourner.",
+				"scar": "J'ai écrit à cent familles. Ce soir, c'est à la vôtre qu'on écrira."
+			}
+		},
+		"4": {
+			"chief": {
+				"hello": "Des orcs, maintenant. Peu importe : une dette n'a pas de couleur.",
+				"again": "Revenir, c'est bien. Payer, c'est mieux.",
+				"scar": "Vous devez encore."
+			}
+		}
+	},
+	"quests": [
+		{
+			"village": "Camp de la Trêve",
+			"kind": "band",
+			"target": 0,
+			"text": "Les Chasseurs de crânes coupent nos trophées aux portes du camp. Ceux de nos grands-pères. Va leur reprendre, et ajoute les leurs.",
+			"gold": 60,
+			"renown": 6
+		},
+		{
+			"village": "Camp de la Trêve",
+			"kind": "band",
+			"target": 2,
+			"text": "Les Écorcheurs pillent ceux qui viennent troquer. Ils ont pendu un des nôtres avec sa propre chaîne. Rends-leur la politesse.",
+			"gold": 120,
+			"renown": 12
+		},
+		{
+			"village": "Camp de la Trêve",
+			"kind": "food",
+			"amount": 20,
+			"text": "Les petits mangent des racines depuis la neige. Vingt parts de vivres, et la grande hutte s'en souviendra.",
+			"gold": 50,
+			"renown": 8
+		},
+		{
+			"village": "Camp de la Trêve",
+			"kind": "band",
+			"target": 3,
+			"text": "La patrouille de Valbrume compte nos huttes chaque matin. Un jour, elle viendra avec des torches. Passe avant elle.",
+			"gold": 170,
+			"renown": 16
+		},
+		{
+			"village": "Camp de la Trêve",
+			"kind": "prisoners",
+			"amount": 5,
+			"text": "Valbrume tient cinq des nôtres dans ses mines. Ramène-moi cinq des leurs, et on échange. Une tête, une tête.",
+			"gold": 80,
+			"renown": 14
+		},
+		{
+			"village": "Pont-aux-Saules",
+			"kind": "band",
+			"target": 1,
+			"text": "On a demandé de l'aide à tout le monde. Tout le monde, c'était avant toi. Les Coupe-jarrets tiennent le pont. Fais ça bien, et on regardera ailleurs.",
+			"gold": 110,
+			"renown": 10
+		},
+		{
+			"village": "Saint-Aubin",
+			"kind": "prisoners",
+			"amount": 5,
+			"text": "La mine ne demande pas qui amène les bras. Cinq prisonniers, et tu ne m'as jamais vue.",
+			"gold": 90,
+			"renown": 6
+		},
+		{
+			"village": "Les Granges",
+			"kind": "food",
+			"amount": 30,
+			"text": "Je n'aurais jamais cru demander ça à un orc. Trente parts de vivres. S'il te plaît.",
+			"gold": 70,
+			"renown": 14
+		},
+		{
+			"village": "Tournecoque",
+			"kind": "band",
+			"target": 1,
+			"text": "Les Coupe-jarrets nous ont pris quatorze moulinets. Tu es gros, tu fais peur, tu es parfait. Ne casse rien en les rapportant.",
+			"gold": 80,
+			"renown": 9
+		}
+	],
+	"companions": {
+		"brune": {
+			"name": "Grusha Deux-Chaînes",
+			"trade": "meneuse",
+			"home": "garde l'entrée du Camp de la Trêve",
+			"model": "legionnaire_b",
+			"unit": "legionary",
+			"at": "Camp de la Trêve",
+			"cries": {
+				"start": [
+					"Épaule contre épaule. Le premier qui court, je le rattrape.",
+					"Je marche à ta gauche. Ne me fais pas attendre."
+				],
+				"night": [
+					"Debout ! Prenez ce qui cogne, on s'habillera après !"
+				],
+				"held": [
+					"Laissez-les monter. C'est haut, ils arriveront fatigués."
+				],
+				"kill": [
+					"Suivant.",
+					"Gardez le mur !",
+					"Celui-là, il avait du cœur. Je le dirai à personne."
+				],
+				"down": [
+					"Je me repose. Une minute. Pas deux."
+				],
+				"up": [
+					"Bon. Où est celui qui m'a fait ça ?"
+				]
+			}
+		},
+		"odile": {
+			"name": "Ouma Racine",
+			"trade": "guérisseuse",
+			"home": "ramasse ses herbes autour de Haute-Borne",
+			"model": "orc_chaman",
+			"at": "Haute-Borne"
+		},
+		"anselme": {
+			"name": "Skirr le Flair",
+			"trade": "pisteur",
+			"home": "vit seul dans les bois de Clairval",
+			"model": "orc_chasseur",
+			"unit": "javelineer",
+			"at": "Clairval",
+			"cries": {
+				"start": [
+					"Le vent vient d'eux. Ils ont peur.",
+					"J'en compte moins qu'hier."
+				],
+				"night": [
+					"Je dormais. Pas eux. Visez les flambeaux !"
+				],
+				"held": [
+					"D'ici, même toi, tu toucherais quelque chose."
+				],
+				"kill": [
+					"Touché.",
+					"Celui-là ne montera plus.",
+					"Il courait mal."
+				],
+				"down": [
+					"Ah. Voilà autre chose…"
+				],
+				"up": [
+					"Merci. J'ai encore neuf javelots."
+				]
+			}
+		}
+	},
+	"encounters": {
+		"1": {
+			"line": "On a servi le Percepteur. On a brûlé une ferme de trop. Les hommes nous pendraient. Vous, au moins, vous ne faites pas semblant."
+		},
+		"3": {
+			"who": "Le guerrier perdu",
+			"cast": [
+				"legionnaire_c"
+			],
+			"line": "Mon chef est tombé au gué. Il ne reste que moi, et cette lame. Dis-moi que tu vas quelque part.",
+			"choices": {
+				"0": {
+					"text": "Le prendre dans la troupe (4 vivres, 1 cogneur)",
+					"said": "Je marche derrière. Je ne parle pas beaucoup. Je tape bien."
+				}
+			}
+		},
+		"7": {
+			"who": "Les fuyards",
+			"cast": [
+				"orc_marchande",
+				"orc_chasseur",
+				"orc_petit"
+			],
+			"line": "Ils ont des chiens et une bannière bleue. Ils ont pris la hutte, et maintenant ils nous suivent. Tu les entends ?",
+			"choices": {
+				"0": {
+					"said": "Là, derrière les arbres. Merci. Merci."
+				},
+				"1": {
+					"said": "On courra toute la nuit. Garde-toi, toi aussi."
+				},
+				"2": {
+					"said": "Ne regarde pas, petit. Marche."
+				}
+			}
+		},
+		"12": {
+			"who": "Grusha Deux-Chaînes",
+			"cast": [
+				"legionnaire_b"
+			],
+			"line": "J'ai brisé mes chaînes de galère avec les dents. Je porte encore les bracelets, ça rappelle le prix des choses. Et toi, tu paies combien ?",
+			"choices": {
+				"0": {
+					"said": "Voilà une langue que je comprends. Tes recrues tiennent leur lame comme une cuillère. On commence demain."
+				},
+				"1": {
+					"said": "Je suis à la porte tous les soirs. La porte aussi."
+				}
+			}
+		},
+		"13": {
+			"who": "Ouma Racine",
+			"cast": [
+				"orc_chaman"
+			],
+			"line": "Tu laisses la moitié de tes blessés au bord du chemin. Je le sais, c'est moi qui les ramasse. Ceux d'en face aussi, d'ailleurs.",
+			"choices": {
+				"0": {
+					"text": "Viens les soigner avant (40 pièces)",
+					"said": "Il me faut un chariot, du sel, et qu'on ne me parle pas quand je couds."
+				},
+				"1": {
+					"said": "C'est ce que disait le dernier. Il pousse de belles orties, là où il est."
+				}
+			}
+		},
+		"14": {
+			"who": "Skirr le Flair",
+			"cast": [
+				"orc_chasseur"
+			],
+			"line": "Je pistais pour le Percepteur. Puis il a vendu mon frère à une galère, pour douze pièces. Je connais chaque sentier de ses bandes.",
+			"choices": {
+				"0": {
+					"text": "Ouvre la marche (50 pièces)",
+					"said": "Marche où je marche. Et si je m'arrête, arrête-toi."
+				},
+				"1": {
+					"said": "Alors regarde bien les fourrés. Moi, je te vois depuis ce matin."
+				}
+			}
+		},
+		"15": {
+			"who": "Grusha Deux-Chaînes",
+			"cast": [
+				"legionnaire_b",
+				"legionnaire_c"
+			],
+			"line": "C'est lui, là. Il tenait le tambour sur la galère. Il demande à s'enrôler. Il ne m'a pas reconnue.",
+			"choices": {
+				"0": {
+					"said": "Alors il portera les sacs. Au son du tambour. Merci, chef."
+				},
+				"1": {
+					"said": "Il a couru en cadence. Ça m'a fait du bien de le voir de dos."
+				},
+				"2": {
+					"said": "Comme tu veux. Mais ne me demande pas de manger à côté de lui."
+				}
+			}
+		},
+		"16": {
+			"who": "Ouma Racine",
+			"cast": [
+				"orc_chaman",
+				"garcon",
+				"villageoise"
+			],
+			"line": "La fièvre est dans la ferme d'en bas. Oui, une ferme d'humains. La fièvre ne regarde pas les oreilles. Trois jours, c'est tout ce que je demande.",
+			"choices": {
+				"0": {
+					"said": "Ils vivront, sauf un. La petite a demandé si tes crocs étaient vrais. Je m'en souviendrai."
+				},
+				"1": {
+					"said": "Non. Tu ne peux pas. Eux non plus."
+				}
+			}
+		},
+		"17": {
+			"who": "Skirr le Flair",
+			"cast": [
+				"orc_chasseur",
+				"brigand_b"
+			],
+			"line": "Celui-là a compté les douze pièces. Je l'ai pris dans un collet. Comme un lièvre.",
+			"choices": {
+				"0": {
+					"text": "Il sera échangé, pas égorgé (1 prisonnier, renommée +5)",
+					"said": "Mon frère aurait dit pareil. Il était meilleur que moi. Bon. On le garde."
+				},
+				"2": {
+					"said": "Comme tu veux. Je retiens sa figure. La tienne aussi."
+				}
+			}
+		},
+		"19": {
+			"line": "Pas crier. J'ai brûlé la marque du Serment sur mon bras. Ça fait mal. Je ne veux plus de chef. Toi non plus, tu n'es pas mon chef.",
+			"choices": {
+				"2": {
+					"text": "Le rendre à la Cohorte contre la prime (35 pièces, moral -7)"
+				}
+			}
+		},
+		"23": {
+			"who": "Grusha Deux-Chaînes",
+			"cast": [
+				"legionnaire_b",
+				"legionnaire",
+				"legionnaire_c"
+			],
+			"line": "Le Camp me réclame. Ils veulent une garde à la porte, et quelqu'un pour la tenir. J'ai fait répéter le messager onze fois. Il pleurait, à la fin.",
+			"choices": {
+				"0": {
+					"said": "Alors je dis non. Gentiment, pour une fois. Et demain, tout le monde debout avant l'aube."
+				},
+				"1": {
+					"text": "Va tenir ta porte, nous continuons sans toi (4 vétérans, renommée +12, estime du Camp de la Trêve)",
+					"esteem": {
+						"Camp de la Trêve": 25
+					},
+					"said": "Je te laisse quatre des miens. Ils tiennent leur lame du bon côté. Passe quand tu veux : la porte sera ouverte."
+				}
+			}
+		},
+		"24": {
+			"who": "Ouma Racine",
+			"cast": [
+				"orc_chaman",
+				"villageoise",
+				"orc_petit"
+			],
+			"line": "On m'offre une grange à Haute-Borne. Une grange d'humains, pour une vieille orque. Douze lits, et personne ne demande de quel camp on saigne.",
+			"choices": {
+				"0": {
+					"said": "La grange attendra. Mais j'emmène le petit, il a les mains qu'il faut. Et tu m'achètes un deuxième chariot."
+				},
+				"1": {
+					"text": "Prends la grange, nous continuons sans toi (80 pièces, renommée +20, estime de Haute-Borne)",
+					"esteem": {
+						"Haute-Borne": 30
+					},
+					"said": "Je mettrai ton nom sur la porte. Non, tiens. Je mettrai « entrez »."
+				}
+			}
+		},
+		"25": {
+			"who": "Skirr le Flair",
+			"cast": [
+				"orc_chasseur",
+				"orc_petit"
+			],
+			"line": "Mon frère est mort à la rame. Mais son petit a marché jusqu'ici, tout seul, en suivant mes traces. Il a dix ans. Personne ne suit mes traces.",
+			"choices": {
+				"0": {
+					"said": "Tu entends, petit ? Tu marches derrière moi, et tu ne parles que si le vent change."
+				},
+				"1": {
+					"said": "Un bois à nous. Mon frère en rirait jusqu'à demain. Tu auras ta part des peaux, chaque semaine."
+				}
+			}
+		}
+	},
+	"free": {
+		"line": "Des orcs dans ma cour. La vallée va vous adorer. Dans un mois, elle regrettera mes reçus.",
+		"next": "Le fort est à toi : la vallée y verse sa part chaque jour, en serrant les dents. Mais l'Ost de Valbrume voudra le reprendre.",
+		"judge": "Le vieux Murgh",
+		"verdicts": {
+			"0": {
+				"text": "Que les trois crânes le jugent, devant tout le monde.",
+				"said": "Il aura la parole avant la corde. C'est plus qu'il n'en a donné à aucun de nous. La trêve tiendra, chef."
+			},
+			"1": {
+				"said": "Nos huttes ont deux hivers de retard. Donne-lui une pelle, je m'occupe du reste."
+			},
+			"2": {
+				"said": "L'or ne rend personne, chef. Mais il achète du sel. Nous respirerons avec ça."
+			}
+		}
+	}
+}

@@ -7,6 +7,9 @@ var _ground: Battlefield
 var _dry: float = 0.0
 
 var _views: Array[FighterView] = []
+var _folk: String = "humain"
+var _banner: MeshInstance3D
+var _balance: Dictionary
 
 
 func build(at: String = "Orée") -> void:
@@ -28,6 +31,7 @@ func build(at: String = "Orée") -> void:
 		_ground = scene.ground
 	_dry = Nature.grass_material().get_shader_parameter("dry_add")
 	var balance: Dictionary = Battle.new([{"horses": false, "army": "valbrume", "count": 1}, {"horses": false, "army": "fer_serment", "count": 1}], 1).balance
+	_balance = balance
 	var cast: Array = [["captain_valbrume", Vector2(-0.75, -8.0), PI, Fighter.State.IDLE], ["man_at_arms", Vector2(0.55, -6.9), PI - 0.2, Fighter.State.IDLE],
 		["crossbowman", Vector2(-2.2, -6.9), PI + 0.3, Fighter.State.IDLE]]
 	for c: Array in cast:
@@ -41,10 +45,8 @@ func build(at: String = "Orée") -> void:
 		v.at_ease = true
 		v.position.y = _ground.level(u.pos.x, u.pos.y)
 		_views.append(v)
-	var banner: MeshInstance3D = BannerView.cloth(Color("2c437c"), "couronne", Vector2(1.0, 1.9))
-	banner.position = Vector3(-1.5, 3.35, -6.5)
-	banner.rotation.y = PI
-	add_child(banner)
+	_banner = BannerView.cloth(Color("2c437c"), "couronne", Vector2(1.0, 1.9))
+	_hang()
 	MeshKit.cyl(self, 0.025, 0.035, 3.6, Nature.photo("bois", 0.8, Color(0.5, 0.38, 0.28)), Vector3(-1.5, 1.75, -6.36), Vector3.ZERO, 10)
 	MeshKit.cyl(self, 0.02, 0.02, 1.15, Mats.get_mat("brass"), Vector3(-1.5, 3.36, -6.5), Vector3(0, 0, PI / 2.0), 10)
 
@@ -65,19 +67,38 @@ func settle() -> void:
 	Nature.grass_material().set_shader_parameter("dry_add", _dry)
 
 
-## Le capitaine prend l'arme et l'apparence choisies au menu.
-func dress(loadout: String) -> void:
-	var crowd := Battle.new([{"horses": false, "army": "valbrume", "count": 1, "loadouts": [loadout]}, {"horses": false, "army": "fer_serment", "count": 1}], 1)
-	var u: Unit = crowd.units[crowd.teams[0].heroes[0]]
-	u.pos = _views[0].fighter.pos
-	u.yaw = _views[0].fighter.yaw
-	_views[0].queue_free()
+func _hang() -> void:
+	_banner.position = Vector3(-1.5, 3.35, -6.5)
+	_banner.rotation.y = PI
+	add_child(_banner)
+
+
+## Le capitaine prend la race, l'arme et l'apparence choisies au menu ; ses deux compagnons et l'étendard suivent sa race.
+func dress(loadout: String, folk: String = "humain") -> void:
+	var army: String = Battle.FOLK_ARMIES[folk]
+	var crowd := Battle.new([{"horses": false, "army": army, "count": 1, "loadouts": [loadout]}, {"horses": false, "army": "bandits", "count": 1}], 1)
+	_replace(0, crowd.units[crowd.teams[0].heroes[0]], crowd.teams[0].color)
+	if folk != _folk:
+		_folk = folk
+		var known: Dictionary = crowd.rules["armies"][army]
+		_replace(1, Unit.new(known["melee"], _balance), crowd.teams[0].color)
+		_replace(2, Unit.new(known["ranged"], _balance), crowd.teams[0].color)
+		_banner.queue_free()
+		_banner = BannerView.cloth(crowd.teams[0].color, crowd.teams[0].emblem, Vector2(1.0, 1.9))
+		_hang()
+
+
+func _replace(i: int, u: Unit, tint: Color) -> void:
+	u.index = i
+	u.pos = _views[i].fighter.pos
+	u.yaw = _views[i].fighter.yaw
+	_views[i].queue_free()
 	var v := FighterView.new()
 	add_child(v)
-	v.setup(u, Color("2c437c"), false)
+	v.setup(u, tint, false)
 	v.at_ease = true
 	v.position.y = _ground.level(u.pos.x, u.pos.y)
-	_views[0] = v
+	_views[i] = v
 
 
 func _process(delta: float) -> void:

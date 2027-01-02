@@ -25,6 +25,8 @@ var names: Dictionary = {}         ## joueur -> nom
 var my_color: String = ""          ## couleur de mon capitaine ("" : celle de l'armée)
 var colors: Dictionary = {}        ## hôte : joueur -> couleur
 var my_weapon: String = "longue"
+var my_folk: String = "humain"      ## race de mon personnage, pour une nouvelle campagne
+var folks: Dictionary = {}          ## chez l'hôte : race demandée par chaque invité
 var my_head: String = ""            ## apparence : "" heaume, camail, nu, dame
 var weapons: Dictionary = {}       ## hôte : joueur -> arme
 var lan_code: String = ""
@@ -54,7 +56,7 @@ var _upnp: UPNP
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	multiplayer.peer_disconnected.connect(_on_left)
-	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, version, my_name, my_color, my_loadout()))
+	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, version, my_name, my_color, "%s:%s:%s" % [my_weapon, my_head, my_folk]))
 	multiplayer.connection_failed.connect(func() -> void: _drop("Connexion impossible. Vérifie le code, et que l'hôte a bien ouvert sa partie."))
 	multiplayer.server_disconnected.connect(func() -> void: _drop("L'hôte a quitté la partie."))
 	for a in OS.get_cmdline_user_args():
@@ -84,6 +86,7 @@ func host() -> bool:
 	names = {1: my_name}
 	colors = {}
 	weapons = {}
+	folks = {}
 	lan_code = ""
 	vpn_code = ""
 	busy = false
@@ -201,7 +204,7 @@ func _on_left(id: int) -> void:
 		return
 	# Son capitaine continue seul, mené par l'ordinateur.
 	names.erase(id)
-	for table: Dictionary in [_seats, _waiting, _queues, _last, _acks, _seen, _quiet, colors, weapons]:
+	for table: Dictionary in [_seats, _waiting, _queues, _last, _acks, _seen, _quiet, colors, weapons, folks]:
 		table.erase(id)
 	_roster.rpc(names, busy)
 	changed.emit()
@@ -231,7 +234,10 @@ func _hello(their_version: String, their_name: String, their_color: String, thei
 		n += 1
 	names[id] = wanted
 	colors[id] = their_color if their_color.length() == 6 and their_color.is_valid_hex_number() else ""
-	weapons[id] = their_weapon.left(20)
+	# « arme:tête:race »
+	var parts: PackedStringArray = their_weapon.left(40).split(":")
+	weapons[id] = parts[0] + (":" + parts[1] if parts.size() > 1 and parts[1] != "" else "")
+	folks[id] = parts[2] if parts.size() > 2 else ""
 	_roster.rpc(names, busy)
 	changed.emit()
 

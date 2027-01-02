@@ -116,12 +116,39 @@ const WARM: Array = ["", "", "Pour vous, je fais un effort sur le prix. ", "Vous
 const KIDS: Array = ["C'est une vraie épée ?", "Moi aussi, je serai chevalier !", "Le cheval, il mord ?", "On joue au Percepteur ! C'est toi qui perds."]
 const CAMP_TALK: Array = ["Capitaine.", "La soupe est claire, mais elle est chaude.", "On repart quand ?", "J'ai rêvé du fort. On gagnait."]
 const HOME_TALK: Array = ["D'ici, on voit arriver l'orage. Et les autres.", "J'ai dormi sous un toit, capitaine. Un vrai.", "Le Percepteur avait douze cheminées. Douze !", "Qu'ils viennent. On a de la pierre à revendre."]
-const ORC_TALK: Array = ["Marche devant, humain. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Troque, et repars avant la neige."]
+const ORC_TALK: Array = ["Marche devant, l'étranger. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Troque, et repars avant la neige."]
 const ELF_TALK: Array = ["Vos bottes parlent plus fort que vous.", "L'arbre-cœur vous a vu venir hier.", "Marchez à côté des fleurs, pas dessus.", "Un été, chez vous, c'est long ? Ici, c'est un battement de cils."]
 const ELF_KIDS: Array = ["Tu as de toutes petites oreilles !", "C'est lourd, tout ce fer ?", "L'arbre m'a dit bonjour. À toi aussi ?", "Attrape-moi ! Non, pas avec l'épée !"]
 const DWARF_TALK: Array = ["Baissez la tête. Non ? Vous verrez bien.", "On vous a entendu au son des bottes. Semelle gauche usée.", "Ne touchez pas au bassin. Le dernier a perdu sa cuillère.", "Chez nous, une maison se coule en un jour. Et refroidit en dix ans."]
 const DWARF_KIDS: Array = ["Vous avez oublié votre barbe ?", "Il fait froid, là-haut ?", "J'ai tapé sur la cloche ! Juste un peu !", "Mon marteau est plus gros que le tien."]
 const STROLL: float = 1.05
+
+## Un des leurs rentre au pays : ce que dit le recruteur, ce que lancent les passants.
+const HOMECOMING: Dictionary = {
+	"elfe": ["La Veille connaît ton pas. Dis un nom, ils se lèveront.", ["L'arbre-cœur a laissé tomber une feuille pour toi.", "Tu marches déjà comme eux, lourdement. Ça passera.", "Reviens avant la neige. Ou après. On sera là.", "On a gardé ton arc au sec."]],
+	"nain": ["Ceux-là te connaissent depuis le berceau. Ils viennent quand même.", ["Tu as maigri. C'est l'air d'en haut.", "Ta place est gardée, près du bassin.", "Le Bourdon a bougé, cette nuit. Il savait.", "Essuie tes bottes. Oui, même toi."]],
+	"gnome": ["Ah, c'est toi ! On a parié sur ton retour. J'ai perdu. Combien tu en veux ?", ["Ta maison a tourné d'un demi-tour. C'est le vent.", "J'ai nourri ta luciole. Elle a pris du ventre.", "Raconte encore le coup du genou !", "Tu n'as pas grandi. Bien. Continue."]],
+	"orc": ["Ceux-là ont faim, froid, et de bonnes épaules. Ils marchent si tu marches devant.", ["Chef.", "Ici, pas de chaînes. Là-bas, casses-en.", "Ta bannière sent la pluie. C'est bon signe.", "Rapporte du sel. Et ta tête."]],
+}
+## Un orc chez ceux de la Droite : on vend, on surveille ses mains, et personne ne s'engage.
+const UNWELCOME: Dictionary = {
+	"humain": ["Personne ici ne marchera derrière un orc. Achète ce qu'il te faut, et laisse ta lame au fourreau.", ["Rentrez les enfants.", "Il paie, au moins ?", "Ne le regarde pas dans les yeux.", "Le dernier comme toi est resté au bout d'une corde."]],
+	"elfe": ["Tu sens la forge et le bois mort. Aucune lame d'ici ne te suivra.", ["Les arbres se sont tus. C'est toi.", "Marche sur le chemin. Seulement sur le chemin.", "On te laisse entrer. On ne te laisse pas rester."]],
+	"nain": ["On vend à tout le monde, on ne se bat pas pour tout le monde.", ["Pose ça. Et ça aussi.", "Mon grand-père t'aurait coulé dans le bronze.", "Le prix est le même pour tous. L'accueil, non."]],
+	"gnome": ["Mes gars ? Derrière toi ? Ils ne verraient plus rien.", ["Il est énorme. Il est énorme, non ?", "Ne t'assois sur rien. Sur rien !", "Si tu éternues, préviens."]],
+}
+const UNWELCOME_KIDS: Array = ["C'est des vraies dents ?", "Maman a dit que tu n'existais pas.", "Tu manges quoi ? Pas nous ?"]
+## Les mêmes métiers chez chaque peuple : qui remplace qui, au camp de la troupe comme à la fête du fort.
+const DOUBLES: Dictionary = {
+	"elfe": {"homme_armes": "elfe_lame", "arbaletrier": "elfe_archer", "paysan": "elfe_cueilleur", "marchande": "elfe_dame", "vieux": "elfe_sage", "forgeron": "elfe_forgeron", "voyageur": "elfe_cueilleuse"},
+	"nain": {"homme_armes": "nain_battant", "arbaletrier": "nain_tireur", "paysan": "nain_mineur", "marchande": "nain_marchande", "vieux": "nain_ancien", "forgeron": "nain_forgeron", "voyageur": "nain_mineuse"},
+	"gnome": {"homme_armes": "gnome_crochet", "arbaletrier": "gnome_tireur", "paysan": "gnome_meunier", "marchande": "gnome_marchande", "vieux": "gnome_ancien", "forgeron": "gnome_forgeron", "voyageur": "gnome_meuniere"},
+	"orc": {"homme_armes": "legionnaire", "arbaletrier": "lanceur", "paysan": "orc_chasseur", "marchande": "orc_marchande", "vieux": "orc_chaman", "ancienne": "orc_chaman", "forgeron": "orc_forgeron", "voyageur": "orc_chasseur", "villageoise": "orc_marchande", "garcon": "orc_petit", "fillette": "orc_petit"},
+}
+
+
+static func double(model: String, folk: String) -> String:
+	return DOUBLES.get(folk, {}).get(model, model)
 
 const NIGHT_TALK: Array = ["Il est tard pour marcher en armes, capitaine.", "Tout est calme. Pourvu que ça dure.", "Parlez bas, les petits dorment.", "J'ai cru voir des feux, du côté du fort."]
 
@@ -129,6 +156,8 @@ var dark: bool = false        ## visite de nuit
 var _brand: Array = []        ## flambeau du veilleur
 var people: Array = PEOPLE
 var life: Array = LIFE
+var _camp: bool = false       ## au camp de la troupe ou dans la cour du fort
+var _words: Array = []        ## accueil particulier : [phrase du recruteur, paroles des passants]
 var host: Node                ## main.gd : caméra, clavier, ordres de campagne
 var scene: VillageScene
 var me: Unit
@@ -199,8 +228,21 @@ func start(c: Campaign, who: String) -> void:
 			if p.has("mate") and c.fit(p["mate"]):
 				p["name"] = c.rules["companions"][p["mate"]]["name"]
 				p["model"] = c.rules["companions"][p["mate"]]["model"]
-		life = TROOP_LIFE
-	dark = scene.plan["hour"] == "nuit" and life != TROOP_LIFE
+		life = TROOP_LIFE.duplicate(true)
+		for p: Dictionary in people + life:
+			p["model"] = double(p["model"], c.origin)
+			if p["tint"] == "2c437c":
+				p["tint"] = Battle.load_rules()["armies"][c.colours()]["color"]
+	var folk: String = scene.plan.get("folk", "humain")
+	_camp = folk == "troupe"
+	if folk == c.folk_of(who) and HOMECOMING.has(folk):
+		_words = HOMECOMING[folk]
+	elif not _camp and c.foreign() and UNWELCOME.has(folk):
+		_words = UNWELCOME[folk]
+	if not _words.is_empty():
+		people = people.duplicate(true)
+		people[0]["line"] = _words[0]
+	dark = scene.plan["hour"] == "nuit" and not _camp
 	if dark:
 		# Les enfants dorment ; un veilleur fait la ronde, flambeau au poing.
 		life = life.slice(0, 4).duplicate(true)
@@ -208,13 +250,15 @@ func start(c: Campaign, who: String) -> void:
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
-	var crowd := Battle.new([{"horses": false, "army": c.army, "count": 3, "ranged": 1, "loadouts": [host.net.my_loadout()]}, {"horses": false, "army": "bandits", "count": 2}], 7)
+	var crowd := Battle.new([{"horses": false, "army": c.army, "colours": c.colours(), "count": 0, "heroes": [c.sheet_of(who)], "loadouts": [host.net.my_loadout()]}, {"horses": false, "army": "bandits", "count": 2}], 7)
 	me = crowd.units[crowd.teams[0].heroes[0]]
 	me.pos = scene.heart + Vector2(0, -9)
 	me.yaw = 0.0
-	_add_view(me)
+	_add_view(me, crowd.teams[0].color)
 	var cast: Array[Unit] = []
-	for u in crowd.units:
+	# Le recruteur porte les couleurs du lieu, pas celles de la troupe.
+	var locals := Battle.new([{"horses": false, "army": Battle.FOLK_ARMIES[c.origin] if _camp else "fer_serment" if folk == "orc" else "valbrume", "count": 3, "ranged": 1}, {"horses": false, "army": "bandits", "count": 2}], 7)
+	for u in locals.units:
 		if u.group != "hero":
 			cast.append(u)
 	for i in people.size():
@@ -258,7 +302,7 @@ func start(c: Campaign, who: String) -> void:
 			add_child(_brand[0])
 	var own: Dictionary = c.steed_of(player_name)
 	if not own.is_empty():
-		scene.tether(own["coat"])
+		scene.tether(own["coat"], crowd.teams[0].color)
 	_build_ui()
 	_fov = host.camera.fov
 	host.player.cam_yaw = 0.0
@@ -402,7 +446,7 @@ func _refresh() -> void:
 		var own: Dictionary = c.steed_of(player_name)
 		last = ("Votre cheval : %s. Je le reprends à moitié prix." % c.steed_name(own)) if not own.is_empty() else "Vous montez un cheval de la troupe, sans qualité ni défaut."
 	var rank: int = c.rank_in(c.place_here().get("name", "")) if not c.camping else 0
-	if people == PEOPLE and ("food" in people[talking]["ids"] or "weapon" in people[talking]["ids"] or "horse0" in people[talking]["ids"]):
+	if not c.foreign() and scene.plan.get("folk", "") == "" and ("food" in people[talking]["ids"] or "weapon" in people[talking]["ids"] or "horse0" in people[talking]["ids"]):
 		said = WARM[rank] + said
 	_who.text = people[talking]["name"]
 	_line.text = "« %s »" % said
@@ -432,6 +476,8 @@ static func toward(who: String) -> String:
 static func offer(c: Campaign, who: String, id: String) -> Array:
 	match id:
 		"melee", "ranged", "riders":
+			if c.foreign():
+				return ["", false]
 			var r: Dictionary = c.rules["recruit"][id]
 			return ["Engager %d %s (%d pièces)" % [r["count"], c.recruits(id), c.fare(r["price"])], c.can_recruit(id)]
 		"up_melee", "up_ranged", "up_riders":
@@ -571,7 +617,7 @@ func _greet(delta: float) -> void:
 		if _hailed.has(i) or me.pos.distance_to(u.pos) > 2.9:
 			continue
 		_hailed[i] = true
-		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else (ELF_KIDS if life[i].has("run") else ELF_TALK) if people[0]["model"] == "elfe_lame_c" else (DWARF_KIDS if life[i].has("run") else DWARF_TALK) if people[0]["model"] == "nain_battant_b" else (GNOME_KIDS if life[i].has("run") else GNOME_TALK) if people[0]["model"] == "gnome_crochet_b" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
+		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if _camp else (UNWELCOME_KIDS if life[i].has("run") and campaign.foreign() else _words[1]) if not _words.is_empty() and not (life[i].has("run") and not campaign.foreign()) else ORC_TALK if people[0]["model"] == "orc_chasseur" else (ELF_KIDS if life[i].has("run") else ELF_TALK) if people[0]["model"] == "elfe_lame_c" else (DWARF_KIDS if life[i].has("run") else DWARF_TALK) if people[0]["model"] == "nain_battant_b" else (GNOME_KIDS if life[i].has("run") else GNOME_TALK) if people[0]["model"] == "gnome_crochet_b" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
 		_hail.text = "« %s »" % words[(i + int(campaign.day)) % words.size()]
 		_hail_for = 3.6
 		return

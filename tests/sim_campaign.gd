@@ -1,6 +1,6 @@
 extends SceneTree
 ## Campagnes entières jouées par un automate (les deux camps par l'IA).
-## godot --headless -s tests/sim_campaign.gd -- <graine>
+## [RACE=elfe|nain|gnome|orc] godot --headless -s tests/sim_campaign.gd -- <graine>
 
 const DT: float = 1.0 / 60.0
 
@@ -8,7 +8,7 @@ const DT: float = 1.0 / 60.0
 func _init() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var seed_value: int = int(args[0]) if args.size() > 0 else 1
-	var c := Campaign.new("valbrume", seed_value)
+	var c := Campaign.new("", seed_value, OS.get_environment("RACE"))
 	var battles: int = 0
 	var lost: int = 0
 	var turns: int = 0
@@ -130,6 +130,9 @@ func _march(c: Campaign) -> void:
 		var near: float = INF
 		for p: Dictionary in c.rules["places"]:
 			var at := Vector2(p["at"][0], p["at"][1])
+			# Pour recruter, seulement là où l'on veut bien nous suivre.
+			if need_men and c.food >= 3.0 and c.rules["folks"][p.get("folk", "humain")]["side"] != c.rules["folks"][c.origin]["side"]:
+				continue
 			if p["kind"] == "village" and at.distance_to(c.pos) < near:
 				near = at.distance_to(c.pos)
 				to = at

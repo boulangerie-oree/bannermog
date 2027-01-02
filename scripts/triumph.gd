@@ -76,13 +76,13 @@ func _line_up() -> void:
 				continue
 			at = Vector2(-5.0 + (row % 10) * 1.02 + rng.randf_range(-0.16, 0.16), 2.5 + row / 10 * 1.15 + rng.randf_range(-0.15, 0.15))
 			row += 1
-		var v: FighterView = _stand(u, at, PI + rng.randf_range(-0.12, 0.12), Color("2c437c"))
+		var v: FighterView = _stand(u, at, PI + rng.randf_range(-0.12, 0.12), crowd.teams[0].color)
 		v.at_ease = u.index in heroes
 		if u.index == heroes[0]:
 			_first = v
 	for i in FOLK.size():
 		var f: Array = FOLK[i]
-		var v: FighterView = _extra(f[0], "epee", Vector2(f[1] - 1.5, f[2]), PI + f[3], Color(Roadside.TINTS[i % 3]), i)
+		var v: FighterView = _extra(VillageVisit.double(f[0], "orc") if campaign.is_left() else f[0], "epee", Vector2(f[1] - 1.5, f[2]), PI + f[3], Color(Roadside.TINTS[i % 3]), i)
 		v.rest()
 		if i == 0:
 			_elder = v
@@ -189,7 +189,7 @@ func _refresh() -> void:
 	var c: Campaign = campaign
 	var rule: Dictionary = c.rules["free"]
 	var judged: bool = c.verdict >= 0
-	_who.text = "L'ancienne d'Orée" if judged else "Mordrac le Percepteur"
+	_who.text = str(rule.get("judge", "L'ancienne d'Orée")) if judged else "Mordrac le Percepteur"
 	_line.text = "« %s »" % (rule["verdicts"][c.verdict]["said"] if judged else rule["line"])
 	for b in _buttons:
 		b.visible = not judged
