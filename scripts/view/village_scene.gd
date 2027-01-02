@@ -89,7 +89,7 @@ func build(rng: RandomNumberGenerator, village: String = "Orée", light: Diction
 ## Sol, ciel et lumière du village.
 func _land(rng: RandomNumberGenerator, light: Dictionary) -> void:
 	ground = Battlefield.new()
-	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp", "clairiere": "_elfe", "orgues": "_nain"}[plan["plan"]])
+	ground.lay = load("res://assets/textures/village_sol%s.png" % {"place": "", "gue": "_gue", "hauts": "_hauts", "camp": "_camp", "bivouac": "_camp", "clairiere": "_elfe", "orgues": "_nain", "spirale": "_gnome"}[plan["plan"]])
 	ground.lay_mirror = plan["mirror"]
 	ground.hour = plan["hour"]
 	ground.heath = plan.get("heath", 0.0) * 5.0
@@ -257,6 +257,7 @@ func _place(model: String, at: Vector2, angle: float) -> MeshInstance3D:
 	add_child(node)
 	Flames.light(model, node)
 	Shard.hang(model, node)
+	Vane.hang(model, node)
 	return node
 
 
@@ -265,7 +266,7 @@ var _bonfires: Array[OmniLight3D] = []
 
 ## Cheminées : place du conduit dans chaque modèle (tools/build_village.py).
 func _smokes() -> void:
-	var stacks: Dictionary = {"maison_a": Vector3(-2.5, 9.8, -1.7), "maison_b": Vector3(1.6, 6.0, .2), "maison_d": Vector3(-2.4, 13.0, -1.8), "maison_e": Vector3(2.3, 12.2, -2.2), "maison_cloche": Vector3(0, 4.9, -3.5)}
+	var stacks: Dictionary = {"maison_a": Vector3(-2.5, 9.8, -1.7), "maison_b": Vector3(1.6, 6.0, .2), "maison_d": Vector3(-2.4, 13.0, -1.8), "maison_e": Vector3(2.3, 12.2, -2.2), "maison_cloche": Vector3(0, 4.9, -3.5), "maison_volute": Vector3(.6, 8.2, -1.9), "maison_volute_b": Vector3(.6, 8.7, -2.1), "maison_volute_c": Vector3(.6, 7.6, -1.8)}
 	for h: Array in plan["houses"]:
 		if stacks.has(h[0]):
 			ground._smoke(self, Vector3(h[1].x, 0, h[1].y) + Basis(Vector3.UP, deg_to_rad(h[2])) * (stacks[h[0]] as Vector3))
@@ -313,10 +314,10 @@ func _night() -> void:
 			if slide(at, 0.3).distance_to(at) > 0.05 or not _clear(at, 0.8):
 				continue
 			var yaw: float = rad_to_deg(atan2(who.x - at.x, who.y - at.y))
-			_place({"elfe": "lampe_fleur", "nain": "lampe_creuset"}.get(plan.get("folk", ""), "lanterne_mat"), at, yaw)
+			_place({"elfe": "lampe_fleur", "nain": "lampe_creuset", "gnome": "lampe_bocal"}.get(plan.get("folk", ""), "lanterne_mat"), at, yaw)
 			blocks.append([at, 0.12])
 			var lamp: Vector3 = Vector3(at.x, 2.0, at.y) + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0.02, 0.0, 0.46)
-			_lamps.append(_glow(lamp, Color("bfe8d0") if plan.get("folk", "") == "elfe" else Color("ffa858"), 2.6, 8.5))
+			_lamps.append(_glow(lamp, {"elfe": Color("bfe8d0"), "gnome": Color("f4ec9c")}.get(plan.get("folk", ""), Color("ffa858")), 2.6, 8.5))
 			break
 
 
@@ -339,10 +340,20 @@ func _lights() -> void:
 		if p[0] == "lampe_creuset":
 			var pot: Vector3 = Basis(Vector3.UP, deg_to_rad(p[2])) * Vector3(0, 2.55, 0.62)
 			_glow(Vector3(p[1].x, 0.0, p[1].y) + pot, Color("ff9440"), 2.4 if _dark else 1.3, 6.5)
+		if p[0] == "lampe_bocal":
+			var jar: Vector3 = Basis(Vector3.UP, deg_to_rad(p[2])) * Vector3(0, 2.0, 0.66)
+			_glow(Vector3(p[1].x, 0.0, p[1].y) + jar, Color("f4ec9c"), 2.0 if _dark else 0.9, 6.0)
 		if p[0] == "lampe_fleur":
 			var bell: Vector3 = Basis(Vector3.UP, deg_to_rad(p[2])) * Vector3(0, 2.0, 0.62)
 			_glow(Vector3(p[1].x, 0.0, p[1].y) + bell, Color("c4f0dc"), 1.9 if _dark else 1.1, 6.0)
 	for h: Array in plan["houses"]:
+		if h[0] == "grand_nautile":
+			# Les vitraux colorent le parvis, les bocaux éclairent la salle.
+			var turn := Basis(Vector3.UP, deg_to_rad(h[2]))
+			for g: Array in [[Vector3(1.6, 2.4, 0.3), Color("ffe08a"), 2.2, 6.5], [Vector3(-3.6, 6.6, 2.2), Color("ff8a50"), 1.6, 8.0], [Vector3(1.6, 7.6, 2.2), Color("ffb060"), 1.2, 7.0], [Vector3(0.0, 4.8, 2.4), Color("80b8ff"), 1.1, 6.0]]:
+				_glow(Vector3(h[1].x, 0.0, h[1].y) + turn * (g[0] as Vector3), g[1], g[2] * (1.5 if _dark else 0.8), g[3])
+		if h[0] == "tour_vis":
+			_glow(Vector3(h[1].x, 10.9, h[1].y), Color("f4ec9c"), 4.0 if _dark else 1.5, 9.0)
 		if h[0] == "grand_bourdon":
 			var pool := Vector3(h[1].x, 1.3, h[1].y)
 			_bonfires.append(_glow(pool, Color("ff7a2a"), 5.0 if _dark else 3.2, 10.0))

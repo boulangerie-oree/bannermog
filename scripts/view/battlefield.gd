@@ -81,6 +81,8 @@ func build(radius: float, site: Dictionary = {}) -> void:
 				_grovestead(Vector3(radius * 0.60, 0, radius * 1.02))
 			elif folk == "nain":
 				_foundry(Vector3(radius * 0.60, 0, radius * 1.02))
+			elif folk == "gnome":
+				_shells(Vector3(radius * 0.60, 0, radius * 1.02))
 			else:
 				_farm(Vector3(radius * 0.72, 0, radius * 0.95))
 				_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
@@ -109,7 +111,7 @@ func _signs(radius: float) -> Array:
 	if place in ["fort", "camp"]:
 		return []
 	var out: Array = []
-	var post: String = "mat_crane_loin" if folk == "orc" else "borne_elfe" if folk == "elfe" else "borne_nain" if folk == "nain" else "borne_lune"
+	var post: String = "mat_crane_loin" if folk == "orc" else "borne_elfe" if folk == "elfe" else "borne_nain" if folk == "nain" else "borne_gnome" if folk == "gnome" else "borne_lune"
 	for side: float in [-1.0, 1.0]:    # de part et d'autre du chemin, à l'entrée et à la sortie du champ
 		for z: float in [radius + 3.5, -radius - 3.5]:
 			out.append([post, Vector2(path_x(z) + side * 3.6, z), 0.0 if z < 0.0 else PI, 1.2])
@@ -123,6 +125,13 @@ func _signs(radius: float) -> Array:
 		for k in 7:
 			var side: float = -1.0 if k % 2 == 0 else 1.0
 			out.append(["arbre_argent_loin", Vector2(path_x(radius + 9.0) + side * (7.0 + k * 4.3), radius + 7.0 + 2.5 * (k % 3)), k * 1.7, 2.0])
+	elif folk == "gnome":
+		out.append(["porte_cornes_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 4.5])
+		for k in 7:
+			var side: float = -1.0 if k % 2 == 0 else 1.0
+			var spot := Vector2(path_x(radius + 9.0) + side * (9.0 + k * 4.6), radius + 7.0 + 2.5 * (k % 3))
+			out.append(["coquille_vide_loin", spot, k * 1.7, 1.8])
+			out.append(["mat_moulinet", spot + Vector2(side * 2.2, -1.0), PI + 0.2 * side, 0.4])
 	elif folk == "nain":
 		out.append(["porte_torque_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 4.5])
 		for k in 7:
@@ -782,7 +791,7 @@ func _fence(radius: float, rng: RandomNumberGenerator) -> void:
 				spots.append(Transform3D(Basis(Vector3.UP, -angle), Vector3(spot.x, rng.randf_range(-0.12, 0.0), spot.y)))
 		_lay(Nature.model("pieu_os_loin"), spots, true)
 		return
-	if folk in ["elfe", "nain"]:
+	if folk in ["elfe", "nain", "gnome"]:
 		var hedge: Array[Transform3D] = []
 		var n: int = roundi(TAU * (radius + 1.4) / 2.6)
 		for i in n:
@@ -790,7 +799,7 @@ func _fence(radius: float, rng: RandomNumberGenerator) -> void:
 			var spot := Vector2(cos(angle), sin(angle)) * (radius + 1.4)
 			if absf(spot.x - path_x(spot.y)) >= 4.0 and i % 17 != 7:
 				hedge.append(Transform3D(Basis(Vector3.UP, -angle + PI * 0.5), Vector3(spot.x, height(spot.x, spot.y) - 0.05, spot.y)))
-		_lay(Nature.model("haie_tressee_loin" if folk == "elfe" else "muret_orgue_loin"), hedge, true)
+		_lay(Nature.model({"elfe": "haie_tressee_loin", "nain": "muret_orgue_loin", "gnome": "muret_peigne_loin"}[folk]), hedge, true)
 		return
 	var wood := Nature.photo("bois", 1.4, Color(0.62, 0.54, 0.45), true)
 	var count: int = 110
@@ -1165,6 +1174,14 @@ func _foundry(at: Vector3) -> void:
 	_smoke(self, Vector3(at.x - 8.5, height(at.x - 8.5, at.z + 4.0) + 5.0, at.z + 7.4), 0.4)
 
 
+## Un bourg gnome au bord du champ : le Grand Nautile, la tour-vis, trois coquilles habitées.
+func _shells(at: Vector3) -> void:
+	for h: Array in [["grand_nautile_loin", 2.0, 15.0, PI], ["tour_vis_loin", 15.0, 6.0, -2.4], ["maison_volute_b_loin", -9.5, 4.0, 2.5], ["maison_toupie_loin", -17.0, 11.0, 2.6], ["maison_volute_loin", 4.5, 0.0, -2.5],
+			["coquille_vide_loin", -2.5, 8.0, 0.4], ["coquille_vide_loin", 23.0, 11.0, 2.0], ["mat_moulinet", -4.0, -2.0, 3.0], ["mat_moulinet", 10.0, -1.0, 3.3], ["chene_a", 22.0, 18.0, 1.0], ["chene_b", -13.0, 18.0, 2.0], ["lampe_bocal", -2.0, -2.5, PI], ["lampe_bocal", 8.0, -2.5, PI], ["source_gnome", -2.5, 3.0, 0.0]]:
+		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
+	_smoke(self, Vector3(at.x - 9.5, height(at.x - 9.5, at.z + 4.0) + 8.7, at.z + 5.5), 0.4)
+
+
 ## Hameau au bord du champ : les maisons du village, leurs clos et leurs arbres.
 func _farm(at: Vector3) -> void:
 	for h: Array in [["maison_b", 0.0, 0.0, -2.6], ["grange", 15.0, 6.0, -1.9], ["maison_c", -12.5, 7.0, -3.4], ["maison_a_loin", 3.0, 15.0, -2.9], ["maison_d_loin", -17.0, 17.0, -2.4], ["clocher_loin", 13.0, 24.0, -2.9],
@@ -1188,7 +1205,7 @@ func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
 	node.mesh = Nature.model(model)
 	# Posé sur le point le plus bas de son emprise : rien ne flotte dans une pente.
 	var low: float = height(at.x, at.y)
-	var reach: float = 2.5 if model.begins_with("maison") or model.begins_with("arbre_coeur") or model.begins_with("halle_") or model.begins_with("portail") or model == "grange" or model == "moulin" or model.begins_with("clocher") or model.begins_with("salle_") or model.begins_with("arche") or model.begins_with("carcasse") else 1.5 if model.begins_with("monolithe") or model.begins_with("tour_") or model.begins_with("hutte") else 0.0
+	var reach: float = 2.5 if model.begins_with("maison") or model.begins_with("arbre_coeur") or model.begins_with("halle_") or model.begins_with("grand_") or model.begins_with("portail") or model == "grange" or model == "moulin" or model.begins_with("clocher") or model.begins_with("salle_") or model.begins_with("arche") or model.begins_with("carcasse") else 1.5 if model.begins_with("monolithe") or model.begins_with("tour_") or model.begins_with("hutte") else 0.0
 	for k in 4:
 		var p: Vector2 = at + Vector2.from_angle(k * PI / 2.0) * reach
 		low = minf(low, height(p.x, p.y))
@@ -1197,6 +1214,7 @@ func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
 	add_child(node)
 	Flames.light(model, node)
 	Shard.hang(model, node, model == "monolithe" and hour in ["nuit", "soir"])
+	Vane.hang(model, node)
 	return node
 
 

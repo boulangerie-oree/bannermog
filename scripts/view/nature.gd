@@ -83,7 +83,7 @@ static func model(name: String) -> Mesh:
 	var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	for i in mesh.get_surface_count():
 		var material: String = mesh.surface_get_material(i).resource_name
-		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else (skin(material) if material.begins_with("ecorce_") else molten() if material == "fonte" else matter(material)))
+		mesh.surface_set_material(i, foliage(material) if material.begins_with("rameau_") else (skin(material) if material.begins_with("ecorce_") else molten() if material == "fonte" else stained() if material == "loge" else matter(material)))
 	scene.free()
 	_models[name] = mesh
 	return mesh
@@ -228,6 +228,36 @@ static func matter(name: String) -> StandardMaterial3D:
 			m.roughness = 0.08
 			m.rim_enabled = true
 			m.rim = 0.7
+		"nacre", "robe_0", "robe_1", "robe_2", "robe_3", "robe_4", "robe_5":
+			# Coquille polie : vernis net par-dessus, un peu de rose sur les bords.
+			m.albedo_color = Color(0.92, 0.90, 0.88)
+			m.roughness = 0.42
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.7
+			m.clearcoat_roughness = 0.12
+			m.rim_enabled = true
+			m.rim = 0.25
+			m.rim_tint = 0.6
+			if name != "nacre":
+				m.albedo_texture = load("res://assets/textures/coquille_%s.png" % name.right(1))
+				m.albedo_color = Color(1.12, 1.10, 1.06)
+				if name == "robe_5":
+					m.clearcoat_enabled = false
+					m.roughness = 0.8
+		"bocal":
+			# Verre mince plein de lumière de lucioles.
+			m.albedo_color = Color(0.75, 0.95, 0.45, 0.30)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.roughness = 0.05
+			m.emission_enabled = true
+			m.emission = Color(0.55, 0.85, 0.15)
+			m.emission_energy_multiplier = 0.55
+		"luciole":
+			m.albedo_color = Color(0.9, 1.1, 0.4)
+			m.emission_enabled = true
+			m.emission = Color(0.95, 1.0, 0.30)
+			m.emission_energy_multiplier = 3.2
 		"vitre":
 			m.vertex_color_use_as_albedo = false
 			m.albedo_color = Color(0.05, 0.035, 0.02)
@@ -255,6 +285,26 @@ static func matter(name: String) -> StandardMaterial3D:
 			m.backlight_enabled = true
 			m.backlight = Color(0.05, 0.05, 0.03)
 	_mats[key] = m
+	return m
+
+
+## Vitraux des loges du Grand Nautile : chacun éclaire de sa couleur (celle des sommets).
+static func stained() -> ShaderMaterial:
+	if _mats.has("loge"):
+		return _mats["loge"]
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+uniform float lit = 0.75;
+void fragment() {
+	vec3 c = COLOR.rgb;
+	float ripple = 0.92 + 0.08 * sin(UV.x * 31.0 + sin(UV.y * 17.0) * 2.0);
+	ALBEDO = c * 0.30 * ripple;
+	ROUGHNESS = 0.12;
+	EMISSION = c * c * lit * ripple;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	_mats["loge"] = m
 	return m
 
 

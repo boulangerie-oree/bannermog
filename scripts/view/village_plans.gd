@@ -13,6 +13,7 @@ const VILLAGES: Dictionary = {
 	"Camp de la Trêve": {"plan": "camp", "mirror": 1.0, "hour": "soir", "trees_of": ["sapin_a", "sapin_b"], "heath": 0.10, "folk": "orc"},
 	"Ramelune": {"plan": "clairiere", "mirror": 1.0, "hour": "soir", "trees_of": ["arbre_argent", "arbre_argent", "chene_b"], "folk": "elfe"},
 	"Sonnebraise": {"plan": "orgues", "mirror": 1.0, "hour": "jour", "trees_of": ["sapin_a", "sapin_b"], "folk": "nain"},
+	"Tournecoque": {"plan": "spirale", "mirror": 1.0, "hour": "matin", "trees_of": ["chene_a", "chene_b"], "folk": "gnome"},
 	"Fort": {"plan": "cour", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a"], "folk": "troupe", "heart": Vector2(4.9, 28.0)},
 	"Campement": {"plan": "bivouac", "mirror": 1.0, "hour": "soir", "trees_of": ["chene_a", "sapin_a"], "folk": "troupe"},
 }
@@ -20,6 +21,7 @@ const VILLAGES: Dictionary = {
 const HALF: Dictionary = {
 	"maison_a": Vector2(4.7, 3.3), "maison_b": Vector2(6.4, 2.8), "maison_c": Vector2(3.0, 2.7), "maison_d": Vector2(3.8, 3.3), "maison_e": Vector2(4.4, 3.6), "grange": Vector2(5.2, 3.5), "hutte_cornue": Vector2(2.5, 2.5), "salle_echine": Vector2(5.6, 3.5), "clocher": Vector2(3.1, 3.1), "tour_fourneau": Vector2(3.6, 3.6),
 	"maison_bourgeon": Vector2(3.0, 3.0), "halle_feuille": Vector2(5.0, 3.4), "arbre_coeur": Vector2(3.9, 3.9), "maison_cloche": Vector2(3.5, 3.5), "halle_orgue": Vector2(4.9, 3.6), "grand_bourdon": Vector2(7.5, 4.3),
+	"maison_volute": Vector2(2.5, 3.5), "maison_volute_b": Vector2(2.6, 3.8), "maison_volute_c": Vector2(2.3, 3.2), "maison_toupie": Vector2(3.1, 2.9), "grand_nautile": Vector2(7.0, 2.6), "tour_vis": Vector2(2.7, 2.8),
 }
 ## "people" suit l'ordre de VillageVisit.PEOPLE : recruteur, marchande, ancienne, forgeron. "life" suit VillageVisit.LIFE :
 ## la villageoise et le vieux ne bougent pas (place, puis ce qu'ils regardent), le paysan et le voyageur se promènent.
@@ -168,6 +170,37 @@ const PLANS: Dictionary = {
 			[Vector2(-3.9, 8.6), Vector2(-2.6, 9.2)], [Vector2(-1.2, -3.0), Vector2(-2.9, 1.2), Vector2(-3.0, 6.0), Vector2(-1.2, 11.6), Vector2(-3.1, 6.0), Vector2(-2.9, 1.2)],
 		],
 		"hens": [],
+		"sheep": [],
+	},
+	## Tournecoque, chez les gnomes : les deux ammonites, la fontaine-bénitier, la tour-vis, puis le Grand Nautile au fond.
+	"spirale": {
+		"houses": [
+			["grand_nautile", Vector2(.9, 20.6), 180.0], ["tour_vis", Vector2(10.4, 12.0), 215.0], ["maison_volute", Vector2(-9.6, 12.2), 128.0],
+			["maison_toupie", Vector2(-14.4, 4.4), 95.0], ["maison_volute_b", Vector2(12.8, 2.4), -72.0], ["maison_volute_c", Vector2(-11.4, -8.4), 62.0], ["maison_volute", Vector2(12.9, -9.6), -58.0],
+		],
+		"forge": [Vector2(-8.3, 1.4), 105.0], "forge_model": "forge_gnome",
+		"props": [
+			["porte_cornes", Vector2(0, -5.6), 180.0, 0.0], ["source_gnome", Vector2(0, 4.6), 10.0, 1.5], ["etal_gnome", Vector2(6.9, 2.0), -96.0, 1.5],
+			["lampe_bocal", Vector2(2.7, -2.9), -60.0, 0.3], ["lampe_bocal", Vector2(-4.4, -1.6), 60.0, 0.3], ["lampe_bocal", Vector2(6.0, 5.4), -100.0, 0.3], ["lampe_bocal", Vector2(-4.9, 6.4), 100.0, 0.3],
+			["lampe_bocal", Vector2(4.4, 13.0), -150.0, 0.3], ["lampe_bocal", Vector2(-2.9, 13.2), 150.0, 0.3], ["lampe_bocal", Vector2(2.2, -11.0), -40.0, 0.3],
+			["mat_moulinet", Vector2(-5.2, -8.3), 165.0, 0.3], ["mat_moulinet", Vector2(5.4, -7.9), 195.0, 0.3], ["mat_moulinet", Vector2(-5.9, 9.9), 150.0, 0.3], ["mat_moulinet", Vector2(6.9, 10.2), 205.0, 0.3], ["mat_moulinet", Vector2(-8.4, -3.4), 140.0, 0.3],
+			["borne_gnome", Vector2(-3.0, -11.6), 170.0, 0.6], ["borne_gnome", Vector2(-4.5, 11.9), 200.0, 0.6], ["banc_gnome", Vector2(-3.2, 9.9), 150.0, 0.7], ["banc_gnome", Vector2(2.9, 9.4), 205.0, 0.7],
+			["coquille_vide", Vector2(8.4, -3.3), 40.0, 1.4], ["coquille_vide", Vector2(-7.2, 17.6), 250.0, 1.4],
+			["cible", Vector2(7.2, 14.9), 205.0, 0.4], ["cible", Vector2(6.0, 15.6), 192.0, 0.4], ["banniere", Vector2(5.3, 10.9), 205.0, 0.3],
+			["tonneau", Vector2(6.3, 4.1), 0.0, 0.45], ["panier_pommes", Vector2(5.6, .2), 40.0, 0.35], ["tonneau_ouvert", Vector2(-6.4, -1.1), 30.0, 0.45], ["sac", Vector2(-6.2, 3.9), 20.0, 0.3], ["caisse_choux", Vector2(6.1, -.3), 24.0, 0.4], ["charrette_vide", Vector2(-5.6, -3.4), 65.0, 1.1],
+		],
+		"posts": [[Vector2(3.4, -5.0), 0.45], [Vector2(-3.4, -5.0), 0.45], [Vector2(4.4, -5.6), 1.3], [Vector2(-4.4, -5.6), 1.3]],
+		"fence_model": "muret_peigne",
+		"fences": [
+			[Vector2(6.0, -5.7), Vector2(9.6, -5.5)], [Vector2(-6.0, -5.7), Vector2(-9.0, -5.9)], [Vector2(-10.8, 7.8), Vector2(-8.2, 7.9)], [Vector2(8.6, 5.9), Vector2(9.4, 8.4)],
+		],
+		"trees": [], "bushes": [],
+		"people": [Vector2(4.6, 9.2), Vector2(5.0, 1.7), Vector2(-2.2, 8.9), Vector2(-6.1, .9)],
+		"life": [
+			[Vector2(-1.9, 6.4), Vector2(0, 4.6)], [Vector2(.3, -3.4), Vector2(3.1, .6), Vector2(3.4, 4.6), Vector2(3.1, .6)],
+			[Vector2(-3.1, 8.4), Vector2(-2.2, 8.9)], [Vector2(-1.2, -3.0), Vector2(-2.9, 1.2), Vector2(-3.1, 6.0), Vector2(-1.2, 12.2), Vector2(-3.1, 6.0), Vector2(-2.9, 1.2)],
+		],
+		"hens": [Vector2(-3.4, -4.6)],
 		"sheep": [],
 	},
 	## Sonnebraise, chez les nains : le torque de bronze, la fontaine chaude, puis le Grand Bourdon au bout du parvis.

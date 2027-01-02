@@ -354,6 +354,7 @@ func _put(model: String, at: Vector2, turn: float, size: float) -> MeshInstance3
 	add_child(node)
 	Flames.light(model, node)
 	Shard.hang(model, node, false)
+	Vane.hang(model, node)
 	return node
 
 
@@ -420,6 +421,33 @@ func _foundry(at: Vector2) -> void:
 	Battlefield._smoke(self, Vector3(at.x, height(at.x, at.y - 3.4) + 3.6, at.y - 4.4), 0.35)
 
 
+## Tournecoque : le Grand Nautile et la tour-vis, des coquilles habitées tout autour de la fontaine.
+func _shells(at: Vector2) -> void:
+	_put("grand_nautile_loin", at + Vector2(-0.2, -3.6), 0.0, 0.36)
+	_put("tour_vis_loin", at + Vector2(3.5, -1.7), 0.5, 0.36)
+	_built.append_array([at + Vector2(0.0, -3.6), at + Vector2(3.5, -1.7)])
+	var kinds: Array[String] = ["maison_volute_b_loin", "maison_volute_loin", "maison_toupie_loin", "maison_volute_c_loin"]
+	for i in 4:
+		var a: float = [0.55, 2.3, 3.0, 3.75][i]
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.5
+		_built.append(spot)
+		_put(kinds[i], spot, atan2(at.x - spot.x, at.y - spot.y) + 0.5, 0.30)
+		Battlefield._smoke(self, Vector3(spot.x, height(spot.x, spot.y) + 2.4, spot.y), 0.14)
+	_put("source_gnome", at, 0.0, 0.5)
+	_put("porte_cornes_loin", at + Vector2(0.0, 4.4), 0.0, 0.40)
+	for k in 7:
+		var a: float = k * 2.4 + 0.4
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * (6.0 + fmod(k * 1.7, 2.0))
+		if _road_gap(spot) > 1.0:
+			_built.append(spot)
+			if k % 2 == 0:
+				_put("coquille_vide_loin", spot, a, 0.40)
+			else:
+				_put("mat_moulinet", spot, 0.0, 0.62)
+	for s: float in [-1.0, 1.0]:
+		_put("lampe_bocal_loin", at + Vector2(s * 1.5, 2.2), -s * 1.2, 0.55)
+
+
 var _built: Array[Vector2] = []    ## maisons et moulins : rien ne pousse dessous
 
 
@@ -437,6 +465,8 @@ func _settle(rng: RandomNumberGenerator) -> void:
 				_glade(at)
 			elif p["folk"] == "nain":
 				_foundry(at)
+			elif p["folk"] == "gnome":
+				_shells(at)
 			else:
 				_camp(at)
 			continue
