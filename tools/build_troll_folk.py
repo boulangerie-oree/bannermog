@@ -22,11 +22,7 @@ Y = np.array([0, 1.0, 0])
 
 def toison(m, P, d, L, r, mat="mousse", fall=.6, W=None, seed=0, brins=2):
     """Mousse et joncs : moins de brins que le pelage, plus larges (les trolls sont les plus lourds du jeu)."""
-    n = len(m.parts); B.toison(m, P, d, L, r * 1.18, mat, fall, W, seed, max(1, brins - 1))
-    for q in m.parts[n:]:       # un anneau sur deux
-        if len(q.V) == 18:
-            keep = [0, 2, 3, 5]; V = q.V.reshape(6, 3, 3)[keep].reshape(-1, 3); ao = np.asarray(q.ao).reshape(6, 3)[keep].reshape(-1); F = [[i * 3 + j, i * 3 + (j + 1) % 3, (i + 1) * 3 + (j + 1) % 3, (i + 1) * 3 + j] for i in range(3) for j in range(3)]
-            q.V, q.ao, q.F, q.UV = V, ao, F, [[((j + c) * r * 2 + seed * .17, (i + e) * L * .33) for c, e in ((0, 0), (1, 0), (1, 1), (0, 1))] for i in range(3) for j in range(3)]; q.W = None if q.W is None else q.W[:12]
+    B.toison(m, P, d, L, r * 1.18, mat, fall, W, seed, max(1, brins - 1))
 
 
 class Troll(Maker):

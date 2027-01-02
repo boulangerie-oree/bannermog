@@ -1,6 +1,6 @@
 extends SceneTree
 ## Allège les modèles importés le temps d'un export (voir livrer.sh) :
-## sans compression de fichier (le zip serre mieux), sans les mouvements jamais joués, chiffres arrondis au quinzième de millimètre,
+## sans compression de fichier (le zip serre mieux), sans les mouvements jamais joués, chiffres arrondis au dixième de millimètre,
 ## et chaque mouvement rangé une seule fois dans assets/partage au lieu d'une fois par personnage.
 
 const UNUSED: Array[String] = ["Crouch_Fwd", "Crouch_Idle", "Hit_Chest", "Hit_Head", "Idle_Torch", "Interact", "Roll", "Sword_Attack"]
@@ -57,7 +57,7 @@ func _share(lib: AnimationLibrary) -> void:
 			lib.add_animation(clip, _clips[id])
 
 
-## Arrondit positions (1/16384 m) et coordonnées des corps articulés : les derniers chiffres, invisibles, empêchent le zip de serrer.
+## Arrondit positions (1/8192 m), coordonnées, normales, tangentes et poids des corps articulés : les derniers chiffres, invisibles, empêchent le zip de serrer.
 ## Ne pas y mettre ARRAY_FLAG_COMPRESS_ATTRIBUTES : avec un squelette, le rendu se bloque.
 func _pack(mesh: ArrayMesh) -> void:
 	if mesh.get_surface_count() == 0 or mesh.get_blend_shape_count() > 0:
@@ -69,7 +69,10 @@ func _pack(mesh: ArrayMesh) -> void:
 	var kept: Array = []
 	for i in mesh.get_surface_count():
 		var lods: Dictionary = {}
+		var many: bool = old.get_surface_lod_count(i) > 4
 		for k in old.get_surface_lod_count(i):
+			if many and k % 2 == 0:    # un palier de détail sur deux suffit : le moteur glisse de l'un à l'autre
+				continue
 			lods[old.get_surface_lod_size(i, k)] = old.get_surface_lod_indices(i, k)
 		var flags: int = mesh.surface_get_format(i) & ~((1 << Mesh.ARRAY_FORMAT_CUSTOM_BASE) - 1)
 		kept.append([mesh.surface_get_primitive_type(i), _round(mesh.surface_get_arrays(i)), lods, flags, mesh.surface_get_material(i), mesh.surface_get_name(i)])
@@ -84,14 +87,40 @@ func _pack(mesh: ArrayMesh) -> void:
 func _round(a: Array) -> Array:
 	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	for i in at.size():
-		at[i] = (at[i] * 16384.0).round() / 16384.0
+		at[i] = (at[i] * 8192.0).round() / 8192.0
 	a[Mesh.ARRAY_VERTEX] = at
 	for k: int in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
 		if a[k] != null:
 			var uv: PackedVector2Array = a[k]
 			for i in uv.size():
-				uv[i] = (uv[i] * 8192.0).round() / 8192.0
+				uv[i] = (uv[i] * 2048.0).round() / 2048.0
 			a[k] = uv
+	var no: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for i in no.size():
+		no[i] = (no[i] * 127.0).round().normalized()
+	a[Mesh.ARRAY_NORMAL] = no
+	if a[Mesh.ARRAY_TANGENT] != null:
+		var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+		for i in range(0, t.size(), 4):
+			var v: Vector3 = (Vector3(t[i], t[i + 1], t[i + 2]) * 24.0).round().normalized()
+			t[i] = v.x
+			t[i + 1] = v.y
+			t[i + 2] = v.z
+		a[Mesh.ARRAY_TANGENT] = t
+	# Poids au soixante-quatrième, leur somme reste exactement 1 : sinon le corps rétrécit.
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	if w.size() == at.size() * 4:
+		var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		for i in range(0, w.size(), 4):
+			var rest: float = 1.0
+			for j in range(1, 4):
+				w[i + j] = roundf(w[i + j] * 64.0) / 64.0
+				rest -= w[i + j]
+				if w[i + j] == 0.0:
+					b[i + j] = 0
+			w[i] = rest
+		a[Mesh.ARRAY_WEIGHTS] = w
+		a[Mesh.ARRAY_BONES] = b
 	if a[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array:
 		var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
 		for i in c.size():

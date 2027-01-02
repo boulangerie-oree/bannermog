@@ -39,7 +39,7 @@ def poil_uv(m, p):
 
 def toison(m, P, d, L, r, mat="pelage", fall=.6, W=None, seed=0, brins=2):
     """Quelques mèches fines : elles partent de P vers d, puis retombent en ondulant."""
-    n = 6; t = np.linspace(0, 1, n)[:, None]; d = norm(np.array(d, float)); rng = np.random.default_rng(seed)
+    n = 4; t = np.array([0, .36, .70, 1.0])[:, None]; d = norm(np.array(d, float)); rng = np.random.default_rng(seed)
     for b_ in range(brins):
         w = rng.uniform(-.20, .20, 3) * [1, .3, 1]; l = L * rng.uniform(.72, 1.12); ph = rng.uniform(0, 6)
         X_ = np.array(P) + rng.uniform(-.5, .5, 3) * r + l * (d * (t - .5 * fall * t ** 2) + np.array([0, -1, 0]) * fall * t ** 1.7 * .9 + w * t ** 2 + .035 * np.sin(t * 7 + ph) * np.array([1, 0, .6]) * t)
