@@ -453,7 +453,7 @@ func _camera(delta: float) -> void:
 		_glow.omni_range = 3.5
 		_glow.light_specular = 0.3
 		add_child(_glow)
-	_glow.light_energy = move_toward(_glow.light_energy, 0.9 if talking >= 0 else 0.0, delta * 3.0)
+	_glow.light_energy = move_toward(_glow.light_energy, 2.4 if talking >= 0 else 0.0, delta * 6.0)
 	_glow.visible = _glow.light_energy > 0.01
 	_glow.position = host.camera.position + Vector3(0, 0.5, 0)
 	if talking >= 0:

@@ -1073,6 +1073,10 @@ def hair(m, mat="hair", grow=.013, low=-.055, bun=False, bald=False):
     b, k = m.b, m.k
     c, rx, rz, top = head_axes(m)
     polys = b.region(lambda q: q.startswith(("head", "neck")))[1]
+    # Les oreilles restent dégagées (repérées sur la tête neutre) : couvertes, elles font deux bosses.
+    raw = type(b).src[0]
+    eye = raw[[q[0] for f in b.faces["helper-l-eye"] for q in f]].mean(0)
+    polys = [f for f in polys if not (abs(raw[f][:, 0].mean()) > .775 and -.70 < raw[f][:, 1].mean() - eye[1] < .17)]
     # L'épaisseur fond vers la nuque et les tempes : pas de bord taillé net.
     thin = lambda p: min(1, .12 + .88 * max(0, min(sum((p[i] - o[i]) * d[i] for i in range(3)) for o, d in planes)) / (.022 * k))
     lock = lambda p, q: thin(p) * grow * (1 + .35 * math.sin(math.atan2(p[0], p[2] - c[2]) * 23 + p[1] * 40)) * (1 if p[1] > c[1] else .7)
@@ -1086,7 +1090,7 @@ def hair(m, mat="hair", grow=.013, low=-.055, bun=False, bald=False):
         m.add(ball((0, c[1] + .03 * k, c[2] - rz - .03 * k), np.array([.042, .04, .036]) * k, mat, n=8, m=14), head=1)
 
 
-def tresses(m, mat="hair", braid=True, over=.040):
+def tresses(m, mat="hair", braid=True, over=.040, veil=False):
     """Cheveux longs : raie au milieu, bandeaux tirés vers la nuque par-dessus les oreilles, natte sur l'épaule."""
     b, k = m.b, m.k
     c, rx, rz, top = head_axes(m)
@@ -1105,8 +1109,8 @@ def tresses(m, mat="hair", braid=True, over=.040):
                 for t in np.linspace(0, 1, 5)[:-1 if j < len(line) - 2 else None]:
                     p0, p1, p2, p3 = line[max(j - 1, 0)], line[j], line[j + 1], line[min(j + 2, len(line) - 1)]
                     q = .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
-                    fine.append(near(q, .009 * k))
-            q = cord(fine, .0105 * k, mat, sides=6)
+                    fine.append(near(q, (.001 if veil else .009) * k))
+            q = cord(fine, (.006 if veil else .0105) * k, mat, sides=6)
             n = len(fine)
             for j in range(n):
                 t = j / (n - 1)
@@ -1248,7 +1252,7 @@ def woman(name, body="woman", mat="cloth", apron_="linen", scarf="linen", grey=F
     hands(m)
     face(m, beard=1.0, brow=1.0, lash="hair_grey" if grey else "hair")
     hair(m, "hair_grey" if grey else "hair", bun=False, grow=.005 if scarf else .009)
-    tresses(m, "hair_grey" if grey else "hair", braid=body != "woman_old" and not scarf, over=.062 if shawl_ else (.046 if scarf else .034))
+    tresses(m, "hair_grey" if grey else "hair", braid=body != "woman_old" and not scarf, over=.062 if shawl_ else .034, veil=bool(scarf))
     if scarf:
         hood(m, scarf, point=False, grow=.014, wide=.86, tall=.098, mid=-.022)
     if shawl_:

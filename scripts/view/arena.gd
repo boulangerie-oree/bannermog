@@ -11,8 +11,8 @@ var _t: float = 0.0
 
 ## Ambiance du soir doré : soleil bas devant le visiteur, brume dans la vallée.
 const GOLDEN: Dictionary = {
-	"from": Vector3(-0.26, 0.36, 0.90), "sky": "soir_dore", "azimuth": 2.538, "gain": Vector3(0.80, 0.60, 0.44), "clip": 2.6,
-	"color": Color("ff9f4e"), "energy": 3.2, "ambient": 1.2, "exposure": 0.86, "fog": Color("b98a62"), "mist": 0.006, "moon": false,
+	"from": Vector3(-0.26, 0.36, 0.90), "sky": "soir_dore", "azimuth": 2.538, "gain": Vector3(0.84, 0.72, 0.62), "clip": 2.6,
+	"color": Color("ffb06a"), "energy": 2.7, "ambient": 1.6, "exposure": 0.88, "fog": Color("b39a80"), "mist": 0.006, "moon": false,
 }
 ## Écran d'accueil : soleil bas sur le côté, ciel d'orage derrière les toits.
 const WELCOME: Dictionary = {
