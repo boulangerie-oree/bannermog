@@ -473,7 +473,7 @@ def face(m, mat="skin", beard=.6, brow=.4, lash="hair"):
             p.mask[i] = max(p.mask[i], (1 - beard) * 1.25 * min(1, low / .016))
         elif abs(v[0]) < .024 * k and abs(v[1] - (e[0][1] - .066 * k)) < .008 * k and v[2] > e[0][2]:
             p.mask[i] = -1.0
-    m.eyes()
+    m.eyes("eye_orc" if mat == "orc_skin" else "eye")
     if mat != "orc_skin":
         brows(m, e[0], lash, .0040 - .0020 * brow)
     return e[0]

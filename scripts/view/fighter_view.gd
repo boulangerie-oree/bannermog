@@ -38,6 +38,8 @@ var _flash: float = 0.0
 var _t: float = 0.0
 var at_ease: bool = false      ## hors combat
 var _dead: bool = false
+var _stowed: bool = false      ## au village : tout est rangé
+var _sheath: Node3D
 var _free: bool = false        ## mains libres pour pousser le bélier : lame au côté, écu dans le dos
 var _weapon_in_hand := Transform3D.IDENTITY
 var _shield_in_hand := Transform3D.IDENTITY
@@ -257,11 +259,28 @@ func _ranged_pose(u: Unit, grip: Vector3, blade: Vector3) -> Array:
 
 
 ## Au village : armes rangées, bras le long du corps.
-func rest() -> void:
+func rest(armed: bool = false) -> void:
 	at_ease = true
+	_stowed = true
+	if armed:
+		_sheathe()
+		return
 	weapon.visible = false
 	if shield != null:
 		shield.visible = false
+
+
+## Fourreau de cuir à la ceinture, bouterolle et chape de laiton.
+func _sheathe() -> void:
+	if _sheath != null or not _weapon_kind in ["sword", "cleaver"]:
+		return
+	_sheath = Node3D.new()
+	weapon.add_child(_sheath)
+	var long: float = float(TIP[_weapon_kind]) * (0.97 if _weapon_kind == "sword" else 0.9)
+	var wide: float = 0.030 if _weapon_kind == "sword" else 0.05
+	for part: Array in [["leather_dark", wide * 0.62, wide, long - 0.13, 0.13 + (long - 0.13) * 0.5], ["brass", wide * 1.08, wide * 1.08, 0.05, 0.155], ["brass", wide * 0.45, wide * 0.72, 0.09, long - 0.03]]:
+		var tube := MeshKit.cyl(_sheath, part[1], part[2], part[3], Mats.get_mat(part[0]), Vector3(0, part[4], 0), Vector3.ZERO, 14)
+		tube.scale = Vector3(0.42, 1.0, 1.0)
 
 
 ## Milieu du visage, pour la caméra des conversations.
@@ -547,15 +566,22 @@ func _pose() -> void:
 	var main_side: String = "L" if left_handed else "R"
 	var off_side: String = "R" if left_handed else "L"
 	if _free:
+		_sheathe()
+	if _sheath != null:
+		_sheath.visible = _free or _stowed
+	if _stowed:
+		# Bras ballants, qui suivent le pas.
+		var step: float = sin(TAU * _player.current_animation_position / maxf(_player.current_animation_length, 0.1)) if _clip in ["Walk", "Jog_Fwd", "Sprint"] else 0.0
+		var reach: float = {"Walk": 0.15, "Jog_Fwd": 0.28, "Sprint": 0.36}.get(_clip, 0.0)
+		for s_: float in [-1.0, 1.0]:
+			var fwd: float = 0.05 + step * reach * s_
+			_arm("R" if s_ < 0.0 else "L", chest, turn, Vector3(s_ * 0.27, 0.86 + absf(step) * reach * 0.5 + (0.18 if reach > 0.2 else 0.0), fwd) * _k, Vector3(-s_ * 0.25, 0.25, 1.0))
+		_hang(at, chest, turn)
+		return
+	if _free:
 		for s_: float in [-1.0, 1.0]:
 			_arm("R" if s_ < 0.0 else "L", chest, turn, Vector3(-_grip.x * s_, _grip.y, _grip.z) * _k, Vector3(-s_, 0.0, 0.0), Vector3(0, 0.75, 0.65))
-		var hilt: Vector3 = Vector3(0.1, -0.8, -0.6).normalized()
-		var flank: Vector3 = hilt.cross(Vector3.BACK).normalized()
-		weapon.position = at * Vector3.ZERO + Vector3(0.21, 0.06, 0.02) * _k
-		weapon.basis = Basis(flank, hilt, flank.cross(hilt))
-		if shield != null:
-			shield.basis = turn * Basis(Vector3.UP, PI)
-			shield.position = chest.origin + turn * Vector3(0.0, 0.02, -0.24) * _k
+		_hang(at, chest, turn)
 		return
 	var held: Vector3 = _arm(main_side, chest, turn, _grip * _k, up)
 	weapon.position = held
@@ -574,6 +600,23 @@ func _pose() -> void:
 		_arm(off_side, chest, turn, turn * Vector3(0.30, 1.02, 0.34) * _k, Vector3(0, 0.3, 1))
 	else:
 		_arm(off_side, chest, turn, held - up * 0.15, up)
+
+
+## Lame à la hanche gauche, écu (ou hache) dans le dos.
+func _hang(at: Transform3D, chest: Transform3D, turn: Basis) -> void:
+	if _weapon_kind in ["sword", "cleaver"]:
+		var hilt: Vector3 = Vector3(0.12, -0.80, -0.60).normalized()
+		var flank: Vector3 = hilt.cross(Vector3.BACK).normalized()
+		weapon.position = at.origin + Vector3(0.20, 0.03, 0.09) * _k
+		weapon.basis = Basis(flank, hilt, flank.cross(hilt))
+	else:
+		var haft: Vector3 = turn * Vector3(0.45, 0.89, 0.0).normalized()
+		var face: Vector3 = turn * Vector3.BACK
+		weapon.position = chest.origin + turn * Vector3(-0.16, -0.28, -0.20) * _k
+		weapon.basis = Basis(haft.cross(face), haft, face)
+	if shield != null:
+		shield.basis = turn * Basis(Vector3.UP, PI)
+		shield.position = chest.origin + turn * Vector3(0.0, -0.08, -0.215) * _k
 
 
 ## Main de corde de l'archer : elle tire de l'arc jusqu'à la joue.

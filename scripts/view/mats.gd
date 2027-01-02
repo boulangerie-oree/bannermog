@@ -99,8 +99,8 @@ static func _plain(name: String, v: int) -> Material:
 		"bone":
 			m.albedo_color = Color("d8caa4")
 			m.roughness = 0.45
-		"eye":
-			return _eye(v)
+		"eye", "eye_orc":
+			return _eye(v, name == "eye_orc")
 		_:
 			m.albedo_color = Color.MAGENTA
 	return m
@@ -110,11 +110,17 @@ const IRISES: Array[Color] = [Color("5a3a1c"), Color("4a5c66"), Color("3a2412"),
 
 
 ## Oeil : blanc veiné, iris strié cerné de sombre, pupille. UV = globe vu de face.
-static func _eye(variant: int) -> ShaderMaterial:
+static func _eye(variant: int, orc: bool) -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
 uniform vec3 iris : source_color;
+uniform vec3 lid : source_color;
+varying flat float me;
+void vertex() {
+	vec4 o = MODEL_MATRIX[3];
+	me = fract(sin(dot(floor(o.xz * 0.02), vec2(12.9, 78.2))) * 437.5);
+}
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float d = length(p);
@@ -125,13 +131,18 @@ void fragment() {
 	vec3 ring = iris * mix(0.65, 1.7, ray * smoothstep(0.50, 0.20, d)) * (1.0 - 0.7 * smoothstep(0.38, 0.50, d));
 	vec3 c = mix(ring, white, smoothstep(0.50 - soft, 0.50 + soft, d));
 	c = mix(vec3(0.004), c, smoothstep(0.19 - soft, 0.19 + soft, d));
-	ALBEDO = c * COLOR.rgb;
-	ROUGHNESS = 0.12;
+	// Clignement : la paupière tombe en un dixième de seconde, toutes les trois à cinq secondes.
+	float t = fract(TIME / 3.7 + me) * 3.7 + 0.4 * sin(floor(TIME / 3.7 + me) * 7.0);
+	float shut = smoothstep(0.0, 0.07, t - 1.0) * (1.0 - smoothstep(0.12, 0.24, t - 1.0));
+	float skin = step(1.0 - 1.9 * shut, p.y + 0.15);
+	ALBEDO = mix(c * COLOR.rgb, lid * (0.75 + 0.25 * COLOR.r), skin);
+	ROUGHNESS = mix(0.12, 0.6, skin);
 	SPECULAR = 0.55;
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	m.set_shader_parameter("iris", IRISES[variant % IRISES.size()])
+	m.set_shader_parameter("lid", Color("5f6a48") if orc else SKINS[variant % SKINS.size()].darkened(0.12))
 	return m
 
 

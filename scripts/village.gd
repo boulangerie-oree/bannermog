@@ -112,7 +112,7 @@ func _add_view(u: Unit, tint := Color("2c437c")) -> void:
 	var v := FighterView.new()
 	add_child(v)
 	v.setup(u, tint, false)
-	v.rest()
+	v.rest(u == me or u.stats["look"]["model"] == "homme_armes")
 	v.update_view(0.0)
 	_views.append(v)
 
