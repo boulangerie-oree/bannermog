@@ -266,15 +266,17 @@ def panier(m, r=.24, h=.2, oval=1.0, fill=None):
 
 
 def pomme(m, p):
-    m.blob("lisse", p, .042, 1.0, [(.62, .10, .05), (.55, .32, .06), (.36, .42, .08)][m.rng.integers(3)], .88, .05, 8)
+    m.blob("lisse", p, .042, 1.0, [(.40, .065, .04), (.43, .20, .05), (.26, .28, .06)][m.rng.integers(3)], .86, .05, 14)
+    p = V3(*p)
+    m.beam(p + V3(0, .030, 0), p + V3(m.rng.uniform(-.012, .012), .052, m.rng.uniform(-.012, .012)), .005, .005, "chene", tone=.35, segs=1, bend=0)
 
 
 def oignon(m, p):
-    m.blob("lisse", p, .045, 1.0, (.50, .25, .09), .9, .06, 8)
+    m.blob("lisse", p, .045, 1.0, (.40, .20, .075), .9, .05, 14)
 
 
 def navet(m, p):
-    m.blob("lisse", p, .055, 1.0, (.62, .48, .46), .9, .05, 8)
+    m.blob("lisse", p, .055, 1.0, (.46, .37, .34), .86, .05, 14)
 
 
 def vrai(c):
@@ -529,7 +531,7 @@ def foin(m):
     """Meule de foin autour de sa perche."""
     m.log((0, 0, 0), (0, 2.9, 0), .05, tone=.55)
     ph = m.rng.random(3) * 9
-    m.lathe("roseau", [(1.25, -.05), (1.42, .35), (1.36, .9), (1.05, 1.5), (.62, 2.0), (.22, 2.4), (.06, 2.55)], sides=26, tone=1.1, tint=(1.1, 1.0, .68),
+    m.lathe("roseau", [(1.25, -.05), (1.42, .35), (1.36, .9), (1.05, 1.5), (.62, 2.0), (.22, 2.4), (.06, 2.55)], sides=26, tone=.74, tint=(1.08, 1.0, .72),
             fn=lambda t, h: (.07 * np.sin(t * 4 + h * 3 + ph[0]) + .04 * np.sin(t * 9 - h * 5 + ph[1]), .78 + .2 * np.sin(t * 9 + h * 4) + .1 * (h > 1)))
 
 
@@ -580,15 +582,7 @@ def moulin(m):
             window(m, 0, 0, .5, .6, .5)
     top = rows * .27
     m.lathe("chene", [(1.75, top - .05), (1.95, top + .05), (1.9, top + .18)], sides=24, tone=.5)
-    for k in range(9):
-        r0, r1 = 1.98 * (1 - k / 9), 1.98 * (1 - (k + 1.35) / 9)
-        y0, y1 = top + .12 + k * .25, top + .12 + (k + 1.35) * .25
-        n = max(7, int(2 * np.pi * r0 / .24))
-        for i in range(n):
-            a = 2 * np.pi * (i + m.rng.uniform(-.1, .1) + .5 * (k % 2)) / n
-            d = V3(np.cos(a), 0, np.sin(a))
-            m.beam(d * (r0 + .02) + V3(0, y0, 0), d * max(.01, r1) + V3(0, y1, 0), 2 * np.pi * r0 / n * .96, .03, "planche", up=d, tone=m.rng.uniform(.5, .85), segs=1, bend=0)
-    m.blob("fer", (0, top + 2.5, 0), .12, 1.4, (1, 1, 1), .7)
+    _cone(m, V3(0, top + .12, 0), 2.0, 2.3, w=.22, row=.25)
     m.log((0, top + .55, 1.2), (0, top + .55, 2.75), .16, tone=.5, bend=0)
 
 
@@ -685,7 +679,7 @@ def fort(m):
                 m.block(V3(R, 9.95, R) + d * 2.67, V3(-d[2], 0, d[0]), V3(0, 1, 0), d, .95, .8, .4, "moellon", m.rng.uniform(.8, 1))
     for s in (-1, 1):
         m.lathe("moellon", [(1.8, -1), (1.6, 8), (1.85, 8.3), (1.85, 9.2), (.01, 9.2)], (s * 3.3, 0, R + .4), 18, .88)
-        m.lathe("planche", [(2.2, 9.1), (.05, 12.4)], (s * 3.3, 0, R + .4), 18, .5)
+        _cone(m, V3(s * 3.3, 9.2, R + .4), 2.2, 3.6, w=.55, row=.5)
     for yaw, in [(0,), (np.pi / 2,), (np.pi,), (-np.pi / 2,)]:
         with m.at((0, 0, -3.0), yaw):
             m.wall("moellon", (-4, 0, 4), (8, 0, 0), (0, 14, 0), bulge=.06, frame=0, dirt=.2, step=1.2, tone=.95)
@@ -717,6 +711,24 @@ def _creneaux(m, a, b, y, tone=.9):
         m.block((q[0], y + 1.92, q[1]), X, V3(0, 1, 0), Z, 1.36, .14, .54, "dalles", tone * .85)
 
 
+def _cone(m, c, R, tall, w=.30, row=.34):
+    """Toit conique de bardeaux gris posés un à un, bas de pente relevé, épi de fer au sommet."""
+    rad = lambda f: R * ((1 - f) * .88 + .12 * (1 - f) ** 4)
+    n = int(np.hypot(R, tall) / row)
+    m.lathe("noir", [(rad(f) - .07, f * tall - .02) for f in np.linspace(0, .99, 9)] , tuple(c), 24, 1)
+    m.lathe("planche", [(R * .55, .02), (R - .05, -.02), (R + .02, .05)], tuple(c), 28, .40)
+    for i in range(n):
+        f0, f1 = i / n, min(1, (i + 1.6) / n)
+        k = max(6, int(2 * np.pi * rad(f0) / w))
+        for j in range(k):
+            a = 2 * np.pi * (j + .5 * (i % 2) + m.rng.uniform(-.08, .08)) / k
+            d = V3(np.cos(a), 0, np.sin(a))
+            p, q = c + d * (rad(f0) + .035) + V3(0, f0 * tall - m.rng.uniform(0, .05), 0), c + d * max(.02, rad(f1)) + V3(0, f1 * tall, 0)
+            g = max(0, np.sin(a * 3 + i * .4) * .6 + m.rng.uniform(-.3, .4))
+            m.beam(p, q, 2 * np.pi * rad(f0) / k * .95, .028, "chene", up=unit(d + V3(0, R / tall, 0)), tone=m.rng.uniform(.34, .58), segs=1, bend=0, tint=(.92 - .12 * g, .95, 1 - .35 * g))
+    m.blob("fer", tuple(c + V3(0, tall + .15, 0)), .13, 1.2, (1, 1, 1), 2.2)
+
+
 def _tour(m, x, z, r, h, roof=False, tone=.88, slits=3):
     """Tour ronde : pied taluté, cordon, encorbellement sur corbeaux, créneaux ou toit conique de bardeaux."""
     m.lathe("moellon", [(r * 1.28, -1.5), (r * 1.20, .2), (r * 1.06, 2.6), (r, 3.4), (r, h - 1.2)], (x, 0, z), 36, tone, fn=lambda t, y: (.05 * np.sin(t * 7 + y * 1.3), .55 + .40 * np.clip((y + .5) / 3.5, 0, 1) + .07 * np.sin(t * 5 + y * .9) - .16 * np.clip(np.sin(t * 9 + 1.3) - .5, 0, 1)))
@@ -744,13 +756,9 @@ def _tour(m, x, z, r, h, roof=False, tone=.88, slits=3):
     if roof:
         for q in range(12):
             a = 2 * np.pi * q / 12
-            m.beam(V3(x + (R - .3) * np.cos(a), h + .5, z + (R - .3) * np.sin(a)), V3(x + (R - .3) * np.cos(a), h + 2.6, z + (R - .3) * np.sin(a)), .2, tone=.5)
-        rows = 16
-        for i in range(rows):
-            f0, f1 = i / rows, (i + 1.5) / rows
-            rr = (R + .7)
-            m.lathe("bois" if False else "planche", [(rr * (1 - f0) + .05, h + 2.3 + f0 * r * 2.1), (rr * (1 - min(f1, 1)) + .02, h + 2.36 + min(f1, 1) * r * 2.1)], (x, 0, z), 28, .42 + .06 * (i % 3),
-                    fn=lambda t, y, i=i: (0, .75 + .35 * (np.sin(np.floor(t * 9 + i * .5) * 12.9) * .5 + .5)))
+            m.beam(V3(x + (R - .3) * np.cos(a), h + .5, z + (R - .3) * np.sin(a)), V3(x + (R - .3) * np.cos(a), h + 2.1, z + (R - .3) * np.sin(a)), .2, tone=.5)
+        _cone(m, V3(x, h + 1.62, z), R + .55, r * 2.5)
+
 
 
 def battant(m):

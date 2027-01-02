@@ -116,11 +116,7 @@ static func _eye(variant: int, orc: bool) -> ShaderMaterial:
 shader_type spatial;
 uniform vec3 iris : source_color;
 uniform vec3 lid : source_color;
-varying flat float me;
-void vertex() {
-	vec4 o = MODEL_MATRIX[3];
-	me = fract(sin(dot(floor(o.xz * 0.02), vec2(12.9, 78.2))) * 437.5);
-}
+instance uniform float seed = 0.0;      // chacun cligne à son heure
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float d = length(p);
@@ -132,7 +128,7 @@ void fragment() {
 	vec3 c = mix(ring, white, smoothstep(0.50 - soft, 0.50 + soft, d));
 	c = mix(vec3(0.004), c, smoothstep(0.19 - soft, 0.19 + soft, d));
 	// Clignement : la paupière tombe en un dixième de seconde, toutes les trois à cinq secondes.
-	float t = fract(TIME / 3.7 + me) * 3.7 + 0.4 * sin(floor(TIME / 3.7 + me) * 7.0);
+	float t = fract(TIME / 3.7 + seed) * 3.7 + 0.4 * sin(floor(TIME / 3.7 + seed) * 7.0);
 	float shut = smoothstep(0.0, 0.07, t - 1.0) * (1.0 - smoothstep(0.12, 0.24, t - 1.0));
 	float skin = step(1.0 - 1.9 * shut, p.y + 0.15);
 	ALBEDO = mix(c * COLOR.rgb, lid * (0.75 + 0.25 * COLOR.r), skin);
@@ -167,6 +163,7 @@ uniform float age = 1.0;
 uniform vec3 beard = vec3(0.04, 0.02, 0.01);
 global uniform float rain;
 instance uniform float gore = 0.0;
+instance uniform float soak = 0.0;      // hauteur trempée, même échelle que UV2.x
 
 void fragment() {
 	vec2 uv = UV * tile;
@@ -222,6 +219,18 @@ void fragment() {
 		col = mix(col, vec3(0.085, 0.006, 0.004), splash * 0.9);
 		r = mix(r, 0.32, splash * 0.8);
 		me *= 1.0 - splash;
+	}
+	if (gore > 0.0 && kind == 0) {
+		// Entailles : traits de métal nu, de plus en plus nombreux.
+		float cut = smoothstep(0.655 - gore * 0.06, 0.68 - gore * 0.06, texture(stain, UV * vec2(1.3, 17.0) + UV.yx * 2.1).r);
+		cut *= smoothstep(0.50, 0.60, texture(stain, UV * 2.7 + 0.13).r);
+		col = mix(col, vec3(0.75, 0.74, 0.72), cut * 0.7);
+		r = mix(r, 0.28, cut);
+	}
+	if (soak > 0.0 && kind != 3) {
+		float wet = smoothstep(soak + 0.03, soak - 0.03, UV2.x + (fine - 0.5) * 0.10);
+		col *= 1.0 - wet * (kind == 0 ? 0.15 : 0.45);
+		r = mix(r, r * 0.45, wet);
 	}
 	// Sous la pluie : tissu assombri, métal et cuir ruisselants.
 	col *= 1.0 - rain * (kind == 1 ? 0.38 : (kind == 0 ? 0.08 : 0.20));

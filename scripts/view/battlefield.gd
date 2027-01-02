@@ -627,6 +627,12 @@ func _fort() -> void:
 		flag.position = Vector3(FORT.x + x, 7.6, FORT.y - 0.75)
 		flag.rotation.y = PI
 		add_child(flag)
+	# Lierre et broussailles au pied des courtines, à l'écart de la porte.
+	for p: Array in [["a", -18.5, 1.5], ["b", -12.0, 1.3], ["a", -30.0, 1.7], ["b", -33.5, 1.4], ["a", -41.0, 1.3], ["b", 9.6, 1.3], ["a", 19.2, 1.7], ["b", 17.0, 1.3], ["a", 29.0, 1.4], ["a", 38.5, 1.8], ["b", 41.5, 1.5]]:
+		var ivy: MeshInstance3D = _put("lierre_" + p[0], Vector2(FORT.x + p[1], FORT.y - 0.93), PI)
+		ivy.position.y = -0.1
+		ivy.basis = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.20) * Basis.from_scale(Vector3(p[2], p[2], 1.0))
+		_put("buisson_b" if p[0] == "a" else "buisson_a", Vector2(FORT.x + p[1] + 1.6, FORT.y - 1.7), p[1]).scale = Vector3.ONE * 0.75
 	for s: float in [-1.0, 1.0]:
 		var at := Vector2(FORT.x + s * 4.2, FORT.y - 6.5)
 		_put("brasero", at, 0.0)

@@ -83,9 +83,11 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	if f is Unit and f.group != "hero":
 		variant = (f.index * 7 + 3) % 4
 	Mats.dress(body, tint, variant)
+	_blink_seed = fposmod((f.index if f is Unit else 0) * 0.37 + f.pos.x * 0.713 + f.pos.y * 0.291, 1.0)
 	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0]
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
 	_mesh = body.find_children("*", "MeshInstance3D", true, false)[0]
+	_mesh.set_instance_shader_parameter("seed", _blink_seed)
 	_mesh.custom_aabb = AABB(Vector3(-1.4, -0.3, -1.4), Vector3(2.8, 2.9, 2.8))
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_prepare(_player)
@@ -317,6 +319,8 @@ func update_view(dt: float) -> void:
 		_player.speed_scale = 1.0
 		_clip = ""
 	_wade(f)
+	_look = lerpf(_look, clampf(gaze, -1.15, 1.15), 1.0 - exp(-4.0 * dt))
+	_talk = move_toward(_talk, chat, dt * 1.5)
 	var grip := Vector3(-0.30, 1.08, 0.30)
 	var blade := Vector3(0.18, 0.85, 0.5)
 	var shield_pos := Vector3(0.30, 1.16, 0.34)
@@ -480,6 +484,8 @@ func update_view(dt: float) -> void:
 var _spray: CPUParticles3D
 var _ripple: MeshInstance3D
 var _stir: float = 0.0
+var _soak: float = 0.0
+var _blink_seed: float = 0.0
 
 
 ## Au gué : gerbes d'eau sous les pas.
@@ -488,6 +494,11 @@ func _wade(f: Fighter) -> void:
 		return
 	var inside: bool = Battlefield.shore(f.pos.x, f.pos.y) < 0.95
 	var wet: bool = f.velocity.length() > 0.8 and inside
+	# Trempé jusqu'au genou dans l'eau, puis on sèche lentement.
+	var soak: float = 0.24 if inside else maxf(0.0, _soak - get_process_delta_time() * 0.004)
+	if absf(soak - _soak) > 0.01 or (inside and _soak < 0.24):
+		_soak = soak
+		_mesh.set_instance_shader_parameter("soak", _soak)
 	if inside and _ripple == null:
 		_ripple = Rain.ripple()
 		add_child(_ripple)
@@ -558,6 +569,12 @@ func _legs(f: Fighter, dt: float) -> void:
 	_legs_yaw = lerp_angle(_legs_yaw, yaw, 1.0 - exp(-10.0 * dt))
 
 
+var gaze: float = 0.0         ## où porte le regard, en radians depuis l'axe du corps
+var chat: float = 0.0         ## 1 : en train de parler, la main accompagne
+var _look: float = 0.0
+var _talk: float = 0.0
+
+
 ## Calcule buste, tête et bras par-dessus l'animation des jambes.
 func _pose() -> void:
 	var s: Skeleton3D = _skeleton
@@ -570,8 +587,9 @@ func _pose() -> void:
 	at = _bone("spine_002", at, Basis(Quaternion.IDENTITY.slerp(full, 0.65)))
 	var chest: Transform3D = _bone("spine_003", at, turn)
 	# La tête reste sur l'adversaire pendant que le buste tourne.
-	var neck: Transform3D = _bone("neck", chest, Basis(Quaternion.IDENTITY.slerp(full, 0.45)))
-	_bone("head", neck, Basis.from_euler(Vector3(_lean.x * 0.25, _lean.y * 0.12, 0)))
+	var neck: Transform3D = _bone("neck", chest, Basis(Vector3.UP, _look * 0.35) * Basis(Quaternion.IDENTITY.slerp(full, 0.45)))
+	var nod: float = sin(_t * 3.1) * sin(_t * 1.3) * 0.055 * _talk
+	_bone("head", neck, Basis(Vector3.UP, _look) * Basis.from_euler(Vector3(_lean.x * 0.25 + nod, _lean.y * 0.12, sin(_t * 0.9) * 0.05 * _talk)))
 
 	var up: Vector3 = _blade.normalized()
 	var left_handed: bool = _weapon_kind == "bow"
@@ -587,6 +605,12 @@ func _pose() -> void:
 		var reach: float = {"Walk": 0.15, "Jog_Fwd": 0.28, "Sprint": 0.36}.get(_clip, 0.0)
 		for s_: float in [-1.0, 1.0]:
 			var fwd: float = 0.05 + step * reach * s_
+			if s_ < 0.0 and _talk > 0.01:
+				# La main droite souligne les phrases, puis retombe.
+				var lift: float = _talk * smoothstep(-0.35, 0.45, sin(_t * 0.95) + 0.3 * sin(_t * 2.3))
+				var at_hand := Vector3(-0.25 + 0.05 * sin(_t * 2.7), 1.08 + 0.05 * sin(_t * 3.9), 0.30)
+				_arm("R", chest, turn, Vector3(-0.27, 0.86, 0.05).lerp(at_hand, lift) * _k, Vector3(0.25, 0.25, 1.0).lerp(Vector3(-0.5, 0.9, 0.1), lift), Vector3.ZERO.lerp(Vector3(0.25, 0.35, 0.9), lift))
+				continue
 			_arm("R" if s_ < 0.0 else "L", chest, turn, Vector3(s_ * 0.27, 0.86 + absf(step) * reach * 0.5 + (0.18 if reach > 0.2 else 0.0), fwd) * _k, Vector3(-s_ * 0.25, 0.25, 1.0))
 		_hang(at, chest, turn)
 		return

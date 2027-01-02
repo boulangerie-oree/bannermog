@@ -146,16 +146,20 @@ func _build_ui() -> void:
 	_prompt.offset_top = -80
 	_ui.add_child(_prompt)
 	_panel = PanelContainer.new()
-	_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_panel.offset_bottom = -24
+	# À gauche : la personne à qui l'on parle reste visible de la tête aux mains.
+	_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_END
+	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_panel.offset_left = 48
 	_panel.visible = false
 	_ui.add_child(_panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	_panel.add_child(box)
 	_line = _text(20, UiStyle.PALE)
+	_line.custom_minimum_size.x = 430
+	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_line)
 	for id: String in ["melee", "ranged", "enlist", "up_melee", "up_ranged", "food", "ransom", "take_quest", "finish_quest", "weapon", "armor"]:
 		var b := Button.new()
@@ -288,7 +292,17 @@ func _process(delta: float) -> void:
 	_stroll(delta)
 	for b in scene.beasts:
 		b.scare = me.pos
-	for v in _views:
+	for i in _views.size():
+		var v: FighterView = _views[i]
+		if i > 0:
+			# On regarde passer l'étranger ; en conversation, on le regarde dans les yeux.
+			var way: Vector2 = me.pos - v.fighter.pos
+			if talking == i - 1:
+				var eye: Vector3 = host.camera.position + host.camera.basis.x * host.camera.h_offset
+				way = Vector2(eye.x, eye.z) - v.fighter.pos
+			var turn: float = wrapf(atan2(way.x, way.y) - v.fighter.yaw, -PI, PI)
+			v.gaze = turn if way.length() < 5.0 and absf(turn) < 1.9 else 0.0
+			v.chat = 1.0 if talking == i - 1 else 0.0
 		v.update_view(delta)
 	_camera(delta)
 	_refresh()
@@ -329,13 +343,12 @@ func _face(delta: float) -> void:
 	u.yaw = lerp_angle(u.yaw, atan2(way.x, way.y), minf(1.0, 6.0 * delta))
 	var head: Vector3 = _views[talking + 1].head_at()
 	var side := Vector3(way.y, 0, -way.x)
-	var wanted: Vector3 = head + Vector3(way.x, 0, way.y) * 1.55 + side * 0.42 + Vector3(0, 0.02, 0)
+	var wanted: Vector3 = head + Vector3(way.x, 0, way.y) * 1.75 + side * 0.42 + Vector3(0, 0.0, 0)
 	var camera: Camera3D = host.camera
 	camera.position = camera.position.lerp(wanted, 1.0 - exp(-7.0 * delta))
-	# Le visage au-dessus du panneau.
-	camera.look_at(head + Vector3(0, -0.20, 0))
+	camera.look_at(head + Vector3(0, -0.22, 0))
 	camera.fov = lerpf(camera.fov, 42.0, 1.0 - exp(-7.0 * delta))
-	camera.h_offset = 0.0
+	camera.h_offset = -0.36    # la personne au tiers droit de l'image
 	camera.v_offset = 0.0
 
 
