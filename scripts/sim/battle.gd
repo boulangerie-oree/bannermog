@@ -241,6 +241,9 @@ func slot_of(u: Unit) -> Vector2:
 		col = u.slot % columns - (in_row - 1) * 0.5 + 5.2
 		back = 0.5
 	var spot: Vector2 = anchor + right * col * spacing - forward * (back + row * spacing * 1.15)
+	# Personne n'est au cordeau, et les bandes encore moins que les soldats.
+	var loose: float = (0.42 if t.army == "bandits" else 0.11) * (0.35 if t.formation == "wall" else 1.0)
+	spot += Vector2(sin(u.index * 12.9898), sin(u.index * 78.233)) * loose
 	return spot if grove == null else grove.skirt(spot)
 
 

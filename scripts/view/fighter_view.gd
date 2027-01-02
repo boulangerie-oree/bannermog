@@ -111,6 +111,8 @@ func setup(f: Fighter, tint: Color = Color.TRANSPARENT, with_trail: bool = true)
 	if look["shield"] != "":
 		shield = _scene("res://assets/weapons/%s.glb" % look["shield"])
 		Mats.dress(shield, tint)
+		if look["shield"] == "rondache" and f is Unit and f.group != "hero":
+			_daub(f.index)
 		body.add_child(shield)
 	if not with_trail:
 		return
@@ -227,6 +229,23 @@ func _glow(on: bool) -> void:
 
 
 var thrown: bool = false     ## désarçonné à la joute : il reste à terre, sonné
+## Rondaches de brigands : volées, repeintes, rarement deux pareilles.
+func _daub(seed_value: int) -> void:
+	const PAINTS: Array[String] = ["d9c7b2", "8a3a2a", "4a4038", "66704a", "b08a4a", "55616a"]
+	var paint: int = (seed_value * 5 + seed_value / 3) % PAINTS.size()
+	for node in shield.find_children("*", "MeshInstance3D", true, false):
+		var it: MeshInstance3D = node
+		for i in it.mesh.get_surface_count():
+			var name_: String = it.mesh.surface_get_material(i).resource_name
+			if name_ == "wood" and paint > 0:
+				it.set_surface_override_material(i, Nature.photo("bois", 0.6, Color(PAINTS[paint])))
+			elif name_ == "emblem_piece" and seed_value % 3 == 0:
+				var none := StandardMaterial3D.new()
+				none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				none.albedo_color = Color(1, 1, 1, 0)
+				it.set_surface_override_material(i, none)
+
+
 var _stub: Node3D            ## tronçon de lance brisée, tant qu'il n'en a pas reçu une neuve
 
 

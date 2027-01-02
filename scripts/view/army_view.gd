@@ -11,6 +11,7 @@ var _units: Array[Unit] = []
 var _battle: Battle
 var _beat: Array[float] = [0.0, 0.0]     ## cadence du pas de chaque armée, de 0 à 1
 var _tick: int = 0
+var _wake: float = 0.0
 var _late: Dictionary = {}       ## temps accumulé des soldats éloignés
 
 
@@ -29,6 +30,7 @@ func build(battle: Battle, skip_units: Array) -> void:
 
 func update_army(dt: float, eye: Vector3) -> void:
 	_tick += 1
+	_wake += dt
 	_cadence(dt)
 	for u in _units:
 		var v: FighterView = views[u.index]
@@ -48,6 +50,12 @@ func update_army(dt: float, eye: Vector3) -> void:
 		v.set_shadow(1 if distance < CLOSE else (2 if distance < FAR else 0))
 		var free: bool = u.group == "hero" or u.routed or _battle.teams[u.team].orders.get(u.group, Team.Order.CHARGE) == Team.Order.CHARGE
 		v.beat = -1.0 if free else fposmod(_beat[u.team] + (u.index % 7 - 3) * 0.012, 1.0)
+		# Ceux qui attendent cherchent l'ennemi des yeux ; les bandes brandissent leurs armes pour se donner du cœur.
+		var calm: bool = u.state == Fighter.State.IDLE and not u.routed and u.velocity.length() < 0.6
+		if distance < FAR * 1.6:
+			v.gaze = 0.55 * sin(_wake * 0.37 + u.index * 2.3) * sin(_wake * 0.21 + u.index) if calm else 0.0
+		if calm and v.cheer <= 0.0 and _wake < 40.0 and _battle.teams[u.team].army == "bandits" and randf() < 0.05 * _late[u.index] * 4.0:
+			v.cheer = randf_range(0.8, 2.0)
 		v.update_view(_late[u.index])
 		_late[u.index] = 0.0
 
