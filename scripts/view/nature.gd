@@ -185,13 +185,13 @@ static func matter(name: String) -> StandardMaterial3D:
 		"feuille", "petale":
 			# Feuilles géantes et pétales : la lumière passe au travers.
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			m.albedo_color = Color(1.25, 1.25, 1.25) if name == "feuille" else Color(1.5, 1.5, 1.5)
+			m.albedo_color = Color(1.25, 1.25, 1.25) if name == "feuille" else Color(1.05, 1.15, 1.08)
 			m.roughness = 0.5
 			m.backlight_enabled = true
 			if name == "petale":
 				m.emission_enabled = true
 				m.emission = Color(0.55, 0.95, 0.60)
-				m.emission_energy_multiplier = 0.30
+				m.emission_energy_multiplier = 0.20
 			m.backlight = Color(0.30, 0.42, 0.14) if name == "feuille" else Color(0.55, 0.60, 0.50)
 		"lueur":
 			# Cœur des fleurs-lanternes.

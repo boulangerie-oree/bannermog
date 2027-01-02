@@ -61,7 +61,7 @@ def leaf_plate(S, side, w, mat="jade", cup=.22, full=.42, n=11, c=7, rib=True, t
     if q.face_normals()[(n // 2) * (c - 1) + c // 2] @ nrm[n // 2] < 0:
         q.F = [f[::-1] for f in q.F]; q.UV = [u[::-1] for u in q.UV]
     q.ao = np.clip(np.repeat(np.linspace(.72, 1.0, n), c) * (1 - .25 * np.tile(np.abs(s), n) ** 3), .4, 1)
-    out = [q.solid(thick)]
+    out = [q.solid(thick) if thick else q]
     if rib:
         k = cord(C[:-1] + nrm[:-1] * (cup * W[:-1] + .0012)[:, None], .0026, "brass", sides=5)
         out.append(k)
@@ -79,6 +79,16 @@ def head_axes(m):
 
 
 build_characters.head_axes = head_axes
+
+
+def coarse(f, *a, **k):
+    """Un vêtement presque caché sous les plates : taillé sans subdivision."""
+    fine = build_characters.shell
+    build_characters.shell = lambda b, p, m, g, planes=(), level=1, **q: fine(b, p, m, g, planes, 0, **q)
+    try:
+        return f(*a, **k)
+    finally:
+        build_characters.shell = fine
 
 
 def over(parts):
@@ -108,7 +118,7 @@ def drape(m, tree, y0, count, length, w, grow, mat="jade", phase=0.0, zc=None, l
         P = P + out * (grow + lift * t + .006 * np.sin(t * math.pi))[:, None]
         P[:, 1] = ys
         side = np.cross(out, U)
-        for q in leaf_plate(P, side, w, mat, .28, .45, n=8, c=5, base=.75, rib=rib):
+        for q in leaf_plate(P, side, w, mat, .28, .45, n=8, c=5, base=.75, rib=rib, thick=.0028 if legs else 0):
             if legs:
                 W = np.zeros((len(q.V), len(rig.names)))
                 u = np.clip((b.p("thigh.L")[1] + .09 - q.V[:, 1]) / .28, 0, 1) * .88
@@ -294,13 +304,13 @@ def fighter(name, body, kind="lame", helm=True, loose=True):
     low = b.p("shin.L")[1]
     n0 = len(m.parts)
     if kind == "arc":
-        surcoat(m, "leather_leaf", low=low + .02, trim="brass", grow=.022, shoulders=-.005, flare=.10)
+        coarse(surcoat, m, "leather_leaf", low=low + .02, trim="brass", grow=.022, shoulders=-.005, flare=.10)
         t = over(m.parts[n0:n0 + 1]); sk = over([p for p in m.parts[n0:] if p.mat == "leather_leaf"][1:2])
         cuirass(m, t, "leaf", 5)
         drape(m, sk, waist - .004, 13, .26 * k, .050 * k, .006, "leaf", legs=True, zc=b.p("hips")[2], rib=False, lift=.03)
         sleeves(m, "cloth", fore="cloth", grow=.012)
     else:
-        surcoat(m, "cloth", low=low + (-.06 if kind == "garde" else .03), trim="brass", grow=.021, flare=.11)
+        coarse(surcoat, m, "cloth", low=low + (-.06 if kind == "garde" else .03), trim="brass", grow=.021, flare=.11)
         t = over(m.parts[n0:n0 + 1]); sk = over([p for p in m.parts[n0:] if p.mat == "cloth"][1:2])
         cuirass(m, t)
         drape(m, sk, waist - .004, 12, .30 * k, .056 * k, .006, legs=True, zc=b.p("hips")[2], lift=.035)
@@ -413,6 +423,30 @@ def arms():
         export_static(OUT + "../weapons/" + name + ".glb", ps)
 
 
+def antlers():
+    """Bois d'argent de la monture des elfes, à l'échelle du cheval (origine au sol, comme son modèle)."""
+    parts = []
+    for s in (1, -1):
+        q = np.linspace(0, 1, 22)
+        beam = np.stack([s * (.055 + .34 * np.sin(q * 2.0)), 2.00 + .72 * q ** .9, .86 - .42 * np.sin(q * 2.2) + .30 * q ** 3], 1)
+        def horn(P, r0):
+            n = len(P); c = cord(P, 1.0, "wood_pale", sides=8)
+            for i in range(n):
+                c.V[i * 8:i * 8 + 8] = P[i] + (c.V[i * 8:i * 8 + 8] - P[i]) * (r0 * (1 - (i / (n - 1)) ** 1.6) + .0025) * (1 + .12 * math.sin(i * 2.4))
+            parts.append(c)
+        horn(beam, .024)
+        for i, L, up, fwd in ((2, .24, .35, .95), (7, .26, .75, .65), (11, .24, .9, .35), (15, .20, 1.0, .05), (18, .15, .9, -.35)):
+            t = np.linspace(0, 1, 9)
+            d = norm(np.array([s * .25, up, fwd]))
+            horn(beam[i] + np.outer(t, d) * L + np.outer(t ** 2, [0, .07, 0]), .015)
+        for i in (9, 16):
+            o = beam[i]
+            parts.extend(leaf_plate([o, o + [s * .03, -.05, .01], o + [s * .035, -.12, .0]], Z, .018, "jade", .3, .45, n=7, c=5, rib=False))
+    for p in parts:
+        p.W = np.zeros((len(p.V), 1)) + 1
+    export_static(OUT + "../weapons/bois_argent.glb", parts)
+
+
 def emblem():
     """Emblème : une feuille dressée dans un croissant de lune."""
     from PIL import Image
@@ -435,7 +469,7 @@ ELVES = {
     "elfe_garde": lambda: fighter("elfe_garde", "elf_m", "garde"), "elfe_garde_nu": lambda: fighter("elfe_garde_nu", "elf_m", "garde", helm=False),
     "elfe_dame": lambda: folk("elfe_dame", "elf_f"), "elfe_sage": lambda: folk("elfe_sage", "elf_old"), "elfe_forgeron": lambda: folk("elfe_forgeron", "elf_m2", "forge"), "elfe_cueilleur": lambda: folk("elfe_cueilleur", "elf_m", "tunique"),
     "elfe_cueilleuse": lambda: folk("elfe_cueilleuse", "elf_f2", "tunique"), "elfe_garcon": lambda: folk("elfe_garcon", "elf_boy", "tunique"), "elfe_fillette": lambda: folk("elfe_fillette", "elf_girl"),
-    "armes": arms, "embleme": emblem,
+    "armes": arms, "bois": antlers, "embleme": emblem,
 }
 if __name__ == "__main__":
     for n in sys.argv[1:] or ELVES:

@@ -375,6 +375,28 @@ func _camp(at: Vector2) -> void:
 	_put("porte_gueule_loin", at + Vector2(0, 5.2), 0.0, 0.5)
 
 
+## Ramelune : l'arbre-cœur dépasse la forêt, les maisons-bourgeons autour de la source.
+func _glade(at: Vector2) -> void:
+	_put("arbre_coeur_loin", at + Vector2(0.2, -2.6), 0.0, 0.34)
+	_put("halle_feuille_loin", at + Vector2(3.1, -0.4), 2.7, 0.27)
+	for a: float in [0.45, 2.3, 3.0, 3.75]:
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * 3.3
+		_built.append(spot)
+		_put("maison_bourgeon_loin", spot, atan2(at.x - spot.x, at.y - spot.y), 0.29)
+	_put("source_elfe", at, 0.0, 0.5)
+	_put("portail_tresse_loin", at + Vector2(0.0, 4.4), 0.0, 0.40)
+	for k in 9:
+		var a: float = PI * 0.5 + 0.55 + (TAU - 1.1) * k / 8.0
+		_put("arbre_argent_loin", at + Vector2(cos(a), sin(a)) * (5.2 + 0.5 * (k % 2)), a * 3.0, 0.30)
+	for k in 15:
+		var a: float = k * 2.4
+		var spot: Vector2 = at + Vector2(cos(a), sin(a)) * (7.0 + fmod(k * 1.7, 2.4))
+		if _road_gap(spot) > 0.9:
+			_put("arbre_argent_loin", spot, a, 0.24 + 0.05 * (k % 3))
+	for s: float in [-1.0, 1.0]:
+		_put("lampe_fleur_loin", at + Vector2(s * 1.5, 2.2), -s * 1.2, 0.55)
+
+
 var _built: Array[Vector2] = []    ## maisons et moulins : rien ne pousse dessous
 
 
@@ -388,7 +410,10 @@ func _settle(rng: RandomNumberGenerator) -> void:
 			_keep = at + Vector2(1.7, 3.3)
 			continue
 		if p.has("folk"):
-			_camp(at)
+			if p["folk"] == "elfe":
+				_glade(at)
+			else:
+				_camp(at)
 			continue
 		_put("puits", at, 0.3, 0.38)
 		# Le clocher fendu se voit de loin : c'est lui qu'on cherche sur la route.

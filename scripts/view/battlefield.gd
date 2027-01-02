@@ -77,6 +77,8 @@ func build(radius: float, site: Dictionary = {}) -> void:
 				_obstacles()
 			if folk == "orc":
 				_outpost(Vector3(radius * 0.72, 0, radius * 0.95))
+			elif folk == "elfe":
+				_grovestead(Vector3(radius * 0.60, 0, radius * 1.02))
 			else:
 				_farm(Vector3(radius * 0.72, 0, radius * 0.95))
 				_mill(Vector3(-radius * 0.62, 0, radius * 1.12))
@@ -105,7 +107,7 @@ func _signs(radius: float) -> Array:
 	if place in ["fort", "camp"]:
 		return []
 	var out: Array = []
-	var post: String = "mat_crane_loin" if folk == "orc" else "borne_lune"
+	var post: String = "mat_crane_loin" if folk == "orc" else "borne_elfe" if folk == "elfe" else "borne_lune"
 	for side: float in [-1.0, 1.0]:    # de part et d'autre du chemin, à l'entrée et à la sortie du champ
 		for z: float in [radius + 3.5, -radius - 3.5]:
 			out.append([post, Vector2(path_x(z) + side * 3.6, z), 0.0 if z < 0.0 else PI, 1.2])
@@ -114,6 +116,11 @@ func _signs(radius: float) -> Array:
 		if place != "champs":
 			out.append(["carcasse", Vector2(path_x(far) - 15.0, far), 2.5, 8.5])
 		out.append(["monolithe", Vector2(path_x(far) + (11.0 if place != "champs" else -17.0), far - 4.0), PI, 3.6])
+	elif folk == "elfe":
+		out.append(["portail_tresse_loin", Vector2(path_x(radius + 8.0), radius + 8.0), PI, 4.0])
+		for k in 7:
+			var side: float = -1.0 if k % 2 == 0 else 1.0
+			out.append(["arbre_argent_loin", Vector2(path_x(radius + 9.0) + side * (7.0 + k * 4.3), radius + 7.0 + 2.5 * (k % 3)), k * 1.7, 2.0])
 	elif place != "champs":
 		out.append(["arche_brisee", Vector2(path_x(far), far), PI, 6.5])
 	return out
@@ -764,6 +771,16 @@ func _fence(radius: float, rng: RandomNumberGenerator) -> void:
 				spots.append(Transform3D(Basis(Vector3.UP, -angle), Vector3(spot.x, rng.randf_range(-0.12, 0.0), spot.y)))
 		_lay(Nature.model("pieu_os_loin"), spots, true)
 		return
+	if folk == "elfe":
+		var hedge: Array[Transform3D] = []
+		var n: int = roundi(TAU * (radius + 1.4) / 2.6)
+		for i in n:
+			var angle: float = TAU * i / n
+			var spot := Vector2(cos(angle), sin(angle)) * (radius + 1.4)
+			if absf(spot.x - path_x(spot.y)) >= 4.0 and i % 17 != 7:
+				hedge.append(Transform3D(Basis(Vector3.UP, -angle + PI * 0.5), Vector3(spot.x, height(spot.x, spot.y) - 0.05, spot.y)))
+		_lay(Nature.model("haie_tressee_loin"), hedge, true)
+		return
 	var wood := Nature.photo("bois", 1.4, Color(0.62, 0.54, 0.45), true)
 	var count: int = 110
 	for i in count:
@@ -1121,6 +1138,13 @@ func _outpost(at: Vector3) -> void:
 	_smoke(self, Vector3(at.x + 2.5, height(at.x + 2.5, at.z - 5.0) + 1.2, at.z - 5.0), 0.7)
 
 
+## Un essart elfe au bord du champ : l'arbre-cœur, la halle et trois maisons-bourgeons.
+func _grovestead(at: Vector3) -> void:
+	for h: Array in [["arbre_coeur_loin", 4.0, 15.0, PI], ["halle_feuille_loin", 15.0, 3.0, -1.0], ["maison_bourgeon_loin", -8.0, 4.0, 2.9], ["maison_bourgeon_loin", -15.0, 12.0, 2.6], ["maison_bourgeon_loin", 4.0, 0.0, -2.9],
+			["arbre_argent", -2.0, 8.0, 0.4], ["arbre_argent", 22.0, 12.0, 2.0], ["arbre_argent", -20.0, 5.0, 3.0], ["arbre_argent", 10.0, -3.0, 1.0], ["lampe_fleur", -3.0, -2.0, PI], ["lampe_fleur", 9.0, -1.5, PI], ["source_elfe", -2.0, 3.0, 0.0]]:
+		_put(h[0], Vector2(at.x + h[1], at.z + h[2]), h[3])
+
+
 ## Hameau au bord du champ : les maisons du village, leurs clos et leurs arbres.
 func _farm(at: Vector3) -> void:
 	for h: Array in [["maison_b", 0.0, 0.0, -2.6], ["grange", 15.0, 6.0, -1.9], ["maison_c", -12.5, 7.0, -3.4], ["maison_a_loin", 3.0, 15.0, -2.9], ["maison_d_loin", -17.0, 17.0, -2.4], ["clocher_loin", 13.0, 24.0, -2.9],
@@ -1144,7 +1168,7 @@ func _put(model: String, at: Vector2, turn: float) -> MeshInstance3D:
 	node.mesh = Nature.model(model)
 	# Posé sur le point le plus bas de son emprise : rien ne flotte dans une pente.
 	var low: float = height(at.x, at.y)
-	var reach: float = 2.5 if model.begins_with("maison") or model == "grange" or model == "moulin" or model.begins_with("clocher") or model.begins_with("salle_") or model.begins_with("arche") or model.begins_with("carcasse") else 1.5 if model.begins_with("monolithe") or model.begins_with("tour_") or model.begins_with("hutte") else 0.0
+	var reach: float = 2.5 if model.begins_with("maison") or model.begins_with("arbre_coeur") or model.begins_with("halle_") or model.begins_with("portail") or model == "grange" or model == "moulin" or model.begins_with("clocher") or model.begins_with("salle_") or model.begins_with("arche") or model.begins_with("carcasse") else 1.5 if model.begins_with("monolithe") or model.begins_with("tour_") or model.begins_with("hutte") else 0.0
 	for k in 4:
 		var p: Vector2 = at + Vector2.from_angle(k * PI / 2.0) * reach
 		low = minf(low, height(p.x, p.y))

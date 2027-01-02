@@ -164,7 +164,7 @@ const PLANS: Dictionary = {
 		"people": [Vector2(3.9, 9.3), Vector2(4.3, 1.5), Vector2(-2.6, 9.2), Vector2(-6.1, .9)],
 		"life": [
 			[Vector2(-1.3, 6.0), Vector2(0, 4.2)], [Vector2(.3, -3.4), Vector2(3.0, .8), Vector2(3.1, 4.6), Vector2(3.0, .8)],
-			[Vector2(-3.9, 8.6), Vector2(-2.6, 9.2)], [Vector2(-1.2, -3.0), Vector2(-2.9, 1.2), Vector2(-3.0, 6.0), Vector2(-.6, 11.6)],
+			[Vector2(-3.9, 8.6), Vector2(-2.6, 9.2)], [Vector2(-1.2, -3.0), Vector2(-2.9, 1.2), Vector2(-3.0, 6.0), Vector2(-1.2, 11.6), Vector2(-3.1, 6.0), Vector2(-2.9, 1.2)],
 		],
 		"hens": [],
 		"sheep": [],

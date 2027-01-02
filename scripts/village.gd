@@ -41,6 +41,22 @@ const ORC_LIFE: Array = [
 	{"model": "orc_petit", "tint": "7a5a2c", "run": true},
 	{"model": "orc_petit", "tint": "5a4038", "run": true},
 ]
+## À Ramelune, chez les elfes.
+const ELVES: Array = [
+	{"name": "Ysolin, lame de la Veille", "model": "elfe_lame_c", "tint": "2a5f78", "line": "La forêt ne se défend pas avec des murs. Ceux qui vous suivront marchent sans bruit. Tâchez d'en faire autant."},
+	{"name": "Aëlwe", "model": "elfe_dame", "tint": "7a4a6a", "line": "Pain de faîne, miel de tilleul, noix confites. Vos prisonniers, je leur rends la route, contre pièces."},
+	{"name": "Le vieux Saëdren", "model": "elfe_sage", "tint": "5a5f8a", "line": "J'ai planté l'arbre-cœur avec ma mère. La lune était encore entière. Ceux qui brûlent le bois vert me doivent des comptes."},
+	{"name": "Torvael le forgeron", "model": "elfe_forgeron", "tint": "4a5a42", "line": "Ce métal se plie comme une branche et revient comme elle. Posez votre fer, qu'on rie un peu."},
+	{"name": "La gardienne des hardes", "model": "elfe_cueilleuse", "tint": "4a6a5a", "line": "Il a choisi de venir vous voir. C'est déjà beaucoup. Ne tirez pas sur les rênes."},
+]
+const ELF_LIFE: Array = [
+	{"model": "elfe_dame", "tint": "4f6f8a", "still": true},
+	{"model": "elfe_cueilleur", "tint": "6a5a3a"},
+	{"model": "elfe_cueilleuse", "tint": "7a5a6a", "still": true},
+	{"model": "elfe_lame_b", "tint": "2a5f78"},
+	{"model": "elfe_garcon", "tint": "5a7a5a", "run": true},
+	{"model": "elfe_fillette", "tint": "8a6a7a", "run": true},
+]
 ## Au campement de la troupe.
 const TROOP: Array = [
 	{"name": "Le doyen de la troupe", "mate": "brune", "model": "", "tint": "2c437c", "home": "Les gardes sont montées au rempart, la porte est barrée. Ceux qui ont tenu ce mur méritent mieux que des hardes de recrue.", "line": "Les tentes sont droites, les gardes sont prises. Ceux qui ont assez vu le feu méritent mieux que des hardes de recrue.", "ids": ["up_melee", "up_ranged", "up_riders"]},
@@ -67,6 +83,7 @@ const KIDS: Array = ["C'est une vraie épée ?", "Moi aussi, je serai chevalier 
 const CAMP_TALK: Array = ["Capitaine.", "La soupe est claire, mais elle est chaude.", "On repart quand ?", "J'ai rêvé du fort. On gagnait."]
 const HOME_TALK: Array = ["D'ici, on voit arriver l'orage. Et les autres.", "J'ai dormi sous un toit, capitaine. Un vrai.", "Le Percepteur avait douze cheminées. Douze !", "Qu'ils viennent. On a de la pierre à revendre."]
 const ORC_TALK: Array = ["Marche devant, humain. Je préfère te voir.", "Ici, pas de chaînes.", "Ta bannière sent la pluie.", "Troque, et repars avant la neige."]
+const ELF_TALK: Array = ["Vos bottes parlent plus fort que vous.", "L'arbre-cœur vous a vu venir hier.", "Marchez à côté des fleurs, pas dessus.", "Un été, chez vous, c'est long ? Ici, c'est un battement de cils."]
 const STROLL: float = 1.05
 
 const NIGHT_TALK: Array = ["Il est tard pour marcher en armes, capitaine.", "Tout est calme. Pourvu que ça dure.", "Parlez bas, les petits dorment.", "J'ai cru voir des feux, du côté du fort."]
@@ -123,6 +140,11 @@ func start(c: Campaign, who: String) -> void:
 		people = []
 		for i in PEOPLE.size():
 			people.append((PEOPLE[i] as Dictionary).merged(ORCS[i], true))
+	elif scene.plan.get("folk", "") == "elfe":
+		life = ELF_LIFE
+		people = []
+		for i in PEOPLE.size():
+			people.append((PEOPLE[i] as Dictionary).merged(ELVES[i], true))
 	elif scene.plan.get("folk", "") == "troupe":
 		# Les compagnons tiennent leur rôle au camp, sous leur vrai visage.
 		people = TROOP.duplicate(true)
@@ -135,7 +157,7 @@ func start(c: Campaign, who: String) -> void:
 	if dark:
 		# Les enfants dorment ; un veilleur fait la ronde, flambeau au poing.
 		life = life.slice(0, 4).duplicate(true)
-		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "homme_armes", "tint": "3a4658"}
+		life[1] = {"model": "orc_chasseur" if life[0]["model"].begins_with("orc") else "elfe_lame" if life == ELF_LIFE else "homme_armes", "tint": "3a4658"}
 	host.sfx.weather(scene.plan["hour"], scene.plan["plan"] == "hauts")
 
 	# Les personnages viennent des règles de bataille : mêmes corps, mêmes tenues.
@@ -357,7 +379,7 @@ static func offer(c: Campaign, who: String, id: String) -> Array:
 	match id:
 		"melee", "ranged", "riders":
 			var r: Dictionary = c.rules["recruit"][id]
-			return ["Engager %d %s (%d pièces)" % [r["count"], Campaign.KINDS[id], c.fare(r["price"])], c.can_recruit(id)]
+			return ["Engager %d %s (%d pièces)" % [r["count"], (Campaign.ELVEN if c.at_elves() else Campaign.KINDS)[id], c.fare(r["price"])], c.can_recruit(id)]
 		"up_melee", "up_ranged", "up_riders":
 			var kind: String = id.trim_prefix("up_")
 			var tier: int = c.promotable(kind)
@@ -495,7 +517,7 @@ func _greet(delta: float) -> void:
 		if _hailed.has(i) or me.pos.distance_to(u.pos) > 2.9:
 			continue
 		_hailed[i] = true
-		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
+		var words: Array = (HOME_TALK if campaign.at_home() else CAMP_TALK) if life == TROOP_LIFE else ORC_TALK if people[0]["model"] == "orc_chasseur" else ELF_TALK if people[0]["model"] == "elfe_lame_c" and not life[i].has("run") else NIGHT_TALK if dark else KIDS if life[i].has("run") else HAILS[campaign.rank_in(campaign.place_here().get("name", ""))]
 		_hail.text = "« %s »" % words[(i + int(campaign.day)) % words.size()]
 		_hail_for = 3.6
 		return

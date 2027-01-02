@@ -53,7 +53,8 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	if not setups[0]["site"].has("folk"):
 		# Hors campagne, un combat contre ou avec les orcs se livre une fois sur deux sur leurs terres.
 		var orcs: bool = setups.any(func(s: Dictionary) -> bool: return s["army"] == "fer_serment")
-		setups[0]["site"]["folk"] = OS.get_environment("PEUPLE") if OS.has_environment("PEUPLE") else ("orc" if orcs and absi(battle_seed / 3) % 2 == 0 else "humain")
+		var elves: bool = setups.any(func(s: Dictionary) -> bool: return s["army"] == "ramelune")
+		setups[0]["site"]["folk"] = OS.get_environment("PEUPLE") if OS.has_environment("PEUPLE") else ("orc" if orcs and absi(battle_seed / 3) % 2 == 0 else "elfe" if elves else "humain")
 	setups[0]["site"]["lists"] = setups[0].get("joust", false)
 	battle = Battle.new(setups, battle_seed)
 	me = battle.units[mine if mine >= 0 else battle.teams[0].leader]
