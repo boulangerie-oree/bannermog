@@ -96,8 +96,8 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.46 : zip allégé (306 à 282 Mo, textures inutiles retirées de l'export) : textures et modèles les plus lourds, sans perte visible ; stockage du projet presque plein, grouper le travail par zip
 - [x] v0.46 : fin de campagne : victoire dans la cour du fort, jugement du Percepteur, suite libre contre la Cohorte
 - [x] v0.46 : camp attaqué la nuit (première bataille de nuit, flambeaux, sentinelles)
-- [ ] v0.46 : compagnons nommés dans la troupe (sergente, rebouteuse) : une histoire courte, un bonus
-- [ ] v0.46 : arbres de près : feuillage et troncs comparés à une image cible
+- [x] v0.46 : compagnons nommés dans la troupe (sergente, rebouteuse) : une histoire courte, un bonus
+- [x] v0.46 : arbres de près : feuillage et troncs comparés à une image cible
 - [x] v0.34 : difficulté de la campagne : automate 2 à 3 victoires sur 4 en 30 batailles (Patrouille et fort trop durs depuis les cavaliers)
 - [x] Herbe des champs trop jaune et trop vive au soleil couchant
 - [x] Rencontres : accessoires (âne mort, ballots, bâton de pèlerin), capture en forêt
@@ -148,3 +148,9 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 
 ## Plus tard
 - Autres régions ; Marée Blême et dragons
+- [ ] v0.47 : vue d'ensemble du siège et du champ contre image cible (herbe, lisières, ciel) ; fougères de près trop plastiques
+- [ ] v0.47 : défendre le fort contre la Cohorte : bataille depuis les remparts, porte à tenir
+- [ ] v0.47 : villages de nuit (fenêtres éclairées, lanternes, guet)
+- [ ] v0.47 : le joueur reconnaît ses compagnons en bataille (nom au-dessus, réplique, relève d'un ami)
+- [ ] v0.47 : troisième acte pour les compagnons et rencontres de nuit sur la route
+- [ ] v0.47 : budget d'image : triangles et appels de dessin par scène, niveaux de détail des personnages lointains

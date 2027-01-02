@@ -423,5 +423,5 @@ if __name__ == "__main__":
         log("tronc_couche", [(x, .20 + .03 * np.sin(x), .05 * np.sin(x * 1.3)) for x in np.linspace(-2.8, 2.8, 64)], lambda r, a: .27 - .016 * r, "ecorce_chene_a2", 3)
         log("souche", [(0, y, 0) for y in (-.12, -.04, 0, .035, .07, .11, .15, .19, .24, .28, .33, .37, .42, .46, .50)], lambda r, a: .36 + .30 * np.exp(-r * 6.5) * (1 + .55 * np.sin(a * 5)), "ecorce_chene_a2", 9, 40)
     if "arbres" in what:
-        oak("futaie", "rameau_chene_b", "ecorce_chene_b", 21, 7.5, (0, 12.6, 0), (3.5, 4.4, 3.5), 5, 1500, .37, .68, 420)
+        oak("futaie", "rameau_chene_b", "ecorce_chene_b", 21, 6.6, (0, 12.8, 0), (4.0, 5.2, 4.0), 11, 2100, .37, .70, 560, True)
         fir("sapin_haut", "rameau_sapin_a", "ecorce_sapin_a2", 19.0, 2.9, 6.2, .70, 5)

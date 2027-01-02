@@ -85,16 +85,25 @@ def sheet(name, seed, lobed, count, size, dark, light):
     img(rel).save(OUT + f"textures/{name}_relief.jpg", quality=90)
 
 
-def grow(rng, clear, center, size, lobes, points):
+def grow(rng, clear, center, size, lobes, points, wild=False):
     """Colonisation de l'espace : chaque bourgeon pousse vers les points de lumière les plus proches."""
     balls = [(np.array(center), np.array(size))]
     for i in range(lobes):
         a = i * 2.4 + rng.uniform(-.3, .3)
         up = rng.uniform(-.35, .55)
         balls.append((np.array(center) + np.array([np.cos(a), up, np.sin(a)]) * np.array(size) * .74, np.array(size) * rng.uniform(.36, .52)))
+    if wild:
+        # Arbre de futaie : une cime en plusieurs têtes, des étages séparés, et quelques branches basses.
+        balls = [(np.array(center) + [0, size[1] * .25, 0], np.array(size) * [.62, .75, .62])]
+        for i in range(lobes):
+            a = i * 2.4 + rng.uniform(-.5, .5)
+            f = (i + .5) / lobes
+            y = center[1] - size[1] * 1.05 + 2.0 * size[1] * f
+            out = size[0] * (1.05 - .75 * f ** 1.6) * rng.uniform(.75, 1.15)
+            balls.append((np.array([np.cos(a) * out, y, np.sin(a) * out]), np.array(size) * [.40, .24, .40] * rng.uniform(.75, 1.2)))
     light = []
     while len(light) < points:
-        c, s = balls[0] if rng.random() < .35 else balls[rng.integers(len(balls))]
+        c, s = balls[0] if rng.random() < (.16 if wild else .35) else balls[rng.integers(len(balls))]
         light.append(c + unit(rng.normal(size=3)) * s * rng.uniform(.45, 1) ** .5)
     light = np.array(light)
     step = .36
@@ -123,9 +132,9 @@ def grow(rng, clear, center, size, lobes, points):
     return np.array(P), np.array(par)
 
 
-def oak(name, leaf, bark, seed, clear, center, size, lobes, points, base, card, extra):
+def oak(name, leaf, bark, seed, clear, center, size, lobes, points, base, card, extra, wild=False):
     rng = np.random.default_rng(seed)
-    P, par = grow(rng, clear, center, size, lobes, points)
+    P, par = grow(rng, clear, center, size, lobes, points, wild)
     n = len(P)
     kids = np.bincount(par[1:], minlength=n)
     R = np.zeros(n)
