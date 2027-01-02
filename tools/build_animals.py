@@ -37,7 +37,7 @@ def noise(p, s, k=0.):
     return np.sin(x + 1.7 * np.sin(y * .9 + k) + k) * np.sin(y * 1.1 + 1.3 * np.sin(z * .8 + k * 2)) * np.cos(z + 1.1 * np.sin(x * .7 - k))
 
 
-def mesh(parts, step, lo, hi, disp=None, paint=None):
+def mesh(parts, step, lo, hi, disp=None, paint=None, raw=False):
     """parts : [(fonction, couleur, fondu)]. Renvoie les triangles par coin."""
     axes = [np.arange(a, b + step, step) for a, b in zip(lo, hi)]
     G = np.stack(np.meshgrid(*axes, indexing="ij"), -1)
@@ -102,6 +102,8 @@ def mesh(parts, step, lo, hi, disp=None, paint=None):
     if paint:
         C = paint(X, N, C, D.argmin(1))
     print("   ", len(I), "triangles")
+    if raw:
+        return X, N, I, np.clip(C, 0, 1), D
     return X[I].reshape(-1, 3), N[I].reshape(-1, 3), np.clip(C, 0, 1)[I].reshape(-1, 3)
 
 
