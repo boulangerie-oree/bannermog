@@ -130,8 +130,44 @@ func sway() -> float:
 	return _skeleton.get_bone_pose_position(_b["racine"]).y - _skeleton.get_bone_rest(_b["racine"]).origin.y
 
 
+var _clods: CPUParticles3D
+
+
+## Mottes et poussière arrachées au galop. Éteint au pas ; sous la pluie, plus de poussière.
+func _kick(on: bool) -> void:
+	if _clods == null:
+		if not on:
+			return
+		_clods = CPUParticles3D.new()
+		_clods.amount = 34
+		_clods.lifetime = 0.75
+		_clods.local_coords = false
+		_clods.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_clods.emission_box_extents = Vector3(0.28, 0.02, 0.7)
+		_clods.direction = Vector3(0, 1.0, -0.7)
+		_clods.spread = 32.0
+		_clods.initial_velocity_min = 1.6
+		_clods.initial_velocity_max = 4.0
+		_clods.gravity = Vector3(0, -9.0, 0)
+		_clods.scale_amount_min = 0.5
+		_clods.scale_amount_max = 1.9
+		_clods.angular_velocity_max = 300.0
+		var clod := BoxMesh.new()
+		clod.size = Vector3(0.05, 0.03, 0.045)
+		var earth := StandardMaterial3D.new()
+		earth.albedo_color = Color("3b2b1c")
+		earth.roughness = 1.0
+		clod.material = earth
+		_clods.mesh = clod
+		_clods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_clods.position = Vector3(0, 0.06, -0.2)
+		add_child(_clods)
+	_clods.emitting = on
+
+
 func pose(dt: float) -> void:
 	_t += dt
+	_kick(speed > 6.0 and dt > 0.0)
 	_going = move_toward(_going, 1.0 if speed > 0.15 else 0.0, dt * 3.5)
 	_graze = move_toward(_graze, graze if speed < 0.3 else 0.0, dt * 0.8)
 	var want: float = 0.0 if speed < 2.4 else (1.0 if speed < 5.8 else 2.0)

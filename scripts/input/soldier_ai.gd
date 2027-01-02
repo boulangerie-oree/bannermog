@@ -120,6 +120,33 @@ func _prey(me: Unit, battle: Battle) -> Unit:
 	return best
 
 
+## Les siens sont sur le chemin : il les contourne par le côté le plus court au lieu de fendre leurs rangs.
+func _around(me: Unit, way: Vector2, far: float, battle: Battle) -> Vector2:
+	var low: float = 0.0
+	var high: float = 0.0
+	for u in battle.units:
+		if u == me or u.team != me.team or u.mounted() or not u.present():
+			continue
+		var to: Vector2 = u.pos - me.pos
+		var along: float = to.dot(way)
+		if along < 0.5 or along > far - 1.5:
+			continue
+		var aside: float = way.cross(to)
+		if absf(aside) > 9.0:
+			continue
+		low = minf(low, aside)
+		high = maxf(high, aside)
+		if absf(aside) < 1.5:
+			_blocked_for = 0.5
+	if _blocked_for <= 0.0:
+		return way
+	_blocked_for -= 0.05
+	# Largeur de la ligne de part et d'autre de sa route : il sort par le bout le plus proche.
+	var turn: float = atan2(high + 2.0, far * 0.6) if high < -low else -atan2(2.0 - low, far * 0.6)
+	return way.rotated(turn)
+
+
+var _blocked_for: float = 0.0
 var _past: float = 0.0       ## élan gardé après un passage
 var _side: float = 1.0
 
@@ -144,7 +171,7 @@ func _joust(me: Unit, foe: Unit, battle: Battle, dt: float) -> Command:
 			_side = -_side
 		# Il vise un pas à côté, pour passer et non s'arrêter dessus.
 		var goal: Vector2 = foe.pos + way.normalized().orthogonal() * _side * (0.95 if me.lancer() else 1.25) + foe.velocity * minf(d / 9.0, 0.8)
-		cmd.move = (goal - me.pos).normalized()
+		cmd.move = _around(me, (goal - me.pos).normalized(), minf(d, 11.0), battle)
 		cmd.sprint = absf(ahead.angle_to(cmd.move)) < 0.7
 	var reach: float = float(me.stats["reach"]) + float(battle.balance["horse"]["reach"])
 	var closing: float = maxf(0.0, (me.velocity - foe.velocity).dot(way / maxf(d, 0.01)))

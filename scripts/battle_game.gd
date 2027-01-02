@@ -589,6 +589,8 @@ func _draw_arrows() -> void:
 		(_arrows[kind] as MultiMesh).visible_instance_count = used[kind]
 
 
+var _rush: float = 0.0
+var _ride_t: float = 0.0
 var _high: float = 0.0       ## 1 : vue de cavalier
 
 
@@ -637,6 +639,12 @@ func _move_camera(delta: float) -> void:
 				break
 	camera.position = camera.position.lerp(wanted, 1.0 - exp(-18.0 * delta))
 	camera.look_at(pivot + forward * 3.0 + Vector3(0, sin(player.cam_pitch) * 3.0, 0))
+	# Au galop, le champ s'ouvre et la vue bat avec la foulée.
+	var rush: float = smoothstep(5.0, 9.5, me.velocity.length()) if me.mounted() and me.alive() else 0.0
+	_rush = lerpf(_rush, rush, 1.0 - exp(-3.0 * delta))
+	camera.fov = 68.0 + 9.0 * _rush
+	_ride_t += delta
+	camera.position.y += sin(_ride_t * 12.9) * 0.028 * _rush
 	_shake = maxf(0.0, _shake - delta * 0.9)
 	camera.h_offset = randf_range(-1, 1) * _shake * 0.25
 	camera.v_offset = randf_range(-1, 1) * _shake * 0.25
