@@ -822,7 +822,7 @@ def cape(m, mat="cloth"):
 
 def sleeves(m, mat, t1=.98, grow=.014, fore=None):
     for s in "LR":
-        p = m.sleeve(s, -.10, 1.05 if t1 > .9 else t1, lambda t, a: grow + .004 * math.sin(t * 24 + a * 2), mat, n=14, soft=(2, 1))
+        p = m.sleeve(s, -.30, 1.05 if t1 > .9 else t1, lambda t, a: grow + .004 * math.sin(t * 24 + a * 2), mat, n=14, soft=(2, 1))
         m.add(p.solid(.004), W=m.arm[s])
         if fore:
             q = m.sleeve(s, -.05, .90, lambda t, a: grow - .002 + .003 * math.sin(t * 30 + a), fore, n=12, src=("forearm", "hand"), soft=(2, 1))

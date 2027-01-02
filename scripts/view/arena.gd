@@ -38,8 +38,8 @@ const COURT: Dictionary = {
 const HOURS: Dictionary = {
 	"jour": FIELD,
 	"matin": {
-		"from": Vector3(0.66, 0.42, 0.55), "sky": "matin", "azimuth": 2.401, "gain": Vector3(1.05, 1.0, 0.95), "clip": 2.5,
-		"color": Color("ffe3bd"), "energy": 1.7, "ambient": 0.80, "exposure": 0.95, "fog": Color("b9c2cc"), "mist": 0.011, "haze": 0.5, "density": 0.008, "moon": false,
+		"from": Vector3(0.66, 0.42, 0.55), "sky": "matin", "azimuth": 2.401, "gain": Vector3(0.44, 0.50, 0.60), "clip": 1.5,
+		"color": Color("ffd09a"), "energy": 2.7, "ambient": 1.5, "exposure": 0.95, "fog": Color("9db0c6"), "mist": 0.006, "haze": 0.5, "density": 0.005, "moon": false,
 	},
 	"soir": {
 		"from": Vector3(-0.70, 0.30, 0.62), "sky": "soir_dore", "azimuth": 2.419, "gain": Vector3(0.92, 0.66, 0.50), "clip": 3.0,
