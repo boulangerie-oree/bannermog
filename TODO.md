@@ -156,8 +156,8 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 - [x] v0.47 : budget d'image : triangles et appels de dessin par scène, niveaux de détail des personnages lointains
 - [x] v0.48 : champ de bataille contre image cible : lisières, ciel, lumière du soir, poussière
 - [x] v0.48 : au fort tenu, se promener dans la cour au lieu du camp de tentes
-- [ ] v0.49 : noms qui se chevauchent au loin ; ombres des combattants proches encore lourdes (fort : 2,7 M de triangles d'ombre)
-- [ ] v0.49 : chevaux et cavaliers de près contre image cible
+- [ ] v0.50 : noms qui se chevauchent au loin ; ombres des combattants proches encore lourdes (fort : 2,7 M de triangles d'ombre)
+- [ ] v0.50 : chevaux et cavaliers de près contre image cible
 
 ## Sons (Paul, 2027-01-02, appel vocal : « les sons buggaient encore beaucoup quand j'avais testé », en bataille, sous Windows)
 - [x] v0.49 : un son sur dix était coupé net (18 voix tournantes), claquements (232 sauts brusques par minute, 4 après), volumes inégaux : voix réservées par famille, fondu, niveaux mesurés (`tools/level_sounds.py`, `data/sounds.json`), gauche et droite, mémoire tampon audio de 40 ms
@@ -167,8 +167,10 @@ Une seule troupe sur une carte, chacun son personnage dans la troupe ; chacun pe
 « Il faut pas que tu hésites à aller vers la fantaisie. » (Paul, 2027-01-02)
 Demande de Paul, mot pour mot : « J'aimerais que les architectures et les décors correspondent à ces races. » Détail et prudences : GDD.md, « Peuples et camps ».
 Les deux camps sont confirmés par Paul. Bleus : humains, elfes, nains, gnomes, nommés « Droite ». Rouges, nommés « Gauche » : orcs, morts-vivants, hommes-taureaux, trolls. Humains et orcs sont ennemis.
-- [ ] v0.49 : humains (Valbrume) : image cible d'architecture, puis relire Orée, Pont-aux-Saules et le fort avec elle
-- [ ] v0.49 : orcs : image cible d'architecture, puis camp, avant-postes et machines de siège de la Cohorte dans ce style
-- [ ] v0.49 : histoire et règles : plus d'orcs alliés (Camp des Parjures, pavois orcs, « L'orc sans marque »), camps nommés « Gauche » (rouges) et « Droite » (bleus), noms écrits à un seul endroit des données ; les parties sauvegardées avec des orcs dans la troupe doivent encore s'ouvrir
-- [ ] v0.49 : chaque champ de bataille porte la marque du peuple qui tient la région (clôtures, ruines, bornes, étendards)
+- [x] v0.49 : humains (Valbrume) : image cible d'architecture, puis relire Orée, Pont-aux-Saules et le fort avec elle
+- [x] v0.49 : orcs : image cible d'architecture, puis camp, avant-postes et machines de siège de la Cohorte dans ce style
+- [x] v0.49 : histoire et règles : plus d'orcs alliés (Camp des Parjures, pavois orcs, « L'orc sans marque »), camps nommés « Gauche » (rouges) et « Droite » (bleus), noms écrits à un seul endroit des données ; les parties sauvegardées avec des orcs dans la troupe doivent encore s'ouvrir
+- [x] v0.49 : chaque champ de bataille porte la marque du peuple qui tient la région (clôtures, ruines, bornes, étendards)
+- [ ] v0.50 : elfes : fiche (silhouette, matières, toits, lumière), bâtiments dans `tools/build_peoples.py`, un lieu sur la carte, puis les combattants
+- [ ] v0.50 : portails et tentes de la troupe dans le style humain (campement, lanternes à éclat)
 - [ ] Ensuite, un peuple à la fois : elfes, nains, gnomes, morts-vivants, hommes-taureaux, trolls. Pour chacun une fiche (silhouette, matières, couleurs, toits, portes, lumière), une image cible, un lieu, puis les combattants. Noms et apparences à nous.

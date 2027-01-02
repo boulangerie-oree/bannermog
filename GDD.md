@@ -42,7 +42,7 @@ Confirmé par Paul (« oui c'est ça », 2027-01-02) :
 Noms : Paul, 2027-01-02, « appelle tout simplement les rouges gauche et les bleus droite » (remplace « Swarm », demandé juste avant). Les écrire à un seul endroit des fichiers de données, pour pouvoir en changer facilement.
 
 Ce que cela change : humains et orcs sont ennemis, et les morts-vivants rejoignent les rouges (le brief les disait alliables pour les premiers, menace à part pour les seconds).
-À reprendre dans le jeu, encore écrit avec l'ancienne histoire en v0.48 : le Camp des Parjures et ses marchands orcs, les porteurs de pavois orcs qu'on engage, la rencontre « L'orc sans marque », la place de la Cohorte du Fer-Serment chez les rouges, la Ligue des Cimes, la Marée Blême. Les bandits et le Percepteur restent des humains hors des deux camps (proposition de Claude).
+Fait en v0.49 : plus aucun orc ne sert la troupe. Le « Camp des Parjures » est devenu le « Camp de la Trêve » : un camp orc où l'on troque sous une trêve ancienne, sans recrues. Noms des camps : une seule entrée, `camps` dans data/units.json. Architecture : humains, ardoise bleue en chapeau, or, éclats de lune bleus ; orcs, os de géants, fer noir, chaînes, éclats rouges. Chaque champ de bataille porte les bornes et les ruines du peuple le plus proche.
 
 Prudences (brief : ne reprendre ni nom ni design d'un jeu existant) :
 - « Tauren » (entendu « taurennes ») est un nom propre à Warcraft : notre peuple d'hommes-taureaux aura un nom et une apparence à nous.
