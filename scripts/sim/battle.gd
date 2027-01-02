@@ -50,7 +50,7 @@ func _init(setups: Array, seed_value: int = 1, rules_data: Dictionary = {}) -> v
 	(balance["ai"] as Dictionary).merge(rules["ai"])
 	if setups[0].get("site", {}).get("place", "") == "fort":
 		fort = Fort.new(rules["fort"])
-	elif not joust and Grove.PLACES.has(setups[0].get("site", {}).get("place", "")):
+	elif not joust and (setups[0].get("site", {}).get("place", "") == "camp" or Grove.PLACES.has(setups[0].get("site", {}).get("place", ""))):
 		grove = Grove.new(seed_value, rules["battle"]["radius"], setups[0]["site"]["place"])
 	for i in setups.size():
 		_deploy(i, setups[i])

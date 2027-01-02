@@ -74,12 +74,14 @@ func build(radius: float, site: Dictionary = {}) -> void:
 			_thicket(["bruyere_a", "bruyere_b"], 5200, _heather, rng)
 		"fort":
 			_fort()
+		"camp":
+			_camp()
 		"gue":
 			_river(rng)
 		"foret":
 			_obstacles()
 			_thicket(["fougere_a", "fougere_b"], 900, func(x: float, z: float) -> float: return _relief.get_noise_2d(x * 3.1 + 40.0, z * 3.1) - 0.085, rng)
-	Nature.grass_material().set_shader_parameter("dry_add", {"champs": 0.0, "foret": -0.25, "fort": 0.05, "gue": -0.18, "landes": 0.08}[place])
+	Nature.grass_material().set_shader_parameter("dry_add", {"champs": 0.0, "foret": -0.25, "fort": 0.05, "gue": -0.18, "landes": 0.08, "camp": -0.05}[place])
 	if hour == "pluie":
 		add_child(Rain.new())
 
@@ -94,6 +96,38 @@ func _obstacles() -> void:
 				spots.append(Transform3D(Basis(Vector3.UP, t["turn"]).scaled(Vector3.ONE * t["size"]), Vector3(t["at"].x, -0.02, t["at"].y)))
 		if not spots.is_empty():
 			_lay(Nature.model({"sapin": "sapin_haut", "couche": "tronc_couche", "meule": "foin"}.get(kind, kind)), spots, true)
+
+
+## Le campement surpris en pleine nuit : les tentes, et la lueur des feux.
+func _camp() -> void:
+	var grove: Grove = woods if woods != null else Grove.new(1, _radius, place)
+	for t in grove.trees:
+		var node: MeshInstance3D = _put(t["kind"], t["at"], t["turn"])
+		if t["kind"] == "foyer":
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_glow(Vector3(t["at"].x, 1.5, t["at"].y), 5.5, 17.0, true)
+	for x: float in [-3.4, 3.6]:
+		var flag: MeshInstance3D = BannerView.cloth(Color("2c437c"), "couronne", Vector2(1.0, 1.9))
+		flag.position = Vector3(x, 3.3, -39.4)
+		add_child(flag)
+		MeshKit.cyl(self, 0.03, 0.04, 3.7, Nature.photo("bois", 0.8, Color(0.5, 0.38, 0.28)), Vector3(x, 1.8, -39.5), Vector3.ZERO, 8)
+
+
+var _glows: Array[OmniLight3D] = []
+
+
+func _glow(at: Vector3, power: float, reach: float, shadow: bool) -> OmniLight3D:
+	var fire := OmniLight3D.new()
+	fire.position = at
+	fire.light_color = Color("ff9440")
+	fire.light_energy = power
+	fire.omni_range = reach
+	fire.omni_attenuation = 1.3
+	fire.shadow_enabled = shadow
+	fire.set_meta("power", power)
+	add_child(fire)
+	_glows.append(fire)
+	return fire
 
 
 ## Nappes de fougères ou de bruyère, denses là où `dense` est positif ; jamais sur le chemin.
@@ -261,6 +295,7 @@ uniform float heath = 0.0;
 uniform bool village;
 uniform bool ford = false;
 uniform bool yard = false;
+uniform bool camp = false;
 uniform bool lists;
 uniform bool woods = false;
 uniform sampler2D trample : hint_default_black, filter_linear, repeat_disable;
@@ -341,6 +376,7 @@ void fragment() {
 		court = max(court * 0.92, smoothstep(13.0, 5.0, length(c * vec2(0.75, 1.0) + vec2(0.0, 3.0))));
 		dirt = max(dirt, court);
 	}
+	if (camp) dirt = max(dirt, smoothstep(1.1, 0.55, length((p + vec2(0.0, 20.0)) / vec2(24.0, 28.0)) + (mid - 0.5) * 0.7) * 0.85);
 	if (woods) {
 		// Tapis de feuilles mortes ; l'herbe ne tient que par plaques.
 		vec3 dead = mix(texture(litter_c, p / 2.0).rgb, texture(litter_c, p.yx / 3.7 + 0.21).rgb, 0.35) * (0.75 + 0.5 * mid);
@@ -458,6 +494,7 @@ void fragment() {
 		m.set_shader_parameter("litter_c", Mats.texture("litiere_couleur"))
 		m.set_shader_parameter("litter_n", Mats.texture("litiere_relief"))
 	m.set_shader_parameter("yard", place == "fort" and lay == null)
+	m.set_shader_parameter("camp", place == "camp" and lay == null)
 	if place == "fort" and lay == null:
 		m.set_shader_parameter("stone_c", Mats.texture("dalles_couleur"))
 		m.set_shader_parameter("stone_n", Mats.texture("dalles_relief"))
@@ -680,6 +717,9 @@ func _taken(at: Vector2) -> bool:
 func _trodden(x: float, z: float) -> float:
 	if lists:
 		return smoothstep(1.5, 0.5, absf(absf(x) - 1.2)) if absf(z) < 34.0 else 0.0
+	if place == "camp" and lay == null:
+		# L'herbe est couchée entre les tentes et autour des feux.
+		return smoothstep(1.15, 0.6, Vector2(x / 24.0, (z + 20.0) / 28.0).length()) * 0.9
 	if place != "fort" or lay != null:
 		return 0.0
 	var c: Vector2 = Vector2(x, z) - FORT

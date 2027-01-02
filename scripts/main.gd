@@ -265,7 +265,7 @@ func visit_village() -> void:
 	if village != null or campaign == null or campaign.meet >= 0 or (campaign.place_here().get("kind", "") != "village" and not campaign.camping):
 		return
 	map_view.visible = false
-	VillagePlans.camp_hour = campaign.site()["hour"]
+	VillagePlans.camp_hour = campaign.site()["hour"] if campaign.light_hour() < 0.80 else "nuit"
 	_remember("Campement" if campaign.camping else str(campaign.place_here()["name"]))
 	village = VillageVisit.new()
 	village.host = self
@@ -420,6 +420,9 @@ func _on_map_wish(player: String, kind: String, a: int, b: int) -> void:
 		"camp":
 			campaign.camp()
 			campaign.save()
+		"guard":
+			campaign.post_guard()
+			campaign.save()
 		"challenge":
 			_update_party()
 			if campaign.can_challenge():
@@ -555,7 +558,7 @@ func _battle_tab() -> VBoxContainer:
 	var box: VBoxContainer = _tab("Bataille")
 	box.add_child(field("Ton armée", _choice([["valbrume", "Valbrume : épées et arbalètes"], ["fer_serment", "Fer-Serment : orcs lourds, javelots"]], army, func(v: String) -> void: army = v)))
 	box.add_child(field("Adversaire", _choice([["bandits", "Bandits du Percepteur"], ["rival", "L'autre peuple de la Couronne"]], enemy, func(v: String) -> void: enemy = v)))
-	box.add_child(field("Champ de bataille", _choice([["", "Au hasard"], ["champs", "Champs"], ["landes", "Landes"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Fort"]], terrain, func(v: String) -> void: terrain = v)))
+	box.add_child(field("Champ de bataille", _choice([["", "Au hasard"], ["champs", "Champs"], ["landes", "Landes"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Fort"], ["camp", "Camp, la nuit"]], terrain, func(v: String) -> void: terrain = v)))
 	box.add_child(field("Éclat de ton étendard", _choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v)))
 	box.add_child(field("Ton arme", weapon_choice()))
 	box.add_child(field("Couleurs", _choice([["", "D'origine"], ["6b2f6e", "Pourpre"], ["2f6b4a", "Émeraude"], ["b8862d", "Or"], ["c9c4b4", "Ivoire"]], army_color, func(v: String) -> void: army_color = v)))
@@ -626,6 +629,8 @@ func start_battle(demo: bool = false, seed_value: int = 0) -> void:
 	var setups: Array = [mine, {"army": foe, "count": theirs, "riders": theirs / 7, "boon": ["fer", "braise", "vigie"].pick_random()}]
 	if terrain != "":
 		mine["site"] = {"place": terrain, "hour": ["soir", "matin", "jour", "pluie"].pick_random()}
+	if terrain == "camp":
+		mine["site"]["hour"] = "nuit"
 	if terrain == "fort":
 		setups[1]["count"] = roundi(theirs * 0.75)    # les murs comptent pour des hommes
 	if friends > 0:
@@ -641,7 +646,7 @@ func start_friend_duel(seed_value: int = 0, joust: bool = false) -> void:
 	var mine: Dictionary = {"army": army, "count": 0, "human": true, "duel": true}
 	if army_color != "":
 		mine["color"] = army_color
-	mine["site"] = {"place": ["champs", "landes"].pick_random() if terrain in ["", "fort", "foret", "gue"] else terrain, "hour": ["soir", "matin", "jour"].pick_random()}
+	mine["site"] = {"place": ["champs", "landes"].pick_random() if terrain in ["", "fort", "foret", "gue", "camp"] else terrain, "hour": ["soir", "matin", "jour"].pick_random()}
 	if joust:
 		mine["joust"] = true
 		mine["site"] = {"place": "champs", "hour": ["soir", "matin", "jour"].pick_random(), "lists": true}

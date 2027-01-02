@@ -11,6 +11,8 @@ const KINDS: Dictionary = {"melee": "fantassins", "ranged": "tireurs", "riders":
 var orcs: int = 0              ## parmi les fantassins, ceux venus du Camp des Parjures
 var hurt: Array = []           ## blessés au chariot : [troupe, grade, jours de repos qu'il leur faut encore]
 var spoils: Array = []         ## trophées pris aux chefs, que personne ne porte encore (numéros de bandes)
+var guard: bool = false            ## des sentinelles veillent sur le camp
+var raid: bool = false             ## la bande tombe sur le camp en pleine nuit
 var honed: bool = false        ## lames affûtées au camp : la prochaine bataille seulement
 var tended: float = 0.0        ## jour à partir duquel la rebouteuse peut recommencer
 var feasted: float = 0.0       ## jour à partir duquel on peut refaire bombance
@@ -123,8 +125,11 @@ func step(dt: float) -> void:
 	var before: int = int(day)
 	pos = pos.move_toward(goal, float(rules["speed"]) * dt)
 	var span: float = dt / float(rules["day_seconds"]) * (float(rules["camp"]["pace"]) if camping else 1.0)
+	var dusk: bool = light_hour() < 0.88
 	day += span
-	_heal(span * (float(rules["camp"]["heal"]) if camping else 1.0))
+	if camping and dusk and light_hour() >= 0.88 and _ambush():
+		return
+	_heal(span * (float(rules["camp"]["heal"]) * (float(rules["camp"]["guard"]["heal"]) if guard else 1.0) if camping else 1.0))
 	if camping:
 		morale = maxf(morale, minf(float(rules["camp"]["morale_max"]), morale + span * float(rules["camp"]["morale"])))
 	if int(day) > before:
@@ -233,6 +238,34 @@ func camp() -> void:
 		goal = pos
 		camping = true
 		news = "Les tentes sont montées. Les hommes soufflent, les blessés se remettent."
+
+
+## En pleine nuit, la bande la plus proche tente sa chance, si elle se croit assez nombreuse.
+func _ambush() -> bool:
+	var rule: Dictionary = rules["camp"]["ambush"]
+	var near: Dictionary = {}
+	for b in bands:
+		var r: Dictionary = band_rules(b["id"])
+		if b["beaten"] or r.get("boss", false) or r.get("late", false) or b["id"] == away_from or band_size(b["id"]) * 10 < soldiers() * int(rule["bold"]):
+			continue
+		if (b["at"] as Vector2).distance_to(pos) < float(rule["reach"]) and (near.is_empty() or (b["at"] as Vector2).distance_to(pos) < (near["at"] as Vector2).distance_to(pos)):
+			near = b
+	if near.is_empty() or rng.randf() > float(rule["chance"]):
+		return false
+	near["at"] = pos + Vector2(26, -8)
+	near["to"] = near["at"]
+	meet = near["id"]
+	raid = true
+	goal = pos
+	news = "%s attaque le camp en pleine nuit ! %s" % [band_rules(meet)["name"], "Les sentinelles ont donné l'alarme à temps." if guard else "Les hommes sortent des tentes à moitié équipés, les chevaux sont dessellés."]
+	return true
+
+
+## Des sentinelles : on n'est plus surpris, mais on se repose moins.
+func post_guard() -> void:
+	if camping:
+		guard = not guard
+		news = "Des hommes veillent autour des feux." if guard else "Tout le monde dort. Les blessés guérissent plus vite."
 
 
 func can_tend() -> bool:
@@ -840,7 +873,7 @@ func reward(kills: Array, skills: Array, victory: bool) -> void:
 
 ## Rompre le combat coûte de l'or ; impossible face à la garde du fort une fois au pied des murs.
 func flee() -> void:
-	if meet < 0:
+	if meet < 0 or raid:
 		return
 	var lost: int = mini(gold, 25)
 	gold -= lost
@@ -859,7 +892,11 @@ func setups() -> Array:
 	var foe: String = r["army"]
 	if foe == army:
 		foe = "bandits"
-	return [muster().merged({"site": site()}),
+	var ours: Dictionary = muster().merged({"site": site()})
+	if raid and not guard:
+		ours["horses"] = false
+		ours["morale"] = float(ours["morale"]) - float(rules["camp"]["ambush"]["fright"])
+	return [ours,
 		{"army": foe, "count": band_size(meet), "riders": mini(int(r.get("riders", 0)), band_size(meet) / 6), "boon": ["fer", "braise", "vigie"][meet % 3], "tiers": _foe_tiers(band_size(meet), int(r.get("tier", 0))), "band": r["name"]}.merged(_chief_setup(meet))]
 
 
@@ -957,7 +994,7 @@ func _chief_fate(victory: bool, down: bool) -> String:
 ## Défier le chef : les personnages des joueurs contre lui et autant de ses lieutenants, sans la troupe.
 func can_challenge() -> bool:
 	var r: Dictionary = band_rules(meet) if meet >= 0 else {}
-	return meet >= 0 and not r.get("boss", false) and not r.get("road", false) and not r.get("late", false) and not chief_of(meet).is_empty()
+	return meet >= 0 and not raid and not r.get("boss", false) and not r.get("road", false) and not r.get("late", false) and not chief_of(meet).is_empty()
 
 
 func challenge_setups() -> Array:
@@ -1029,6 +1066,8 @@ func site() -> Dictionary:
 		hour_ = "pluie"
 	if place_ == "fort":
 		hour_ = "soir"    # le dernier combat se joue au couchant
+	if raid and meet >= 0:
+		return {"place": "camp", "hour": "nuit"}
 	return {"place": place_, "hour": hour_}
 
 
@@ -1070,6 +1109,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 	var r: Dictionary = band_rules(meet)
 	var fate: String = _chief_fate(victory, chief_down)
 	honed = false
+	raid = false
 	var before: int = soldiers()
 	var fallen: Array = []   ## [troupe, grade] de chaque soldat tombé, les plus gradés d'abord
 	for tier: int in [2, 1, 0]:
@@ -1135,7 +1175,7 @@ func settle(victory: bool, left: Dictionary, foes_left: int = -1, chief_down: bo
 # --- Sauvegarde et réseau ----------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "spoils": spoils, "tended": tended, "feasted": feasted}
+	return {"v": 2, "army": army, "pos": pos, "goal": goal, "troops": troops, "orcs": orcs, "troop_xp": troop_xp, "gold": gold, "food": food, "day": day, "morale": morale, "renown": renown, "prisoners": prisoners, "quest": quest, "quests_done": quests_done, "bands": bands, "meet": meet, "away": away_from, "news": news, "met": met, "reply": reply, "fight": fight, "next_met": next_met, "last_met": last_met, "won": won, "freed": freed, "verdict": verdict, "lost_fort": lost_fort, "tilt": tilt, "tilted": tilted, "heroes": heroes, "party": party, "standing": standing, "gifts": gifts, "hurt": hurt, "camping": camping, "honed": honed, "guard": guard, "raid": raid, "spoils": spoils, "tended": tended, "feasted": feasted}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1182,6 +1222,8 @@ func from_dict(d: Dictionary) -> void:
 	hurt = d.get("hurt", []).duplicate(true)
 	camping = d.get("camping", false)
 	honed = d.get("honed", false)
+	guard = d.get("guard", false)
+	raid = d.get("raid", false)
 	spoils = d.get("spoils", []).duplicate()
 	tended = d.get("tended", 0.0)
 	feasted = d.get("feasted", 0.0)

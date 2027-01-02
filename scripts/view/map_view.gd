@@ -131,7 +131,7 @@ func _build_place() -> void:
 	card.add_child(_where)
 	_news = _text(18, UiStyle.INK)
 	card.add_child(_news)
-	card.add_child(_row(["visit", "tilt", "fight", "challenge", "flee", "camp"], 19))
+	card.add_child(_row(["visit", "tilt", "fight", "challenge", "flee", "camp", "guard"], 19))
 	card.add_child(_row(["melee", "ranged", "riders", "orcs", "food"], 16))
 
 
@@ -330,7 +330,8 @@ func _refresh() -> void:
 	_show("fight", c.meet >= 0, true, "Livrer bataille")
 	_show("challenge", c.can_challenge(), true, "Défier le chef")
 	_show("camp", c.camping or c.can_camp(), true, "Lever le camp" if c.camping else "Monter le camp")
-	_show("flee", c.meet >= 0, true, "Rompre (25 pièces)")
+	_show("guard", c.camping, true, "Laisser dormir tout le monde" if c.guard else "Poster des sentinelles")
+	_show("flee", c.meet >= 0 and not c.raid, true, "Rompre (25 pièces)")
 
 	_titles["troupe"].text = "Troupe  %d / %d" % [c.soldiers(), c.max_soldiers()]
 	_troop_body.visible = _is_open("troupe")

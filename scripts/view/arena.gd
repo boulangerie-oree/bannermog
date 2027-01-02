@@ -49,6 +49,11 @@ const HOURS: Dictionary = {
 		"from": Vector3(-0.40, 0.80, 0.30), "sky": "couvert", "azimuth": -2.95, "gain": Vector3(0.42, 0.45, 0.50), "clip": 1.4,
 		"color": Color("c9d4e2"), "energy": 0.75, "ambient": 1.45, "exposure": 0.95, "fog": Color("828c98"), "mist": 0.006, "haze": 0.5, "density": 0.010, "moon": false,
 	},
+	# Toujours en dernier : le tirage au sort d'un décor ne connaît que les quatre premières.
+	"nuit": {
+		"from": Vector3(0.36, 0.46, 0.80), "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(0.045, 0.062, 0.115), "clip": 0.10, "stars": 1.0,
+		"color": Color("93b0e6"), "energy": 1.15, "ambient": 5.5, "exposure": 1.15, "fog": Color("141c2e"), "mist": 0.004, "haze": 0.2, "density": 0.006, "scatter": 0.05, "moon": true, "glow": 1.0,
+	},
 }
 const STORM: Dictionary = {
 	"from": SUN_FROM, "sky": "soir_orageux", "azimuth": SKY_SUN, "gain": Vector3(2.5, 2.35, 2.2), "clip": 14.0,
@@ -67,11 +72,26 @@ shader_type sky;
 uniform sampler2D pano : filter_linear, source_color, hint_default_black;
 uniform vec3 gain;
 uniform float clip;
+uniform float stars = 0.0;
+float twinkle(vec3 d) {
+	// Une étoile au plus par case d'une grille en trois dimensions.
+	vec3 g = d * 95.0;
+	vec3 id = floor(g);
+	vec3 h = fract(sin(vec3(dot(id, vec3(127.1, 311.7, 74.7)), dot(id, vec3(269.5, 183.3, 246.1)), dot(id, vec3(113.5, 271.9, 124.6)))) * 43758.5);
+	float r = length(fract(g) - 0.25 - h * 0.5);
+	return step(0.93, h.x) * smoothstep(0.16, 0.02, r) * (0.25 + 2.2 * pow(h.y, 6.0));
+}
 void sky() {
 	vec2 uv = vec2(atan(EYEDIR.x, -EYEDIR.z) / TAU + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) / PI);
 	uv.y = min(uv.y, 0.497);
 	// Le soleil est rendu par la lumière du décor : on écrête celui de la photo.
 	vec3 c = min(textureLod(pano, uv, 0.0).rgb * gain, vec3(clip));
+	if (stars > 0.0) {
+		// De nuit, les nuages de la photo ne gardent que leurs formes, sous la lune.
+		float l = dot(textureLod(pano, uv, 0.0).rgb, vec3(0.3, 0.6, 0.1));
+		c = mix(vec3(0.0050, 0.0095, 0.026), vec3(0.030, 0.042, 0.075), smoothstep(0.25, 1.8, l) * 0.75) + vec3(0.010, 0.016, 0.030) * smoothstep(0.35, 0.0, EYEDIR.y);
+	}
+	if (stars > 0.0) c += vec3(0.80, 0.90, 1.10) * twinkle(EYEDIR) * smoothstep(0.02, 0.30, EYEDIR.y) * (1.0 - smoothstep(0.035, 0.065, c.b)) * stars;
 	COLOR = mix(c, vec3(0.10, 0.11, 0.065), smoothstep(0.02, -0.05, EYEDIR.y));
 }"""
 	var dome := ShaderMaterial.new()
@@ -79,6 +99,7 @@ void sky() {
 	dome.set_shader_parameter("pano", load("res://assets/sky/%s.hdr" % mood["sky"]))
 	dome.set_shader_parameter("gain", mood["gain"])
 	dome.set_shader_parameter("clip", mood["clip"])
+	dome.set_shader_parameter("stars", mood.get("stars", 0.0))
 	var sky := Sky.new()
 	sky.sky_material = dome
 	env.background_mode = Environment.BG_SKY

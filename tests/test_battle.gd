@@ -216,6 +216,39 @@ func _rules() -> void:
 	check(Battle.new(kf.setups(), 2).units.size() > 60 and not kf.can_challenge(), "la Cohorte se bat en rase campagne")
 	kf.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0]}, 0, true)
 	check(kf.holds_fort() and not kf.won and kf.bands[-1]["beaten"], "le fort est de nouveau à nous")
+	# Une nuit au camp : la bande voisine attaque, avec ou sans sentinelles.
+	var kn := Campaign.new("valbrume", 3)
+	kn.pos = Vector2(430, 560)
+	kn.goal = kn.pos
+	kn.troops["riders"] = [3, 0, 0]
+	kn.camp()
+	check(kn.camping, "le camp est monté")
+	for i in 20000:
+		kn.food = 60.0
+		kn.gold = 500
+		kn.step(0.05)
+		if kn.met >= 0:
+			kn.met = -1
+		if kn.meet >= 0 and not kn.raid:
+			kn.meet = -1
+		kn.camping = true
+		if kn.raid:
+			break
+	check(kn.raid and kn.site() == {"place": "camp", "hour": "nuit"} and kn.setups()[0]["horses"] == false, "surpris en pleine nuit, sans chevaux")
+	kn.flee()
+	check(kn.meet >= 0 and not kn.can_challenge(), "on ne fuit pas son propre camp")
+	kn.guard = true
+	check(not kn.setups()[0].has("horses"), "les sentinelles ont donné l'alarme")
+	kn.from_dict(kn.to_dict())
+	check(kn.raid and kn.guard, "l'alerte est sauvegardée")
+	var night := Battle.new(kn.setups(), 4)
+	var clock: float = 0.0
+	while night.winner() < 0 and clock < 300.0:
+		night.step({}, 1.0 / 60.0)
+		clock += 1.0 / 60.0
+	check(night.winner() >= 0, "la bataille entre les tentes se termine (%d s)" % int(clock))
+	kn.settle(true, {"melee": [9, 0, 0], "ranged": [5, 0, 0], "riders": [3, 0, 0]}, 0)
+	check(not kn.raid, "la nuit est finie")
 	# Des orcs dans la troupe : ils se battent avec leur pavois et se comptent à part.
 	var k5 := Campaign.new("valbrume", 3)
 	k5.gold = 500

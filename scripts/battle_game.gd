@@ -93,6 +93,8 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	_impacts = Impacts.new()
 	add_child(_impacts)
 	_trample = Trample.new()
+	if field.hour == "nuit":
+		_torches()
 	for kind: String in ["crossbow", "bow", "spear"]:
 		_arrows[kind] = _arrow_pool(kind)
 	hud = BattleHud.new()
@@ -103,7 +105,7 @@ func start(setups: Array, demo_mode: bool = false, seed_value: int = 0, mine: in
 	hud.game = self
 	host.ui.add_child(hud)
 	host.ui.move_child(hud, 0)
-	hud.say(setups[0].get("title", "Lance au galop, clic relâché au bon moment !") if battle.joust else "En garde !" if battle.duel else "Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
+	hud.say(setups[0].get("title", "Lance au galop, clic relâché au bon moment !") if battle.joust else "En garde !" if battle.duel else "Alerte ! Ils sont dans le camp !" if field.place == "camp" else "Aux armes !" if battle.fort == null else "[3] Charger : tes hommes poussent le bélier", 2.0 if battle.fort == null else 4.0)
 	# Le chef d'en face se présente (campagne).
 	if setups.size() > 1 and setups[1].get("line", "") != "":
 		_rival = battle.units[battle.teams[1].leader].stats["name"]
@@ -713,6 +715,7 @@ func _process(delta: float) -> void:
 	for i in 2:
 		_banners[i].update_banner(visual, battle.units[battle.teams[i].bearer])
 	_trample.update(visual, battle.units)
+	_carry(visual)
 	_draw_arrows()
 	_step_timer -= visual * me.velocity.length()
 	if _step_timer <= 0.0 and not me.mounted() and me.velocity.length() > 1.0:
@@ -720,6 +723,45 @@ func _process(delta: float) -> void:
 		_step_timer = 1.25
 	_hooves()
 	_move_camera(real)
+
+
+var _brands: Array[Array] = []   ## [unité, flambeau, feu]
+
+
+## La nuit, quelques assaillants portent un flambeau : on les voit venir.
+func _torches() -> void:
+	var line: Array = battle.units.filter(func(u: Unit) -> bool: return u.team == 1 and u.group == "melee" and not u.stats.has("shield_model"))
+	for k in mini(6, line.size()):
+		var u: Unit = line[k * line.size() / mini(6, line.size())]
+		var brand := Node3D.new()
+		add_child(brand)
+		MeshKit.cyl(brand, 0.02, 0.028, 0.62, Nature.photo("bois", 0.5, Color(0.35, 0.25, 0.18)), Vector3(0, 0.12, 0), Vector3.ZERO, 8)
+		var fire: Node3D = Flames.make(0.20, 0.42, 2)
+		fire.position.y = 0.42
+		brand.add_child(fire)
+		var glow := OmniLight3D.new()
+		glow.light_color = Color("ff9440")
+		glow.light_energy = 3.2
+		glow.omni_range = 9.0
+		glow.omni_attenuation = 1.3
+		glow.position = Vector3(0, 0.75, 0)
+		brand.add_child(glow)
+		_brands.append([u, brand, glow])
+
+
+func _carry(_delta: float) -> void:
+	for b: Array in _brands:
+		var u: Unit = b[0]
+		var view: FighterView = _heroes[u.index] if _heroes.has(u.index) else _army.views[u.index]
+		var node: Node3D = b[1]
+		if u.alive():
+			node.global_position = view.hand_at("L")
+			b[2].light_energy = 3.2 * (0.9 + 0.1 * sin(battle.time * 11.0 + u.index) + 0.07 * sin(battle.time * 23.0 + u.index * 2.0))
+		elif node.global_position.y > 0.2:
+			# Il tombe, le flambeau aussi, et finit de brûler dans l'herbe.
+			node.global_position = view.hand_at("L")
+			node.global_position.y = maxf(node.global_position.y, field.level(u.pos.x, u.pos.y) + 0.12)
+			b[2].light_energy = 1.6
 
 
 var _galloped: bool = false
