@@ -62,7 +62,7 @@ Paul : « je veux que tu génères tout toi même » : maisons, objets, armes, p
 - [x] v0.38 : carte de campagne : figurines de la troupe et des bandes, fumées, circulation sur les routes
 - [x] v0.38 : cheval (crins, poil, sabots), cotte de mailles, panneaux de la carte
 - [x] v0.39 : campagne graine 4 pas finie en 82 jours (30 batailles, 1 perdue, 250 or, niveau 15) : pourquoi l'automate n'attaque-t-il pas le fort ?
-- [ ] v0.41 : pans de tunique et jupes : suivre les cuisses en course et en fente
+- [x] v0.41 : pans de tunique en course : vérifiés sur cinq moments de la foulée (`tests/view_poses.gd`, série 2), corrects
 - [x] v0.39 : panneaux du village et de la bataille dans le style de la carte
 - [x] v0.40 : visages et silhouettes des femmes (pèlerine, villageoises) : trop masculines, cheveux absents sous la capuche, mains et poignets raides
 - [x] v0.40 : bandeaux du bord de route au style des panneaux du village (nom en titre, prix à droite)

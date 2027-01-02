@@ -460,12 +460,11 @@ def brows(m, e, mat, thick):
         m.add(q, head=1)
 
 
-def face(m, mat="skin", beard=.6, brow=.4, lash="hair"):
-    """Tête nue : sourcils, barbe (masque de poil) et lèvres (masque négatif), yeux à part."""
+def face(m, mat="skin", beard=.6, brow=.4, lash="hair", scalp=3):
+    """Tête nue : sourcils modelés et yeux à part ; poils et lèvres viennent de tools/make_face.py."""
     b = m.b
     p = m.flesh(lambda n: n in ("head", "neck"), mat)
     e = np.array([b.V[[c[0] for f in b.faces[f"helper-{s}-eye"] for c in f]].mean(0) for s in "lr"])
-    chin = p.V[p.V[:, 2] > e[0][2] - .02][:, 1].min()
     k = m.k
     if mat == "orc_skin":
         # Arcade lourde, froncée vers le nez : sans elle, l'orc a l'air triste.
@@ -481,14 +480,11 @@ def face(m, mat="skin", beard=.6, brow=.4, lash="hair"):
     for i, v in enumerate(p.V):
         d = min(abs(v[0] - e[0][0]), abs(v[0] - e[1][0]))
         if d < .021 * k and .012 * k < v[1] - e[0][1] < .021 * k and v[2] > e[0][2]:
-            p.ao[i], p.mask[i] = .88, (1 - brow * .5) if mat == "orc_skin" else 0
+            p.ao[i] = .88
         elif d < .018 * k and abs(v[1] - e[0][1]) < .010 * k and v[2] > e[0][2] - .005:
             p.ao[i] = .85
-        low = (e[0][1] - .052 * k) - v[1]
-        if low > 0 and v[2] > e[0][2] - .075 and v[1] > chin - .02 and not (abs(v[0]) < .024 * k and abs(v[1] - (e[0][1] - .066 * k)) < .008 * k):
-            p.mask[i] = max(p.mask[i], (1 - beard) * 1.25 * min(1, low / .016))
-        elif abs(v[0]) < .024 * k and abs(v[1] - (e[0][1] - .066 * k)) < .008 * k and v[2] > e[0][2]:
-            p.mask[i] = -1.0
+    # Réglage du visage lu par la matière : partie décimale = barbe (0 à 0,9), entier = cheveux peints (0 à 3, +4 si gris).
+    p.mask += .9 * min(1, (1 - beard) * 1.1) + scalp + (4 if "grey" in lash else 0)
     m.eyes("eye_orc" if mat == "orc_skin" else "eye")
     if mat != "orc_skin":
         brows(m, e[0], lash, .0040 - .0020 * brow)
@@ -1026,7 +1022,7 @@ def legion_helm_human(m):
 def orc(name, captain=False, light=False, bare=False, helm=None):
     m = Maker("orc_b" if bare or light or helm else "orc"); b, k = m.b, m.k
     waist = b.p("spine.001")[1] - .01
-    face(m, "orc_skin", beard=1.0, brow=.45); tusks(m)
+    face(m, "orc_skin", beard=1.0, brow=.45, scalp=1); tusks(m)
     m.flesh(lambda n: n.startswith(("upper_arm", "forearm", "hand", "f_", "thumb", "shoulder", "thigh", "shin")) or (light and n.startswith("spine")), "orc_skin")
     m.skirt(waist, b.p("shin.L")[1] + .09, .022, "cloth", flare=.07, folds=9, trim="brass" if captain else None)
     strips(m, waist + .01, .27 * k, grow=.036)
@@ -1225,7 +1221,7 @@ def peasant(name, body="human", mat="cloth", legs="leather_dark", apron_=None, h
     else:
         cuffs(m, mat)
         hands(m)
-    face(m, beard=beard, lash="hair_grey" if grey else "hair")
+    face(m, beard=beard, lash="hair_grey" if grey else "hair", scalp=1 if bald else 3)
     if hat != "capuche":
         hair(m, "hair_grey" if grey else "hair", bald=bald)
     if hat == "capuche":

@@ -1,5 +1,5 @@
 extends SceneTree
-## Planche de poses : godot --fixed-fps 60 -s tests/view_poses.gd -- <type d'unité> <sortie.png> <série 0|1> [angle]
+## Planche de poses : godot --fixed-fps 60 -s tests/view_poses.gd -- <type d'unité> <sortie.png> <série 0|1|2> [angle]
 ## Chaque personnage est figé dans un état différent des règles.
 
 func _init() -> void:
@@ -23,6 +23,11 @@ func _shoot(a: PackedStringArray) -> void:
 		[S.BLOCK, D.UP, 0.0], [S.BLOCK, D.RIGHT, 0.0], [S.BLOCK, D.LEFT, 0.0], [S.BLOCK, D.THRUST, 0.0], [S.STAGGER, 0, 0.2],
 		[S.IDLE, 0, 3.2], [S.IDLE, 0, -2.0], [S.IDLE, 0, 5.0], [S.DEAD, 0, 2.3], [S.WINDUP, -1, 0.0]]
 	poses = poses.slice(int(a[2]) * 10, int(a[2]) * 10 + 10)
+	if int(a[2]) == 2:
+		# Course, cinq moments de la foulée, puis marche.
+		poses = []
+		for k in 10:
+			poses.append([S.IDLE, 0, 5.0 if k < 5 else 1.8])
 	for i in poses.size():
 		var u := Unit.new(a[0], balance)
 		var p: Array = poses[i]
@@ -38,7 +43,7 @@ func _shoot(a: PackedStringArray) -> void:
 		u.dir = maxi(0, p[1])
 		u.set_state(p[0], 1.0)
 		u.state_time = p[2] if p[0] in [S.RELEASE, S.STAGGER] else 0.9
-		for n in 40:
+		for n in 40 + (i % 5) * 4 * int(a[2] == "2"):
 			v.update_view(0.03)
 	var cam := Camera3D.new()
 	world.add_child(cam)

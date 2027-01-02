@@ -166,6 +166,9 @@ uniform float tile;
 uniform int kind;      // 0 métal, 1 tissu, 2 cuir, 3 peau
 uniform float age = 1.0;
 uniform vec3 beard = vec3(0.04, 0.02, 0.01);
+uniform vec3 grey = vec3(0.21, 0.20, 0.185);
+uniform sampler2D hairs : filter_linear_mipmap_anisotropic, repeat_enable;   // barbe, sourcils, racine des cheveux
+uniform sampler2D blood : filter_linear_mipmap_anisotropic, repeat_enable;   // lèvres, rougeurs, cernes
 global uniform float rain;
 instance uniform float gore = 0.0;
 instance uniform float soak = 0.0;      // hauteur trempée, même échelle que UV2.x
@@ -208,12 +211,21 @@ void fragment() {
 		// La photo de peau est marbrée : on l'adoucit, et la crasse reste légère.
 		col = mix(col, tint * mix(0.70, 0.62, age), mix(0.80, 0.55, age));
 		col *= 1.0 - 0.14 * age * smoothstep(0.50, 0.70, big * 0.65 + fine * 0.35);
-		// Barbe, sourcils et lèvres : peints à la maille du modèle, le grain fin casse le contour.
-		float grain = texture(stain, UV * 19.0).r;
-		float hairy = smoothstep(0.25, 0.75, UV2.y + (grain - 0.5) * 0.45 * step(0.02, UV2.y)) * 0.85;
-		col = mix(col, beard * (0.6 + 0.8 * grain), hairy);
-		col = mix(col, col * vec3(0.95, 0.55, 0.52), clamp(-UV2.y, 0.0, 1.0) * 0.7);
-		r = clamp(r * (0.95 + 0.3 * fine) + 0.10, 0.42, 1.0);
+		// Visage : lèvres et rougeurs, puis poils un à un (tools/make_face.py). UV2.y = barbe + cheveux peints (+4 : gris).
+		vec3 hair = texture(hairs, UV).rgb;
+		vec3 warm = texture(blood, UV).rgb;
+		float code = floor(UV2.y + 0.002);
+		float amount = clamp((UV2.y - code) / 0.9, 0.0, 1.0);
+		float crown = mod(code, 4.0) / 3.0;
+		vec3 pelt = mix(beard, grey, step(3.5, code));
+		col *= mix(vec3(1.0), vec3(1.04, 0.80, 0.75), warm.g * 0.75);
+		col *= mix(vec3(1.0), vec3(0.82, 0.74, 0.76), warm.b * 0.6);
+		col = mix(col, col * vec3(0.86, 0.52, 0.50), warm.r * 0.75);
+		float hairy = smoothstep(1.0 - amount * 0.75, 1.30 - amount * 0.75, hair.r) * step(0.01, amount) * 0.62 + smoothstep(0.0, 0.7, hair.r) * amount * 0.50;
+		pelt *= 1.0 - 0.40 * smoothstep(0.1, 0.4, hair.b);
+		hairy = max(hairy, max(smoothstep(0.15, 0.60, hair.b) * crown * 0.92, hair.g * 0.75 * min(crown * 2.0, 1.0)));
+		col = mix(col, pelt * 1.25, clamp(hairy, 0.0, 0.94));
+		r = clamp(r * (0.95 + 0.3 * fine) + 0.10 - warm.r * 0.12 + hairy * 0.15, 0.38, 1.0);
 	}
 	vec3 dirt = vec3(0.050, 0.035, 0.022) * (0.7 + 0.6 * fine);
 	col = mix(col, dirt, mud);
@@ -291,6 +303,8 @@ static func _worn(name: String, tint: Color, v: int) -> ShaderMaterial:
 	m.set_shader_parameter("kind", kind)
 	if kind == 3:
 		var hair: Color = HAIRS[v].srgb_to_linear()
+		m.set_shader_parameter("hairs", texture("visage_poil"))
+		m.set_shader_parameter("blood", texture("visage_teint"))
 		m.set_shader_parameter("beard", Vector3(hair.r, hair.g, hair.b) * (0.35 if name == "orc_skin" else 1.0))
 	m.set_shader_parameter("age", 0.35 if name.begins_with("blade") else (0.15 if name == "soft_skin" else 1.0))
 	return m
