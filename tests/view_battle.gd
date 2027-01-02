@@ -105,6 +105,11 @@ func _run(a: PackedStringArray) -> void:
 		g.field._process(1.0 / 60.0)
 		us += Time.get_ticks_usec() - t
 		n += 1
+	# FIN=8 : poursuit huit secondes après la victoire, pour voir l'image de fin.
+	for i in int(float(OS.get_environment("FIN")) * 60.0):
+		g._physics_process(1.0 / 60.0)
+		g._process(1.0 / 60.0)
+		g.field._process(1.0 / 60.0)
 	if a.size() > 5:
 		_film(g, float(a[5]))
 	if OS.has_environment("OEIL"):

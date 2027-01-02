@@ -250,7 +250,7 @@ func _physics_process(delta: float) -> void:
 func _my_command(delta: float) -> Command:
 	if demo:
 		return me.brain.think(me, battle, delta) if puppet != null else null
-	if away:
+	if away or ended:
 		var idle := Command.new()
 		idle.face = me.yaw
 		return idle
@@ -281,13 +281,47 @@ func _cheer(team: int, seconds: float) -> void:
 			view.cheer = seconds + randf() * 0.5
 
 
+var _winner: int = -1
+var _after: float = 0.0     ## secondes depuis la fin
+
+
+## Image de fin : la caméra passe devant les vainqueurs et tourne lentement autour de leur chef.
+func _parade(delta: float) -> void:
+	_after += delta
+	var chief: Unit = me
+	if _winner != 0 or not me.alive():
+		chief = battle.units[battle.teams[_winner].bearer]
+		for u in battle.units:
+			if u.team == _winner and u.active() and not chief.active():
+				chief = u
+	var low: float = battle.fort.height(chief.pos) if battle.fort != null else 0.0
+	var head := Vector3(chief.pos.x, 1.55 + low, chief.pos.y)
+	var a: float = chief.yaw + 0.25 + 0.55 * sin(_after * 0.22)
+	var wanted: Vector3 = head + Vector3(sin(a), 0.0, cos(a)) * (5.2 + minf(_after * 0.06, 1.2)) + Vector3(0, 0.15, 0)
+	for k in 12:
+		var p: Vector3 = head.lerp(wanted, (k + 1) / 12.0)
+		if battle.fort != null and battle.fort.blind(p) or battle.grove != null and battle.grove.near(Vector2(p.x, p.z), 0.25) > p.y:
+			wanted = head.lerp(wanted, maxf(k, 3.0) / 12.0)
+			break
+	var camera: Camera3D = host.camera
+	camera.position = camera.position.lerp(wanted, 1.0 - exp(-2.2 * delta))
+	var aim: Transform3D = camera.global_transform.looking_at(head + Vector3(0, 0.45, 0))
+	camera.quaternion = camera.quaternion.slerp(aim.basis.get_rotation_quaternion(), 1.0 - exp(-5.0 * delta))
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+
+
 func _finish(w: int) -> void:
 	if ended:
 		return
 	ended = true
 	if net != null and net.hosting:
 		net.announce_end(w)
-	_cheer(w, 30.0)
+	_winner = w
+	if w == 0 and puppet == null:
+		# La troupe se rassemble derrière son chef pour l'image de fin.
+		battle.give_order(0, ["melee", "ranged"], Team.Order.FOLLOW, me.index if me.alive() else -1)
+	_cheer(w, 60.0)
 	_slow = 1.2
 	host.sfx.play("horn", 0.7 if w else 1.1)
 	if w == 0:
@@ -485,6 +519,9 @@ func _draw_arrows() -> void:
 
 func _move_camera(delta: float) -> void:
 	var player: PlayerInput = host.player
+	if ended and _slow <= 0.0:
+		_parade(delta)
+		return
 	var camera: Camera3D = host.camera
 	var at: Vector2 = me.pos
 	if not me.alive() and me.state_time > 2.5:

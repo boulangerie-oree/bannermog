@@ -39,6 +39,9 @@ func _draw() -> void:
 	var mine: Unit = game.me
 	var w: float = size.x
 	var h: float = size.y
+	if not result.is_empty():
+		_result(w, h)
+		return
 	if _hurt > 0.0:
 		UiStyle.wound(self, _hurt * 1.2)
 	_armies(b, w)
@@ -67,9 +70,7 @@ func _draw() -> void:
 		if left > 0.0:
 			_text(Vector2(w - 30, y), f["text"], 18, Color(f["color"], minf(1.0, left)), 1.0)
 			y += 26.0
-	if not result.is_empty():
-		_result(w, h)
-	elif message_time > 0.0:
+	if message_time > 0.0:
 		_text(Vector2(w * 0.5, h * 0.25), message, 36, UiStyle.PALE, 0.5, true)
 
 
@@ -182,8 +183,11 @@ func _threats(b: Battle, mine: Unit) -> void:
 
 
 func _result(w: float, h: float) -> void:
-	draw_style_box(UiStyle.panel(), Rect2(w * 0.5 - 330, h * 0.24, 660, 270))
-	_text(Vector2(w * 0.5, h * 0.24 + 76), "VICTOIRE" if result["won"] else "DÉFAITE", 58, UiStyle.PALE if result["won"] else Color("ff7a66"), 0.5, true)
-	_text(Vector2(w * 0.5, h * 0.24 + 130), "Ennemis abattus de ta main : %d" % result["kills"], 22, INK, 0.5)
-	_text(Vector2(w * 0.5, h * 0.24 + 164), "Pertes : %d sur %d   ·   Durée : %d min %02d s" % [result["lost"], result["total"], int(result["time"]) / 60, int(result["time"]) % 60], 22, INK, 0.5)
-	_text(Vector2(w * 0.5, h * 0.24 + 222), ("Entrée : retour à la carte" if game.puppet == null else "L'hôte ramène la troupe sur la carte") if game.host.campaign != null else "R : nouvelle bataille   ·   Échap puis M : menu" if game.puppet == null else "L'hôte peut relancer une bataille   ·   Échap puis M : quitter", 20, Color("9fb4d8"), 0.5)
+	# Deux bandes sombres, comme au cinéma : les vainqueurs restent visibles entre les deux.
+	draw_rect(Rect2(0, 0, w, h * 0.15), Color(UiStyle.NIGHT, 0.72))
+	draw_rect(Rect2(0, h * 0.84, w, h * 0.16), Color(UiStyle.NIGHT, 0.72))
+	for y: float in [h * 0.15, h * 0.84]:
+		draw_line(Vector2(0, y), Vector2(w, y), Color(UiStyle.GOLD, 0.6), 1.0)
+	_text(Vector2(w * 0.5, h * 0.075 + 20), "VICTOIRE" if result["won"] else "DÉFAITE", 58, UiStyle.PALE if result["won"] else Color("ff7a66"), 0.5, true)
+	_text(Vector2(w * 0.5, h * 0.84 + 44), "Ennemis abattus de ta main : %d   ·   Pertes : %d sur %d   ·   Durée : %d min %02d s" % [result["kills"], result["lost"], result["total"], int(result["time"]) / 60, int(result["time"]) % 60], 22, INK, 0.5)
+	_text(Vector2(w * 0.5, h * 0.84 + 86), ("Entrée : retour à la carte" if game.puppet == null else "L'hôte ramène la troupe sur la carte") if game.host.campaign != null else "R : nouvelle bataille   ·   Échap puis M : menu" if game.puppet == null else "L'hôte peut relancer une bataille   ·   Échap puis M : quitter", 20, Color("9fb4d8"), 0.5)
