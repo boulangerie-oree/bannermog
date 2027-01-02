@@ -209,7 +209,7 @@ void fragment() {
 		// Peau : sang sous la surface dans les creux, traces de terre.
 		col *= mix(vec3(1.0), vec3(0.86, 0.64, 0.56), hollow * 0.7);
 		// La photo de peau est marbrée : on l'adoucit, et la crasse reste légère.
-		col = mix(col, tint * mix(0.70, 0.62, age), mix(0.80, 0.55, age));
+		col = mix(col, tint * mix(0.80, 0.72, age), mix(0.80, 0.55, age));
 		col *= 1.0 - 0.14 * age * smoothstep(0.50, 0.70, big * 0.65 + fine * 0.35);
 		// Visage : lèvres et rougeurs, puis poils un à un (tools/make_face.py). UV2.y = barbe + cheveux peints (+4 : gris).
 		vec3 hair = texture(hairs, UV).rgb;

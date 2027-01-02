@@ -48,6 +48,7 @@ var _prices: Dictionary = {}     ## offre -> étiquette du prix
 var _buttons: Dictionary = {}
 var _ui: Control
 var _fov: float = 70.0
+var _anvil: Vector2
 
 
 func start(c: Campaign, who: String) -> void:
@@ -87,11 +88,17 @@ func start(c: Campaign, who: String) -> void:
 			u.pos = scene.groom
 			_show_horse(0)
 		u.yaw = atan2(-u.pos.x, -4.0 - u.pos.y)
+		if i == 3:
+			var post: Array = scene.smith_spot()
+			u.pos = post[0]
+			_anvil = post[1]
+			u.yaw = atan2(_anvil.x - u.pos.x, _anvil.y - u.pos.y)
 		_folk.append(u)
 		_folk_all.append(u)
 		if PEOPLE[i]["model"] != "":
 			_dress(u, PEOPLE[i]["model"], [1, 0, 3, 2, 1][i])
 		_add_view(u, Color(PEOPLE[i]["tint"]))
+		_views[-1].work(["garde", "mains", "canne", "forge", ""][i])
 	for i in LIFE.size():
 		var spare := Battle.new([{"horses": false, "army": "bandits", "count": 2}, {"horses": false, "army": "bandits", "count": 2}], 11 + i)
 		var u: Unit = spare.units[0]
@@ -104,6 +111,7 @@ func start(c: Campaign, who: String) -> void:
 		_passers.append({"unit": u, "next": 0 if i < 4 else 3, "wait": 1.5 * i if i < 4 else 0.45 * (i - 3)})
 		_folk_all.append(u)
 		_add_view(u, Color(LIFE[i]["tint"]))
+		_views[-1].work(["panier", "", "mains", "", "", ""][i])
 	var own: Dictionary = c.steed_of(player_name)
 	if not own.is_empty():
 		scene.tether(own["coat"])
@@ -354,6 +362,11 @@ func _process(delta: float) -> void:
 		var cmd: Command = host.player.command(me, null, delta)
 		walk(cmd.move, cmd.sprint, delta)
 	_stroll(delta)
+	# Le forgeron bat le fer, s'arrête quand on lui parle, puis s'y remet.
+	scene.smith_works = talking != 3
+	_views[4].stroke = scene.hammer()
+	if talking != 3:
+		_folk[3].yaw = lerp_angle(_folk[3].yaw, atan2(_anvil.x - _folk[3].pos.x, _anvil.y - _folk[3].pos.y), minf(1.0, 4.0 * delta))
 	for b in scene.beasts:
 		b.scare = me.pos
 	for i in _views.size():

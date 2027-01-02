@@ -340,6 +340,64 @@ func rest(armed: bool = false) -> void:
 		_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_pose_rotation(i).slerp(_skeleton.get_bone_rest(i).basis.get_rotation_quaternion(), open))
 
 
+var task: String = ""         ## au village : "forge", "panier", "canne", "mains", "garde"
+var stroke: float = 0.0       ## forgeron : 1 marteau levé, 0 sur l'enclume
+var _busy: float = 0.0        ## fondu entre bras ballants et métier
+var _tools: Array[Node3D] = []    ## main droite, main gauche
+
+
+## Un métier ou une contenance, avec ses objets, après `rest`.
+func work(kind: String) -> void:
+	task = kind
+	_busy = 1.0
+	_tools = [null, null]
+	match kind:
+		"forge":
+			var hammer := Node3D.new()
+			MeshKit.cyl(hammer, 0.013, 0.015, 0.36, Mats.get_mat("wood"), Vector3(0, 0.10, 0))
+			MeshKit.box(hammer, Vector3(0.050, 0.055, 0.125), Mats.get_mat("iron"), Vector3(0, 0.27, 0.012))
+			var tongs := Node3D.new()
+			for x: float in [-0.010, 0.010]:
+				MeshKit.cyl(tongs, 0.006, 0.007, 0.46, Mats.get_mat("iron"), Vector3(x, 0.14, 0), Vector3(0, 0, x * 2.0))
+			MeshKit.box(tongs, Vector3(0.028, 0.20, 0.016), MeshKit.mat(Color("ff6a1e"), 0.0, 0.6, 3.5), Vector3(0, 0.44, 0))
+			_tools = [hammer, tongs]
+		"panier", "canne":
+			var m := MeshInstance3D.new()
+			m.mesh = Nature.model("panier" if kind == "panier" else "baton")
+			if kind == "panier":
+				m.scale = Vector3.ONE * 0.72
+			_tools[0 if kind == "canne" else 1] = m
+	for t in _tools:
+		if t != null:
+			add_child(t)
+	var fist: Dictionary = _fists[_player.get_animation("Idle")]
+	for bone: String in fist:
+		if kind in ["forge", "panier"] or (kind == "canne" and bone.ends_with("_R")):
+			_skeleton.set_bone_pose_rotation(_skeleton.find_bone(bone), fist[bone])
+
+
+## Où vont les mains pour ce métier : [paume, pouce, doigts].
+func _chore(side: float) -> Array:
+	var sway: float = sin(_t * 0.7) * 0.012
+	match task:
+		"forge":
+			if side < 0.0:
+				var up: float = stroke
+				return [Vector3(-0.25, 0.92, 0.36).lerp(Vector3(-0.33, 1.50, 0.12), up), Vector3(0.30, -0.02, 1.0).lerp(Vector3(0.05, 1.0, -0.35), up).normalized(), Vector3.ZERO]
+			return [Vector3(0.23, 0.935 + 0.02 * (1.0 - stroke), 0.27), Vector3(-0.42, -0.16, 1.0).normalized(), Vector3.ZERO]
+		"panier":
+			return [Vector3(side * 0.15, 1.02 + sway, 0.30), Vector3(0, 0.25, 1.0).normalized(), Vector3(-side * 0.5, -0.35, 0.6).normalized()]
+		"canne":
+			if side < 0.0:
+				return [Vector3(-0.27, 1.06 + sway * 0.4, 0.34), Vector3(0, 1, 0), Vector3(0.35, 0.0, 0.9).normalized()]
+		"mains":
+			return [Vector3(side * 0.035, 0.99 + sway + 0.02 * side, 0.20), Vector3(0, 0.75, 0.65).normalized(), Vector3(-side * 0.95, -0.2, 0.15).normalized()]
+		"garde":
+			if side > 0.0:
+				return [Vector3(0.235, 1.03, 0.10), Vector3(-0.2, 0.35, 0.9).normalized(), Vector3(-0.2, -0.75, 0.6).normalized()]
+	return []
+
+
 ## Fourreau de cuir à la ceinture, bouterolle et chape de laiton.
 func _sheathe() -> void:
 	if _sheath != null or not _weapon_kind in ["sword", "cleaver"]:
@@ -395,6 +453,7 @@ func update_view(dt: float) -> void:
 	_wade(f)
 	_look = lerpf(_look, clampf(gaze, -1.15, 1.15), 1.0 - exp(-4.0 * dt))
 	_talk = move_toward(_talk, chat, dt * 1.5)
+	_busy = move_toward(_busy, 0.0 if task == "" or (chat > 0.0 and task == "forge") else 1.0, dt * 1.6)
 	var grip := Vector3(-0.30, 1.08, 0.30)
 	var blade := Vector3(0.18, 0.85, 0.5)
 	var shield_pos := Vector3(0.30, 1.16, 0.34)
@@ -694,7 +753,8 @@ func _pose() -> void:
 	s.set_bone_pose_rotation(_b["root"], (Basis(Vector3.UP, _legs_yaw) * (_rest["root"] as Basis)).get_rotation_quaternion())
 	var at: Transform3D = s.get_bone_pose(_b["root"]) * s.get_bone_pose(_b["hips"])
 	var breath: float = sin(_t * 1.9) * 0.012
-	var turn := Basis.from_euler(Vector3(_lean.x + breath, _lean.y, _lean.z))
+	var bow: float = (0.20 - 0.10 * stroke) * _busy if task == "forge" else (0.10 if task == "canne" else 0.0)
+	var turn := Basis.from_euler(Vector3(_lean.x + breath + bow, _lean.y, _lean.z))
 	var full := turn.get_rotation_quaternion()
 	# En selle, le bassin suit le cheval et le dos se tord peu à peu vers l'adversaire.
 	at = _bone("spine_001", at, Basis(Vector3.UP, _twist * 0.68) * Basis(Quaternion.IDENTITY.slerp(full, 0.3)))
@@ -725,13 +785,32 @@ func _pose() -> void:
 		var reach: float = {"Walk": 0.15, "Jog_Fwd": 0.28, "Sprint": 0.36}.get(_clip, 0.0)
 		for s_: float in [-1.0, 1.0]:
 			var fwd: float = 0.05 + step * reach * s_
-			if s_ < 0.0 and _talk > 0.01:
+			if s_ < 0.0 and _talk > 0.01 and not task in ["panier", "canne", "forge"]:
 				# La main droite souligne les phrases, puis retombe.
 				var lift: float = _talk * smoothstep(-0.35, 0.45, sin(_t * 0.95) + 0.3 * sin(_t * 2.3))
 				var at_hand := Vector3(-0.25 + 0.05 * sin(_t * 2.7), 1.08 + 0.05 * sin(_t * 3.9), 0.30)
 				_arm("R", chest, turn, Vector3(-0.27, 0.86, 0.05).lerp(at_hand, lift) * _k, Vector3(0.25, 0.25, 1.0).lerp(Vector3(-0.5, 0.9, 0.1), lift), Vector3.ZERO.lerp(Vector3(0.25, 0.35, 0.9), lift))
 				continue
-			_arm("R" if s_ < 0.0 else "L", chest, turn, Vector3(s_ * 0.27, 0.86 + absf(step) * reach * 0.5 + (0.18 if reach > 0.2 else 0.0), fwd) * _k, Vector3(-s_ * 0.25, 0.25, 1.0))
+			var goal := Vector3(s_ * 0.27, 0.86 + absf(step) * reach * 0.5 + (0.18 if reach > 0.2 else 0.0), fwd)
+			var thumb := Vector3(-s_ * 0.25, 0.25, 1.0)
+			var chore: Array = _chore(s_) if _busy > 0.0 else []
+			if chore.is_empty():
+				_arm("R" if s_ < 0.0 else "L", chest, turn, goal * _k, thumb)
+				continue
+			var b: float = smoothstep(0.0, 1.0, _busy)
+			thumb = thumb.normalized().slerp(chore[1], b)
+			var palm: Vector3 = _arm("R" if s_ < 0.0 else "L", chest, turn, goal.lerp(chore[0], b) * _k, thumb, Vector3.ZERO if chore[2] == Vector3.ZERO or b < 0.5 else chore[2])
+			var tool: Node3D = _tools[0 if s_ < 0.0 else 1]
+			if tool == null:
+				continue
+			if task == "canne":
+				# Le bâton reste planté au sol.
+				tool.position = Vector3(palm.x, 0.0, palm.z)
+			elif task == "panier":
+				tool.position = Vector3(0, palm.y - 0.15 * _k, palm.z + 0.05)
+			else:
+				var x: Vector3 = thumb.cross(Vector3.RIGHT if absf(thumb.x) < 0.9 else Vector3.UP).normalized()
+				tool.transform = Transform3D(Basis(thumb.cross(x), thumb, x), palm)
 		_hang(at, chest, turn)
 		return
 	if _free:

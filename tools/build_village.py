@@ -490,8 +490,14 @@ def forge(m):
         m.log((-.10, .855, .03), (.22, .865, -.05), .014, tone=.9, sides=6, bend=0)
         m.beam((-.11, .865, -.05), (-.09, .865, .12), .05, .045, "fer", tone=.7, segs=1, bend=0)
     with m.at((-1.25, 0, .75), yaw=.15):
-        m.log((0, .22, -.55), (0, .22, .55), .24, tone=.5, sides=12, taper=1)
-        m.wall("eau", (-.16, .44, .45), (.32, 0, 0), (0, 0, -.9), bulge=0, frame=0, dirt=0)
+        # Auge de planches, l'eau à deux doigts du bord.
+        for x in (-.21, .21):
+            m.beam((x, .27, -.55), (x, .27, .55), .045, .36, tone=.6, segs=2, bend=.004)
+        for z in (-.50, .50):
+            m.beam((-.20, .27, z), (.20, .27, z), .36, .045, tone=.55, segs=1, bend=0)
+            m.beam((-.24, .05, z * .8), (.24, .05, z * .8), .10, .09, tone=.5, segs=1, bend=0)
+        m.beam((0, .11, -.50), (0, .11, .50), .40, .04, tone=.4, segs=1, bend=0)
+        m.wall("eau", (-.19, .39, .48), (.38, 0, 0), (0, 0, -.96), bulge=0, frame=0, dirt=0)
     with m.at((-1.45, 0, -.75)):
         tonneau(m, .28, .7, True)
     for i in range(4):

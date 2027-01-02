@@ -88,6 +88,14 @@ func _run(a: PackedStringArray) -> void:
 		main.village.talk(maxi(-1, int(a[1])))
 		for i in int(float(a[2]) * 60.0):
 			await get_tree().process_frame
+		if OS.has_environment("OEIL"):
+			# Caméra libre au village aussi.
+			var o: PackedFloat64Array = OS.get_environment("OEIL").split_floats(",")
+			main.village.set_process(false)
+			main.village._ui.visible = false
+			main.camera.position = Vector3(o[0], o[1], o[2])
+			main.camera.look_at(Vector3(o[3], o[4], o[5]))
+			main.camera.fov = 50.0
 		await _save(a[3])
 		return
 	if a[0] == "menu":

@@ -8,6 +8,8 @@ var blocks: Array = []         ## cercles [centre, rayon] et boîtes [centre, de
 var _fire: OmniLight3D
 var _t: float = 0.0
 var _anvil: AudioStreamPlayer3D
+var _since: float = 9.0
+var smith_works: bool = true   ## faux pendant qu'on lui parle
 var _strike: float = 4.0       ## secondes avant la prochaine série du forgeron
 
 
@@ -251,10 +253,31 @@ func _process(delta: float) -> void:
 	_strike -= delta
 	for h in _horses:
 		h.pose(delta)
-	if _anvil != null and _strike < 0.0:
+	_since += delta
+	if _anvil != null and _strike < 0.0 and smith_works:
 		_anvil.play()
+		_since = 0.0
 		_strike = 3.2 if randf() < 0.7 else randf_range(7.0, 14.0)
 	_fire.light_energy = 1.5 + sin(_t * 11.0) * 0.25 + sin(_t * 27.0 + 1.0) * 0.25
+
+
+## Hauteur du marteau : 1 levé, 0 sur le fer. Le son porte deux coups, à 0,30 s et 0,57 s.
+func hammer() -> float:
+	var keys: Array = [[0.0, 1.0], [0.16, 1.0], [0.30, 0.0], [0.44, 0.55], [0.57, 0.0], [0.80, 0.40], [1.3, 0.18]]
+	var h: float = 0.18
+	for i in keys.size() - 1:
+		if _since >= keys[i][0] and _since < keys[i + 1][0]:
+			h = lerpf(keys[i][1], keys[i + 1][1], smoothstep(0.0, 1.0, (_since - keys[i][0]) / (keys[i + 1][0] - keys[i][0])))
+	return maxf(h, smoothstep(0.45, 0.0, _strike)) if smith_works and _since > 0.6 else h
+
+
+## Place du forgeron derrière l'enclume, et l'enclume.
+func smith_spot() -> Array:
+	var turn := Basis(Vector3.UP, deg_to_rad(plan["forge"][1]))
+	var at := Vector3(plan["forge"][0].x, 0, plan["forge"][0].y)
+	var anvil: Vector3 = at + turn * Vector3(0.98, 0, 0.75)
+	var feet: Vector3 = at + turn * Vector3(0.90, 0, 1.45)
+	return [Vector2(feet.x, feet.z), Vector2(anvil.x, anvil.z)]
 
 
 ## Ce qu'on entend en se promenant : forge, ruisseau, bêtes. Le menu, lui, reste muet.
