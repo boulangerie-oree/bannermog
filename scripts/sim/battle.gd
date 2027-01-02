@@ -25,7 +25,7 @@ var puppet: bool = false              ## copie chez un invité : l'état vient d
 
 ## Armée de chaque peuple, et étendard de chaque armée.
 const FOLK_ARMIES: Dictionary = {"humain": "valbrume", "elfe": "ramelune", "nain": "sonnebraise", "gnome": "tournecoque", "orc": "fer_serment", "mort": "mille_veilles"}
-const EMBLEMS: Dictionary = {"valbrume": "couronne", "fer_serment": "anneau", "ramelune": "feuille", "sonnebraise": "cloche", "tournecoque": "spirale", "mille_veilles": "bougie"}
+const EMBLEMS: Dictionary = {"valbrume": "couronne", "fer_serment": "anneau", "ramelune": "feuille", "sonnebraise": "cloche", "tournecoque": "spirale", "mille_veilles": "crane"}
 
 
 static func load_rules() -> Dictionary:

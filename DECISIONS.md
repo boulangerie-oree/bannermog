@@ -60,6 +60,11 @@
 - Toute nouvelle image `village_sol_*` doit être importée sans compression (compress/mode=0), sinon l'herbe et les ornières disparaissent ; `tests/run.sh` l'attrape.
 - Fusion sur main : Paul a accepté le 2027-01-02 que Claude valide lui-même chaque version livrée.
 
+## v0.54.1
+- Un peuple doit se reconnaître d'abord à ses gens, au premier coup d'œil : si l'idée originale masque le peuple (des bougies au lieu de morts), c'est le peuple qui gagne.
+- `troue()` taille les trous d'un tissu au travers des mailles (isoligne), au lieu d'ôter des faces carrées ; `carved()` sculpte un os par champ de distance.
+- Hautes-Jarres (v0.55) : modèles, plan et sol sont dans le dépôt, le lieu n'est pas encore dans campaign.json (`[1450, 460]`, chemins vers 7 et 3).
+
 ## v0.54
 - Identifiant du peuple : `mort` (armée `mille_veilles`, modèles `mort_*`, bâtiments `*_veille`, `tools/build_veilles.py` et `tools/build_undead_folk.py`).
 - Matière « cire » (`Nature.wax`) : uv.x porte la part de lumière de la flamme ; « flamme » (`Nature.cold_flame`) : uv.x la taille, uv.y la hauteur. Les personnages utilisent les mêmes, teintées, sans grain (il flotterait avec la peau).
