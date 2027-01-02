@@ -26,37 +26,35 @@ func build(from: Node) -> void:
 	net = main.net
 	name = "À plusieurs"
 	add_theme_constant_override("separation", 7)
-	add_child(main._label("Ton nom", 18, Color.WHITE))
 	_name = _field("Ton nom", net.my_name)
 	_name.max_length = 16
 	_name.text_changed.connect(func(t: String) -> void:
 		net.my_name = Net.clean_name(t)
 		main._save_settings())
-	add_child(_name)
+	add_child(Control.new())
+	add_child(main.field("Ton nom", _name))
 
-	add_child(main._label("Couleur de ton capitaine quand tu rejoins un ami", 16, Color.WHITE))
 	_colors = main._choice([["", "D'armée"], ["6b2f6e", "Pourpre"], ["2f6b4a", "Émeraude"], ["b8862d", "Or"], ["c9c4b4", "Ivoire"]], net.my_color, func(v: String) -> void:
 		net.my_color = v
 		main._save_settings())
-	add_child(_colors)
+	add_child(main.field("Ta couleur d'invité", _colors))
 
-	add_child(main._label("Ton arme (aussi en campagne)", 16, Color.WHITE))
 	_weapons = main.weapon_choice()
-	add_child(_weapons)
+	add_child(main.field("Ton arme", _weapons))
 	_heads = main.head_choice()
-	add_child(_heads)
+	add_child(main.field("Ton personnage", _heads))
 
 	_doors = VBoxContainer.new()
 	_doors.add_theme_constant_override("separation", 7)
 	add_child(_doors)
-	_doors.add_child(_button("HÉBERGER UNE PARTIE", 24, func() -> void:
+	_doors.add_child(main.main_button("HÉBERGER UNE PARTIE", func() -> void:
 		_status.text = ""
 		net.host()))
-	_doors.add_child(main._label("ou rejoindre un ami : colle son code", 18, Color.WHITE))
-	_code = _field("Code à 7 lettres", "")
+	_doors.add_child(HSeparator.new())
+	_code = _field("les 7 lettres qu'il t'a envoyées", "")
 	_code.text_submitted.connect(func(_t: String) -> void: _join())
-	_doors.add_child(_code)
-	_doors.add_child(_button("REJOINDRE", 24, _join))
+	_doors.add_child(main.field("Code de ton ami", _code))
+	_doors.add_child(main.main_button("REJOINDRE", _join))
 
 	_room = VBoxContainer.new()
 	_room.add_theme_constant_override("separation", 7)
@@ -69,7 +67,7 @@ func build(from: Node) -> void:
 	_room.add_child(_lan)
 	_people = main._label("", 20, Color.WHITE)
 	_room.add_child(_people)
-	_go = _button("EN BATAILLE", 28, func() -> void: main.start_battle())
+	_go = main.main_button("EN BATAILLE", func() -> void: main.start_battle())
 	_room.add_child(_go)
 	_duel = _button("DUEL", 22, func() -> void: main.start_friend_duel())
 	_room.add_child(_duel)
@@ -99,8 +97,6 @@ func _field(hint: String, value: String) -> LineEdit:
 	f.placeholder_text = hint
 	f.text = value
 	f.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	f.custom_minimum_size.x = 300
-	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return f
 
 

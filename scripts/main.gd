@@ -39,7 +39,7 @@ var army_color: String = ""
 var quality: Quality
 var showcase: Showcase
 var net: Net
-const WEAPONS: Array = [["longue", "Épée longue"], ["bouclier", "Épée et bouclier"], ["hache", "Hache lourde"], ["lance", "Lance de cavalerie et bouclier"]]
+const WEAPONS: Array = [["longue", "Épée longue"], ["bouclier", "Épée et bouclier"], ["hache", "Hache lourde"], ["lance", "Lance à cheval"]]
 const HEADS: Array = [["", "Heaume"], ["camail", "Camail"], ["nu", "Tête nue"], ["dame", "Chevaleresse"]]
 var _weapon_rows: Array[HBoxContainer] = []
 var _head_rows: Array[HBoxContainer] = []
@@ -142,7 +142,7 @@ func _build_menu() -> void:
 	menu.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	box.custom_minimum_size.x = 520
+	box.custom_minimum_size.x = 735
 	panel.add_child(box)
 	var name_ := _label("BANNERMOG", 60, UiStyle.PALE)
 	name_.add_theme_font_override("font", UiStyle.title)
@@ -169,7 +169,6 @@ func _build_menu() -> void:
 func _settings_tab() -> VBoxContainer:
 	var box: VBoxContainer = _tab("Réglages")
 	box.add_theme_constant_override("separation", 14)
-	box.add_child(_label("Réglages", 18, Color.WHITE))
 	box.add_child(_slider("Sensibilité de la souris", 0.3, 2.5, player.sensitivity_scale, func(v: float) -> void:
 		player.sensitivity_scale = v
 		_save_settings()))
@@ -181,14 +180,9 @@ func _settings_tab() -> VBoxContainer:
 	box.add_child(_slider("Volume", 0.0, 1.0, db_to_linear(AudioServer.get_bus_volume_db(0)), func(v: float) -> void:
 		_set_volume(v)
 		_save_settings()))
-	var look: HBoxContainer = _choice([[-1, "Auto"], [0, "Basse"], [1, "Moyenne"], [2, "Haute"]], quality.choice, func(v: int) -> void:
+	box.add_child(field("Qualité graphique", _choice([[-1, "Auto"], [0, "Basse"], [1, "Moyenne"], [2, "Haute"]], quality.choice, func(v: int) -> void:
 		quality.pick(v)
-		_save_settings())
-	var title := _label("Qualité graphique", 16, Color.WHITE)
-	title.custom_minimum_size.x = 220
-	look.add_child(title)
-	look.move_child(title, 0)
-	box.add_child(look)
+		_save_settings())))
 	box.add_child(_label("F11 : plein écran    F3 : images par seconde\nEn automatique, la qualité baisse toute seule si le jeu rame.", 15, Color("9fb4d8")))
 	return box
 
@@ -196,28 +190,21 @@ func _settings_tab() -> VBoxContainer:
 func _tab(title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.name = title
-	box.add_theme_constant_override("separation", 5)
+	box.add_theme_constant_override("separation", 7)
+	box.add_child(Control.new())   # un souffle sous les onglets
 	return box
 
 
 func _campaign_tab() -> VBoxContainer:
 	var box: VBoxContainer = _tab("Campagne")
 	box.add_child(_label("Une troupe, une carte. Marche, recrute, paie la solde,\net prends le fort du Percepteur.", 17, Color.WHITE))
-	var resume := Button.new()
-	resume.text = "CONTINUER"
-	resume.add_theme_font_size_override("font_size", 28)
+	var resume: Button = main_button("CONTINUER", func() -> void: open_campaign(Campaign.restore()))
 	resume.visible = Campaign.has_save()
-	resume.pressed.connect(func() -> void: open_campaign(Campaign.restore()))
 	box.add_child(resume)
 	box.visibility_changed.connect(func() -> void: resume.visible = Campaign.has_save())
-	var fresh := Button.new()
-	fresh.text = "NOUVELLE CAMPAGNE"
-	fresh.add_theme_font_size_override("font_size", 24)
-	fresh.pressed.connect(func() -> void: open_campaign(Campaign.new(army, randi())))
-	box.add_child(fresh)
-	box.add_child(_label("Ton personnage", 18, Color.WHITE))
-	box.add_child(head_choice())
-	box.add_child(weapon_choice())
+	box.add_child(field("Ton personnage", head_choice()))
+	box.add_child(field("Ton arme", weapon_choice()))
+	box.add_child(main_button("NOUVELLE CAMPAGNE", func() -> void: open_campaign(Campaign.new(army, randi()))))
 	box.add_child(_label("Ton armée se choisit dans l'onglet Bataille.\nÀ plusieurs : héberge d'abord, puis reviens ici.", 15, Color("9fb4d8")))
 	return box
 
@@ -494,28 +481,15 @@ func _process_map(delta: float) -> void:
 
 func _battle_tab() -> VBoxContainer:
 	var box: VBoxContainer = _tab("Bataille")
-	box.add_child(_label("Ton armée", 18, Color.WHITE))
-	box.add_child(_choice([["valbrume", "Valbrume : épées et arbalètes"], ["fer_serment", "Fer-Serment : orcs lourds, javelots"]], army, func(v: String) -> void: army = v))
-	box.add_child(_label("Adversaire", 18, Color.WHITE))
-	box.add_child(_choice([["bandits", "Bandits du Percepteur"], ["rival", "L'autre peuple de la Couronne"]], enemy, func(v: String) -> void: enemy = v))
-	box.add_child(_label("Champ de bataille", 18, Color.WHITE))
-	box.add_child(_choice([["", "Au hasard"], ["champs", "Champs"], ["landes", "Landes"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Fort"]], terrain, func(v: String) -> void: terrain = v))
-	box.add_child(_label("Éclat de ton étendard", 18, Color.WHITE))
-	box.add_child(_choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v))
-	box.add_child(_label("Ton arme", 18, Color.WHITE))
-	box.add_child(weapon_choice())
-	box.add_child(_label("Couleurs", 18, Color.WHITE))
-	box.add_child(_choice([["", "D'origine"], ["6b2f6e", "Pourpre"], ["2f6b4a", "Émeraude"], ["b8862d", "Or"], ["c9c4b4", "Ivoire"]], army_color, func(v: String) -> void: army_color = v))
-	box.add_child(_label("Soldats par camp et difficulté", 18, Color.WHITE))
-	var row: HBoxContainer = _choice([[20, "20"], [40, "40"], [74, "74"]], army_size, func(v: int) -> void: army_size = v)
-	row.add_child(VSeparator.new())
-	row.add_child(_choice([["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"]], level, func(v: String) -> void: level = v))
-	box.add_child(row)
-	var go := Button.new()
-	go.text = "EN BATAILLE"
-	go.add_theme_font_size_override("font_size", 28)
-	go.pressed.connect(func() -> void: start_battle())
-	box.add_child(go)
+	box.add_child(field("Ton armée", _choice([["valbrume", "Valbrume : épées et arbalètes"], ["fer_serment", "Fer-Serment : orcs lourds, javelots"]], army, func(v: String) -> void: army = v)))
+	box.add_child(field("Adversaire", _choice([["bandits", "Bandits du Percepteur"], ["rival", "L'autre peuple de la Couronne"]], enemy, func(v: String) -> void: enemy = v)))
+	box.add_child(field("Champ de bataille", _choice([["", "Au hasard"], ["champs", "Champs"], ["landes", "Landes"], ["foret", "Forêt"], ["gue", "Gué"], ["fort", "Fort"]], terrain, func(v: String) -> void: terrain = v)))
+	box.add_child(field("Éclat de ton étendard", _choice([["fer", "Fer : encaisser"], ["braise", "Braise : frapper"], ["vigie", "Vigie : tenir le moral"]], boon, func(v: String) -> void: boon = v)))
+	box.add_child(field("Ton arme", weapon_choice()))
+	box.add_child(field("Couleurs", _choice([["", "D'origine"], ["6b2f6e", "Pourpre"], ["2f6b4a", "Émeraude"], ["b8862d", "Or"], ["c9c4b4", "Ivoire"]], army_color, func(v: String) -> void: army_color = v)))
+	box.add_child(field("Soldats par camp", _choice([[20, "20"], [40, "40"], [74, "74"]], army_size, func(v: int) -> void: army_size = v)))
+	box.add_child(field("Difficulté", _choice([["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"]], level, func(v: String) -> void: level = v)))
+	box.add_child(main_button("EN BATAILLE", func() -> void: start_battle()))
 	box.add_child(_label("Plante ton étendard près du combat (G) : tes hommes y sont plus forts.\nS'il tombe, leur moral s'effondre.", 15, Color("9fb4d8")))
 	return box
 
@@ -544,22 +518,16 @@ func _shared(options: Array, current: String, rows: Array[HBoxContainer], store:
 
 func _duel_tab() -> VBoxContainer:
 	var box: VBoxContainer = _tab("Duel")
-	box.add_child(_label("Ton combattant", 18, Color.WHITE))
-	box.add_child(_choice([["knight", "Chevalier : rapide, épée longue"], ["orc", "Orc : lourd, bouclier"]], chosen, func(v: String) -> void: chosen = v))
-	box.add_child(_label("Adversaire", 18, Color.WHITE))
-	box.add_child(_choice([["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"]], level, func(v: String) -> void: level = v))
+	box.add_child(field("Ton combattant", _choice([["knight", "Chevalier : rapide, épée longue"], ["orc", "Orc : lourd, bouclier"]], chosen, func(v: String) -> void: chosen = v)))
+	box.add_child(field("Adversaire", _choice([["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"]], level, func(v: String) -> void: level = v)))
 	var mode := CheckBox.new()
 	mode.text = "Entraînement à la parade (personne ne meurt, l'adversaire attaque sans cesse)"
 	mode.button_pressed = training
 	mode.toggled.connect(func(on: bool) -> void: training = on)
 	box.add_child(mode)
-	var start := Button.new()
-	start.text = "COMBATTRE"
-	start.add_theme_font_size_override("font_size", 28)
-	start.pressed.connect(func() -> void:
+	box.add_child(main_button("COMBATTRE", func() -> void:
 		score = [0, 0]
-		start_duel())
-	box.add_child(start)
+		start_duel()))
 	var tilt := Button.new()
 	tilt.text = "JOUTE À CHEVAL : le premier désarçonné a perdu"
 	tilt.add_theme_font_size_override("font_size", 20)
@@ -688,6 +656,32 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 	return l
 
 
+## Une ligne de réglage : le nom à gauche, toujours à la même place, et ce qu'on règle à droite.
+func field(text: String, control: Control) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var l := _label(text, 18, Color(UiStyle.INK, 0.8))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.custom_minimum_size.x = 172
+	row.add_child(l)
+	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(control)
+	return row
+
+
+## Le bouton qui lance la partie : doré, pour qu'on le voie tout de suite.
+func main_button(text: String, pressed: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_override("font", UiStyle.title)
+	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_color_override("font_color", UiStyle.PALE)
+	b.add_theme_stylebox_override("normal", UiStyle.box(Color(0.30, 0.22, 0.09, 0.95), UiStyle.GOLD, 2))
+	b.add_theme_stylebox_override("hover", UiStyle.box(Color(0.42, 0.32, 0.14, 0.95), UiStyle.PALE, 2))
+	b.pressed.connect(pressed)
+	return b
+
+
 func _choice(options: Array, current: Variant, picked: Callable) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -698,26 +692,21 @@ func _choice(options: Array, current: Variant, picked: Callable) -> HBoxContaine
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = o[0] == current
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(picked.bind(o[0]))
 		row.add_child(b)
 	return row
 
 
 func _slider(text: String, low: float, high: float, value: float, changed: Callable) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	var l := _label(text, 16, Color.WHITE)
-	l.custom_minimum_size.x = 220
-	row.add_child(l)
 	var s := HSlider.new()
 	s.min_value = low
 	s.max_value = high
 	s.step = 0.05
 	s.value = value
-	s.custom_minimum_size.x = 260
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.value_changed.connect(changed)
-	row.add_child(s)
-	return row
+	return field(text, s)
 
 
 func _set_volume(v: float) -> void:
